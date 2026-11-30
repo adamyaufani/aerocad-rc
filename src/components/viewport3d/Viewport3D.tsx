@@ -281,6 +281,8 @@ const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, aero }) 
   const skinMatSpec = getMaterial(cfg.materials.wingSkin);
   const ribMatSpec = getMaterial(cfg.materials.wingRibs);
   const fuseMatSpec = getMaterial(cfg.materials.fuselage);
+  const fuseSkinSpec = getMaterial(cfg.materials.fuseSkin ?? cfg.materials.fuselage);
+  const stripSpec = getMaterial('balsa_strip');
   const fwMatSpec = getMaterial(cfg.materials.firewall);
   const trayMatSpec = getMaterial(cfg.materials.batteryTray);
   const joinerMatSpec = getMaterial(cfg.materials.wingJoiner);
@@ -567,6 +569,18 @@ const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, aero }) 
         </>
       )}
 
+      {/* === BUILT-UP STRIP STOCK: LE / TE and fuselage longerons === */}
+      {showInternal && meshes.wingStock && (
+        <mesh geometry={meshes.wingStock}>
+          <meshStandardMaterial color={stripSpec.colorHex} roughness={0.7} side={THREE.DoubleSide} />
+        </mesh>
+      )}
+      {showInternal && meshes.longerons && (
+        <mesh geometry={meshes.longerons}>
+          <meshStandardMaterial color={stripSpec.colorHex} roughness={0.7} side={THREE.DoubleSide} />
+        </mesh>
+      )}
+
       {/* === WINGLETS === */}
       {meshes.winglets && (
         <mesh geometry={meshes.winglets}>
@@ -596,7 +610,7 @@ const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, aero }) 
       {showSkin && (
         <mesh geometry={meshes.fuseSkin}>
           <SkinMaterial
-            color={isLight && fuseMatSpec.id.startsWith('polyfoam') ? '#cbd5e1' : fuseMatSpec.colorHex}
+            color={isLight && fuseSkinSpec.id.startsWith('polyfoam') ? '#cbd5e1' : fuseSkinSpec.colorHex}
             ghost={isXray || isStress}
             ghostOpacity={0.22}
           />

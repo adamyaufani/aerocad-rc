@@ -17,7 +17,16 @@ export type MaterialId =
   | 'carbon_tube'
   | 'pine_strip'
   | 'foamboard_5mm'
-  | 'lw_pla';
+  | 'lw_pla'
+  | 'balsa_strip'
+  | 'film_covering';
+
+/**
+ * Construction style. Drives which parts are generated and the default materials.
+ * - builtup: laser-cut balsa/ply kit — ribs with LE/TE stock, longerons, film covering
+ * - hybrid:  ply/balsa hard points + foam sheet skin (the original AeroCAD approach)
+ */
+export type BuildStyle = 'builtup' | 'hybrid';
 
 export type AirfoilId =
   | '2412'
@@ -55,7 +64,7 @@ export interface MaterialSpec {
   yieldStrengthMPa: number;
   colorHex: string;
   dxfLayer: string;
-  category: 'sheet' | 'spar';
+  category: 'sheet' | 'spar' | 'covering';
   /** How this material is normally cut. Only 'laser' parts get kerf compensation in templates. */
   process: FabProcess;
   /** Typical CO2-laser kerf (full cut width, mm). 0 for non-laser processes. */
@@ -144,6 +153,8 @@ export interface MaterialAssignment {
   batteryTray: MaterialId;
   wingJoiner: MaterialId;
   tail: MaterialId;
+  /** Fuselage outer skin/covering. Defaults to `fuselage` (formers) when absent. */
+  fuseSkin?: MaterialId;
 }
 
 export interface SimulationConfig {
@@ -157,6 +168,8 @@ export interface SimulationConfig {
 export interface PlaneConfig {
   planeType: PlaneType;
   name: string;
+  /** Absent in designs saved before build styles existed → treated as 'hybrid'. */
+  buildStyle?: BuildStyle;
 
   // Wing
   airfoil: AirfoilId;

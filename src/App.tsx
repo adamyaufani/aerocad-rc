@@ -88,6 +88,8 @@ export default function App() {
       meshes.tailRibs?.dispose();
       meshes.vStab?.dispose();
       meshes.booms?.dispose();
+      meshes.wingStock?.dispose();
+      meshes.longerons?.dispose();
     };
   }, [meshes]);
 

@@ -4,7 +4,7 @@ import { computeBatteryMetrics, type BatteryMetrics } from './battery';
 import { generateAirfoil } from '../airfoil/naca';
 import { getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
 import { getMotorSize } from '../hardware/componentSizes';
-import { buildStructuralParts, partsMass, type PartKind } from '../parts/structuralParts';
+import { buildStickParts, buildStructuralParts, partsMass, sticksMass, type PartKind } from '../parts/structuralParts';
 
 // Re-exported for existing callers; the shape now lives in core/geometry/fuselageShape.
 export { getFuseDimsAtX, getWingBaseZ, getFuselagePodLength } from '../geometry/fuselageShape';
@@ -78,6 +78,7 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   const skinMat = getMaterial(cfg.materials.wingSkin);
   const ribMat = getMaterial(cfg.materials.wingRibs);
   const fuseMat = getMaterial(cfg.materials.fuselage);
+  const fuseSkinMat = getMaterial(cfg.materials.fuseSkin ?? cfg.materials.fuselage);
   const fwMat = getMaterial(cfg.materials.firewall);
   const trayMat = getMaterial(cfg.materials.batteryTray);
   const joinerMat = getMaterial(cfg.materials.wingJoiner);
@@ -93,6 +94,18 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   const parts = buildStructuralParts(cfg);
   const ofKind = (k: PartKind) => parts.filter((p) => p.kind === k);
   const ribs = partsMass(ofKind('wing_rib'));
+  // Built-up stock strips (LE/TE, longerons)
+  const sticks = buildStickParts(cfg);
+  const wingStock = sticksMass(sticks.filter((s) => s.kind !== 'longeron'));
+  const longerons = sticksMass(sticks.filter((s) => s.kind === 'longeron'));
+  const stickItems: MassItem[] = [
+    ...(wingStock.massG > 0
+      ? [{ id: 'wing_stock', name: 'LE/TE Stock (Balsa Strip)', massG: wingStock.massG, xMm: wingStock.xMm, category: 'structure' as const }]
+      : []),
+    ...(longerons.massG > 0
+      ? [{ id: 'longerons', name: 'Longeron ×4 (Balsa Strip)', massG: longerons.massG, xMm: longerons.xMm, category: 'structure' as const }]
+      : []),
+  ];
   const ribCopies = ofKind('wing_rib').reduce((n, p) => n + p.instances.length, 0);
   const wingRibsMassG = ribs.massG;
 
@@ -124,7 +137,7 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   // 5. Fuselage Skin + Formers
   const podLen = getFuselagePodLength(cfg);
   const avgFusePerim = 2 * (cfg.fuseWidth + cfg.fuseHeight) * 0.82;
-  const fuseSkinMassG = avgFusePerim * podLen * fuseMat.thicknessMm * (fuseMat.densityKgM3 * 1e-6);
+  const fuseSkinMassG = avgFusePerim * podLen * fuseSkinMat.thicknessMm * (fuseSkinMat.densityKgM3 * 1e-6);
   const formers = partsMass(ofKind('former'));
   const fuseMassG = fuseSkinMassG + formers.massG;
   const fuseCentroidX =
@@ -197,7 +210,8 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
     { id: 'wing_ribs', name: `Wing Ribs ×${ribCopies} (${ribMat.shortName})`, massG: wingRibsMassG, xMm: ribs.xMm, category: 'structure' },
     { id: 'spars', name: 'Wing Spars', massG: sparsMassG, xMm: sparsX, category: 'structure' },
     { id: 'joiner', name: `Wing Joiner (${joinerMat.shortName})`, massG: wingJoinerMassG, xMm: wingJoinerX, category: 'structure' },
-    { id: 'fuselage', name: `Fuselage (${fuseMat.shortName})`, massG: fuseMassG, xMm: fuseCentroidX, category: 'structure' },
+    ...stickItems,
+    { id: 'fuselage', name: fuseSkinMat.id === fuseMat.id ? `Fuselage (${fuseMat.shortName})` : `Fuselage (${fuseSkinMat.shortName} + formers ${fuseMat.shortName})`, massG: fuseMassG, xMm: fuseCentroidX, category: 'structure' },
     ...(firewallMassG > 0
       ? [{ id: 'firewall', name: `Firewall (${fwMat.shortName})`, massG: firewallMassG, xMm: firewallX, category: 'structure' as const }]
       : []),

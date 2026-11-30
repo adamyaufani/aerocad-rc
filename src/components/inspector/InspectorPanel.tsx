@@ -15,7 +15,8 @@ import {
 import { selectIsDirty, usePlaneStore } from '../../store/usePlaneStore';
 import { SavedDesignsPanel } from './SavedDesignsPanel';
 import { PRESET_LIST } from '../../store/presets';
-import { SHEET_MATERIALS, SPAR_MATERIALS } from '../../core/materials/materials';
+import { SHEET_MATERIALS, SKIN_MATERIALS, SPAR_MATERIALS } from '../../core/materials/materials';
+import { BUILD_STYLE_INFO, getBuildStyle } from '../../core/buildStyle';
 import { AIRFOIL_META, generateAirfoil, getAirfoilMidAndHeightAt } from '../../core/airfoil/naca';
 import { BATTERY_PRESETS } from '../../core/aero/battery';
 import { getEscSize, getMotorSize, getServoSize, getWingServoFit } from '../../core/hardware/componentSizes';
@@ -153,6 +154,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({ isOpen, wb, stre
     displayMode,
     setDisplayMode,
     loadPreset,
+    setBuildStyle,
     scaleAircraft,
     updateConfig,
     updateControlSurface,
@@ -210,6 +212,24 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({ isOpen, wb, stre
         {inspectorTab === 'airframe' && (
           <>
             <SavedDesignsPanel />
+
+            <div className="panel-section">
+              <div className="section-header">
+                <span className="section-title">Gaya Konstruksi</span>
+              </div>
+              <div className="preset-grid">
+                {(['builtup', 'hybrid'] as const).map((st) => (
+                  <button
+                    key={st}
+                    className={`preset-card ${getBuildStyle(cfg) === st ? 'active' : ''}`}
+                    onClick={() => setBuildStyle(st)}
+                  >
+                    <div className="preset-card-title">{BUILD_STYLE_INFO[st].title}</div>
+                    <div className="preset-card-desc">{BUILD_STYLE_INFO[st].desc}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
 
             <div className="panel-section">
               <div className="section-header">
@@ -288,14 +308,15 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({ isOpen, wb, stre
             <div className="panel-section">
               <div className="section-header">
                 <span className="section-title">Kombinasi Material per Bagian</span>
-                <span className="section-sub">Default: Polyfoam</span>
+                <span className="section-sub">Default dari gaya konstruksi</span>
               </div>
 
               {(
                 [
                   ['wingSkin', 'Wing Skin'],
                   ['wingRibs', 'Wing Ribs'],
-                  ['fuselage', 'Fuselage & Formers'],
+                  ['fuselage', getBuildStyle(cfg) === 'builtup' ? 'Formers Fuselage' : 'Fuselage & Formers'],
+                  ...(getBuildStyle(cfg) === 'builtup' ? ([['fuseSkin', 'Kulit Fuselage']] as const) : []),
                   ['firewall', 'Firewall Motor'],
                   ['batteryTray', 'Battery Tray'],
                   ['wingJoiner', 'Wing Joiner'],
@@ -306,10 +327,10 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({ isOpen, wb, stre
                   <label>{lbl}</label>
                   <select
                     className="cad-select"
-                    value={cfg.materials[key]}
+                    value={cfg.materials[key] ?? cfg.materials.fuselage}
                     onChange={(e) => updateMaterials({ [key]: e.target.value as MaterialId })}
                   >
-                    {SHEET_MATERIALS.map((m) => (
+                    {(key === 'wingSkin' || key === 'fuseSkin' ? SKIN_MATERIALS : SHEET_MATERIALS).map((m) => (
                       <option key={m.id} value={m.id}>
                         {m.shortName} ({m.densityKgM3} kg/m³)
                       </option>

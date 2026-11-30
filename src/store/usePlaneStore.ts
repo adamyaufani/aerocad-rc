@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type {
   BatteryConfig,
+  BuildStyle,
   ControlSurfaceConfig,
   ElectronicsConfig,
   MaterialAssignment,
@@ -13,6 +14,7 @@ import type {
   ViewportDisplayMode,
 } from '../core/types';
 import { PLANE_PRESETS } from './presets';
+import { applyBuildStyle, getBuildStyle } from '../core/buildStyle';
 
 export type CameraView = 'iso' | 'top' | 'front' | 'right' | 'rear';
 export type WorkspaceTab = '3d' | 'template';
@@ -47,6 +49,8 @@ interface PlaneStore {
   triggerCameraDirection: (dir: [number, number, number]) => void;
 
   loadPreset: (type: PlaneType) => void;
+  /** Switch construction style; re-applies that style's default materials to the current design. */
+  setBuildStyle: (style: BuildStyle) => void;
   scaleAircraft: (factor: number) => void;
   updateConfig: (patch: Partial<PlaneConfig>) => void;
   updateControlSurface: (patch: Partial<ControlSurfaceConfig>) => void;
@@ -150,7 +154,13 @@ interface SessionState {
 function loadSession(designs: SavedDesign[]): SessionState {
   const raw = readJSON<SessionState>(SESSION_KEY);
   const config = raw ? normalizeConfig(raw.config) : null;
-  if (!config) return { config: cloneConfig(PLANE_PRESETS.trainer.config), activeDesignId: null, savedSnapshot: null };
+  if (!config)
+    return {
+      // First visit: start in the laser-kit (built-up) style
+      config: applyBuildStyle(cloneConfig(PLANE_PRESETS.trainer.config), 'builtup'),
+      activeDesignId: null,
+      savedSnapshot: null,
+    };
   const active = raw?.activeDesignId && designs.some((d) => d.id === raw.activeDesignId) ? raw.activeDesignId : null;
   return { config, activeDesignId: active, savedSnapshot: active ? (raw?.savedSnapshot ?? null) : null };
 }
@@ -198,9 +208,12 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
       autoRotate: false,
     })),
 
+  setBuildStyle: (style) => set((s) => ({ config: applyBuildStyle(s.config, style) })),
+
   loadPreset: (type) =>
     set((s) => ({
-      config: cloneConfig(PLANE_PRESETS[type].config),
+      // Presets keep the construction style the user is working in
+      config: applyBuildStyle(cloneConfig(PLANE_PRESETS[type].config), getBuildStyle(s.config)),
       activeDesignId: null,
       savedSnapshot: null,
       cameraCommand: { view: 'iso', seq: s.cameraCommand.seq + 1 },

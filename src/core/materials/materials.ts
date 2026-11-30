@@ -99,6 +99,35 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
     kerfMm: 0,
     category: 'spar',
   },
+  balsa_strip: {
+    id: 'balsa_strip',
+    name: 'Balsa Strip (LE / TE / Longeron)',
+    shortName: 'Balsa Strip',
+    densityKgM3: 160,
+    thicknessMm: 5,
+    youngsModulusGPa: 3.5,
+    yieldStrengthMPa: 20,
+    colorHex: '#e3c08f',
+    dxfLayer: 'BALSA_STRIP',
+    process: 'buy',
+    kerfMm: 0,
+    category: 'spar',
+  },
+  film_covering: {
+    id: 'film_covering',
+    name: 'Covering Film (Oracover / Solarfilm, ~70 g/m²)',
+    shortName: 'Film Covering',
+    // 0.05 mm × 1400 kg/m³ ≈ 70 g/m² (typical heat-shrink iron-on film incl. adhesive)
+    densityKgM3: 1400,
+    thicknessMm: 0.05,
+    youngsModulusGPa: 4,
+    yieldStrengthMPa: 100,
+    colorHex: '#f4efe2',
+    dxfLayer: 'COVERING',
+    process: 'buy',
+    kerfMm: 0,
+    category: 'covering',
+  },
   pine_strip: {
     id: 'pine_strip',
     name: 'Pine / Spruce Strip',
@@ -119,11 +148,17 @@ export const SHEET_MATERIALS: MaterialSpec[] = Object.values(MATERIALS).filter(
   (m) => m.category === 'sheet'
 );
 
+/** Materials valid for an outer skin: sheets plus coverings. */
+export const SKIN_MATERIALS: MaterialSpec[] = Object.values(MATERIALS).filter(
+  (m) => m.category === 'sheet' || m.category === 'covering'
+);
+
 export const SPAR_MATERIALS: MaterialSpec[] = [
   MATERIALS.carbon_tube,
   MATERIALS.pine_strip,
   MATERIALS.balsa_3mm,
   MATERIALS.plywood_3mm,
+  MATERIALS.balsa_strip,
 ];
 
 export function getMaterial(id: MaterialId): MaterialSpec {

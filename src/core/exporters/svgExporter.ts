@@ -104,6 +104,20 @@ export function generateTemplateSVG(
     );
   }
 
+  // Cut list (strip stock & spars, bought and cut to length)
+  if (layout.cutList.length) {
+    let y = layout.cutListY + 5;
+    out.push(
+      `<text x="${margin}" y="${y}" font-family="monospace" font-size="4.4" font-weight="bold" fill="#0f172a">CUT LIST — strip &amp; spar (beli jadi, potong sesuai panjang)</text>`
+    );
+    for (const c of layout.cutList) {
+      y += 5.5;
+      out.push(
+        `<text x="${margin}" y="${y}" font-family="monospace" font-size="3.8" fill="#334155">${c.qty}× ${c.lengthMm} mm — ${c.label} — ${c.material} ${c.section}</text>`
+      );
+    }
+  }
+
   // 100mm Calibration Bar
   const barY = sheetH - 16;
   out.push(`<rect x="${margin}" y="${barY}" width="100" height="4.5" fill="none" stroke="#0f172a" stroke-width="0.4"/>`);

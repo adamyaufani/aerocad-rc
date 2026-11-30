@@ -22,7 +22,13 @@ export {
   getWingStation3D,
 } from './stations';
 import type { WingStressResult } from '../structure/wingStress';
-import { buildPartsGeometry, buildStructuralParts, type PartKind } from '../parts/structuralParts';
+import {
+  buildPartsGeometry,
+  buildStickParts,
+  buildSticksGeometry,
+  buildStructuralParts,
+  type PartKind,
+} from '../parts/structuralParts';
 
 export interface AircraftMeshes {
   wingSkin: THREE.BufferGeometry;
@@ -37,6 +43,8 @@ export interface AircraftMeshes {
   tailRibs: THREE.BufferGeometry | null;
   vStab: THREE.BufferGeometry | null;   // vertical fin(s), flat sheet
   booms: THREE.BufferGeometry | null;   // twin carbon tail booms
+  wingStock: THREE.BufferGeometry | null; // built-up LE/TE strip stock
+  longerons: THREE.BufferGeometry | null; // built-up fuselage longerons
   // Raw triangle buffer for direct Binary STL export
   skinTriangles: Float32Array;
   skeletonTriangles: Float32Array;
@@ -406,6 +414,11 @@ export function buildAircraftMeshes(
   const firewallGeo = buildPartsGeometry(ofKind('firewall'));
   const batteryTrayGeo = buildPartsGeometry(ofKind('battery_tray'));
   const posOf = (g: THREE.BufferGeometry) => Array.from(g.getAttribute('position').array as Float32Array);
+  const sticks = buildStickParts(cfg, { stress, applyFlex });
+  const wingStockSticks = sticks.filter((s) => s.kind !== 'longeron');
+  const longeronSticks = sticks.filter((s) => s.kind === 'longeron');
+  const wingStockGeo = wingStockSticks.length ? buildSticksGeometry(wingStockSticks) : null;
+  const longeronGeo = longeronSticks.length ? buildSticksGeometry(longeronSticks) : null;
 
   // Combine STL triangle arrays
   const allSkin = [...wingSkinPos, ...wingletPos, ...fuseSkinPos, ...tailSkinPos];
@@ -418,6 +431,8 @@ export function buildAircraftMeshes(
     ...tailRibsPos,
     ...vStabPos,
     ...boomPos,
+    ...(wingStockGeo ? posOf(wingStockGeo) : []),
+    ...(longeronGeo ? posOf(longeronGeo) : []),
   ];
 
   return {
@@ -433,6 +448,8 @@ export function buildAircraftMeshes(
     tailRibs: tailRibsPos.length > 0 ? makeGeo(tailRibsPos) : null,
     vStab: vStabPos.length > 0 ? makeGeo(vStabPos, undefined, true) : null,
     booms: boomPos.length > 0 ? makeGeo(boomPos) : null,
+    wingStock: wingStockGeo,
+    longerons: longeronGeo,
     skinTriangles: new Float32Array(allSkin),
     skeletonTriangles: new Float32Array(allSkel),
   };

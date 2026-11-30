@@ -2,7 +2,15 @@ import type { MaterialId, PlaneConfig } from '../types';
 import { AIRFOIL_META } from '../airfoil/naca';
 import { getMaterial, PROCESS_LABEL } from '../materials/materials';
 import { computeBatteryMetrics } from '../aero/battery';
-import { buildStructuralParts, type PartKind, type StructuralPart, type Vec2 } from '../parts/structuralParts';
+import {
+  buildStickParts,
+  buildStructuralParts,
+  stickPieceLength,
+  type PartKind,
+  type StructuralPart,
+  type Vec2,
+} from '../parts/structuralParts';
+import { getTipBlendStartU } from '../geometry/stations';
 
 export interface CutHole2D {
   shape: 'round' | 'square';
@@ -30,8 +38,20 @@ export interface Part2D {
   cy: number;
 }
 
+/** Bought strip/tube stock cut to length (not laser parts). */
+export interface CutListItem {
+  label: string;
+  material: string;
+  section: string;
+  qty: number;
+  lengthMm: number;
+}
+
 export interface Layout2DSheet {
   parts: Part2D[];
+  cutList: CutListItem[];
+  /** Sheet Y (mm) where the cut list table starts */
+  cutListY: number;
   sheetW: number;
   sheetH: number;
   margin: number;
@@ -163,8 +183,28 @@ export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
     colX += colW + 28;
   }
 
-  const sheetW = Math.ceil(colX - 28 + margin + 15);
-  const sheetH = Math.ceil(maxY + 34);
+  // ---- Cut list: strip stock and spars, grouped by identical length ----
+  const cutList: CutListItem[] = [];
+  const addCut = (label: string, material: string, section: string, lengthMm: number) => {
+    const L = Math.ceil(lengthMm);
+    const hit = cutList.find((c) => c.label === label && c.section === section && c.lengthMm === L);
+    if (hit) hit.qty += 1;
+    else cutList.push({ label, material, section, qty: 1, lengthMm: L });
+  };
+  for (const st of buildStickParts(cfg)) {
+    for (const piece of st.pieces) addCut(st.label, getMaterial(st.material).shortName, st.sectionLabel, stickPieceLength(piece));
+  }
+  const sparSpan = 2 * (cfg.wingspan / 2) * Math.min(0.98, getTipBlendStartU(cfg));
+  for (const sp of cfg.spars.filter((x) => x.enabled)) {
+    const mount = sp.mount ?? 'through';
+    const where = mount === 'top' ? ' (cap atas)' : mount === 'bottom' ? ' (cap bawah)' : '';
+    const section = sp.shape === 'round' ? `Ø${sp.sizeMm}` : `${sp.sizeMm}×${sp.heightMm}`;
+    addCut(`${sp.name}${where}`, getMaterial(sp.material).shortName, section, sparSpan);
+  }
+
+  const cutListY = maxY + 4;
+  const sheetW = Math.ceil(Math.max(colX - 28 + margin + 15, cutList.length ? 260 : 0));
+  const sheetH = Math.ceil(maxY + 34 + (cutList.length ? 12 + cutList.length * 5.5 : 0));
   const kerfNote =
     kerfUsed.size > 0
       ? ` • Laser kerf-compensated: ${[...kerfUsed].map(([id, k]) => `${getMaterial(id).shortName} ${k}mm`).join(', ')}`
@@ -172,6 +212,8 @@ export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
 
   return {
     parts: out,
+    cutList,
+    cutListY,
     sheetW,
     sheetH,
     margin,
