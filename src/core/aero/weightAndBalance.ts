@@ -4,11 +4,10 @@ import { computeBatteryMetrics, type BatteryMetrics } from './battery';
 import { generateAirfoil } from '../airfoil/naca';
 import { getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
 import { getMotorSize } from '../hardware/componentSizes';
+import { computeModel } from '../model';
 import {
   TAIL_KINDS,
-  buildStickParts,
   getLandingGear,
-  buildStructuralParts,
   partAreaCentroid,
   partsMass,
   sticksMass,
@@ -100,11 +99,10 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   const wingCentroidX = xMacLeMm + 0.42 * macMm;
 
   // 2. Sheet parts (ribs, joiner, formers, firewall, tray) weighed from the exact cut outlines
-  const parts = buildStructuralParts(cfg);
+  const { parts, sticks } = computeModel(cfg);
   const ofKind = (k: PartKind) => parts.filter((p) => p.kind === k);
   const ribs = partsMass(ofKind('wing_rib'));
   // Built-up stock strips (LE/TE, longerons)
-  const sticks = buildStickParts(cfg);
   const wingStock = sticksMass(sticks.filter((s) => s.kind !== 'longeron'));
   const longerons = sticksMass(sticks.filter((s) => s.kind === 'longeron'));
   const hardpoints = partsMass(ofKind('hardpoint'));

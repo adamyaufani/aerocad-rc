@@ -22,6 +22,7 @@ export {
   getWingStation3D,
 } from './stations';
 import type { WingStressResult } from '../structure/wingStress';
+import { computeModel } from '../model';
 import { getBuildStyle } from '../buildStyle';
 import {
   FIN_DORSAL_T,
@@ -231,7 +232,8 @@ export function buildAircraftMeshes(
 
   // 2–3. STRUCTURAL SHEET PARTS (ribs, joiner, formers, firewall, battery tray)
   // Built from the same part definitions as the cutting templates and W&B.
-  const parts = buildStructuralParts(cfg, { stress, applyFlex });
+  // Flexed (stress view) parts are a one-off build; otherwise reuse the shared model
+  const parts = applyFlex ? buildStructuralParts(cfg, { stress, applyFlex }) : computeModel(cfg).parts;
   const ofKind = (...kinds: PartKind[]) => parts.filter((p) => kinds.includes(p.kind));
 
   // 4. WINGLETS (for Plank & Swept Flying Wing)
@@ -398,7 +400,7 @@ export function buildAircraftMeshes(
     ? buildPartsGeometry(tailParts.map((p) => ({ ...p, holes: [], thicknessMm: p.thicknessMm + 0.4 })))
     : null;
   const posOf = (g: THREE.BufferGeometry) => Array.from(g.getAttribute('position').array as Float32Array);
-  const sticks = buildStickParts(cfg, { stress, applyFlex });
+  const sticks = applyFlex ? buildStickParts(cfg, { stress, applyFlex }) : computeModel(cfg).sticks;
   const wingStockSticks = sticks.filter((s) => s.kind !== 'longeron');
   const longeronSticks = sticks.filter((s) => s.kind === 'longeron');
   const wingStockGeo = wingStockSticks.length ? buildSticksGeometry(wingStockSticks) : null;

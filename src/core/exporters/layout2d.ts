@@ -2,9 +2,8 @@ import type { MaterialId, PlaneConfig } from '../types';
 import { AIRFOIL_META } from '../airfoil/naca';
 import { getMaterial, PROCESS_LABEL } from '../materials/materials';
 import { computeBatteryMetrics } from '../aero/battery';
+import { computeModel } from '../model';
 import {
-  buildStickParts,
-  buildStructuralParts,
   stickPieceLength,
   type PartKind,
   type StructuralPart,
@@ -149,20 +148,30 @@ function placeEngraving(code: string, outline: [number, number][], holes: CutHol
         ? pointInPoly(p, h.points)
         : Math.abs(p[0] - h.cx) <= h.w / 2 + 1 && Math.abs(p[1] - h.cy) <= h.h / 2 + 1
     );
+  const cx = bx + bw / 2;
+  const cy = by + bh / 2;
+  // Adaptive grid, tried nearest-to-centre first so the first fit is the best one
+  const step = Math.min(6, Math.max(1.5, Math.min(bw, bh) / 25));
   for (const hMm of [4, 3, 2.2]) {
     const w = (strokeTextWidth(code) * hMm) / 6;
-    let best: { x: number; y: number; d: number } | null = null;
-    for (let y = by + hMm + 1; y <= by + bh - 1; y += 1.5) {
-      for (let x = bx + 1; x + w <= bx + bw - 1; x += 1.5) {
-        const pts: [number, number][] = [];
-        for (const fx of [0, 0.5, 1]) for (const fy of [0, 0.5, 1]) pts.push([x - 0.8 + fx * (w + 1.6), y + 0.8 - fy * (hMm + 1.6)]);
-        if (pts.every((p) => pointInPoly(p, outline) && !inHole(p))) {
-          const d = Math.hypot(x + w / 2 - (bx + bw / 2), y - hMm / 2 - (by + bh / 2));
-          if (!best || d < best.d) best = { x, y, d };
+    const cands: [number, number, number][] = [];
+    for (let y = by + hMm + 1; y <= by + bh - 1; y += step)
+      for (let x = bx + 1; x + w <= bx + bw - 1; x += step) cands.push([x, y, Math.hypot(x + w / 2 - cx, y - hMm / 2 - cy)]);
+    cands.sort((p, q) => p[2] - q[2]);
+    for (const [x, y] of cands) {
+      let ok = true;
+      for (const fx of [0, 0.5, 1]) {
+        for (const fy of [0, 0.5, 1]) {
+          const p: [number, number] = [x - 0.8 + fx * (w + 1.6), y + 0.8 - fy * (hMm + 1.6)];
+          if (!pointInPoly(p, outline) || inHole(p)) {
+            ok = false;
+            break;
+          }
         }
+        if (!ok) break;
       }
+      if (ok) return strokeText(code, x, y, hMm);
     }
-    if (best) return strokeText(code, best.x, best.y, hMm);
   }
   return undefined;
 }
@@ -173,7 +182,7 @@ function placeEngraving(code: string, outline: [number, number][], holes: CutHol
  * Laser-process materials are kerf-compensated: outlines grow by kerf/2, holes and slots shrink by kerf.
  */
 export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
-  const parts = buildStructuralParts(cfg);
+  const { parts, sticks } = computeModel(cfg);
   const bat = computeBatteryMetrics(cfg.battery);
   const margin = 15;
   const gap = 14;
@@ -272,7 +281,7 @@ export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
     if (hit) hit.qty += 1;
     else cutList.push({ label, material, section, qty: 1, lengthMm: L });
   };
-  for (const st of buildStickParts(cfg)) {
+  for (const st of sticks) {
     for (const piece of st.pieces) addCut(st.label, getMaterial(st.material).shortName, st.sectionLabel, stickPieceLength(piece));
   }
   const sparSpan = 2 * (cfg.wingspan / 2) * Math.min(0.98, getTipBlendStartU(cfg));

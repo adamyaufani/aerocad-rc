@@ -1,6 +1,6 @@
 import type { PlaneConfig } from '../types';
 import { getBuildStyle } from '../buildStyle';
-import type { Vec2 } from './structuralParts';
+import type { Vec2 } from './types';
 
 /**
  * Stock-strip sizing and placement for the built-up (laser kit) style:
