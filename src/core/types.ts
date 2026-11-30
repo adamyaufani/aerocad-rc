@@ -1,0 +1,202 @@
+export type PlaneType =
+  | 'trainer'
+  | 'aerobatic'
+  | 'glider'
+  | 'plank'
+  | 'flying_wing'
+  | 'delta'
+  | 'jet_edf'
+  | 'twin_motor'
+  | 'twin_boom';
+
+export type MaterialId =
+  | 'polyfoam_5mm'
+  | 'polyfoam_3mm'
+  | 'plywood_3mm'
+  | 'balsa_3mm'
+  | 'carbon_tube'
+  | 'pine_strip'
+  | 'foamboard_5mm'
+  | 'lw_pla';
+
+export type AirfoilId =
+  | '2412'
+  | '4412'
+  | '4415'
+  | '2415'
+  | '0012'
+  | '0015'
+  | 'mh60_10'
+  | 'mh60_12'
+  | 'mh32'
+  | 'mh45_reflex'
+  | 's5010_reflex'
+  | 'kfm2'
+  | 'kfm3'
+  | 'kfm4';
+
+export type WingMount = 'high' | 'mid' | 'low';
+export type FuseShape = 'box' | 'chamfered' | 'oval';
+export type BatteryChemistry = 'lipo' | 'liion_18650' | 'liion_21700';
+export type PropulsionMode = 'single_tractor' | 'single_pusher' | 'twin_wing' | 'edf';
+export type ViewportDisplayMode = 'xray' | 'solid' | 'skeleton' | 'stress' | 'aero';
+export type ThemeMode = 'dark' | 'light';
+
+export interface MaterialSpec {
+  id: MaterialId;
+  name: string;
+  shortName: string;
+  densityKgM3: number;
+  thicknessMm: number;
+  youngsModulusGPa: number;
+  yieldStrengthMPa: number;
+  colorHex: string;
+  dxfLayer: string;
+  category: 'sheet' | 'spar';
+}
+
+export interface SparConfig {
+  id: string;
+  name: string;
+  enabled: boolean;
+  posPercent: number;
+  shape: 'round' | 'square';
+  sizeMm: number;
+  heightMm: number;
+  material: MaterialId;
+}
+
+export interface ControlSurfaceConfig {
+  enabled: boolean;
+  spanStartPct: number; // % of half-span (e.g. 20%)
+  spanEndPct: number;   // % of half-span (e.g. 92%)
+  chordPct: number;     // % of local chord from TE (e.g. 24%)
+}
+
+export interface ElectronicsConfig {
+  aileronServos: {
+    enabled: boolean;
+    spanPct: number;    // % of half-span (25..75)
+    chordPct: number;   // % of chord (35..70)
+    weightG: number;    // per servo
+  };
+  tailServos: {
+    enabled: boolean;
+    posX: number;       // mm from nose
+    count: number;      // 1 or 2
+    weightG: number;    // per servo
+  };
+  esc: {
+    posX: number;       // mm from nose
+    weightG: number;    // per ESC
+  };
+  vtx: {
+    enabled: boolean;
+    posX: number;       // mm from nose
+    weightG: number;
+  };
+  fpvCam: {
+    enabled: boolean;
+    posX: number;       // mm from nose
+    weightG: number;
+  };
+}
+
+export interface BatteryConfig {
+  chemistry: BatteryChemistry;
+  cellsS: number;
+  parallelP: number;
+  mah: number;
+  posX: number;
+  posZ: number;
+  manualOverride: boolean;
+  customLengthMm: number;
+  customWidthMm: number;
+  customHeightMm: number;
+  customWeightG: number;
+}
+
+export interface PropulsionConfig {
+  mode: PropulsionMode;
+  motorWeightG: number;
+  motorThrustG: number;
+  propDiaMm: number;
+  twinSpanRatio: number;
+  edfDiaMm: number;
+  escWeightG: number;
+  avgCruisePowerW: number;
+}
+
+export interface MaterialAssignment {
+  wingSkin: MaterialId;
+  wingRibs: MaterialId;
+  fuselage: MaterialId;
+  firewall: MaterialId;
+  batteryTray: MaterialId;
+  wingJoiner: MaterialId;
+  tail: MaterialId;
+}
+
+export interface SimulationConfig {
+  gLoad: number;
+  aoaDeg: number;
+  airspeedKmh: number;
+  showWingFlex: boolean;
+  showStreamlines: boolean;
+}
+
+export interface PlaneConfig {
+  planeType: PlaneType;
+  name: string;
+
+  // Wing
+  airfoil: AirfoilId;
+  wingspan: number;
+  rootChord: number;
+  tipChord: number;
+  ribCount: number;
+  ribThickness: number;
+  dihedralDeg: number;
+  sweepMm: number;
+  washoutDeg: number;
+  wingMount: WingMount;
+  wingOffsetX: number;
+  hasWinglets: boolean;
+  /** Wingtip finish. Rounded = sanded raked tip block outboard of the last rib. Default 'rounded'. */
+  tipStyle?: 'square' | 'rounded';
+  wingletHeight: number;
+  controlSurface: ControlSurfaceConfig;
+
+  // Spars
+  spars: SparConfig[];
+
+  // Fuselage
+  fuseLength: number;
+  fuseWidth: number;
+  fuseHeight: number;
+  noseLength: number;
+  tailTaper: number;
+  formerCount: number;
+  fuseShape: FuseShape;
+
+  // Tail (Empennage)
+  hasTail: boolean;
+  hasTwinBoom: boolean;
+  hStabSpan: number;
+  hStabChord: number;
+  vStabHeight: number;
+  vStabRoot: number;
+  vStabTip: number;
+
+  // Materials, Battery, Propulsion, Electronics
+  materials: MaterialAssignment;
+  battery: BatteryConfig;
+  propulsion: PropulsionConfig;
+  electronics: ElectronicsConfig;
+  servoCount: number;
+  servoWeightG: number;
+  rxWeightG: number;
+
+  // Simulation
+  sim: SimulationConfig;
+}
