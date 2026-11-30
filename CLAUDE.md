@@ -31,7 +31,7 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
   wing.ts                   rib (slot joiner, lubang/takikan spar, potong LE/TE, jig tab) + joiner
   fuselage.ts               former (mount motor, takikan longeron, wing saddle, dowel, tab side wall) + battery tray
   fuseSides.ts              side wall fuselage box Built-up (dibentang/ditekuk via `warp`, slot tab former,
-                            saddle sayap, lubang peringan bay belakang); getFuseInnerWidth()
+                            saddle sayap, bukaan truss Warren di bay belakang); getFuseInnerWidth()
   hardpoints.ts             servo tray, wing bolt plate, landing gear plate (+ data gear 3D)
   tail.ts                   ekor rangka built-up (stab/elevator, fin/rudder)
   sticks.ts                 strip yang dibeli jadi: LE/TE stock, longeron (cut list, bukan laser)

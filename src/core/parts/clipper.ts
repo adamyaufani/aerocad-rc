@@ -133,3 +133,14 @@ export function subtractPolygon(poly: Vec2[], cut: Vec2[]): { outline: Vec2[]; h
   if (Math.sign(signedArea(outline)) !== Math.sign(signedArea(poly))) outline.reverse();
   return { outline: startNear(outline, poly[0]), holes: best.Childs().map((h) => fromPath(h.Contour())) };
 }
+
+/** Every piece left after subtracting a cut that splits `poly` (no inner holes expected), in the input's winding. */
+export function subtractPolygonAll(poly: Vec2[], cut: Vec2[]): Vec2[][] {
+  const c = new ClipperLib.Clipper();
+  c.AddPath(toPath(poly), ClipperLib.PolyType.ptSubject, true);
+  c.AddPath(toPath(cut), ClipperLib.PolyType.ptClip, true);
+  const out: ClipperLib.Paths = [];
+  c.Execute(ClipperLib.ClipType.ctDifference, out, ClipperLib.PolyFillType.pftNonZero, ClipperLib.PolyFillType.pftNonZero);
+  const sign = Math.sign(signedArea(poly));
+  return out.map(fromPath).map((p) => (Math.sign(signedArea(p)) === sign ? p : p.reverse()));
+}

@@ -5,9 +5,9 @@ import { getBuildStyle } from '../buildStyle';
 import { getMaterial } from '../materials/materials';
 import { getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
 import { getWingStation3D } from '../geometry/stations';
-import { offsetPolygonRobust, subtractPolygon } from './clipper';
+import { offsetPolygonRobust, subtractPolygon, subtractPolygonAll } from './clipper';
 import { X, Y, Z, frame } from './frames';
-import { cleanLoop, polyHole } from './polygon';
+import { cleanLoop, polyAreaCentroid, polyHole } from './polygon';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
 /**
@@ -114,14 +114,16 @@ export function buildFuseSides(
     });
   }
 
-  // Lightening openings in the bays aft of the wing (lightly loaded, and weight there costs CG):
-  // the sheet keeps a frame along the longerons and around each former.
+  // Truss openings in the bays aft of the wing (lightly loaded, and weight there costs CG): the sheet
+  // keeps a frame along the longerons and around each former, plus one diagonal per bay. Diagonals
+  // alternate direction (Warren truss), so neighbouring bays' diagonals meet at the same former.
   const wingTE = root.xLE + root.chord;
   const frameV = longeronMm + 5;
   const edgeAt = (x: number) => {
     const d = getFuseDimsAtX(cfg, x);
     return { top: d.zc + d.h / 2 - frameV, bot: d.zc - d.h / 2 + frameV };
   };
+  const diagW = Math.max(5, longeronMm + 2);
   const sorted = [...stations].sort((a, b) => a.x - b.x);
   for (let i = 0; i + 1 < sorted.length; i++) {
     const a = sorted[i];
@@ -139,7 +141,23 @@ export function buildFuseSides(
       ...xs.map((x, j): Vec2 => [dev.uAt(x), e[j].bot]),
       ...xs.map((x, j): Vec2 => [dev.uAt(x), e[j].top]).reverse(),
     ];
-    holes.push(polyHole(pts, 'LIGHTENING_HOLES'));
+    // Diagonal strut: a band of width diagW through opposite corners of the opening
+    const up = i % 2 === 0;
+    const pa: Vec2 = [pts[0][0], up ? e[0].bot : e[0].top];
+    const pb: Vec2 = [pts[k][0], up ? e[k].top : e[k].bot];
+    const len = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]);
+    const [dx, dy] = [(pb[0] - pa[0]) / len, (pb[1] - pa[1]) / len];
+    const [nx, ny] = [-dy * (diagW / 2), dx * (diagW / 2)];
+    const ext = 20;
+    const strut: Vec2[] = [
+      [pa[0] - dx * ext + nx, pa[1] - dy * ext + ny],
+      [pb[0] + dx * ext + nx, pb[1] + dy * ext + ny],
+      [pb[0] + dx * ext - nx, pb[1] + dy * ext - ny],
+      [pa[0] - dx * ext - nx, pa[1] - dy * ext - ny],
+    ];
+    for (const tri of subtractPolygonAll(pts, strut)) {
+      if (tri.length >= 3 && polyAreaCentroid(tri).area > 150) holes.push(polyHole(tri, 'LIGHTENING_HOLES'));
+    }
   }
 
   const cabinZ = dev.zAt(Math.min(cfg.wingOffsetX + cfg.rootChord / 2, dev.xs[dev.xs.length - 1]));

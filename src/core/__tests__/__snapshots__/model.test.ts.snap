@@ -344,8 +344,8 @@ exports[`preset plank > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 625,
-  "cgPctMac": 28.4,
+  "auwG": 627,
+  "cgPctMac": 28.9,
   "cutList": [
     "2x516 Leading Edge",
     "2x516 Trailing Edge (segitiga)",
