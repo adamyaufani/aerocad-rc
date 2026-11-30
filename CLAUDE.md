@@ -1,0 +1,79 @@
+# AeroCAD RC — catatan proyek untuk Claude
+
+Web app CAD parametrik untuk merancang pesawat RC dan menghasilkan **kit laser balsa/ply** (template 1:1, DXF, PDF, STL) plus estimasi berat/CG, kekuatan sayap, dan aero. UI berbahasa Indonesia; kode, komentar, dan pesan commit dalam bahasa Inggris.
+
+Fokus produk: **gaya Built-up (kit laser balsa/ply)**. Gaya Hybrid (ply + kulit foam) dipertahankan; gaya Foam murni belum ada.
+
+## Perintah
+
+```bash
+npm run dev        # Vite dev server (biasanya sudah jalan di http://localhost:5174)
+npm run test       # Vitest — wajib lolos sebelum commit
+npx tsc -b         # type-check (noUnusedLocals/Parameters aktif)
+npm run lint       # oxlint
+npm run build      # tsc -b && vite build (sama dengan build Vercel)
+```
+
+## Stack
+
+React 19 + TypeScript + Vite 8, three.js via @react-three/fiber + drei, zustand (store), pdf-lib (dimuat lazy), clipper-lib (offset/potong poligon), Vitest. Deploy: Vercel auto-deploy dari `main` di GitHub `adamyaufani/aerocad-rc`.
+
+## Arsitektur
+
+`PlaneConfig` (src/core/types.ts) adalah satu-satunya input; semua output diturunkan darinya.
+
+```
+store/usePlaneStore.ts      config + UI state, saved designs (localStorage), session persist
+core/model.ts               computeModel(cfg) → { parts, sticks }, memo WeakMap per objek config
+core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
+  structuralParts.ts        orchestrator + barrel export (import dari sini)
+  types.ts                  Vec2, PartKind, PartHole, StructuralPart, StickPart, konstanta
+  wing.ts                   rib (slot joiner, lubang/takikan spar, potong LE/TE, jig tab) + joiner
+  fuselage.ts               former (mount motor, takikan longeron, wing saddle, dowel) + battery tray
+  hardpoints.ts             servo tray, wing bolt plate, landing gear plate (+ data gear 3D)
+  tail.ts                   ekor rangka built-up (stab/elevator, fin/rudder)
+  sticks.ts                 strip yang dibeli jadi: LE/TE stock, longeron (cut list, bukan laser)
+  builtupStock.ts           ukuran strip & posisi longeron; clipU
+  clipper.ts / polygon.ts   operasi poligon (Clipper untuk offset & potong)
+  frames.ts                 matriks penempatan lokal→dunia
+  measure.ts, partGeometry  luas/massa part; extrude part → BufferGeometry
+core/geometry/              bentuk luar: fuselageShape, stations (stasiun sayap), tailPlanform,
+                            aircraftGeometry (mesh 3D: kulit + skeleton dari parts)
+core/aero/                  weightAndBalance (pakai computeModel), aerodynamics, battery
+core/exporters/             layout2d (tata letak template, kerf, label grafir, cut list), svg/dxf/pdf/stl
+core/buildStyle.ts          gaya konstruksi + default bahan; core/balance.ts trim CG via baterai
+core/hardware/              kelas ukuran motor/servo/ESC/VTX dari berat (+ pola mount motor)
+components/                 inspector/tabs/* (satu file per tab), viewport3d/* (scene, kamera, part 3D)
+```
+
+## Konvensi penting
+
+- **Satuan mm, gram.** Sumbu dunia: **X dari hidung (0) ke ekor (+)**, **Y ke atas**, **Z sepanjang bentang**. Prop berada di X negatif.
+- **Part** = outline 2D di frame lokal (u, v) + lubang + tebal + satu matriks per salinan fisik (`instances`). Tebal di sumbu w, terpusat (−t/2…+t/2). Frame harus right-handed (lihat `frames.ts`).
+- Fitur baru untuk kit (lubang, slot, takikan) **ditambahkan di part model**, bukan di 3D/template secara terpisah, supaya 3D, template, dan W&B selalu sama.
+- Loop outline rib: mulai dari TE atas → permukaan atas → LE → permukaan bawah. `splitAtLE`, `notchSurface`, `addJigTabs` bergantung pada urutan ini; `clipToBox` menjaga start vertex tersebut.
+- Kerf hanya untuk bahan `process: 'laser'` (outline +kerf/2, lubang −kerf). Slot = tebal bahan + `SLOT_CLEARANCE_MM`.
+- `cutOutline` = outline saat dipotong (mis. dengan jig tab); `outline` = part jadi (dipakai 3D & berat).
+- Hasil `computeModel` dipakai bersama: **jangan dimutasi**, salin dulu.
+- Strip/tube yang dibeli (LE, TE, longeron, spar) masuk **cut list**, bukan part laser.
+- Default CG preset harus SAFE: `balanceBattery()` dijalankan saat load preset / ganti gaya.
+
+## Test
+
+`src/core/__tests__/model.test.ts`: setiap preset × gaya (Hybrid, Built-up) harus menghasilkan part valid (lubang di dalam part), mesh tanpa NaN, template dengan kode grafir, CG SAFE setelah trim, plus snapshot angka kunci (AUW, CG, jumlah part, panjang strip, cut list, ukuran lembar).
+- Snapshot berubah → periksa diff-nya dulu. Update (`npx vitest run -u`) hanya kalau perubahan memang disengaja, dan sebutkan di pesan commit.
+
+## Alur kerja dengan user
+
+- User biasanya minta **commit dulu, lalu ditanya sebelum push** (push = deploy Vercel). Jangan push tanpa persetujuan.
+- Jangan commit `.claude/` dan `catatan atigravity.md` (catatan QA milik user).
+- Setelah perubahan visual, cek di browser preview (dev server port 5174) — template di tab "Plan & Template 1:1".
+- Penulisan commit: ringkas, alasan "kenapa", akhiri dengan baris Co-Authored-By sesuai instruksi sistem.
+
+## Roadmap (belum dikerjakan)
+
+- Built-up: sheeting D-box, shear web, cap strip (+ slot di rib); doubler / side sheeting atau truss fuselage; hatch servo sayap; lubang kabel di rib & pushrod di former; slot pemasangan stab/sirip; saddle mengikuti dihedral.
+- Nesting part ke ukuran lembar balsa/ply standar.
+- Performa saat detail bertambah: rebuild per sub-rakitan, mode ringan saat slider digeser, Web Worker bila perlu (sekarang mesh ~55 ms, layout ~46 ms per perubahan).
+- `schemaVersion` + migrasi untuk desain tersimpan; i18n teks UI; toggle landing gear di panel; override pola mount motor.
+- Gaya Foam murni (panel foam lipat, tanpa rib).
