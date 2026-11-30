@@ -113,6 +113,18 @@ export async function generateTiledA4PDF(cfg: PlaneConfig): Promise<Uint8Array> 
           });
         }
 
+        // Engraved part code
+        for (const line of p.engrave ?? []) {
+          for (let i = 1; i < line.length; i++) {
+            page.drawLine({
+              start: { x: toPdfX(line[i - 1][0]), y: toPdfY(line[i - 1][1]) },
+              end: { x: toPdfX(line[i][0]), y: toPdfY(line[i][1]) },
+              color: holeColor,
+              thickness: 0.6,
+            });
+          }
+        }
+
         // Holes (Spars, EDF duct, Strap slots)
         for (const h of p.holes) {
           if (h.shape === 'poly' && h.points) {

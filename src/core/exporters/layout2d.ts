@@ -11,6 +11,7 @@ import {
   type Vec2,
 } from '../parts/structuralParts';
 import { getTipBlendStartU } from '../geometry/stations';
+import { strokeText, strokeTextWidth } from './strokeFont';
 
 export interface CutHole2D {
   shape: 'round' | 'square' | 'poly';
@@ -36,6 +37,8 @@ export interface Part2D {
   h: number;
   outline: [number, number][]; // closed polygon in mm
   holes: CutHole2D[];
+  /** Single-stroke part code to laser-engrave (layer ENGRAVE), in sheet coordinates. */
+  engrave?: [number, number][][];
   cx: number;
   cy: number;
 }
@@ -99,6 +102,67 @@ export function offsetPolygon(poly: Vec2[], d: number): Vec2[] {
   });
 }
 
+/** Short code engraved on each part so builders never mix them up. */
+export function partCode(part: StructuralPart): string {
+  const n = Number(part.id.split('_').pop());
+  const side = part.label.endsWith(' L') ? 'L' : part.label.endsWith(' R') ? 'R' : '';
+  switch (part.kind) {
+    case 'wing_rib':
+      return `R${n}`;
+    case 'former':
+    case 'firewall':
+      return `F${n + 1}`;
+    case 'battery_tray':
+      return 'TRAY';
+    case 'wing_joiner':
+      return 'JOIN';
+    case 'tail_stab':
+      return 'STAB';
+    case 'tail_elevator':
+      return 'ELEV';
+    case 'tail_fin':
+      return `FIN${side}`;
+    case 'tail_rudder':
+      return `RUD${side}`;
+  }
+}
+
+function pointInPoly([x, y]: [number, number], poly: [number, number][]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** Find a spot for the engraved code that is fully on material (inside outline, clear of holes). */
+function placeEngraving(code: string, outline: [number, number][], holes: CutHole2D[], bx: number, by: number, bw: number, bh: number) {
+  const inHole = (p: [number, number]) =>
+    holes.some((h) =>
+      h.points
+        ? pointInPoly(p, h.points)
+        : Math.abs(p[0] - h.cx) <= h.w / 2 + 1 && Math.abs(p[1] - h.cy) <= h.h / 2 + 1
+    );
+  for (const hMm of [4, 3, 2.2]) {
+    const w = (strokeTextWidth(code) * hMm) / 6;
+    let best: { x: number; y: number; d: number } | null = null;
+    for (let y = by + hMm + 1; y <= by + bh - 1; y += 1.5) {
+      for (let x = bx + 1; x + w <= bx + bw - 1; x += 1.5) {
+        const pts: [number, number][] = [];
+        for (const fx of [0, 0.5, 1]) for (const fy of [0, 0.5, 1]) pts.push([x - 0.8 + fx * (w + 1.6), y + 0.8 - fy * (hMm + 1.6)]);
+        if (pts.every((p) => pointInPoly(p, outline) && !inHole(p))) {
+          const d = Math.hypot(x + w / 2 - (bx + bw / 2), y - hMm / 2 - (by + bh / 2));
+          if (!best || d < best.d) best = { x, y, d };
+        }
+      }
+    }
+    if (best) return strokeText(code, best.x, best.y, hMm);
+  }
+  return undefined;
+}
+
 /**
  * Generates an exact 1:1 millimeter 2D cutting layout from the shared structural part model
  * (core/parts/structuralParts) — the very same outlines the 3D skeleton extrudes and W&B weighs.
@@ -131,6 +195,20 @@ export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
     const h = maxV - minV;
     const toSheet = (u: number, v: number): Vec2 => [x + (u - minU), y + (maxV - v)];
     const qty = part.instances.length;
+    const sheetOutline = local.map(([u, v]) => toSheet(u, v));
+    const sheetHoles: CutHole2D[] = part.holes.map((hole) => {
+      const [cx, cy] = toSheet(hole.cx, hole.cy);
+      return {
+        shape: hole.shape,
+        // Openings shrink by half the kerf on every side so the cut lands on the design line
+        points: hole.points ? offsetPolygon(hole.points, -kerf / 2).map(([u, v]) => toSheet(u, v)) : undefined,
+        cx,
+        cy,
+        w: Math.max(0.5, hole.w - kerf),
+        h: Math.max(0.5, hole.h - kerf),
+        layer: hole.layer,
+      };
+    });
     const nominalW = Math.round(w - kerf);
     const nominalH = Math.round(h - kerf);
     out.push({
@@ -149,20 +227,9 @@ export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
       y,
       w,
       h,
-      outline: local.map(([u, v]) => toSheet(u, v)),
-      holes: part.holes.map((hole) => {
-        const [cx, cy] = toSheet(hole.cx, hole.cy);
-        return {
-          shape: hole.shape,
-          // Openings shrink by half the kerf on every side so the cut lands on the design line
-          points: hole.points ? offsetPolygon(hole.points, -kerf / 2).map(([u, v]) => toSheet(u, v)) : undefined,
-          cx,
-          cy,
-          w: Math.max(0.5, hole.w - kerf),
-          h: Math.max(0.5, hole.h - kerf),
-          layer: hole.layer,
-        };
-      }),
+      outline: sheetOutline,
+      holes: sheetHoles,
+      engrave: placeEngraving(partCode(part), sheetOutline, sheetHoles, x, y, w, h),
       cx: x + w / 2,
       cy: y + h / 2,
     });

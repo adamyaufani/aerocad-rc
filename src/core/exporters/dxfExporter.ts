@@ -54,6 +54,9 @@ export function generateFusionDXF(cfg: PlaneConfig): string {
       const b = p.outline[(i + 1) % p.outline.length];
       addLine(a[0], a[1], b[0], b[1], p.dxfLayer);
     }
+    for (const line of p.engrave ?? []) {
+      for (let i = 1; i < line.length; i++) addLine(line[i - 1][0], line[i - 1][1], line[i][0], line[i][1], 'ENGRAVE');
+    }
     for (const h of p.holes) {
       if (h.shape === 'poly' && h.points) {
         for (let i = 0; i < h.points.length; i++) {

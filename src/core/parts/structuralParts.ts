@@ -7,6 +7,7 @@ import { computeBatteryMetrics } from '../aero/battery';
 import { getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
 import { getFormerPoly2D, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
 import { getBuildStyle } from '../buildStyle';
+import { getMotorSize } from '../hardware/componentSizes';
 import {
   FIN_DORSAL_T,
   FIN_TOP_ROUND_T,
@@ -379,7 +380,25 @@ export function buildStructuralParts(cfg: PlaneConfig, opts: PartBuildOptions = 
     }
     const isEdfStation = cfg.propulsion.mode === 'edf' && i >= 2;
     if (isFirewall) {
-      holes.push({ shape: 'round', cx: 0, cy: 0, w: 10, h: 10, layer: 'MOTOR_MOUNT' });
+      // Cross ("X") motor mount: shaft/circlip clearance + two bolt pairs on the diagonals
+      const mm = getMotorSize(cfg.propulsion.motorWeightG).mount;
+      holes.push({ shape: 'round', cx: 0, cy: 0, w: mm.shaftClearMm, h: mm.shaftClearMm, layer: 'MOTOR_MOUNT' });
+      const d = Math.SQRT1_2;
+      for (const [spacing, dx, dy] of [
+        [mm.spacingA, d, d],
+        [mm.spacingB, d, -d],
+      ] as const) {
+        for (const sgn of [-1, 1]) {
+          holes.push({
+            shape: 'round',
+            cx: sgn * dx * (spacing / 2),
+            cy: sgn * dy * (spacing / 2),
+            w: mm.holeMm,
+            h: mm.holeMm,
+            layer: 'MOTOR_MOUNT',
+          });
+        }
+      }
     } else if (isEdfStation) {
       const ductDia = Math.min(cfg.propulsion.edfDiaMm, dims.w - 10, dims.h - 10);
       if (ductDia > 16) holes.push({ shape: 'round', cx: 0, cy: 0, w: ductDia, h: ductDia, layer: 'EDF_DUCT' });

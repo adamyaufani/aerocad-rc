@@ -644,7 +644,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({ isOpen, wb, stre
                 const m = getMotorSize(cfg.propulsion.motorWeightG);
                 return (
                   <div className="mono" style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '-2px 0 8px' }}>
-                    Kelas motor: {m.className} • Ø{m.diaMm}×{m.lengthMm} mm
+                    Kelas motor: {m.className} • Ø{m.diaMm}×{m.lengthMm} mm • mount {m.mount.spacingA}/{m.mount.spacingB} mm {m.mount.screw} (cek motormu)
                   </div>
                 );
               })()}

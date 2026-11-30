@@ -98,6 +98,13 @@ export function generateTemplateSVG(
       );
     }
 
+    // Laser-engraved part code (single stroke)
+    for (const line of p.engrave ?? []) {
+      out.push(
+        `<polyline points="${line.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ')}" fill="none" stroke="#7c3aed" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round"/>`
+      );
+    }
+
     // Labels
     const lblY = p.id.startsWith('rib_') ? p.cy + 1.2 : p.y + p.h + 4.8;
     const lblX = p.id.startsWith('rib_') ? p.x + p.w * 0.42 : p.x;
