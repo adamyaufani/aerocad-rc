@@ -7,6 +7,7 @@ import { getMotorSize } from '../hardware/componentSizes';
 import {
   TAIL_KINDS,
   buildStickParts,
+  getLandingGear,
   buildStructuralParts,
   partAreaCentroid,
   partsMass,
@@ -106,7 +107,19 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   const sticks = buildStickParts(cfg);
   const wingStock = sticksMass(sticks.filter((s) => s.kind !== 'longeron'));
   const longerons = sticksMass(sticks.filter((s) => s.kind === 'longeron'));
+  const hardpoints = partsMass(ofKind('hardpoint'));
+  const gear = getLandingGear(cfg);
+  let gearMassG = 0;
+  if (gear) {
+    const legLen = gear.bottomY - (gear.groundY + gear.wheelDia / 2) + gear.track / 2;
+    const wireG = 2 * Math.PI * (gear.wireDia / 2) ** 2 * legLen * 7.85e-3; // steel wire
+    gearMassG = wireG + 2 * gear.wheelDia * 0.28; // + two foam/rubber wheels
+  }
   const stickItems: MassItem[] = [
+    ...(hardpoints.massG > 0
+      ? [{ id: 'hardpoints', name: 'Hardpoint Ply (servo tray / bolt / gear plate)', massG: hardpoints.massG, xMm: hardpoints.xMm, category: 'structure' as const }]
+      : []),
+    ...(gear ? [{ id: 'landing_gear', name: `Landing Gear (kawat Ø${gear.wireDia} + roda ${gear.wheelDia}mm)`, massG: gearMassG, xMm: gear.x, category: 'structure' as const }] : []),
     ...(wingStock.massG > 0
       ? [{ id: 'wing_stock', name: 'LE/TE Stock (Balsa Strip)', massG: wingStock.massG, xMm: wingStock.xMm, category: 'structure' as const }]
       : []),

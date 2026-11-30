@@ -110,8 +110,10 @@ export function partCode(part: StructuralPart): string {
     case 'wing_rib':
       return `R${n}`;
     case 'former':
-    case 'firewall':
-      return `F${n + 1}`;
+    case 'firewall': {
+      const m = part.id.match(/former_(\d+)(_top)?/);
+      return m ? `F${Number(m[1]) + 1}${m[2] ? 'T' : ''}` : `F${n + 1}`;
+    }
     case 'battery_tray':
       return 'TRAY';
     case 'wing_joiner':
@@ -124,6 +126,8 @@ export function partCode(part: StructuralPart): string {
       return `FIN${side}`;
     case 'tail_rudder':
       return `RUD${side}`;
+    case 'hardpoint':
+      return part.id === 'hp_servo_tray' ? 'SERVO' : part.id === 'hp_wing_bolt' ? 'BOLT' : 'GEAR';
   }
 }
 
@@ -239,7 +243,7 @@ export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
   const columns: PartKind[][] = [
     ['wing_rib'],
     ['firewall', 'former'],
-    ['battery_tray', 'wing_joiner'],
+    ['battery_tray', 'wing_joiner', 'hardpoint'],
     ['tail_stab', 'tail_elevator', 'tail_fin', 'tail_rudder'],
   ];
   let colX = margin;

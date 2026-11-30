@@ -33,7 +33,7 @@ import {
   stressToRGB,
   type AircraftMeshes,
 } from '../../core/geometry/aircraftGeometry';
-import { RIB_FOIL_POINTS } from '../../core/parts/structuralParts';
+import { RIB_FOIL_POINTS, getLandingGear } from '../../core/parts/structuralParts';
 import { getBuildStyle } from '../../core/buildStyle';
 import { getLiIonCellLayout } from '../../core/aero/battery';
 import {
@@ -176,6 +176,47 @@ const Propeller3D: React.FC<{
           <meshBasicMaterial color="#e47e25" transparent opacity={0.05} depthWrite={false} side={THREE.DoubleSide} />
         </mesh>
       </group>
+    </group>
+  );
+};
+
+/** Cylinder between two points (wire legs, axles). */
+const Rod: React.FC<{ a: THREE.Vector3; b: THREE.Vector3; r: number; color: string }> = ({ a, b, r, color }) => {
+  const dir = new THREE.Vector3().subVectors(b, a);
+  const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+  const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
+  return (
+    <mesh position={mid} quaternion={quat}>
+      <cylinderGeometry args={[r, r, dir.length(), 10]} />
+      <meshStandardMaterial color={color} metalness={0.8} roughness={0.3} />
+    </mesh>
+  );
+};
+
+const LandingGear3D: React.FC<{ gear: NonNullable<ReturnType<typeof getLandingGear>> }> = ({ gear }) => {
+  const r = gear.wheelDia / 2;
+  const axleY = gear.groundY + r;
+  return (
+    <group>
+      {([-1, 1] as const).map((s) => {
+        const top = new THREE.Vector3(gear.x, gear.bottomY, s * (gear.plateW / 2 - 7));
+        const knee = new THREE.Vector3(gear.x - 6, axleY, s * (gear.track / 2 - 6));
+        const axleEnd = new THREE.Vector3(gear.x - 6, axleY, s * (gear.track / 2 + r * 0.45));
+        return (
+          <group key={s}>
+            <Rod a={top} b={knee} r={gear.wireDia / 2} color="#9ca3af" />
+            <Rod a={knee} b={axleEnd} r={gear.wireDia / 2} color="#9ca3af" />
+            <mesh position={[gear.x - 6, axleY, s * (gear.track / 2 + r * 0.2)]} rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[r, r, r * 0.55, 28]} />
+              <meshStandardMaterial color="#1f2328" roughness={0.85} />
+            </mesh>
+            <mesh position={[gear.x - 6, axleY, s * (gear.track / 2 + r * 0.2)]} rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[r * 0.42, r * 0.42, r * 0.6, 20]} />
+              <meshStandardMaterial color="#d1d5db" metalness={0.4} roughness={0.4} />
+            </mesh>
+          </group>
+        );
+      })}
     </group>
   );
 };
@@ -487,7 +528,8 @@ const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, aero }) 
   const cgColor =
     wb.cgStatus === 'SAFE' ? '#10b981' : wb.cgStatus === 'NOSE_HEAVY' ? '#f59e0b' : '#ef4444';
 
-  const floorY = -cfg.fuseHeight * 0.9 - 30;
+  const gear = getLandingGear(cfg);
+  const floorY = gear ? gear.groundY : -cfg.fuseHeight * 0.9 - 30;
   const elec = cfg.electronics;
 
   return (
@@ -797,6 +839,9 @@ const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, aero }) 
           )}
         </group>
       )}
+
+      {/* === MAIN LANDING GEAR (wire legs + wheels) === */}
+      {gear && <LandingGear3D gear={gear} />}
 
       {/* === PROPULSION === */}
       {cfg.propulsion.mode === 'single_tractor' && (
