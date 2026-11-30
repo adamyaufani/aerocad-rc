@@ -61,14 +61,113 @@ interface PlaneStore {
   removeSpar: (id: string) => void;
 
   importJSON: (jsonStr: string) => boolean;
+
+  // ---- Saved designs (named user presets, persisted in localStorage) ----
+  savedDesigns: SavedDesign[];
+  /** Design the current config was loaded from / last saved to; null = unsaved (from a factory preset). */
+  activeDesignId: string | null;
+  /** JSON snapshot of the config at the last load/save, to detect unsaved changes. */
+  savedSnapshot: string | null;
+  /** Overwrite the active design (or return false if there is none — caller should "Save As"). */
+  saveDesign: () => boolean;
+  /** Save the current config as a new named design and make it active. */
+  saveDesignAs: (name: string) => SavedDesign;
+  loadDesign: (id: string) => void;
+  deleteDesign: (id: string) => void;
+  renameDesign: (id: string, name: string) => void;
 }
+
+export interface SavedDesign {
+  id: string;
+  name: string;
+  planeType: PlaneType;
+  config: PlaneConfig;
+  createdAt: number;
+  updatedAt: number;
+}
+
+const DESIGNS_KEY = 'aerocad.savedDesigns.v1';
+const SESSION_KEY = 'aerocad.session.v1';
+
+function readJSON<T>(key: string): T | null {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeJSON(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Storage full or unavailable (private mode): designs stay in memory for this session.
+  }
+}
+
+/** Fill any fields missing from an older/foreign config with the matching factory preset's values. */
+export function normalizeConfig(parsed: Partial<PlaneConfig>): PlaneConfig | null {
+  if (!parsed || typeof parsed !== 'object' || !parsed.wingspan || !parsed.planeType) return null;
+  const base = cloneConfig(PLANE_PRESETS[parsed.planeType]?.config ?? PLANE_PRESETS.trainer.config);
+  const pe = (parsed.electronics ?? {}) as Partial<ElectronicsConfig>;
+  return {
+    ...base,
+    ...parsed,
+    controlSurface: { ...base.controlSurface, ...(parsed.controlSurface ?? {}) },
+    materials: { ...base.materials, ...(parsed.materials ?? {}) },
+    battery: { ...base.battery, ...(parsed.battery ?? {}) },
+    propulsion: { ...base.propulsion, ...(parsed.propulsion ?? {}) },
+    sim: { ...base.sim, ...(parsed.sim ?? {}) },
+    electronics: {
+      aileronServos: { ...base.electronics.aileronServos, ...(pe.aileronServos ?? {}) },
+      tailServos: { ...base.electronics.tailServos, ...(pe.tailServos ?? {}) },
+      esc: { ...base.electronics.esc, ...(pe.esc ?? {}) },
+      vtx: { ...base.electronics.vtx, ...(pe.vtx ?? {}) },
+      fpvCam: { ...base.electronics.fpvCam, ...(pe.fpvCam ?? {}) },
+    },
+    spars: Array.isArray(parsed.spars) ? parsed.spars : base.spars,
+  };
+}
+
+function loadSavedDesigns(): SavedDesign[] {
+  const list = readJSON<SavedDesign[]>(DESIGNS_KEY);
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((d) => {
+      const config = normalizeConfig(d?.config);
+      return config && d.id && d.name ? { ...d, config, planeType: config.planeType } : null;
+    })
+    .filter((d): d is SavedDesign => d !== null);
+}
+
+interface SessionState {
+  config: PlaneConfig;
+  activeDesignId: string | null;
+  savedSnapshot: string | null;
+}
+
+function loadSession(designs: SavedDesign[]): SessionState {
+  const raw = readJSON<SessionState>(SESSION_KEY);
+  const config = raw ? normalizeConfig(raw.config) : null;
+  if (!config) return { config: cloneConfig(PLANE_PRESETS.trainer.config), activeDesignId: null, savedSnapshot: null };
+  const active = raw?.activeDesignId && designs.some((d) => d.id === raw.activeDesignId) ? raw.activeDesignId : null;
+  return { config, activeDesignId: active, savedSnapshot: active ? (raw?.savedSnapshot ?? null) : null };
+}
+
+const newId = () => `d_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+const initialDesigns = loadSavedDesigns();
+const initialSession = loadSession(initialDesigns);
 
 function cloneConfig(cfg: PlaneConfig): PlaneConfig {
   return JSON.parse(JSON.stringify(cfg));
 }
 
-export const usePlaneStore = create<PlaneStore>((set) => ({
-  config: cloneConfig(PLANE_PRESETS.trainer.config),
+export const usePlaneStore = create<PlaneStore>((set, get) => ({
+  config: initialSession.config,
+  savedDesigns: initialDesigns,
+  activeDesignId: initialSession.activeDesignId,
+  savedSnapshot: initialSession.savedSnapshot,
   workspaceTab: '3d',
   inspectorTab: 'airframe',
   displayMode: 'xray',
@@ -102,6 +201,8 @@ export const usePlaneStore = create<PlaneStore>((set) => ({
   loadPreset: (type) =>
     set((s) => ({
       config: cloneConfig(PLANE_PRESETS[type].config),
+      activeDesignId: null,
+      savedSnapshot: null,
       cameraCommand: { view: 'iso', seq: s.cameraCommand.seq + 1 },
     })),
 
@@ -209,20 +310,94 @@ export const usePlaneStore = create<PlaneStore>((set) => ({
 
   importJSON: (jsonStr) => {
     try {
-      const parsed = JSON.parse(jsonStr) as PlaneConfig;
-      if (!parsed.wingspan || !parsed.planeType) return false;
-      const base = cloneConfig(PLANE_PRESETS[parsed.planeType]?.config ?? PLANE_PRESETS.trainer.config);
-      set({
-        config: {
-          ...base,
-          ...parsed,
-          controlSurface: { ...base.controlSurface, ...(parsed.controlSurface ?? {}) },
-          electronics: { ...base.electronics, ...(parsed.electronics ?? {}) },
-        },
-      });
+      const config = normalizeConfig(JSON.parse(jsonStr) as Partial<PlaneConfig>);
+      if (!config) return false;
+      set({ config, activeDesignId: null, savedSnapshot: null });
       return true;
     } catch {
       return false;
     }
   },
+
+  saveDesign: () => {
+    const { activeDesignId, savedDesigns, config } = get();
+    if (!activeDesignId || !savedDesigns.some((d) => d.id === activeDesignId)) return false;
+    const snapshot = JSON.stringify(config);
+    const now = Date.now();
+    const next = savedDesigns.map((d) =>
+      d.id === activeDesignId
+        ? { ...d, name: config.name.trim() || d.name, planeType: config.planeType, config: cloneConfig(config), updatedAt: now }
+        : d
+    );
+    writeJSON(DESIGNS_KEY, next);
+    set({ savedDesigns: next, savedSnapshot: snapshot });
+    return true;
+  },
+
+  saveDesignAs: (name) => {
+    const { savedDesigns } = get();
+    const trimmed = name.trim() || 'Desain Baru';
+    const config = { ...cloneConfig(get().config), name: trimmed };
+    const now = Date.now();
+    const design: SavedDesign = { id: newId(), name: trimmed, planeType: config.planeType, config, createdAt: now, updatedAt: now };
+    const next = [design, ...savedDesigns];
+    writeJSON(DESIGNS_KEY, next);
+    set({ savedDesigns: next, activeDesignId: design.id, config, savedSnapshot: JSON.stringify(config) });
+    return design;
+  },
+
+  loadDesign: (id) => {
+    const d = get().savedDesigns.find((x) => x.id === id);
+    if (!d) return;
+    const config = cloneConfig(d.config);
+    set((s) => ({
+      config,
+      activeDesignId: d.id,
+      savedSnapshot: JSON.stringify(config),
+      cameraCommand: { view: 'iso', seq: s.cameraCommand.seq + 1 },
+    }));
+  },
+
+  deleteDesign: (id) => {
+    const next = get().savedDesigns.filter((d) => d.id !== id);
+    writeJSON(DESIGNS_KEY, next);
+    set((s) => ({
+      savedDesigns: next,
+      ...(s.activeDesignId === id ? { activeDesignId: null, savedSnapshot: null } : {}),
+    }));
+  },
+
+  renameDesign: (id, name) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const s = get();
+    const next = s.savedDesigns.map((d) =>
+      d.id === id ? { ...d, name: trimmed, config: { ...d.config, name: trimmed }, updatedAt: Date.now() } : d
+    );
+    writeJSON(DESIGNS_KEY, next);
+    if (s.activeDesignId === id) {
+      // Keep the working copy's name in step; a pure rename doesn't count as an unsaved change.
+      const config = { ...s.config, name: trimmed };
+      const snap = s.savedSnapshot ? JSON.stringify({ ...JSON.parse(s.savedSnapshot), name: trimmed }) : null;
+      set({ savedDesigns: next, config, savedSnapshot: snap });
+    } else {
+      set({ savedDesigns: next });
+    }
+  },
 }));
+
+/** True when the working config differs from the last saved/loaded design (or was never saved). */
+export function selectIsDirty(s: Pick<PlaneStore, 'config' | 'savedSnapshot'>): boolean {
+  return s.savedSnapshot === null || JSON.stringify(s.config) !== s.savedSnapshot;
+}
+
+// Persist the working session so a refresh never loses edits (debounced).
+let sessionTimer: ReturnType<typeof setTimeout> | undefined;
+usePlaneStore.subscribe((s, prev) => {
+  if (s.config === prev.config && s.activeDesignId === prev.activeDesignId && s.savedSnapshot === prev.savedSnapshot) return;
+  clearTimeout(sessionTimer);
+  sessionTimer = setTimeout(() => {
+    const { config, activeDesignId, savedSnapshot } = usePlaneStore.getState();
+    writeJSON(SESSION_KEY, { config, activeDesignId, savedSnapshot });
+  }, 400);
+});

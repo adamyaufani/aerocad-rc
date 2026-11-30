@@ -134,6 +134,20 @@ export default function App() {
     notify(`Binary STL (${mode === 'skeleton' ? 'Skeleton' : 'Full Assembly'}) berhasil diekspor!`);
   };
 
+  // Ctrl/⌘+S → save the active design, or save the current one under its toolbar name
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        const st = usePlaneStore.getState();
+        if (st.saveDesign()) notify(`Desain "${st.config.name}" tersimpan.`);
+        else notify(`Disimpan sebagai desain baru "${st.saveDesignAs(st.config.name).name}".`);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   const handleSaveJSON = () => {
     downloadFile(JSON.stringify(config, null, 2), `${slug}.aerocad.json`, 'application/json');
     notify('Desain pesawat disimpan (.aerocad.json).');
@@ -221,13 +235,13 @@ export default function App() {
           >
             {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
           </button>
-          <button className="btn btn-icon-only" onClick={handleSaveJSON} title="Save Design JSON">
+          <button className="btn btn-icon-only" onClick={handleSaveJSON} title="Export desain ke file .aerocad.json (backup / pindah perangkat)">
             <Save size={14} />
           </button>
           <button
             className="btn btn-icon-only"
             onClick={() => fileInputRef.current?.click()}
-            title="Load Design JSON"
+            title="Import desain dari file .aerocad.json"
           >
             <FolderOpen size={14} />
           </button>

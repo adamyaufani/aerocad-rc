@@ -12,7 +12,8 @@ import {
   Trash2,
   Wind,
 } from 'lucide-react';
-import { usePlaneStore } from '../../store/usePlaneStore';
+import { selectIsDirty, usePlaneStore } from '../../store/usePlaneStore';
+import { SavedDesignsPanel } from './SavedDesignsPanel';
 import { PRESET_LIST } from '../../store/presets';
 import { SHEET_MATERIALS, SPAR_MATERIALS } from '../../core/materials/materials';
 import { AIRFOIL_META, generateAirfoil, getAirfoilMidAndHeightAt } from '../../core/airfoil/naca';
@@ -208,6 +209,8 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({ isOpen, wb, stre
         {/* ================= TAB 1: AIRFRAME, GLOBAL SCALE & MIXED MATERIALS ================= */}
         {inspectorTab === 'airframe' && (
           <>
+            <SavedDesignsPanel />
+
             <div className="panel-section">
               <div className="section-header">
                 <span className="section-title">Pilih Tipe Pesawat (9 Preset)</span>
@@ -217,7 +220,16 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({ isOpen, wb, stre
                   <button
                     key={p.type}
                     className={`preset-card ${cfg.planeType === p.type ? 'active' : ''}`}
-                    onClick={() => loadPreset(p.type)}
+                    onClick={() => {
+                      const st = usePlaneStore.getState();
+                      if (
+                        st.activeDesignId &&
+                        selectIsDirty(st) &&
+                        !window.confirm('Perubahan pada desain tersimpan belum disimpan dan akan hilang. Lanjut ganti preset?')
+                      )
+                        return;
+                      loadPreset(p.type);
+                    }}
                   >
                     <span className="preset-card-title">{p.title}</span>
                     <span className="preset-card-desc">{p.subtitle}</span>
