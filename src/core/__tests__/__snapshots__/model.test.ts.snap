@@ -344,19 +344,22 @@ exports[`preset plank > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 627,
-  "cgPctMac": 28.9,
+  "auwG": 682,
+  "cgPctMac": 37.1,
   "cutList": [
-    "2x516 Leading Edge",
-    "2x516 Trailing Edge (segitiga)",
-    "4x866 Longeron Fuselage",
-    "1x1116 Main Spar",
-    "1x1116 Rear Spar",
+    "2x560 Leading Edge",
+    "2x560 Trailing Edge (segitiga)",
+    "2x882 Longeron Fuselage",
+    "2x887 Longeron Fuselage",
+    "2x351 Wing Strut",
+    "2x355 Wing Strut",
+    "1x1209 Main Spar",
+    "1x1209 Rear Spar",
   ],
   "partCopies": {
     "battery_tray": 1,
     "firewall": 1,
-    "former": 6,
+    "former": 7,
     "fuse_side": 2,
     "hardpoint": 3,
     "tail_elevator": 1,
@@ -364,41 +367,46 @@ exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] =
     "tail_rudder": 1,
     "tail_stab": 1,
     "wing_joiner": 1,
-    "wing_rib": 14,
+    "wing_rib": 16,
   },
   "sheet": [
-    911,
-    1454,
+    928,
+    1539,
   ],
   "sticks": [
-    "le_stock:515/515",
-    "te_stock:516/516",
-    "longeron:865/865/865/865",
+    "le_stock:560/560",
+    "te_stock:560/560",
+    "longeron:881/881/887/887",
+    "wing_strut:350/355/350/355",
   ],
 }
 `;
 
 exports[`preset trainer > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 585,
-  "cgPctMac": 23.2,
+  "auwG": 636,
+  "cgPctMac": 32.6,
   "cutList": [
-    "1x1116 Main Spar",
-    "1x1116 Rear Spar",
+    "2x351 Wing Strut",
+    "2x355 Wing Strut",
+    "1x1209 Main Spar",
+    "1x1209 Rear Spar",
   ],
   "partCopies": {
     "battery_tray": 1,
     "firewall": 1,
-    "former": 6,
+    "former": 7,
     "hardpoint": 3,
     "wing_joiner": 1,
-    "wing_rib": 14,
+    "wing_rib": 16,
   },
   "sheet": [
-    653,
-    757,
+    662,
+    965,
   ],
-  "sticks": [],
+  "sticks": [
+    "wing_strut:350/355/350/355",
+  ],
 }
 `;
 

@@ -71,7 +71,7 @@ export const RIB_FOIL_POINTS = 40;
 /** Extra width/height given to every slot over the mating sheet's nominal size (mm). */
 export const SLOT_CLEARANCE_MM = 0.2;
 
-export type StickKind = 'le' | 'te' | 'longeron';
+export type StickKind = 'le' | 'te' | 'longeron' | 'strut';
 
 export interface StickPart {
   id: string;

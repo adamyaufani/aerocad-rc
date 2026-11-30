@@ -103,7 +103,8 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   const ofKind = (k: PartKind) => parts.filter((p) => p.kind === k);
   const ribs = partsMass(ofKind('wing_rib'));
   // Built-up stock strips (LE/TE, longerons)
-  const wingStock = sticksMass(sticks.filter((s) => s.kind !== 'longeron'));
+  const wingStock = sticksMass(sticks.filter((s) => s.kind === 'le' || s.kind === 'te'));
+  const struts = sticksMass(sticks.filter((s) => s.kind === 'strut'));
   const longerons = sticksMass(sticks.filter((s) => s.kind === 'longeron'));
   const hardpoints = partsMass(ofKind('hardpoint'));
   const gear = getLandingGear(cfg);
@@ -120,6 +121,9 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
     ...(gear ? [{ id: 'landing_gear', name: `Landing Gear (kawat Ø${gear.wireDia} + roda ${gear.wheelDia}mm)`, massG: gearMassG, xMm: gear.x, category: 'structure' as const }] : []),
     ...(wingStock.massG > 0
       ? [{ id: 'wing_stock', name: 'LE/TE Stock (Balsa Strip)', massG: wingStock.massG, xMm: wingStock.xMm, category: 'structure' as const }]
+      : []),
+    ...(struts.massG > 0
+      ? [{ id: 'wing_struts', name: 'Wing Strut ×4 (Balsa Strip)', massG: struts.massG, xMm: struts.xMm, category: 'structure' as const }]
       : []),
     ...(longerons.massG > 0
       ? [{ id: 'longerons', name: 'Longeron ×4 (Balsa Strip)', massG: longerons.massG, xMm: longerons.xMm, category: 'structure' as const }]

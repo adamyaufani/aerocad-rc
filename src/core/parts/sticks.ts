@@ -114,7 +114,61 @@ export function buildStickParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): 
       pieces,
     });
   }
+  const strut = strutStick(cfg);
+  if (strut) sticks.push(strut);
   return sticks;
+}
+
+/**
+ * Wing struts (bush-plane V-struts): a front and a rear strut per side, from a fitting at the
+ * fuselage bottom to the wing's lower surface under the spars at ~58% semispan.
+ * Streamlined (lens) section; bought strip, cut to length.
+ */
+export function getWingStrutGeometry(cfg: PlaneConfig) {
+  if (!cfg.wingStruts || cfg.wingMount !== 'high') return null;
+  const foil = generateAirfoil(cfg.airfoil, RIB_FOIL_POINTS);
+  const root = getWingStation3D(cfg, 0, 1, null, false);
+  const xFit = root.xLE + root.chord * 0.38;
+  const dims = getFuseDimsAtX(cfg, xFit);
+  const chordMm = Math.max(8, Math.round(cfg.wingspan * 0.009));
+  const thickMm = Math.max(3, Math.round(chordMm / 3));
+  const sparPct = (id: string, fallback: number) => (cfg.spars.find((s) => s.id === id && s.enabled)?.posPercent ?? fallback) / 100;
+  const fxs = [sparPct('main', 25), sparPct('rear', 65)];
+  const struts: { a: THREE.Vector3; b: THREE.Vector3 }[] = [];
+  for (const side of [-1, 1] as const) {
+    const st = getWingStation3D(cfg, 0.58, side, null, false);
+    fxs.forEach((fx, k) => {
+      const b = new THREE.Vector3(st.xLE + fx * st.chord, st.yBase + vAt(foil.lower as Vec2[], fx) * st.chord - thickMm / 2, st.z);
+      const a = new THREE.Vector3(xFit + (k === 0 ? -5 : 5), dims.zc - dims.h / 2 + 8, side * (dims.w / 2 + thickMm / 2));
+      struts.push({ a, b });
+    });
+  }
+  return { struts, chordMm, thickMm };
+}
+
+function strutStick(cfg: PlaneConfig): StickPart | null {
+  const g = getWingStrutGeometry(cfg);
+  if (!g) return null;
+  const ring = (p: THREE.Vector3, d: THREE.Vector3) => {
+    const cAx = new THREE.Vector3(1, 0, 0).addScaledVector(d, -d.x).normalize();
+    const tAx = new THREE.Vector3().crossVectors(d, cAx).normalize();
+    return Array.from({ length: 8 }, (_, i) => {
+      const th = (i / 8) * Math.PI * 2;
+      return p.clone().addScaledVector(cAx, (g.chordMm / 2) * Math.cos(th)).addScaledVector(tAx, (g.thickMm / 2) * Math.sin(th));
+    });
+  };
+  return {
+    id: 'wing_strut',
+    label: 'Wing Strut',
+    kind: 'strut',
+    material: 'balsa_strip',
+    sectionLabel: `${g.chordMm}×${g.thickMm} streamline`,
+    sectionArea: 0.8 * g.chordMm * g.thickMm,
+    pieces: g.struts.map(({ a, b }) => {
+      const d = b.clone().sub(a).normalize();
+      return [ring(a, d), ring(b, d)];
+    }),
+  };
 }
 
 /** Mass (g) and mass-weighted world X of stick parts. */

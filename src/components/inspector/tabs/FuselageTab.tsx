@@ -23,6 +23,8 @@ export const FuselageTab: React.FC = () => {
         <SliderControl label="Panjang Nose" value={cfg.noseLength} min={60} max={380} step={5} unit=" mm" onChange={(v) => updateConfig({ noseLength: v })} />
         <SliderControl label="Jumlah Formers" value={cfg.formerCount} min={4} max={14} step={1} unit=" pcs" onChange={(v) => updateConfig({ formerCount: v })} />
         <SliderControl label="Tail Taper" value={cfg.tailTaper} min={0.18} max={0.75} step={0.02} onChange={(v) => updateConfig({ tailTaper: v })} />
+        <SliderControl label="Ukuran Cowling" value={cfg.noseCowlScale ?? 0.48} min={0.4} max={0.95} step={0.01} onChange={(v) => updateConfig({ noseCowlScale: v })} />
+        <SliderControl label="Tail Upsweep" value={cfg.tailUpsweep ?? 0.36} min={0} max={1} step={0.02} onChange={(v) => updateConfig({ tailUpsweep: v })} />
         <div className="select-row">
           <label>Profil Cross-Section</label>
           <div className="pill-group" style={{ width: 190 }}>

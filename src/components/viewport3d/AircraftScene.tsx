@@ -354,6 +354,13 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
         </mesh>
       )}
 
+      {/* === WING STRUTS (external: shown in every view) === */}
+      {meshes.struts && (
+        <mesh geometry={meshes.struts}>
+          <meshStandardMaterial color={isLight ? '#94a3b8' : '#cbd5e1'} roughness={0.45} metalness={0.3} side={THREE.DoubleSide} />
+        </mesh>
+      )}
+
       {/* === WINGLETS === */}
       {meshes.winglets && (
         <mesh geometry={meshes.winglets}>

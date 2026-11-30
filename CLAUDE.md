@@ -34,7 +34,7 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             saddle sayap, bukaan truss Warren di bay belakang); getFuseInnerWidth()
   hardpoints.ts             servo tray, wing bolt plate, landing gear plate (+ data gear 3D)
   tail.ts                   ekor rangka built-up (stab/elevator, fin/rudder)
-  sticks.ts                 strip yang dibeli jadi: LE/TE stock, longeron (cut list, bukan laser)
+  sticks.ts                 strip yang dibeli jadi: LE/TE stock, longeron, wing strut V (cut list, bukan laser)
   builtupStock.ts           ukuran strip & posisi longeron; clipU
   clipper.ts / polygon.ts   operasi poligon (Clipper untuk offset & potong)
   frames.ts                 matriks penempatan lokal→dunia

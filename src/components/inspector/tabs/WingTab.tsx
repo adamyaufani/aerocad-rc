@@ -107,6 +107,19 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
           </div>
         </div>
 
+        {cfg.wingMount === 'high' && (
+          <div className="select-row">
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={cfg.wingStruts ?? false}
+                onChange={(e) => updateConfig({ wingStruts: e.target.checked })}
+                style={{ accentColor: '#e47e25' }}
+              />
+              Wing Strut V (gaya bush plane)
+            </label>
+          </div>
+        )}
         <div className="select-row">
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
             <input

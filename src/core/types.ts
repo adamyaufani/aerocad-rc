@@ -187,6 +187,8 @@ export interface PlaneConfig {
   /** Wingtip finish. Rounded = sanded raked tip block outboard of the last rib. Default 'rounded'. */
   tipStyle?: 'square' | 'rounded';
   wingletHeight: number;
+  /** Bush-plane V-struts from the fuselage bottom to the wing (high wing only). */
+  wingStruts?: boolean;
   controlSurface: ControlSurfaceConfig;
 
   // Spars
@@ -198,6 +200,10 @@ export interface PlaneConfig {
   fuseHeight: number;
   noseLength: number;
   tailTaper: number;
+  /** Cross-section scale at the firewall (cowl size). Default 0.48; ~0.8 gives a blunt bush-plane cowl. */
+  noseCowlScale?: number;
+  /** 0…1: how much of the tail-cone height taper comes from the bottom (1 = level top line). Absent = legacy. */
+  tailUpsweep?: number;
   formerCount: number;
   fuseShape: FuseShape;
 

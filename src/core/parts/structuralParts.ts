@@ -28,7 +28,7 @@ export * from './types';
 export { polyHole } from './polygon';
 export { partAreaCentroid, partsMass } from './measure';
 export { buildPartsGeometry, partToShape } from './partGeometry';
-export { buildStickParts, buildSticksGeometry, stickPieceLength, sticksMass } from './sticks';
+export { buildStickParts, buildSticksGeometry, getWingStrutGeometry, stickPieceLength, sticksMass } from './sticks';
 export { getLandingGear, getWingHoldDown, hasLandingGear } from './hardpoints';
 export { getFirewallFormerIndex } from './fuselage';
 export { getFuseInnerWidth, getFuseSideThickness } from './fuseSides';

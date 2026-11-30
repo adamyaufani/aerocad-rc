@@ -57,6 +57,7 @@ export interface AircraftMeshes {
   booms: THREE.BufferGeometry | null;   // twin carbon tail booms
   wingStock: THREE.BufferGeometry | null; // built-up LE/TE strip stock
   longerons: THREE.BufferGeometry | null; // built-up fuselage longerons
+  struts: THREE.BufferGeometry | null; // bush-plane wing struts (external, always shown)
   // Raw triangle buffer for direct Binary STL export
   skinTriangles: Float32Array;
   skeletonTriangles: Float32Array;
@@ -401,7 +402,9 @@ export function buildAircraftMeshes(
     : null;
   const posOf = (g: THREE.BufferGeometry) => Array.from(g.getAttribute('position').array as Float32Array);
   const sticks = applyFlex ? buildStickParts(cfg, { stress, applyFlex }) : computeModel(cfg).sticks;
-  const wingStockSticks = sticks.filter((s) => s.kind !== 'longeron');
+  const wingStockSticks = sticks.filter((s) => s.kind === 'le' || s.kind === 'te');
+  const strutSticks = sticks.filter((s) => s.kind === 'strut');
+  const strutGeo = strutSticks.length ? buildSticksGeometry(strutSticks) : null;
   const longeronSticks = sticks.filter((s) => s.kind === 'longeron');
   const wingStockGeo = wingStockSticks.length ? buildSticksGeometry(wingStockSticks) : null;
   const longeronGeo = longeronSticks.length ? buildSticksGeometry(longeronSticks) : null;
@@ -420,6 +423,7 @@ export function buildAircraftMeshes(
     ...boomPos,
     ...(wingStockGeo ? posOf(wingStockGeo) : []),
     ...(longeronGeo ? posOf(longeronGeo) : []),
+    ...(strutGeo ? posOf(strutGeo) : []),
   ];
 
   return {
@@ -437,6 +441,7 @@ export function buildAircraftMeshes(
     booms: boomPos.length > 0 ? makeGeo(boomPos) : null,
     wingStock: wingStockGeo,
     longerons: longeronGeo,
+    struts: strutGeo,
     skinTriangles: new Float32Array(allSkin),
     skeletonTriangles: new Float32Array(allSkel),
   };
