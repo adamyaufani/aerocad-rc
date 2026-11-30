@@ -32,8 +32,9 @@ export function partsMass(parts: StructuralPart[]): { massG: number; xMm: number
     const mat = getMaterial(p.material);
     const { area, cu, cv } = partAreaCentroid(p);
     const each = area * p.thicknessMm * mat.densityKgM3 * 1e-6;
-    for (const inst of p.instances) {
-      const x = new THREE.Vector3(cu, cv, 0).applyMatrix4(inst).x;
+    for (const [k, inst] of p.instances.entries()) {
+      const c = new THREE.Vector3(cu, cv, 0);
+      const x = (p.warp ? p.warp(c, k) : c.applyMatrix4(inst)).x;
       m += each;
       mx += each * x;
     }

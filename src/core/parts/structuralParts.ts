@@ -9,7 +9,7 @@ import { buildWingParts } from './wing';
 
 /**
  * Entry point of the part model. Builds every flat, cut-from-sheet part of the airframe in a
- * fixed order (ribs, formers & tray, hardpoints, joiner, tail) and re-exports the part toolkit
+ * fixed order (ribs, formers, side walls & tray, hardpoints, joiner, tail) and re-exports the part toolkit
  * so callers have one import site. Each builder lives in its own module next to this file.
  */
 export function buildStructuralParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): StructuralPart[] {
@@ -31,3 +31,4 @@ export { buildPartsGeometry, partToShape } from './partGeometry';
 export { buildStickParts, buildSticksGeometry, stickPieceLength, sticksMass } from './sticks';
 export { getLandingGear, getWingHoldDown, hasLandingGear } from './hardpoints';
 export { getFirewallFormerIndex } from './fuselage';
+export { getFuseInnerWidth, getFuseSideThickness } from './fuseSides';

@@ -29,7 +29,9 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
   structuralParts.ts        orchestrator + barrel export (import dari sini)
   types.ts                  Vec2, PartKind, PartHole, StructuralPart, StickPart, konstanta
   wing.ts                   rib (slot joiner, lubang/takikan spar, potong LE/TE, jig tab) + joiner
-  fuselage.ts               former (mount motor, takikan longeron, wing saddle, dowel) + battery tray
+  fuselage.ts               former (mount motor, takikan longeron, wing saddle, dowel, tab side wall) + battery tray
+  fuseSides.ts              side wall fuselage box Built-up (dibentang/ditekuk via `warp`, slot tab former,
+                            saddle sayap, lubang peringan bay belakang); getFuseInnerWidth()
   hardpoints.ts             servo tray, wing bolt plate, landing gear plate (+ data gear 3D)
   tail.ts                   ekor rangka built-up (stab/elevator, fin/rudder)
   sticks.ts                 strip yang dibeli jadi: LE/TE stock, longeron (cut list, bukan laser)
@@ -54,6 +56,7 @@ components/                 inspector/tabs/* (satu file per tab), viewport3d/* (
 - Loop outline rib: mulai dari TE atas → permukaan atas → LE → permukaan bawah. `splitAtLE`, `notchSurface`, `addJigTabs` bergantung pada urutan ini; `clipToBox` menjaga start vertex tersebut.
 - Kerf hanya untuk bahan `process: 'laser'` (outline +kerf/2, lubang −kerf). Slot = tebal bahan + `SLOT_CLEARANCE_MM`.
 - `cutOutline` = outline saat dipotong (mis. dengan jig tab); `outline` = part jadi (dipakai 3D & berat).
+- Part yang ditekuk (side wall) punya `warp` (lokal → dunia) menggantikan matriks instance untuk 3D & W&B; `outline` = bentuk bentangan (as-cut). Lebar dalam fuselage pakai `getFuseInnerWidth()`.
 - Hasil `computeModel` dipakai bersama: **jangan dimutasi**, salin dulu.
 - Strip/tube yang dibeli (LE, TE, longeron, spar) masuk **cut list**, bukan part laser.
 - Default CG preset harus SAFE: `balanceBattery()` dijalankan saat load preset / ganti gaya.
@@ -72,7 +75,7 @@ components/                 inspector/tabs/* (satu file per tab), viewport3d/* (
 
 ## Roadmap (belum dikerjakan)
 
-- Built-up: sheeting D-box, shear web, cap strip (+ slot di rib); doubler / side sheeting atau truss fuselage; hatch servo sayap; lubang kabel di rib & pushrod di former; slot pemasangan stab/sirip; saddle mengikuti dihedral.
+- Built-up: sheeting D-box, shear web, cap strip (+ slot di rib); doubler ply depan & sheeting atas/bawah fuselage; side wall untuk bentuk chamfered/oval; hatch servo sayap; lubang kabel di rib & pushrod di former; slot pemasangan stab/sirip; saddle mengikuti dihedral.
 - Nesting part ke ukuran lembar balsa/ply standar.
 - Performa saat detail bertambah: rebuild per sub-rakitan, mode ringan saat slider digeser, Web Worker bila perlu (sekarang mesh ~55 ms, layout ~46 ms per perubahan).
 - `schemaVersion` + migrasi untuk desain tersimpan; i18n teks UI; toggle landing gear di panel; override pola mount motor.

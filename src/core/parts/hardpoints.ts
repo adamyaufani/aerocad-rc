@@ -3,6 +3,7 @@ import type { PlaneConfig } from '../types';
 import { generateAirfoil } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { getFuseDimsAtX } from '../geometry/fuselageShape';
+import { getFuseInnerWidth } from './fuseSides';
 import { getWingStation3D } from '../geometry/stations';
 import { getServoSize } from '../hardware/componentSizes';
 import { getLongeronSize } from './builtupStock';
@@ -31,7 +32,7 @@ export function getLandingGear(cfg: PlaneConfig) {
   return {
     x,
     bottomY,
-    plateW: Math.max(20, dims.w - 4),
+    plateW: Math.max(20, getFuseInnerWidth(cfg, x) - 4),
     wheelDia,
     groundY,
     track: Math.round(Math.max(dims.w * 1.6, cfg.wingspan * 0.18)),
@@ -63,7 +64,7 @@ export function buildHardpoints(cfg: PlaneConfig, foil: ReturnType<typeof genera
     const sv = getServoSize(ts.weightG);
     const dims = getFuseDimsAtX(cfg, ts.posX);
     const L = sv.lengthMm + 16;
-    const W = Math.max(sv.thickMm * ts.count + 14, dims.w - 4);
+    const W = Math.max(sv.thickMm * ts.count + 14, getFuseInnerWidth(cfg, ts.posX) - 4);
     const earDrop = sv.heightMm * 0.27;
     const yTop = dims.zc + sv.heightMm / 2 - earDrop;
     const zOffs = ts.count >= 2 ? [-(sv.thickMm / 2 + 3), sv.thickMm / 2 + 3] : [0];
@@ -97,7 +98,7 @@ export function buildHardpoints(cfg: PlaneConfig, foil: ReturnType<typeof genera
     const fx = Math.min(1, Math.max(0, (hd.boltX - hd.root.xLE) / hd.root.chord));
     const yWingLow = hd.root.yBase + vAt(foil.lower as Vec2[], fx) * hd.root.chord;
     const dims = getFuseDimsAtX(cfg, hd.boltX);
-    const W = Math.max(24, dims.w - 4);
+    const W = Math.max(24, getFuseInnerWidth(cfg, hd.boltX) - 4);
     const L = 30;
     const sp = Math.min(W / 2 - 8, 25);
     out.push({

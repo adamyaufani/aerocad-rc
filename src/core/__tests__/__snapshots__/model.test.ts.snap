@@ -344,8 +344,8 @@ exports[`preset plank > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 580,
-  "cgPctMac": 24.4,
+  "auwG": 625,
+  "cgPctMac": 28.4,
   "cutList": [
     "2x516 Leading Edge",
     "2x516 Trailing Edge (segitiga)",
@@ -357,6 +357,7 @@ exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] =
     "battery_tray": 1,
     "firewall": 1,
     "former": 6,
+    "fuse_side": 2,
     "hardpoint": 3,
     "tail_elevator": 1,
     "tail_fin": 1,
@@ -366,8 +367,8 @@ exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] =
     "wing_rib": 14,
   },
   "sheet": [
-    797,
-    1330,
+    911,
+    1454,
   ],
   "sticks": [
     "le_stock:515/515",

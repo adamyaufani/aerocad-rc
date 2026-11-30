@@ -157,7 +157,7 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   const podLen = getFuselagePodLength(cfg);
   const avgFusePerim = 2 * (cfg.fuseWidth + cfg.fuseHeight) * 0.82;
   const fuseSkinMassG = avgFusePerim * podLen * fuseSkinMat.thicknessMm * (fuseSkinMat.densityKgM3 * 1e-6);
-  const formers = partsMass(ofKind('former'));
+  const formers = partsMass([...ofKind('former'), ...ofKind('fuse_side')]);
   const fuseMassG = fuseSkinMassG + formers.massG;
   const fuseCentroidX =
     fuseMassG > 0 ? (fuseSkinMassG * podLen * 0.44 + formers.massG * formers.xMm) / fuseMassG : podLen * 0.44;
@@ -244,7 +244,7 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
     { id: 'spars', name: 'Wing Spars', massG: sparsMassG, xMm: sparsX, category: 'structure' },
     { id: 'joiner', name: `Wing Joiner (${joinerMat.shortName})`, massG: wingJoinerMassG, xMm: wingJoinerX, category: 'structure' },
     ...stickItems,
-    { id: 'fuselage', name: fuseSkinMat.id === fuseMat.id ? `Fuselage (${fuseMat.shortName})` : `Fuselage (${fuseSkinMat.shortName} + formers ${fuseMat.shortName})`, massG: fuseMassG, xMm: fuseCentroidX, category: 'structure' },
+    { id: 'fuselage', name: fuseSkinMat.id === fuseMat.id ? `Fuselage (${fuseMat.shortName})` : `Fuselage (${fuseSkinMat.shortName} + formers${ofKind('fuse_side').length ? ' & side wall' : ''} ${fuseMat.shortName})`, massG: fuseMassG, xMm: fuseCentroidX, category: 'structure' },
     ...(firewallMassG > 0
       ? [{ id: 'firewall', name: `Firewall (${fwMat.shortName})`, massG: firewallMassG, xMm: firewallX, category: 'structure' as const }]
       : []),

@@ -5,6 +5,7 @@ import { getMaterial } from '../materials/materials';
 import { getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
 import { getFormerPoly2D, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
 import { getLongeronCentres, getLongeronSize, getWingStock } from './builtupStock';
+import { getFuseInnerWidth } from './fuseSides';
 import { ribMatrix, stationFrame } from './frames';
 import { vAt } from './polygon';
 import { RIB_FOIL_POINTS, type PartBuildOptions, type StickPart, type Vec2 } from './types';
@@ -92,9 +93,10 @@ export function buildStickParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): 
     const pieces: THREE.Vector3[][][] = [[], [], [], []];
     for (const x of stations) {
       const dims = getFuseDimsAtX(cfg, x);
-      const outline = getFormerPoly2D(dims.w, dims.h, 0, cfg.fuseShape).map(([pz, py]) => [pz, py] as Vec2);
+      const fw = getFuseInnerWidth(cfg, x);
+      const outline = getFormerPoly2D(fw, dims.h, 0, cfg.fuseShape).map(([pz, py]) => [pz, py] as Vec2);
       const m = stationFrame(x, dims.zc);
-      getLongeronCentres(outline, dims.w, dims.h, cfg.fuseShape, s).forEach(([cu, cv], k) => {
+      getLongeronCentres(outline, fw, dims.h, cfg.fuseShape, s).forEach(([cu, cv], k) => {
         pieces[k].push(
           ([[cu - s / 2, cv - s / 2], [cu + s / 2, cv - s / 2], [cu + s / 2, cv + s / 2], [cu - s / 2, cv + s / 2]] as Vec2[]).map(
             ([u, v]) => new THREE.Vector3(u, v, 0).applyMatrix4(m)

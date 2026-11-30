@@ -18,6 +18,7 @@ export type PartKind =
   | 'wing_rib'
   | 'former'
   | 'firewall'
+  | 'fuse_side'
   | 'battery_tray'
   | 'wing_joiner'
   | 'tail_stab'
@@ -51,6 +52,12 @@ export interface StructuralPart {
   cutOutline?: Vec2[];
   /** Local (u, v, w) → world (mm). One matrix per physical copy; qty = instances.length. */
   instances: THREE.Matrix4[];
+  /**
+   * Optional bent placement for sheets glued along a curve (fuselage sides bent in plan view).
+   * Maps a local (u, v, w) point of copy `instance` to world, replacing that copy's matrix for 3D
+   * and W&B. The outline is then the developed (flat, as-cut) shape; `instances` still gives qty.
+   */
+  warp?: (local: THREE.Vector3, instance: number) => THREE.Vector3;
 }
 
 export interface PartBuildOptions {

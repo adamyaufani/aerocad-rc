@@ -390,7 +390,7 @@ export function buildAircraftMeshes(
 
   const wingRibsGeo = buildPartsGeometry(ofKind('wing_rib'));
   const wingJoinerGeo = buildPartsGeometry(ofKind('wing_joiner'));
-  const fuseFormersGeo = buildPartsGeometry(ofKind('former'));
+  const fuseFormersGeo = buildPartsGeometry(ofKind('former', 'fuse_side'));
   const firewallGeo = buildPartsGeometry(ofKind('firewall'));
   const batteryTrayGeo = buildPartsGeometry(ofKind('battery_tray'));
   // Built-up tail: lattice (skeleton) + film covering plates (outline without openings)

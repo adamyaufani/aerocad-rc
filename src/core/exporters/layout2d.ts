@@ -89,6 +89,8 @@ export function partCode(part: StructuralPart): string {
       const m = part.id.match(/former_(\d+)(_top)?/);
       return m ? `F${Number(m[1]) + 1}${m[2] ? 'T' : ''}` : `F${n + 1}`;
     }
+    case 'fuse_side':
+      return 'SIDE';
     case 'battery_tray':
       return 'TRAY';
     case 'wing_joiner':
@@ -249,6 +251,12 @@ export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
     }
     maxY = Math.max(maxY, y);
     colX += colW + 28;
+  }
+  // Long parts (fuselage side walls) go in a row under the columns so the sheet doesn't widen
+  for (const part of parts.filter((p) => p.kind === 'fuse_side')) {
+    const { w, h } = place(part, margin, maxY);
+    colX = Math.max(colX, margin + w + 28);
+    maxY += h + gap + 6;
   }
 
   // ---- Cut list: strip stock and spars, grouped by identical length ----

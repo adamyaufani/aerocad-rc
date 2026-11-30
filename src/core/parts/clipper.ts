@@ -96,3 +96,40 @@ export function clipToBox(poly: Vec2[], uMin: number, uMax: number, vMin: number
   });
   return [...res.slice(k), ...res.slice(0, k)];
 }
+
+/** Union of a polygon with extra pieces (e.g. tabs); keeps the base polygon's winding and start vertex. */
+export function unionPolygons(base: Vec2[], extra: Vec2[][]): Vec2[] {
+  if (!extra.length) return base.slice();
+  const c = new ClipperLib.Clipper();
+  c.AddPath(toPath(base), ClipperLib.PolyType.ptSubject, true);
+  for (const e of extra) c.AddPath(toPath(e), ClipperLib.PolyType.ptClip, true);
+  const out: ClipperLib.Paths = [];
+  c.Execute(ClipperLib.ClipType.ctUnion, out, ClipperLib.PolyFillType.pftNonZero, ClipperLib.PolyFillType.pftNonZero);
+  const res = pickLargest(out, signedArea(base));
+  return res.length ? startNear(res, base[0]) : base.slice();
+}
+
+/**
+ * Subtract `cut` from `poly`. Returns the largest remaining piece and any closed openings inside it
+ * (a cut that lies wholly inside the polygon becomes a hole instead of an edge notch).
+ */
+export function subtractPolygon(poly: Vec2[], cut: Vec2[]): { outline: Vec2[]; holes: Vec2[][] } {
+  const c = new ClipperLib.Clipper();
+  c.AddPath(toPath(poly), ClipperLib.PolyType.ptSubject, true);
+  c.AddPath(toPath(cut), ClipperLib.PolyType.ptClip, true);
+  const tree = new ClipperLib.PolyTree();
+  c.Execute(ClipperLib.ClipType.ctDifference, tree, ClipperLib.PolyFillType.pftNonZero, ClipperLib.PolyFillType.pftNonZero);
+  let best: ClipperLib.PolyNode | null = null;
+  let bestA = 0;
+  for (const node of tree.Childs()) {
+    const a = Math.abs(signedArea(fromPath(node.Contour())));
+    if (a > bestA) {
+      bestA = a;
+      best = node;
+    }
+  }
+  if (!best) return { outline: [], holes: [] };
+  const outline = fromPath(best.Contour());
+  if (Math.sign(signedArea(outline)) !== Math.sign(signedArea(poly))) outline.reverse();
+  return { outline: startNear(outline, poly[0]), holes: best.Childs().map((h) => fromPath(h.Contour())) };
+}

@@ -1,0 +1,165 @@
+import * as THREE from 'three';
+import type { PlaneConfig } from '../types';
+import type { generateAirfoil } from '../airfoil/naca';
+import { getBuildStyle } from '../buildStyle';
+import { getMaterial } from '../materials/materials';
+import { getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
+import { getWingStation3D } from '../geometry/stations';
+import { offsetPolygonRobust, subtractPolygon } from './clipper';
+import { X, Y, Z, frame } from './frames';
+import { cleanLoop, polyHole } from './polygon';
+import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
+
+/**
+ * Fuselage side walls (built-up box fuselage): one balsa sheet per side, outer face on the skin line,
+ * bent in plan view to follow the nose and tail taper. Formers sit between the sides (narrowed by the
+ * sheet thickness each side) and key into them with tabs through slots, so the sides act as a jig.
+ */
+
+/** Side sheet thickness (mm), or null when this fuselage has no side walls. */
+export function getFuseSideThickness(cfg: PlaneConfig): number | null {
+  if (getBuildStyle(cfg) !== 'builtup' || cfg.fuseShape !== 'box') return null;
+  return getMaterial(cfg.materials.fuselage).thicknessMm;
+}
+
+/** Width between the side walls at station x (the full outer width when there are none). */
+export function getFuseInnerWidth(cfg: PlaneConfig, x: number): number {
+  return getFuseDimsAtX(cfg, x).w - 2 * (getFuseSideThickness(cfg) ?? 0);
+}
+
+/** A former tab keyed into both side walls (world X of the former, its thickness, tab centre Y and height). */
+export interface FormerSlot {
+  x: number;
+  t: number;
+  yc: number;
+  h: number;
+}
+
+/** Developed (unrolled) side: arc length u along the plan-view mid-surface ↔ station x. */
+function developSide(cfg: PlaneConfig, ts: number) {
+  const podLen = getFuselagePodLength(cfg);
+  const n = Math.max(24, Math.ceil(podLen / 4));
+  const xs = Array.from({ length: n + 1 }, (_, i) => (i / n) * podLen);
+  const zm = xs.map((x) => getFuseDimsAtX(cfg, x).w / 2 - ts / 2);
+  const us = [0];
+  for (let i = 1; i <= n; i++) us.push(us[i - 1] + Math.hypot(xs[i] - xs[i - 1], zm[i] - zm[i - 1]));
+  const interp = (from: number[], to: number[], q: number) => {
+    if (q <= from[0]) return to[0] + (q - from[0]) * ((to[1] - to[0]) / (from[1] - from[0]));
+    for (let i = 1; i < from.length; i++)
+      if (q <= from[i]) return to[i - 1] + ((q - from[i - 1]) / (from[i] - from[i - 1])) * (to[i] - to[i - 1]);
+    const k = from.length - 1;
+    return to[k] + (q - from[k]) * ((to[k] - to[k - 1]) / (from[k] - from[k - 1]));
+  };
+  /** Plan-view slope dz/dx of the mid-surface at station x. */
+  const slope = (x: number) => {
+    const i = Math.min(n, Math.max(1, Math.ceil((x / podLen) * n)));
+    return (zm[i] - zm[i - 1]) / (xs[i] - xs[i - 1]);
+  };
+  return {
+    xs,
+    us,
+    uAt: (x: number) => interp(xs, us, x),
+    xAt: (u: number) => interp(us, xs, u),
+    zAt: (x: number) => interp(xs, zm, x),
+    slope,
+  };
+}
+
+export function buildFuseSides(
+  cfg: PlaneConfig,
+  foil: ReturnType<typeof generateAirfoil>,
+  slots: FormerSlot[],
+  stations: { x: number; t: number }[],
+  longeronMm: number
+): StructuralPart | null {
+  const ts = getFuseSideThickness(cfg);
+  if (!ts) return null;
+  const dev = developSide(cfg, ts);
+
+  // Developed outline: top edge nose → tail, bottom edge tail → nose (v = world Y)
+  const top: Vec2[] = [];
+  const bot: Vec2[] = [];
+  dev.xs.forEach((x, i) => {
+    const d = getFuseDimsAtX(cfg, x);
+    top.push([dev.us[i], d.zc + d.h / 2]);
+    bot.push([dev.us[i], d.zc - d.h / 2]);
+  });
+  let outline = cleanLoop([...top, ...bot.reverse()]);
+  const holes: PartHole[] = [];
+
+  // Wing saddle: the root airfoil (+0.5 mm clearance) is cut out — a notch for a high/low wing,
+  // a closed opening when the wing passes through the side.
+  const root = getWingStation3D(cfg, 0, 1, null, false);
+  const upper = [...(foil.upper as Vec2[])].sort((a, b) => a[0] - b[0]);
+  const lower = [...(foil.lower as Vec2[])].sort((a, b) => b[0] - a[0]);
+  const wingLoop = cleanLoop(
+    [...upper, ...lower].map(([fx, fy]): Vec2 => [dev.uAt(root.xLE + fx * root.chord), root.yBase + fy * root.chord])
+  );
+  if (wingLoop.length >= 3) {
+    const cut = subtractPolygon(outline, offsetPolygonRobust(wingLoop, 0.5));
+    if (cut.outline.length >= 3) {
+      outline = cut.outline;
+      for (const h of cut.holes) if (h.length >= 3) holes.push(polyHole(h, 'WING_SADDLE'));
+    }
+  }
+
+  for (const s of slots) {
+    holes.push({
+      shape: 'square',
+      cx: dev.uAt(s.x),
+      cy: s.yc,
+      w: s.t + SLOT_CLEARANCE_MM,
+      h: s.h + SLOT_CLEARANCE_MM,
+      layer: 'FORMER_SLOT',
+    });
+  }
+
+  // Lightening openings in the bays aft of the wing (lightly loaded, and weight there costs CG):
+  // the sheet keeps a frame along the longerons and around each former.
+  const wingTE = root.xLE + root.chord;
+  const frameV = longeronMm + 5;
+  const edgeAt = (x: number) => {
+    const d = getFuseDimsAtX(cfg, x);
+    return { top: d.zc + d.h / 2 - frameV, bot: d.zc - d.h / 2 + frameV };
+  };
+  const sorted = [...stations].sort((a, b) => a.x - b.x);
+  for (let i = 0; i + 1 < sorted.length; i++) {
+    const a = sorted[i];
+    const b = sorted[i + 1];
+    if (a.x < wingTE + 5) continue;
+    const x0 = dev.xAt(dev.uAt(a.x) + a.t / 2 + 7);
+    const x1 = dev.xAt(dev.uAt(b.x) - b.t / 2 - 7);
+    if (x1 - x0 < 15) continue;
+    // Follow the (tapering) top and bottom edges with a few intermediate points
+    const k = 4;
+    const xs = Array.from({ length: k + 1 }, (_, j) => x0 + ((x1 - x0) * j) / k);
+    const e = xs.map(edgeAt);
+    if (Math.min(...e.map((q) => q.top - q.bot)) < 15) continue;
+    const pts: Vec2[] = [
+      ...xs.map((x, j): Vec2 => [dev.uAt(x), e[j].bot]),
+      ...xs.map((x, j): Vec2 => [dev.uAt(x), e[j].top]).reverse(),
+    ];
+    holes.push(polyHole(pts, 'LIGHTENING_HOLES'));
+  }
+
+  const cabinZ = dev.zAt(Math.min(cfg.wingOffsetX + cfg.rootChord / 2, dev.xs[dev.xs.length - 1]));
+  return {
+    id: 'fuse_side',
+    label: 'Side Wall Fuselage',
+    kind: 'fuse_side',
+    material: cfg.materials.fuselage,
+    thicknessMm: ts,
+    outline,
+    holes,
+    // Nominal flat placement (qty and orientation); the real, bent placement is `warp`.
+    instances: [frame(X, Y, Z, new THREE.Vector3(0, 0, cabinZ)), frame(X, Y, Z, new THREE.Vector3(0, 0, -cabinZ))],
+    warp: (p, k) => {
+      const side = k === 0 ? 1 : -1;
+      const x = dev.xAt(p.x);
+      const dz = side * dev.slope(x);
+      const len = Math.hypot(1, dz);
+      // w runs along the plan-view normal (+Z-ish on both sides keeps the frame right-handed)
+      return new THREE.Vector3(x - (p.z * dz) / len, p.y, side * dev.zAt(x) + p.z / len);
+    },
+  };
+}

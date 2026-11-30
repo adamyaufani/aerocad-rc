@@ -27,6 +27,44 @@ export function partToShape(part: StructuralPart): THREE.Shape {
   return shape;
 }
 
+/** Longest u-extent of a triangle on a warped (bent) part, so the bend stays smooth. */
+const WARP_STEP_MM = 8;
+
+/**
+ * Non-indexed triangle positions, with every triangle sliced at u = k·step. Slicing on a fixed grid
+ * (instead of splitting edges) keeps neighbouring triangles watertight after the bend is applied.
+ */
+function splitAlongU(geo: THREE.BufferGeometry, step: number): number[] {
+  const src = (geo.index ? geo.toNonIndexed() : geo).getAttribute('position');
+  type P = [number, number, number];
+  const lerp = (a: P, b: P, t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  /** Keep the part of a convex polygon with sign·(u − cut) ≥ 0. */
+  const clip = (poly: P[], cut: number, sign: 1 | -1): P[] => {
+    const res: P[] = [];
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i];
+      const b = poly[(i + 1) % poly.length];
+      const da = sign * (a[0] - cut);
+      const db = sign * (b[0] - cut);
+      if (da >= 0) res.push(a);
+      if ((da >= 0) !== (db >= 0)) res.push(lerp(a, b, da / (da - db)));
+    }
+    return res;
+  };
+  const out: number[] = [];
+  for (let i = 0; i < src.count; i += 3) {
+    const tri: P[] = [0, 1, 2].map((j) => [src.getX(i + j), src.getY(i + j), src.getZ(i + j)] as P);
+    const us = tri.map((p) => p[0]);
+    const k0 = Math.floor(Math.min(...us) / step);
+    const k1 = Math.max(k0 + 1, Math.ceil(Math.max(...us) / step));
+    for (let k = k0; k < k1; k++) {
+      const piece = clip(clip(tri, k * step, 1), (k + 1) * step, -1);
+      for (let j = 1; j + 1 < piece.length; j++) out.push(...piece[0], ...piece[j], ...piece[j + 1]);
+    }
+  }
+  return out;
+}
+
 /** One merged, non-indexed BufferGeometry with every copy of every given part, extruded to thickness. */
 export function buildPartsGeometry(parts: StructuralPart[]): THREE.BufferGeometry {
   const pieces: THREE.BufferGeometry[] = [];
@@ -39,7 +77,23 @@ export function buildPartsGeometry(parts: StructuralPart[]): THREE.BufferGeometr
     });
     base.translate(0, 0, -part.thicknessMm / 2);
     base.deleteAttribute('uv');
-    for (const inst of part.instances) pieces.push(base.clone().applyMatrix4(inst));
+    part.instances.forEach((inst, k) => {
+      if (part.warp) {
+        const warp = part.warp;
+        const flat = splitAlongU(base, WARP_STEP_MM);
+        const p = new THREE.Vector3();
+        for (let i = 0; i < flat.length; i += 3) {
+          const q = warp(p.set(flat[i], flat[i + 1], flat[i + 2]), k);
+          flat[i] = q.x;
+          flat[i + 1] = q.y;
+          flat[i + 2] = q.z;
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(flat, 3));
+        g.computeVertexNormals();
+        pieces.push(g);
+      } else pieces.push(base.clone().applyMatrix4(inst));
+    });
     base.dispose();
   }
   if (pieces.length === 0) {

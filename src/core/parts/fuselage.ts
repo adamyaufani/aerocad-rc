@@ -9,10 +9,15 @@ import { getMotorSize } from '../hardware/componentSizes';
 import { getLongeronCentres, getLongeronSize, notchedBoxOutline } from './builtupStock';
 import { NEG, X, Y, Z, frame, stationFrame } from './frames';
 import { getWingHoldDown } from './hardpoints';
+import { unionPolygons } from './clipper';
+import { buildFuseSides, getFuseInnerWidth, getFuseSideThickness, type FormerSlot } from './fuseSides';
 import { cleanLoop, clipV, holeInside, vAt } from './polygon';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
-/** Fuselage formers (firewall motor mount, longeron notches, wing saddle, dowel) and the battery tray. */
+/**
+ * Fuselage formers (firewall motor mount, longeron notches, wing saddle, dowel, side-wall tabs),
+ * the side walls and the battery tray.
+ */
 
 export function getFirewallFormerIndex(cfg: PlaneConfig): number | null {
   if (cfg.propulsion.mode === 'single_tractor') return 0;
@@ -36,6 +41,9 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   };
   const fwIdx = getFirewallFormerIndex(cfg);
   const longeron = getLongeronSize(cfg);
+  const sideT = getFuseSideThickness(cfg);
+  const sideSlots: FormerSlot[] = [];
+  const stations: { x: number; t: number }[] = [];
   const n = Math.max(2, cfg.formerCount);
   const holdDown = getWingHoldDown(cfg);
   // Front wing dowel goes into the last former ahead of the wing LE
@@ -48,13 +56,16 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     // End formers sit fully inside the pod (flush with the nose / tail end), not half outside it.
     const xRaw = (i / (n - 1)) * podLen;
     const x = Math.min(Math.max(xRaw, t / 2), podLen - t / 2);
+    stations.push({ x, t });
     const dims = getFuseDimsAtX(cfg, x);
-    let outline = getFormerPoly2D(dims.w, dims.h, 0, cfg.fuseShape).map(([pz, py]) => [pz, py] as Vec2);
+    // Between the side walls (when present) the former is narrower than the skin line
+    const fw = getFuseInnerWidth(cfg, x);
+    let outline = getFormerPoly2D(fw, dims.h, 0, cfg.fuseShape).map(([pz, py]) => [pz, py] as Vec2);
     const holes: PartHole[] = [];
     if (longeron) {
-      if (cfg.fuseShape === 'box') outline = notchedBoxOutline(dims.w, dims.h, longeron);
+      if (cfg.fuseShape === 'box') outline = notchedBoxOutline(fw, dims.h, longeron);
       else
-        for (const [cu, cv] of getLongeronCentres(outline, dims.w, dims.h, cfg.fuseShape, longeron))
+        for (const [cu, cv] of getLongeronCentres(outline, fw, dims.h, cfg.fuseShape, longeron))
           holes.push({ shape: 'square', cx: cu, cy: cv, w: longeron + SLOT_CLEARANCE_MM, h: longeron + SLOT_CLEARANCE_MM, layer: 'LONGERON_SLOT' });
     }
     const isEdfStation = cfg.propulsion.mode === 'edf' && i >= 2;
@@ -79,10 +90,10 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
         }
       }
     } else if (isEdfStation) {
-      const ductDia = Math.min(cfg.propulsion.edfDiaMm, dims.w - 10, dims.h - 10);
+      const ductDia = Math.min(cfg.propulsion.edfDiaMm, fw - 10, dims.h - 10);
       if (ductDia > 16) holes.push({ shape: 'round', cx: 0, cy: 0, w: ductDia, h: ductDia, layer: 'EDF_DUCT' });
-    } else if (dims.w > 38 && dims.h > 38) {
-      holes.push({ shape: 'square', cx: 0, cy: 0, w: dims.w * 0.55, h: dims.h * 0.55, layer: 'LIGHTENING_HOLES' });
+    } else if (fw > 38 && dims.h > 38) {
+      holes.push({ shape: 'square', cx: 0, cy: 0, w: fw * 0.55, h: dims.h * 0.55, layer: 'LIGHTENING_HOLES' });
     }
     if (i === dowelIdx && holdDown) {
       const vTop = Math.max(...outline.map((p) => p[1]));
@@ -122,6 +133,40 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     } else {
       pieces.push({ outline, holes, top: false });
     }
+    // Side-wall tabs: one per side on each inner former piece, clear of the longeron notches and
+    // of the wing (checked across the former's thickness). End formers sit flush with the sheet ends.
+    if (sideT && i > 0 && i < n - 1) {
+      let wLow = Infinity;
+      let wHigh = -Infinity;
+      for (const dx of [-t / 2 - 1, 0, t / 2 + 1]) {
+        const b = wingBandAt(x + dx);
+        if (b) {
+          wLow = Math.min(wLow, b.low - dims.zc);
+          wHigh = Math.max(wHigh, b.high - dims.zc);
+        }
+      }
+      const edge = dims.h / 2 - (longeron ?? 0) - 2;
+      for (const pc of pieces) {
+        const ys = pc.outline.map((p) => p[1]);
+        let lo = Math.max(-edge, Math.min(...ys) + 1);
+        let hi = Math.min(edge, Math.max(...ys) - 1);
+        if (wLow < wHigh) {
+          if (pc.top) lo = Math.max(lo, wHigh + 1.5);
+          else hi = Math.min(hi, wLow - 1.5);
+        }
+        const th = Math.min(15, (hi - lo) * 0.5);
+        if (th < 5) continue;
+        const c = (lo + hi) / 2;
+        const tab = (u0: number, u1: number): Vec2[] => [
+          [u0, c - th / 2],
+          [u1, c - th / 2],
+          [u1, c + th / 2],
+          [u0, c + th / 2],
+        ];
+        pc.outline = unionPolygons(pc.outline, [tab(fw / 2 - 0.05, dims.w / 2), tab(-dims.w / 2, -fw / 2 + 0.05)]);
+        sideSlots.push({ x, t, yc: c + dims.zc, h: th });
+      }
+    }
     for (const pc of pieces) {
       parts.push({
         id: pc.top ? `former_${i}_top` : `former_${i}`,
@@ -136,6 +181,9 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     }
   }
 
+  const sides = buildFuseSides(cfg, foil, sideSlots, stations, longeron ?? 0);
+  if (sides) parts.push(sides);
+
   // ---- BATTERY TRAY (horizontal plate directly under the pack) ----
   {
     const bat = computeBatteryMetrics(cfg.battery);
@@ -143,7 +191,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     const t = getMaterial(material).thicknessMm;
     const dims = getFuseDimsAtX(cfg, cfg.battery.posX);
     const L = Math.min(Math.max(bat.lengthMm + 24, 95), Math.max(40, podLen - 12));
-    const W = Math.max(12, Math.min(Math.max(30, bat.widthMm + 16), dims.w - 6));
+    const W = Math.max(12, Math.min(Math.max(30, bat.widthMm + 16), getFuseInnerWidth(cfg, cfg.battery.posX) - 6));
     const x0 = Math.min(Math.max(cfg.battery.posX - L / 2, 6), Math.max(6, podLen - L - 6));
     const yTop = dims.zc + cfg.battery.posZ - bat.heightMm / 2;
     const slotV = W / 2 - 5;
