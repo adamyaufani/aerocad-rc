@@ -11,6 +11,8 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
     yieldStrengthMPa: 1.3,
     colorHex: '#e6e8ec',
     dxfLayer: 'POLYFOAM_5MM_CUT',
+    process: 'knife',
+    kerfMm: 0,
     category: 'sheet',
   },
   polyfoam_3mm: {
@@ -23,6 +25,8 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
     yieldStrengthMPa: 1.3,
     colorHex: '#f1f3f5',
     dxfLayer: 'POLYFOAM_3MM_CUT',
+    process: 'knife',
+    kerfMm: 0,
     category: 'sheet',
   },
   plywood_3mm: {
@@ -35,6 +39,8 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
     yieldStrengthMPa: 42,
     colorHex: '#c69963',
     dxfLayer: 'PLYWOOD_3MM_CUT',
+    process: 'laser',
+    kerfMm: 0.15,
     category: 'sheet',
   },
   balsa_3mm: {
@@ -47,6 +53,8 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
     yieldStrengthMPa: 18,
     colorHex: '#dfb986',
     dxfLayer: 'BALSA_3MM_CUT',
+    process: 'laser',
+    kerfMm: 0.1,
     category: 'sheet',
   },
   foamboard_5mm: {
@@ -59,6 +67,8 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
     yieldStrengthMPa: 3.5,
     colorHex: '#dcd7cc',
     dxfLayer: 'FOAMBOARD_CUT',
+    process: 'knife',
+    kerfMm: 0,
     category: 'sheet',
   },
   lw_pla: {
@@ -71,6 +81,8 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
     yieldStrengthMPa: 22,
     colorHex: '#9aa7b8',
     dxfLayer: 'LWPLA_SHELL',
+    process: 'print',
+    kerfMm: 0,
     category: 'sheet',
   },
   carbon_tube: {
@@ -83,6 +95,8 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
     yieldStrengthMPa: 600,
     colorHex: '#2c3138',
     dxfLayer: 'CARBON_SPAR',
+    process: 'buy',
+    kerfMm: 0,
     category: 'spar',
   },
   pine_strip: {
@@ -95,6 +109,8 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
     yieldStrengthMPa: 55,
     colorHex: '#d4a76a',
     dxfLayer: 'PINE_SPAR',
+    process: 'buy',
+    kerfMm: 0,
     category: 'spar',
   },
 };
@@ -113,3 +129,11 @@ export const SPAR_MATERIALS: MaterialSpec[] = [
 export function getMaterial(id: MaterialId): MaterialSpec {
   return MATERIALS[id] ?? MATERIALS.polyfoam_5mm;
 }
+
+export const PROCESS_LABEL: Record<MaterialSpec['process'], string> = {
+  laser: 'Laser CO2',
+  knife: 'Cutter / Plotter',
+  hotwire: 'Hot-wire',
+  print: '3D Print',
+  buy: 'Beli jadi',
+};

@@ -2,8 +2,27 @@ import * as THREE from 'three';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PlaneConfig } from '../types';
 import { generateAirfoil, getAirfoilMidAndHeightAt, type AirfoilProfile } from '../airfoil/naca';
-import { getFuseDimsAtX, getFuselagePodLength, getWingBaseZ } from '../aero/weightAndBalance';
+import { getFuseDimsAtX, getFuselagePodLength } from './fuselageShape';
+import {
+  TWIN_BOOM_RADIUS,
+  airfoilPointToWorld,
+  getFormerPoly2D,
+  getTipBlendStartU,
+  getTwinBoomZ,
+  getWingStation3D,
+} from './stations';
+
+export {
+  TWIN_BOOM_RADIUS,
+  airfoilPointToWorld,
+  getFormerPoly2D,
+  getTipBlendStartU,
+  getTwinBoomZ,
+  getWingRibU,
+  getWingStation3D,
+} from './stations';
 import type { WingStressResult } from '../structure/wingStress';
+import { buildPartsGeometry, buildStructuralParts, type PartKind } from '../parts/structuralParts';
 
 export interface AircraftMeshes {
   wingSkin: THREE.BufferGeometry;
@@ -23,27 +42,6 @@ export interface AircraftMeshes {
   skeletonTriangles: Float32Array;
 }
 
-export const TWIN_BOOM_RADIUS = 5;
-
-/** Spanwise (Three.js Z) offset of each twin tail boom / fin. */
-export function getTwinBoomZ(cfg: PlaneConfig): number {
-  return cfg.hStabSpan * 0.44;
-}
-
-function interpStress(stress: WingStressResult | null, u: number): { ratio: number; flex: number } {
-  if (!stress || stress.samples.length === 0) return { ratio: 0, flex: 0 };
-  const idxF = u * (stress.samples.length - 1);
-  const i0 = Math.floor(idxF);
-  const i1 = Math.min(stress.samples.length - 1, i0 + 1);
-  const t = idxF - i0;
-  const s0 = stress.samples[i0];
-  const s1 = stress.samples[i1];
-  return {
-    ratio: s0.stressRatio + (s1.stressRatio - s0.stressRatio) * t,
-    flex: s0.deflectionMm + (s1.deflectionMm - s0.deflectionMm) * t,
-  };
-}
-
 export function stressToRGB(ratio: number): [number, number, number] {
   // 0.0 -> emerald green (#22c55e), 0.55 -> amber (#f59e0b), >=1.0 -> crimson (#ef4444)
   const r = Math.max(0, Math.min(1.2, ratio));
@@ -53,90 +51,6 @@ export function stressToRGB(ratio: number): [number, number, number] {
   }
   const t = Math.min(1, (r - 0.5) / 0.5);
   return [0.96 - t * 0.02, 0.62 - t * 0.36, 0.05 + t * 0.22];
-}
-
-export function getFormerPoly2D(w: number, h: number, yCenter: number, shape: PlaneConfig['fuseShape']): [number, number][] {
-  const hw = w / 2;
-  const hh = h / 2;
-  if (shape === 'box') {
-    return [
-      [-hw, yCenter + hh],
-      [hw, yCenter + hh],
-      [hw, yCenter - hh],
-      [-hw, yCenter - hh],
-    ];
-  }
-  if (shape === 'chamfered') {
-    const c = 0.28;
-    return [
-      [-hw * (1 - c), yCenter + hh],
-      [hw * (1 - c), yCenter + hh],
-      [hw, yCenter + hh * (1 - c)],
-      [hw, yCenter - hh * (1 - c)],
-      [hw * (1 - c), yCenter - hh],
-      [-hw * (1 - c), yCenter - hh],
-      [-hw, yCenter - hh * (1 - c)],
-      [-hw, yCenter + hh * (1 - c)],
-    ];
-  }
-  // Oval 32-point profile (fine enough to shade smoothly and to cut as a clean curve)
-  const pts: [number, number][] = [];
-  const segs = 32;
-  for (let i = 0; i < segs; i++) {
-    const ang = (i / segs) * Math.PI * 2;
-    pts.push([Math.sin(ang) * hw, yCenter + Math.cos(ang) * hh]);
-  }
-  return pts;
-}
-
-export function getWingStation3D(
-  cfg: PlaneConfig,
-  u: number,
-  side: -1 | 1,
-  stress: WingStressResult | null,
-  applyFlex: boolean
-) {
-  const halfSpan = cfg.wingspan / 2;
-  const z = side * u * halfSpan; // Spanwise along Three.js Z
-  const chord = cfg.rootChord + (cfg.tipChord - cfg.rootChord) * u;
-  const xLE = cfg.wingOffsetX + cfg.sweepMm * u;
-  const dihRad = (cfg.dihedralDeg * Math.PI) / 180;
-  const st = interpStress(stress, u);
-  const flexY = applyFlex ? st.flex : 0;
-  const yBase = getWingBaseZ(cfg) + Math.abs(z) * Math.tan(dihRad) + flexY;
-  const twistRad = ((cfg.washoutDeg * u) * Math.PI) / 180;
-  return { u, side, z, chord, xLE, yBase, twistRad, stressRatio: st.ratio };
-}
-
-export function airfoilPointToWorld(
-  fx: number,
-  fy: number,
-  st: ReturnType<typeof getWingStation3D>
-): [number, number, number] {
-  // Rotate around 25% chord for washout twist
-  const dx = (fx - 0.25) * st.chord;
-  const dy = fy * st.chord;
-  const cosT = Math.cos(st.twistRad);
-  const sinT = Math.sin(st.twistRad);
-  const rx = dx * cosT + dy * sinT + 0.25 * st.chord;
-  const ry = -dx * sinT + dy * cosT;
-  return [st.xLE + rx, st.yBase + ry, st.z];
-}
-
-/**
- * Spanwise fraction where the rounded wingtip block starts (1 = square tip, no blend).
- * The block is a sanded foam/balsa tip outboard of the last rib; span stays exactly cfg.wingspan.
- */
-export function getTipBlendStartU(cfg: PlaneConfig): number {
-  if (cfg.hasWinglets || (cfg.tipStyle ?? 'rounded') === 'square') return 1;
-  const half = cfg.wingspan / 2;
-  const len = Math.min(cfg.tipChord * 0.5, half * 0.07);
-  return Math.max(0.8, 1 - len / Math.max(half, 1));
-}
-
-/** Spanwise fraction of half-wing rib i (the outermost rib sits where the tip block begins). */
-export function getWingRibU(cfg: PlaneConfig, i: number, halfRibs: number): number {
-  return Math.min(i / Math.max(1, halfRibs), getTipBlendStartU(cfg));
 }
 
 /** Raked elliptical tip: chord shrinks to ~0 at u=1, mostly from the leading edge (aileron hinge line stays). */
@@ -256,13 +170,8 @@ export function buildAircraftMeshes(
 
   const wingSkinPos: number[] = [];
   const wingSkinCol: number[] = [];
-  const wingRibsPos: number[] = [];
-  const wingJoinerPos: number[] = [];
   const wingletPos: number[] = [];
   const fuseSkinPos: number[] = [];
-  const fuseFormersPos: number[] = [];
-  const firewallPos: number[] = [];
-  const batteryTrayPos: number[] = [];
   const tailSkinPos: number[] = [];
   const tailRibsPos: number[] = [];
   const vStabPos: number[] = [];
@@ -317,45 +226,10 @@ export function buildAircraftMeshes(
     }
   }
 
-  // 2. WING RIBS
-  const halfRibs = Math.max(1, Math.floor((cfg.ribCount - 1) / 2));
-  const stCenter = getWingStation3D(cfg, 0, 1, stress, applyFlex);
-  buildExtrudedAirfoilPlate(wingRibsPos, foil, stCenter, cfg.ribThickness);
-  for (let i = 1; i <= halfRibs; i++) {
-    const u = getWingRibU(cfg, i, halfRibs);
-    buildExtrudedAirfoilPlate(wingRibsPos, foil, getWingStation3D(cfg, u, 1, stress, applyFlex), cfg.ribThickness);
-    buildExtrudedAirfoilPlate(wingRibsPos, foil, getWingStation3D(cfg, u, -1, stress, applyFlex), cfg.ribThickness);
-  }
-
-  // 3. PLYWOOD WING JOINER (inner 24% of wingspan at 30% chord)
-  {
-    const uJoin = 0.24;
-    const jThick = 3.5;
-    const stL = getWingStation3D(cfg, uJoin, -1, stress, applyFlex);
-    const stC = getWingStation3D(cfg, 0, 1, stress, applyFlex);
-    const stR = getWingStation3D(cfg, uJoin, 1, stress, applyFlex);
-    const afAt30 = getAirfoilMidAndHeightAt(foil, 0.30);
-    const makeJoinerSec = (st: ReturnType<typeof getWingStation3D>) => {
-      const x = st.xLE + 0.30 * st.chord;
-      const h2 = afAt30.thickness * st.chord * 0.35;
-      const yc = st.yBase + afAt30.midZ * st.chord;
-      return [
-        [x - jThick / 2, yc + h2, st.z] as [number, number, number],
-        [x + jThick / 2, yc + h2, st.z] as [number, number, number],
-        [x + jThick / 2, yc - h2, st.z] as [number, number, number],
-        [x - jThick / 2, yc - h2, st.z] as [number, number, number],
-      ];
-    };
-    const secL = makeJoinerSec(stL);
-    const secC = makeJoinerSec(stC);
-    const secR = makeJoinerSec(stR);
-    for (const [A, B] of [[secL, secC], [secC, secR]]) {
-      for (let k = 0; k < 4; k++) {
-        const kn = (k + 1) % 4;
-        pushQuad(wingJoinerPos, A[k], A[kn], B[kn], B[k]);
-      }
-    }
-  }
+  // 2–3. STRUCTURAL SHEET PARTS (ribs, joiner, formers, firewall, battery tray)
+  // Built from the same part definitions as the cutting templates and W&B.
+  const parts = buildStructuralParts(cfg, { stress, applyFlex });
+  const ofKind = (...kinds: PartKind[]) => parts.filter((p) => kinds.includes(p.kind));
 
   // 4. WINGLETS (for Plank & Swept Flying Wing)
   if (cfg.hasWinglets && cfg.wingletHeight > 10) {
@@ -387,40 +261,8 @@ export function buildAircraftMeshes(
     }
   }
 
-  // 5. FUSELAGE FORMERS & SKIN
+  // 5. FUSELAGE SKIN
   const podLen = getFuselagePodLength(cfg);
-  const fStations: { x: number; dims: { w: number; h: number; zc: number }; poly3: [number, number, number][] }[] = [];
-  for (let i = 0; i < cfg.formerCount; i++) {
-    const x = (i / Math.max(1, cfg.formerCount - 1)) * podLen;
-    const dims = getFuseDimsAtX(cfg, x);
-    const poly2 = getFormerPoly2D(dims.w, dims.h, dims.zc, cfg.fuseShape);
-    // poly2 is [zSpan, yUp] -> world [x, yUp, zSpan]
-    const poly3 = poly2.map(([pz, py]) => [x, py, pz] as [number, number, number]);
-    fStations.push({ x, dims, poly3 });
-
-    const isFirewall =
-      cfg.propulsion.mode === 'single_tractor'
-        ? i === 0
-        : cfg.propulsion.mode === 'single_pusher'
-          ? i === cfg.formerCount - 1
-          : false;
-    const targetArr = isFirewall ? firewallPos : fuseFormersPos;
-    const t2 = (isFirewall ? 3.5 : cfg.ribThickness) / 2;
-    const n = poly2.length;
-    for (let k = 0; k < n; k++) {
-      const pA = poly2[k];
-      const pB = poly2[(k + 1) % n];
-      pushTri(targetArr, [x - t2, dims.zc, 0], [x - t2, pB[1], pB[0]], [x - t2, pA[1], pA[0]]);
-      pushTri(targetArr, [x + t2, dims.zc, 0], [x + t2, pA[1], pA[0]], [x + t2, pB[1], pB[0]]);
-      pushQuad(
-        targetArr,
-        [x - t2, pA[1], pA[0]],
-        [x - t2, pB[1], pB[0]],
-        [x + t2, pB[1], pB[0]],
-        [x + t2, pA[1], pA[0]]
-      );
-    }
-  }
 
   // Fuselage Skin lofting — sampled densely along the body (independent of the physical former count)
   // so the nose bulb and tail cone read as continuous curves. Formers sit on this same surface.
@@ -451,38 +293,10 @@ export function buildAircraftMeshes(
     pushTri(fuseSkinPos, [firstS.x, firstS.zc, 0], firstS.poly3[kn], firstS.poly3[k]);
     pushTri(fuseSkinPos, [lastS.x, lastS.zc, 0], lastS.poly3[k], lastS.poly3[kn]);
   }
-  const lastF = fStations[fStations.length - 1];
-
-  // 6. BATTERY TRAY (Plywood plate inside fuselage under battery)
-  {
-    const dims = getFuseDimsAtX(cfg, cfg.battery.posX);
-    const trayL = Math.min(podLen * 0.35, 130);
-    const trayW = Math.max(24, dims.w - 10);
-    const trayT = 3;
-    const x0 = Math.max(12, cfg.battery.posX - trayL / 2);
-    const x1 = Math.min(podLen - 16, cfg.battery.posX + trayL / 2);
-    const yTop = dims.zc + cfg.battery.posZ - 16;
-    const yBot = yTop - trayT;
-    const z0 = -trayW / 2;
-    const z1 = trayW / 2;
-    const p000: [number, number, number] = [x0, yBot, z0];
-    const p100: [number, number, number] = [x1, yBot, z0];
-    const p110: [number, number, number] = [x1, yTop, z0];
-    const p010: [number, number, number] = [x0, yTop, z0];
-    const p001: [number, number, number] = [x0, yBot, z1];
-    const p101: [number, number, number] = [x1, yBot, z1];
-    const p111: [number, number, number] = [x1, yTop, z1];
-    const p011: [number, number, number] = [x0, yTop, z1];
-    pushQuad(batteryTrayPos, p010, p110, p111, p011); // top
-    pushQuad(batteryTrayPos, p000, p001, p101, p100); // bottom
-    pushQuad(batteryTrayPos, p000, p100, p110, p010);
-    pushQuad(batteryTrayPos, p001, p011, p111, p101);
-    pushQuad(batteryTrayPos, p000, p010, p011, p001);
-    pushQuad(batteryTrayPos, p100, p101, p111, p110);
-  }
+  const lastDims = getFuseDimsAtX(cfg, podLen);
 
   // 7. TAIL (H-Stab + V-Stab, or center Fin for Delta/Plank)
-  const tailDims = lastF.dims;
+  const tailDims = lastDims;
   const hZ = tailDims.zc + tailDims.h * 0.25;
 
   if (cfg.hasTail && cfg.hStabSpan > 20 && cfg.hStabChord > 20) {
@@ -586,14 +400,21 @@ export function buildAircraftMeshes(
     }
   }
 
+  const wingRibsGeo = buildPartsGeometry(ofKind('wing_rib'));
+  const wingJoinerGeo = buildPartsGeometry(ofKind('wing_joiner'));
+  const fuseFormersGeo = buildPartsGeometry(ofKind('former'));
+  const firewallGeo = buildPartsGeometry(ofKind('firewall'));
+  const batteryTrayGeo = buildPartsGeometry(ofKind('battery_tray'));
+  const posOf = (g: THREE.BufferGeometry) => Array.from(g.getAttribute('position').array as Float32Array);
+
   // Combine STL triangle arrays
   const allSkin = [...wingSkinPos, ...wingletPos, ...fuseSkinPos, ...tailSkinPos];
   const allSkel = [
-    ...wingRibsPos,
-    ...wingJoinerPos,
-    ...fuseFormersPos,
-    ...firewallPos,
-    ...batteryTrayPos,
+    ...posOf(wingRibsGeo),
+    ...posOf(wingJoinerGeo),
+    ...posOf(fuseFormersGeo),
+    ...posOf(firewallGeo),
+    ...posOf(batteryTrayGeo),
     ...tailRibsPos,
     ...vStabPos,
     ...boomPos,
@@ -601,13 +422,13 @@ export function buildAircraftMeshes(
 
   return {
     wingSkin: makeGeo(wingSkinPos, wingSkinCol, true),
-    wingRibs: makeGeo(wingRibsPos),
-    wingJoiner: makeGeo(wingJoinerPos),
+    wingRibs: wingRibsGeo,
+    wingJoiner: wingJoinerGeo,
     winglets: wingletPos.length > 0 ? makeGeo(wingletPos) : null,
     fuseSkin: makeGeo(fuseSkinPos, undefined, true),
-    fuseFormers: makeGeo(fuseFormersPos),
-    firewall: makeGeo(firewallPos),
-    batteryTray: makeGeo(batteryTrayPos),
+    fuseFormers: fuseFormersGeo,
+    firewall: firewallGeo,
+    batteryTray: batteryTrayGeo,
     tailSkin: tailSkinPos.length > 0 ? makeGeo(tailSkinPos, undefined, true) : null,
     tailRibs: tailRibsPos.length > 0 ? makeGeo(tailRibsPos) : null,
     vStab: vStabPos.length > 0 ? makeGeo(vStabPos, undefined, true) : null,

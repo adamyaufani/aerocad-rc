@@ -2,6 +2,11 @@ import type { PlaneConfig } from '../types';
 import { getMaterial } from '../materials/materials';
 import { computeBatteryMetrics, type BatteryMetrics } from './battery';
 import { generateAirfoil } from '../airfoil/naca';
+import { getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
+import { buildStructuralParts, partsMass, type PartKind } from '../parts/structuralParts';
+
+// Re-exported for existing callers; the shape now lives in core/geometry/fuselageShape.
+export { getFuseDimsAtX, getWingBaseZ, getFuselagePodLength } from '../geometry/fuselageShape';
 
 export interface MassItem {
   id: string;
@@ -51,54 +56,6 @@ export interface WeightBalanceResult {
   batteryClearanceMsg: string;
 }
 
-export function getFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; zc: number } {
-  const L = cfg.fuseLength;
-  const W = cfg.fuseWidth;
-  const H = cfg.fuseHeight;
-  const nose = Math.min(cfg.noseLength, L * 0.45);
-  const wingEnd = Math.min(cfg.wingOffsetX + cfg.rootChord, L * 0.78);
-  const tTaper = cfg.tailTaper;
-
-  let wScale = 1;
-  let hScale = 1;
-  let zShift = 0;
-
-  if (x <= nose) {
-    // Elliptical nose: rounded bulb at the firewall, zero slope where it meets the cabin (no kink)
-    const k = Math.min(1, Math.max(0, x / Math.max(nose, 1)));
-    const smooth = Math.sqrt(1 - (1 - k) * (1 - k));
-    wScale = 0.48 + 0.52 * smooth;
-    hScale = 0.48 + 0.52 * smooth;
-    zShift = -H * 0.06 * (1 - smooth);
-  } else if (x > wingEnd) {
-    // Smoothstep tail cone: blends tangentially out of the wing section and into the tail post
-    const kl = Math.min(1, (x - wingEnd) / Math.max(L - wingEnd, 1));
-    const k = kl * kl * (3 - 2 * kl);
-    wScale = 1 - (1 - tTaper) * k;
-    hScale = 1 - (1 - Math.max(tTaper * 1.1, 0.26)) * k;
-    zShift = H * 0.12 * k;
-  }
-
-  return { w: W * wScale, h: H * hScale, zc: zShift };
-}
-
-export function getWingBaseZ(cfg: PlaneConfig): number {
-  if (!cfg.hasTail && (cfg.planeType === 'plank' || cfg.planeType === 'flying_wing' || cfg.planeType === 'delta')) {
-    return 0;
-  }
-  const h = cfg.fuseHeight;
-  if (cfg.wingMount === 'high') return h * 0.46;
-  if (cfg.wingMount === 'low') return -h * 0.36;
-  return 0;
-}
-
-export function getFuselagePodLength(cfg: PlaneConfig): number {
-  if (cfg.hasTwinBoom) {
-    return Math.min(cfg.fuseLength * 0.58, Math.max(cfg.wingOffsetX + cfg.rootChord + 24, cfg.fuseLength * 0.46));
-  }
-  return cfg.fuseLength;
-}
-
 export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   const batteryMetrics = computeBatteryMetrics(cfg.battery);
   const foil = generateAirfoil(cfg.airfoil, 18);
@@ -131,10 +88,12 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   const wingSkinMassG = wingAreaMm2 * skinFactor * skinThick * (skinMat.densityKgM3 * 1e-6);
   const wingCentroidX = xMacLeMm + 0.42 * macMm;
 
-  // 2. Wing Ribs mass
-  const avgChord = (cr + ct) / 2;
-  const avgRibAreaMm2 = avgChord * avgChord * foil.meta.thicknessRatio * 0.68;
-  const wingRibsMassG = cfg.ribCount * avgRibAreaMm2 * cfg.ribThickness * (ribMat.densityKgM3 * 1e-6);
+  // 2. Sheet parts (ribs, joiner, formers, firewall, tray) weighed from the exact cut outlines
+  const parts = buildStructuralParts(cfg);
+  const ofKind = (k: PartKind) => parts.filter((p) => p.kind === k);
+  const ribs = partsMass(ofKind('wing_rib'));
+  const ribCopies = ofKind('wing_rib').reduce((n, p) => n + p.instances.length, 0);
+  const wingRibsMassG = ribs.massG;
 
   // 3. Spars mass
   let sparsMassG = 0;
@@ -157,30 +116,27 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   const sparsX = sparsMassG > 0 ? sparMomentX / sparsMassG : xMacLeMm + 0.3 * macMm;
 
   // 4. Wing Joiner
-  const joinerLen = Math.min(b * 0.26, 280);
-  const joinerH = cr * foil.meta.thicknessRatio * 0.72;
-  const wingJoinerMassG = joinerLen * joinerH * joinerMat.thicknessMm * (joinerMat.densityKgM3 * 1e-6);
-  const wingJoinerX = cfg.wingOffsetX + 0.30 * cr;
+  const joiner = partsMass(ofKind('wing_joiner'));
+  const wingJoinerMassG = joiner.massG;
+  const wingJoinerX = joiner.xMm;
 
   // 5. Fuselage Skin + Formers
   const podLen = getFuselagePodLength(cfg);
   const avgFusePerim = 2 * (cfg.fuseWidth + cfg.fuseHeight) * 0.82;
   const fuseSkinMassG = avgFusePerim * podLen * fuseMat.thicknessMm * (fuseMat.densityKgM3 * 1e-6);
-  const fuseFormersMassG =
-    cfg.formerCount * (cfg.fuseWidth * cfg.fuseHeight * 0.45) * fuseMat.thicknessMm * (fuseMat.densityKgM3 * 1e-6);
-  const fuseMassG = fuseSkinMassG + fuseFormersMassG;
-  const fuseCentroidX = podLen * 0.44;
+  const formers = partsMass(ofKind('former'));
+  const fuseMassG = fuseSkinMassG + formers.massG;
+  const fuseCentroidX =
+    fuseMassG > 0 ? (fuseSkinMassG * podLen * 0.44 + formers.massG * formers.xMm) / fuseMassG : podLen * 0.44;
 
   // 6. Firewall & Battery Tray
-  const fwX = cfg.propulsion.mode === 'single_pusher' ? podLen : 4;
-  const fwDims = getFuseDimsAtX(cfg, fwX);
-  const firewallMassG = fwDims.w * fwDims.h * fwMat.thicknessMm * (fwMat.densityKgM3 * 1e-6);
-  const firewallX = fwX;
+  const firewall = partsMass(ofKind('firewall'));
+  const firewallMassG = firewall.massG;
+  const firewallX = firewall.xMm;
 
-  const trayLen = Math.max(batteryMetrics.lengthMm + 24, 90);
-  const trayW = Math.min(cfg.fuseWidth * 0.9, batteryMetrics.widthMm + 16);
-  const batteryTrayMassG = trayLen * trayW * trayMat.thicknessMm * (trayMat.densityKgM3 * 1e-6);
-  const batteryTrayX = cfg.battery.posX;
+  const tray = partsMass(ofKind('battery_tray'));
+  const batteryTrayMassG = tray.massG;
+  const batteryTrayX = tray.xMm;
 
   // 7. Tail & Winglets / Twin Booms
   let tailMassG = 0;
@@ -235,11 +191,13 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
 
   const items: MassItem[] = [
     { id: 'wing_skin', name: `Wing Skin (${skinMat.shortName})`, massG: wingSkinMassG, xMm: wingCentroidX, category: 'structure' },
-    { id: 'wing_ribs', name: `Wing Ribs ×${cfg.ribCount} (${ribMat.shortName})`, massG: wingRibsMassG, xMm: wingCentroidX, category: 'structure' },
+    { id: 'wing_ribs', name: `Wing Ribs ×${ribCopies} (${ribMat.shortName})`, massG: wingRibsMassG, xMm: ribs.xMm, category: 'structure' },
     { id: 'spars', name: 'Wing Spars', massG: sparsMassG, xMm: sparsX, category: 'structure' },
     { id: 'joiner', name: `Wing Joiner (${joinerMat.shortName})`, massG: wingJoinerMassG, xMm: wingJoinerX, category: 'structure' },
     { id: 'fuselage', name: `Fuselage (${fuseMat.shortName})`, massG: fuseMassG, xMm: fuseCentroidX, category: 'structure' },
-    { id: 'firewall', name: `Firewall (${fwMat.shortName})`, massG: firewallMassG, xMm: firewallX, category: 'structure' },
+    ...(firewallMassG > 0
+      ? [{ id: 'firewall', name: `Firewall (${fwMat.shortName})`, massG: firewallMassG, xMm: firewallX, category: 'structure' as const }]
+      : []),
     { id: 'bat_tray', name: `Battery Tray (${trayMat.shortName})`, massG: batteryTrayMassG, xMm: batteryTrayX, category: 'structure' },
     { id: 'tail', name: cfg.hasTail ? `Empennage (${tailMat.shortName})` : `Fins / Winglets (${tailMat.shortName})`, massG: tailMassG, xMm: tailX, category: 'structure' },
     {

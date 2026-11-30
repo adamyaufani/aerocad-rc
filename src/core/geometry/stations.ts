@@ -1,0 +1,110 @@
+import type { PlaneConfig } from '../types';
+import type { WingStressResult } from '../structure/wingStress';
+import { getWingBaseZ } from './fuselageShape';
+
+/** Shared wing/fuselage station math used by 3D meshes, structural parts and templates. */
+
+export const TWIN_BOOM_RADIUS = 5;
+
+/** Spanwise (Three.js Z) offset of each twin tail boom / fin. */
+export function getTwinBoomZ(cfg: PlaneConfig): number {
+  return cfg.hStabSpan * 0.44;
+}
+
+export function interpStress(stress: WingStressResult | null, u: number): { ratio: number; flex: number } {
+  if (!stress || stress.samples.length === 0) return { ratio: 0, flex: 0 };
+  const idxF = u * (stress.samples.length - 1);
+  const i0 = Math.floor(idxF);
+  const i1 = Math.min(stress.samples.length - 1, i0 + 1);
+  const t = idxF - i0;
+  const s0 = stress.samples[i0];
+  const s1 = stress.samples[i1];
+  return {
+    ratio: s0.stressRatio + (s1.stressRatio - s0.stressRatio) * t,
+    flex: s0.deflectionMm + (s1.deflectionMm - s0.deflectionMm) * t,
+  };
+}
+
+export function getFormerPoly2D(w: number, h: number, yCenter: number, shape: PlaneConfig['fuseShape']): [number, number][] {
+  const hw = w / 2;
+  const hh = h / 2;
+  if (shape === 'box') {
+    return [
+      [-hw, yCenter + hh],
+      [hw, yCenter + hh],
+      [hw, yCenter - hh],
+      [-hw, yCenter - hh],
+    ];
+  }
+  if (shape === 'chamfered') {
+    const c = 0.28;
+    return [
+      [-hw * (1 - c), yCenter + hh],
+      [hw * (1 - c), yCenter + hh],
+      [hw, yCenter + hh * (1 - c)],
+      [hw, yCenter - hh * (1 - c)],
+      [hw * (1 - c), yCenter - hh],
+      [-hw * (1 - c), yCenter - hh],
+      [-hw, yCenter - hh * (1 - c)],
+      [-hw, yCenter + hh * (1 - c)],
+    ];
+  }
+  // Oval 32-point profile (fine enough to shade smoothly and to cut as a clean curve)
+  const pts: [number, number][] = [];
+  const segs = 32;
+  for (let i = 0; i < segs; i++) {
+    const ang = (i / segs) * Math.PI * 2;
+    pts.push([Math.sin(ang) * hw, yCenter + Math.cos(ang) * hh]);
+  }
+  return pts;
+}
+
+export function getWingStation3D(
+  cfg: PlaneConfig,
+  u: number,
+  side: -1 | 1,
+  stress: WingStressResult | null,
+  applyFlex: boolean
+) {
+  const halfSpan = cfg.wingspan / 2;
+  const z = side * u * halfSpan; // Spanwise along Three.js Z
+  const chord = cfg.rootChord + (cfg.tipChord - cfg.rootChord) * u;
+  const xLE = cfg.wingOffsetX + cfg.sweepMm * u;
+  const dihRad = (cfg.dihedralDeg * Math.PI) / 180;
+  const st = interpStress(stress, u);
+  const flexY = applyFlex ? st.flex : 0;
+  const yBase = getWingBaseZ(cfg) + Math.abs(z) * Math.tan(dihRad) + flexY;
+  const twistRad = ((cfg.washoutDeg * u) * Math.PI) / 180;
+  return { u, side, z, chord, xLE, yBase, twistRad, stressRatio: st.ratio };
+}
+
+export function airfoilPointToWorld(
+  fx: number,
+  fy: number,
+  st: ReturnType<typeof getWingStation3D>
+): [number, number, number] {
+  // Rotate around 25% chord for washout twist
+  const dx = (fx - 0.25) * st.chord;
+  const dy = fy * st.chord;
+  const cosT = Math.cos(st.twistRad);
+  const sinT = Math.sin(st.twistRad);
+  const rx = dx * cosT + dy * sinT + 0.25 * st.chord;
+  const ry = -dx * sinT + dy * cosT;
+  return [st.xLE + rx, st.yBase + ry, st.z];
+}
+
+/**
+ * Spanwise fraction where the rounded wingtip block starts (1 = square tip, no blend).
+ * The block is a sanded foam/balsa tip outboard of the last rib; span stays exactly cfg.wingspan.
+ */
+export function getTipBlendStartU(cfg: PlaneConfig): number {
+  if (cfg.hasWinglets || (cfg.tipStyle ?? 'rounded') === 'square') return 1;
+  const half = cfg.wingspan / 2;
+  const len = Math.min(cfg.tipChord * 0.5, half * 0.07);
+  return Math.max(0.8, 1 - len / Math.max(half, 1));
+}
+
+/** Spanwise fraction of half-wing rib i (the outermost rib sits where the tip block begins). */
+export function getWingRibU(cfg: PlaneConfig, i: number, halfRibs: number): number {
+  return Math.min(i / Math.max(1, halfRibs), getTipBlendStartU(cfg));
+}

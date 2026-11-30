@@ -42,6 +42,9 @@ export type PropulsionMode = 'single_tractor' | 'single_pusher' | 'twin_wing' | 
 export type ViewportDisplayMode = 'xray' | 'solid' | 'skeleton' | 'stress' | 'aero';
 export type ThemeMode = 'dark' | 'light';
 
+/** Fabrication route for a material: laser cut, hand/plotter knife, hot-wire, 3D print, or bought stock. */
+export type FabProcess = 'laser' | 'knife' | 'hotwire' | 'print' | 'buy';
+
 export interface MaterialSpec {
   id: MaterialId;
   name: string;
@@ -53,6 +56,10 @@ export interface MaterialSpec {
   colorHex: string;
   dxfLayer: string;
   category: 'sheet' | 'spar';
+  /** How this material is normally cut. Only 'laser' parts get kerf compensation in templates. */
+  process: FabProcess;
+  /** Typical CO2-laser kerf (full cut width, mm). 0 for non-laser processes. */
+  kerfMm: number;
 }
 
 export interface SparConfig {
