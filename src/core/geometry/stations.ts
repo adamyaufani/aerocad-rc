@@ -1,6 +1,7 @@
 import type { PlaneConfig } from '../types';
 import type { WingStressResult } from '../structure/wingStress';
-import { getWingBaseZ } from './fuselageShape';
+import { generateAirfoil } from '../airfoil/naca';
+import { getFuseDimsAtX, getFuselagePodLength, getWingBaseZ } from './fuselageShape';
 
 /** Shared wing/fuselage station math used by 3D meshes, structural parts and templates. */
 
@@ -104,7 +105,52 @@ export function getTipBlendStartU(cfg: PlaneConfig): number {
   return Math.max(0.8, 1 - len / Math.max(half, 1));
 }
 
-/** Spanwise fraction of half-wing rib i (the outermost rib sits where the tip block begins). */
+/**
+ * Spanwise fraction of the root ribs.
+ * 0 → the wing sits on top of the fuselage (saddle) and one centre rib R0 lies on the centreline.
+ * >0 → the wing passes through the fuselage (mid/low wing, flying-wing pod): there is no rib inside
+ *      the fuselage; a pair of root ribs sits flush against the fuselage sides instead.
+ */
+export function getWingRootU(cfg: PlaneConfig): number {
+  const halfSpan = cfg.wingspan / 2;
+  if (halfSpan <= 0 || cfg.fuseWidth <= 0 || cfg.fuseHeight <= 0) return 0;
+  const foil = generateAirfoil(cfg.airfoil, 24);
+  const minFy = Math.min(...foil.lower.map(([, fy]) => fy));
+  const maxFy = Math.max(...foil.upper.map(([, fy]) => fy));
+  const yBase = getWingBaseZ(cfg);
+  const wingBottom = yBase + minFy * cfg.rootChord;
+  const wingTop = yBase + maxFy * cfg.rootChord;
+
+  // Sample the fuselage under the root chord
+  const podLen = getFuselagePodLength(cfg);
+  let fuseTop = -Infinity;
+  let fuseBottom = Infinity;
+  let maxW = 0;
+  for (let k = 0; k <= 8; k++) {
+    const x = cfg.wingOffsetX + (k / 8) * cfg.rootChord;
+    if (x < 0 || x > podLen) continue;
+    const d = getFuseDimsAtX(cfg, x);
+    fuseTop = Math.max(fuseTop, d.zc + d.h / 2);
+    fuseBottom = Math.min(fuseBottom, d.zc - d.h / 2);
+    maxW = Math.max(maxW, d.w);
+  }
+  if (maxW === 0) return 0;
+
+  // How much of the root section is buried in the fuselage? A shallow saddle (high wing) keeps R0.
+  const buried = Math.max(0, Math.min(wingTop, fuseTop) - Math.max(wingBottom, fuseBottom));
+  const thickness = Math.max(1e-6, wingTop - wingBottom);
+  if (buried / thickness < 0.4) return 0;
+
+  const zRoot = maxW / 2 + cfg.ribThickness / 2;
+  return Math.min(0.5, zRoot / halfSpan);
+}
+
+/**
+ * Spanwise fraction of half-wing rib i (i = 0 is the root / centre rib; the outermost rib sits
+ * where the tip block begins). Ribs are evenly spaced between the root and the tip block.
+ */
 export function getWingRibU(cfg: PlaneConfig, i: number, halfRibs: number): number {
-  return Math.min(i / Math.max(1, halfRibs), getTipBlendStartU(cfg));
+  const uRoot = getWingRootU(cfg);
+  const uEnd = getTipBlendStartU(cfg);
+  return uRoot + (uEnd - uRoot) * (i / Math.max(1, halfRibs));
 }

@@ -5,7 +5,7 @@ import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { computeBatteryMetrics } from '../aero/battery';
 import { getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
-import { getFormerPoly2D, getWingRibU, getWingStation3D } from '../geometry/stations';
+import { getFormerPoly2D, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
 import type { WingStressResult } from '../structure/wingStress';
 
 /**
@@ -94,9 +94,11 @@ export function buildStructuralParts(cfg: PlaneConfig, opts: PartBuildOptions = 
 
   // ---- WING RIBS ----
   const halfRibs = Math.max(1, Math.floor((cfg.ribCount - 1) / 2));
+  const throughFuse = getWingRootU(cfg) > 0;
   for (let i = 0; i <= halfRibs; i++) {
     const u = getWingRibU(cfg, i, halfRibs);
-    const sides: (-1 | 1)[] = i === 0 ? [1] : [-1, 1];
+    // Saddle wing: one centre rib. Through-fuselage wing: a root rib on each fuselage side.
+    const sides: (-1 | 1)[] = i === 0 && !throughFuse ? [1] : [-1, 1];
     const sts = sides.map((side) => getWingStation3D(cfg, u, side, stress, applyFlex));
     const chord = sts[0].chord;
     const outline = cleanLoop(foil.loop.map(([fx, fy]) => [fx * chord, fy * chord] as Vec2));
@@ -123,7 +125,7 @@ export function buildStructuralParts(cfg: PlaneConfig, opts: PartBuildOptions = 
     );
     parts.push({
       id: `rib_${i}`,
-      label: i === 0 ? 'R0 Center' : `R${i}`,
+      label: i === 0 ? (throughFuse ? 'R0 Root' : 'R0 Center') : `R${i}`,
       kind: 'wing_rib',
       material: cfg.materials.wingRibs,
       thicknessMm: cfg.ribThickness,
