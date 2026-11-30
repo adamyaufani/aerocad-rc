@@ -9,6 +9,7 @@ import { build2DCuttingLayout, offsetPolygon } from '../exporters/layout2d';
 import { buildAircraftMeshes } from '../geometry/aircraftGeometry';
 import { clipU, notchedBoxOutline } from '../parts/builtupStock';
 import { getMaterial } from '../materials/materials';
+import { balanceBattery } from '../balance';
 
 /**
  * Regression net for the geometry core: every preset in every build style must produce valid,
@@ -102,6 +103,16 @@ describe.each(PRESET_LIST.map((p) => [p.type, p.config] as const))('preset %s', 
       }).toMatchSnapshot();
     });
   });
+});
+
+describe('CG trim', () => {
+  it.each(PRESET_LIST.flatMap((p) => STYLES.map((st) => [p.type, st, p.config] as const)))(
+    '%s / %s lands in the safe CG band after battery trim',
+    (_t, style, base) => {
+      const wb = computeWeightAndBalance(balanceBattery(configFor(base, style)));
+      expect(wb.cgStatus, `${wb.actualCgPercentMac.toFixed(1)}% MAC`).toBe('SAFE');
+    }
+  );
 });
 
 describe('2D helpers', () => {

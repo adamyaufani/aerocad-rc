@@ -46,7 +46,7 @@ export function generateTemplateSVG(
           `<rect x="${tx}" y="${ty}" width="${tileW}" height="${tileH}" fill="none" stroke="#94a3b8" stroke-width="0.4" stroke-dasharray="4,3"/>`
         );
         out.push(
-          `<text x="${tx + 4}" y="${ty + 8}" font-family="monospace" font-size="4.5" fill="#64748b">A4 Page R${r + 1}-C${c + 1}</text>`
+          `<text x="${tx + 4}" y="${ty + 8}" font-family="monospace" font-size="4.5" fill="#94a3b8" fill-opacity="0.8">A4 Page R${r + 1}-C${c + 1}</text>`
         );
       }
     }
@@ -106,13 +106,15 @@ export function generateTemplateSVG(
     }
 
     // Labels
-    const lblY = p.id.startsWith('rib_') ? p.cy + 1.2 : p.y + p.h + 4.8;
-    const lblX = p.id.startsWith('rib_') ? p.x + p.w * 0.42 : p.x;
+    // Labels under every part (never over the engraving), with a white halo so grid text can't hide them
+    const lblY = p.y + p.h + 4.8;
+    const lblX = p.x;
+    const halo = 'stroke="#ffffff" stroke-width="1.2" stroke-linejoin="round" paint-order="stroke"';
     out.push(
-      `<text x="${lblX.toFixed(2)}" y="${lblY.toFixed(2)}" font-family="monospace" font-size="3.8" font-weight="bold" fill="#0f172a">${p.label}</text>`
+      `<text x="${lblX.toFixed(2)}" y="${lblY.toFixed(2)}" font-family="monospace" font-size="3.8" font-weight="bold" fill="#0f172a" ${halo}>${p.label}</text>`
     );
     out.push(
-      `<text x="${lblX.toFixed(2)}" y="${(lblY + 4.2).toFixed(2)}" font-family="monospace" font-size="3.1" fill="#475569">${p.sublabel}</text>`
+      `<text x="${lblX.toFixed(2)}" y="${(lblY + 4.2).toFixed(2)}" font-family="monospace" font-size="3.1" fill="#475569" ${halo}>${p.sublabel}</text>`
     );
   }
 

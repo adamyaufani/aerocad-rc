@@ -72,6 +72,11 @@ export function offsetPolygon(poly: Vec2[], d: number): Vec2[] {
   return offsetPolygonRobust(poly, d);
 }
 
+/** Approximate printed width (mm) of a part's label lines (monospace 3.8 / 3.1 mm). */
+export function labelWidthMm(label: string, sublabel: string): number {
+  return Math.max(label.length * 3.8 * 0.6, sublabel.length * 3.1 * 0.6) + 2;
+}
+
 /** Short code engraved on each part so builders never mix them up. */
 export function partCode(part: StructuralPart): string {
   const n = Number(part.id.split('_').pop());
@@ -203,7 +208,7 @@ export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
         (part.thicknessMm !== mat.thicknessMm ? ` ${part.thicknessMm}mm` : '') +
         ` • ${PROCESS_LABEL[mat.process]}` +
         (kerf > 0 ? ` (kerf ${kerf})` : '') +
-        (part.cutOutline ? ' • jig tab: potong setelah lem kering' : ''),
+        (part.cutOutline ? ' • +jig tab' : ''),
       material: part.material,
       dxfLayer: mat.dxfLayer,
       qty,
@@ -237,7 +242,9 @@ export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
     let colW = 0;
     for (const part of colParts) {
       const { w, h } = place(part, colX, y);
-      colW = Math.max(colW, w);
+      const placed = out[out.length - 1];
+      // Labels sit under the part; the column must be wide enough for them too
+      colW = Math.max(colW, w, labelWidthMm(placed.label, placed.sublabel));
       y += h + gap + 6;
     }
     maxY = Math.max(maxY, y);
@@ -279,6 +286,8 @@ export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
     sheetH,
     margin,
     title: `AeroCAD 1:1 TEMPLATE — ${cfg.name} (${cfg.planeType.toUpperCase()}) | WS ${cfg.wingspan}mm | ${AIRFOIL_META[cfg.airfoil].name}`,
-    subtitle: `Scale 1:1 (mm) • Battery: ${bat.label} (${bat.lengthMm}×${bat.widthMm}×${bat.heightMm}mm)${kerfNote}`,
+    subtitle:
+      `Scale 1:1 (mm) • Battery: ${bat.label} (${bat.lengthMm}×${bat.widthMm}×${bat.heightMm}mm)${kerfNote}` +
+      (parts.some((p) => p.cutOutline) ? ' • +jig tab: rakit di papan datar, potong tab setelah lem kering' : ''),
   };
 }

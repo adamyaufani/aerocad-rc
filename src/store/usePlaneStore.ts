@@ -15,6 +15,7 @@ import type {
 } from '../core/types';
 import { PLANE_PRESETS } from './presets';
 import { applyBuildStyle, getBuildStyle } from '../core/buildStyle';
+import { balanceBattery } from '../core/balance';
 
 export type CameraView = 'iso' | 'top' | 'front' | 'right' | 'rear';
 export type WorkspaceTab = '3d' | 'template';
@@ -157,7 +158,7 @@ function loadSession(designs: SavedDesign[]): SessionState {
   if (!config)
     return {
       // First visit: start in the laser-kit (built-up) style
-      config: applyBuildStyle(cloneConfig(PLANE_PRESETS.trainer.config), 'builtup'),
+      config: balanceBattery(applyBuildStyle(cloneConfig(PLANE_PRESETS.trainer.config), 'builtup')),
       activeDesignId: null,
       savedSnapshot: null,
     };
@@ -208,12 +209,13 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
       autoRotate: false,
     })),
 
-  setBuildStyle: (style) => set((s) => ({ config: applyBuildStyle(s.config, style) })),
+  // Switching style changes structure weight a lot, so re-trim the CG with the battery
+  setBuildStyle: (style) => set((s) => ({ config: balanceBattery(applyBuildStyle(s.config, style)) })),
 
   loadPreset: (type) =>
     set((s) => ({
       // Presets keep the construction style the user is working in
-      config: applyBuildStyle(cloneConfig(PLANE_PRESETS[type].config), getBuildStyle(s.config)),
+      config: balanceBattery(applyBuildStyle(cloneConfig(PLANE_PRESETS[type].config), getBuildStyle(s.config))),
       activeDesignId: null,
       savedSnapshot: null,
       cameraCommand: { view: 'iso', seq: s.cameraCommand.seq + 1 },

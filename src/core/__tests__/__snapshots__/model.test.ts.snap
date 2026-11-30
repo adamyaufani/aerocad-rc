@@ -81,7 +81,7 @@ exports[`preset delta > style builtup > matches the key-numbers snapshot 1`] = `
     "wing_rib": 12,
   },
   "sheet": [
-    1053,
+    1057,
     554,
   ],
   "sticks": [
@@ -108,7 +108,7 @@ exports[`preset delta > style hybrid > matches the key-numbers snapshot 1`] = `
     "wing_rib": 12,
   },
   "sheet": [
-    813,
+    817,
     533,
   ],
   "sticks": [],
@@ -193,7 +193,7 @@ exports[`preset glider > style builtup > matches the key-numbers snapshot 1`] = 
     "wing_rib": 20,
   },
   "sheet": [
-    769,
+    771,
     1423,
   ],
   "sticks": [
@@ -221,7 +221,7 @@ exports[`preset glider > style hybrid > matches the key-numbers snapshot 1`] = `
     "wing_rib": 20,
   },
   "sheet": [
-    635,
+    637,
     720,
   ],
   "sticks": [],
@@ -308,7 +308,7 @@ exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
     "wing_rib": 12,
   },
   "sheet": [
-    835,
+    843,
     529,
   ],
   "sticks": [
@@ -335,7 +335,7 @@ exports[`preset plank > style hybrid > matches the key-numbers snapshot 1`] = `
     "wing_rib": 12,
   },
   "sheet": [
-    689,
+    697,
     508,
   ],
   "sticks": [],

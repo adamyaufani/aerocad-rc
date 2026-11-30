@@ -163,8 +163,8 @@ export async function generateTiledA4PDF(cfg: PlaneConfig): Promise<Uint8Array> 
         }
 
         // Label inside tile
-        const lblX = p.id.startsWith('rib_') ? p.x + p.w * 0.42 : p.x + 2;
-        const lblY = p.id.startsWith('rib_') ? p.cy : p.y + p.h + 4;
+        const lblX = p.x + 2;
+        const lblY = p.y + p.h + 4;
         if (lblX >= ox && lblX <= ox + tileWmm - 20 && lblY >= oy && lblY <= oy + tileHmm) {
           page.drawText(`${p.label} [${p.sublabel}]`, {
             x: toPdfX(lblX),
