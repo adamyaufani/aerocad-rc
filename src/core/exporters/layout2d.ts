@@ -13,7 +13,9 @@ import {
 import { getTipBlendStartU } from '../geometry/stations';
 
 export interface CutHole2D {
-  shape: 'round' | 'square';
+  shape: 'round' | 'square' | 'poly';
+  /** Closed outline in sheet coordinates for 'poly' holes */
+  points?: [number, number][];
   cx: number;
   cy: number;
   w: number;  // diameter or width
@@ -60,7 +62,7 @@ export interface Layout2DSheet {
 }
 
 /**
- * Outward (d > 0) offset of a simple polygon with mitered corners (miter capped at 2.5·d).
+ * Outward (d > 0) or inward (d < 0) offset of a simple polygon with mitered corners (miter capped at 2.5·d).
  * Used for laser kerf compensation, where d is half the kerf (≈0.05–0.1 mm), so self-intersection
  * is not a concern for these outlines.
  */
@@ -91,7 +93,8 @@ export function offsetPolygon(poly: Vec2[], d: number): Vec2[] {
     mx /= ml;
     my /= ml;
     const cos = mx * n1[0] + my * n1[1];
-    const len = Math.min(d / Math.max(cos, 1e-6), d * 2.5);
+    const ad = Math.abs(d);
+    const len = Math.sign(d) * Math.min(ad / Math.max(cos, 1e-6), ad * 2.5);
     return [x + mx * len, y + my * len] as Vec2;
   });
 }
@@ -151,6 +154,8 @@ export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
         const [cx, cy] = toSheet(hole.cx, hole.cy);
         return {
           shape: hole.shape,
+          // Openings shrink by half the kerf on every side so the cut lands on the design line
+          points: hole.points ? offsetPolygon(hole.points, -kerf / 2).map(([u, v]) => toSheet(u, v)) : undefined,
           cx,
           cy,
           w: Math.max(0.5, hole.w - kerf),
@@ -164,7 +169,12 @@ export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
     return { w, h };
   };
 
-  const columns: PartKind[][] = [['wing_rib'], ['firewall', 'former'], ['battery_tray', 'wing_joiner']];
+  const columns: PartKind[][] = [
+    ['wing_rib'],
+    ['firewall', 'former'],
+    ['battery_tray', 'wing_joiner'],
+    ['tail_stab', 'tail_elevator', 'tail_fin', 'tail_rudder'],
+  ];
   let colX = margin;
   let maxY = 0;
   for (const kinds of columns) {

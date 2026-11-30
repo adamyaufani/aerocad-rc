@@ -115,6 +115,19 @@ export async function generateTiledA4PDF(cfg: PlaneConfig): Promise<Uint8Array> 
 
         // Holes (Spars, EDF duct, Strap slots)
         for (const h of p.holes) {
+          if (h.shape === 'poly' && h.points) {
+            for (let i = 0; i < h.points.length; i++) {
+              const a = h.points[i];
+              const b = h.points[(i + 1) % h.points.length];
+              page.drawLine({
+                start: { x: toPdfX(a[0]), y: toPdfY(a[1]) },
+                end: { x: toPdfX(b[0]), y: toPdfY(b[1]) },
+                color: strokeCol,
+                thickness: 0.9,
+              });
+            }
+            continue;
+          }
           if (h.cx < ox - 15 || h.cx > ox + tileWmm + 15 || h.cy < oy - 15 || h.cy > oy + tileHmm + 15) continue;
           if (h.shape === 'round') {
             page.drawCircle({

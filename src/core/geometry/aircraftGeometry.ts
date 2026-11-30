@@ -22,11 +22,22 @@ export {
   getWingStation3D,
 } from './stations';
 import type { WingStressResult } from '../structure/wingStress';
+import { getBuildStyle } from '../buildStyle';
+import {
+  FIN_DORSAL_T,
+  FIN_TOP_ROUND_T,
+  STAB_TIP_ROUND_U,
+  finStation,
+  getTailFrame,
+  spanStations,
+  stabStation,
+} from './tailPlanform';
 import {
   buildPartsGeometry,
   buildStickParts,
   buildSticksGeometry,
   buildStructuralParts,
+  TAIL_KINDS,
   type PartKind,
 } from '../parts/structuralParts';
 
@@ -68,22 +79,6 @@ function applyTipBlend(st: ReturnType<typeof getWingStation3D>, uR: number): Ret
   const f = Math.max(0.04, Math.sqrt(1 - s * s));
   const cut = st.chord * (1 - f);
   return { ...st, chord: st.chord * f, xLE: st.xLE + cut * 0.8 };
-}
-
-/** Planform of a rounded-tip surface: chord factor and LE set-back for fraction s of the blend zone. */
-function roundedTipFactor(u: number, uR: number): number {
-  if (u <= uR) return 1;
-  const s = Math.min(1, (u - uR) / (1 - uR));
-  return Math.max(0.04, Math.sqrt(1 - s * s));
-}
-
-/** Station list: uniform to the blend start, then sine-spaced (dense at the very tip). */
-function spanStations(segs: number, uR: number, tipSegs: number): number[] {
-  const us: number[] = [];
-  const uEnd = uR < 1 ? uR : 1;
-  for (let k = 0; k <= segs; k++) us.push((k / segs) * uEnd);
-  if (uR < 1) for (let k = 1; k <= tipSegs; k++) us.push(uR + (1 - uR) * Math.sin((Math.PI / 2) * (k / tipSegs)));
-  return us;
 }
 
 function pushTri(arr: number[], a: [number, number, number], b: [number, number, number], c: [number, number, number]) {
@@ -304,24 +299,16 @@ export function buildAircraftMeshes(
   const lastDims = getFuseDimsAtX(cfg, podLen);
 
   // 7. TAIL (H-Stab + V-Stab, or center Fin for Delta/Plank)
-  const tailDims = lastDims;
-  const hZ = tailDims.zc + tailDims.h * 0.25;
+  const tf = getTailFrame(cfg);
+  const { hZ, hY, hX, hHalf, c0, c1 } = tf;
+  void lastDims;
+  const builtupTail = getBuildStyle(cfg) === 'builtup';
 
-  if (cfg.hasTail && cfg.hStabSpan > 20 && cfg.hStabChord > 20) {
-    const hX = cfg.fuseLength - cfg.hStabChord;
-    const hHalf = cfg.hStabSpan / 2;
-    const hY = cfg.hasTwinBoom ? hZ + cfg.vStabHeight * 0.85 : hZ;
-
-    const c0 = cfg.hStabChord;
-    const c1 = cfg.hStabChord * 0.82;
-    const uRh = 0.78; // elevator-tip rounding starts here
+  if (tf.hasStab && !builtupTail) {
+    const uRh = STAB_TIP_ROUND_U;
     const hUs = spanStations(8, uRh, 10);
     const hSection = (u: number, side: -1 | 1) => {
-      const cBase = c0 + (c1 - c0) * u;
-      const xBase = hX + (c0 - cBase) * 0.55;
-      const f = roundedTipFactor(u, uRh);
-      const c = cBase * f;
-      const xLE = xBase + cBase * (1 - f) * 0.75; // hinge line mostly kept, LE sweeps back
+      const { xLE, chord: c } = stabStation(tf, u);
       return foilSym.loop.map(([fx, fy]) => [xLE + fx * c, hY + fy * c, side * u * hHalf] as [number, number, number]);
     };
     for (const side of [-1, 1] as const) {
@@ -353,23 +340,14 @@ export function buildAircraftMeshes(
   }
 
   // Vertical Stabilizer(s): vertical rudder hinge line, dorsal fillet at the root, rounded top.
-  const finZOffsets = cfg.hasTwinBoom ? [-getTwinBoomZ(cfg), getTwinBoomZ(cfg)] : [0];
-  if (cfg.vStabHeight > 20 && cfg.vStabRoot > 20) {
-    const L = cfg.fuseLength;
-    const tR = 0.72; // top rounding starts here
-    const dorsalH = 0.3; // dorsal fillet height fraction
-    const dorsalLen = cfg.vStabRoot * 0.5;
-    const vTs = [0, 0.04, 0.09, 0.15, 0.22, ...spanStations(8, tR, 10).filter((t) => t > dorsalH)];
+  if (tf.hasFin && !builtupTail) {
+    const dorsalH = FIN_DORSAL_T;
+    const vTs = [0, 0.04, 0.09, 0.15, 0.22, ...spanStations(8, FIN_TOP_ROUND_T, 10).filter((t) => t > dorsalH)];
     if (!vTs.includes(dorsalH)) vTs.splice(5, 0, dorsalH);
 
-    for (const zOff of finZOffsets) {
+    for (const zOff of tf.finZ) {
       const ring = (t: number) => {
-        const cBase = cfg.vStabRoot + (cfg.vStabTip - cfg.vStabRoot) * t;
-        const f = roundedTipFactor(t, tR);
-        const thickRef = cBase * f;
-        const fillet = t < dorsalH ? dorsalLen * (1 - t / dorsalH) ** 2 : 0;
-        const c = thickRef + fillet;
-        const xLE = L - c;
+        const { xLE, chord: c, thickRef } = finStation(cfg, tf, t);
         const y = hZ + cfg.vStabHeight * t;
         return foilSym.loop.map(([fx, fy]) => [xLE + fx * c, y, zOff + fy * thickRef] as [number, number, number]);
       };
@@ -413,6 +391,12 @@ export function buildAircraftMeshes(
   const fuseFormersGeo = buildPartsGeometry(ofKind('former'));
   const firewallGeo = buildPartsGeometry(ofKind('firewall'));
   const batteryTrayGeo = buildPartsGeometry(ofKind('battery_tray'));
+  // Built-up tail: lattice (skeleton) + film covering plates (outline without openings)
+  const tailParts = ofKind(...TAIL_KINDS);
+  const tailLatticeGeo = tailParts.length ? buildPartsGeometry(tailParts) : null;
+  const tailCoverGeo = tailParts.length
+    ? buildPartsGeometry(tailParts.map((p) => ({ ...p, holes: [], thicknessMm: p.thicknessMm + 0.4 })))
+    : null;
   const posOf = (g: THREE.BufferGeometry) => Array.from(g.getAttribute('position').array as Float32Array);
   const sticks = buildStickParts(cfg, { stress, applyFlex });
   const wingStockSticks = sticks.filter((s) => s.kind !== 'longeron');
@@ -421,7 +405,7 @@ export function buildAircraftMeshes(
   const longeronGeo = longeronSticks.length ? buildSticksGeometry(longeronSticks) : null;
 
   // Combine STL triangle arrays
-  const allSkin = [...wingSkinPos, ...wingletPos, ...fuseSkinPos, ...tailSkinPos];
+  const allSkin = [...wingSkinPos, ...wingletPos, ...fuseSkinPos, ...tailSkinPos, ...(tailCoverGeo ? posOf(tailCoverGeo) : [])];
   const allSkel = [
     ...posOf(wingRibsGeo),
     ...posOf(wingJoinerGeo),
@@ -429,6 +413,7 @@ export function buildAircraftMeshes(
     ...posOf(firewallGeo),
     ...posOf(batteryTrayGeo),
     ...tailRibsPos,
+    ...(tailLatticeGeo ? posOf(tailLatticeGeo) : []),
     ...vStabPos,
     ...boomPos,
     ...(wingStockGeo ? posOf(wingStockGeo) : []),
@@ -444,8 +429,8 @@ export function buildAircraftMeshes(
     fuseFormers: fuseFormersGeo,
     firewall: firewallGeo,
     batteryTray: batteryTrayGeo,
-    tailSkin: tailSkinPos.length > 0 ? makeGeo(tailSkinPos, undefined, true) : null,
-    tailRibs: tailRibsPos.length > 0 ? makeGeo(tailRibsPos) : null,
+    tailSkin: tailCoverGeo ?? (tailSkinPos.length > 0 ? makeGeo(tailSkinPos, undefined, true) : null),
+    tailRibs: tailLatticeGeo ?? (tailRibsPos.length > 0 ? makeGeo(tailRibsPos) : null),
     vStab: vStabPos.length > 0 ? makeGeo(vStabPos, undefined, true) : null,
     booms: boomPos.length > 0 ? makeGeo(boomPos) : null,
     wingStock: wingStockGeo,

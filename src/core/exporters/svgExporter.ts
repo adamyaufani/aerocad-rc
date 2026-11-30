@@ -74,6 +74,11 @@ export function generateTemplateSVG(
     out.push(`<path d="${d}" fill="${fill}" fill-opacity="0.65" stroke="${stroke}" stroke-width="0.45"/>`);
 
     for (const h of p.holes) {
+      if (h.shape === 'poly' && h.points) {
+        const hd = h.points.map((pt, i) => `${i === 0 ? 'M' : 'L'}${pt[0].toFixed(2)},${pt[1].toFixed(2)}`).join(' ') + ' Z';
+        out.push(`<path d="${hd}" fill="#ffffff" stroke="${stroke}" stroke-width="0.45"/>`);
+        continue;
+      }
       if (h.shape === 'round') {
         out.push(
           `<circle cx="${h.cx.toFixed(2)}" cy="${h.cy.toFixed(2)}" r="${(h.w / 2).toFixed(2)}" fill="#ffffff" stroke="#2563eb" stroke-width="0.4"/>`

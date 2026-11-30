@@ -34,6 +34,7 @@ import {
   type AircraftMeshes,
 } from '../../core/geometry/aircraftGeometry';
 import { RIB_FOIL_POINTS } from '../../core/parts/structuralParts';
+import { getBuildStyle } from '../../core/buildStyle';
 import { getLiIonCellLayout } from '../../core/aero/battery';
 import {
   getEscSize,
@@ -642,7 +643,13 @@ const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, aero }) 
       {meshes.tailSkin && showSkin && (
         <mesh geometry={meshes.tailSkin}>
           <SkinMaterial
-            color={isLight && tailMatSpec.id.startsWith('polyfoam') ? '#cbd5e1' : tailMatSpec.colorHex}
+            color={
+              getBuildStyle(cfg) === 'builtup'
+                ? getMaterial('film_covering').colorHex
+                : isLight && tailMatSpec.id.startsWith('polyfoam')
+                  ? '#cbd5e1'
+                  : tailMatSpec.colorHex
+            }
             ghost={isXray}
             ghostOpacity={0.32}
           />

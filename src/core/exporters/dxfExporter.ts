@@ -55,6 +55,14 @@ export function generateFusionDXF(cfg: PlaneConfig): string {
       addLine(a[0], a[1], b[0], b[1], p.dxfLayer);
     }
     for (const h of p.holes) {
+      if (h.shape === 'poly' && h.points) {
+        for (let i = 0; i < h.points.length; i++) {
+          const a = h.points[i];
+          const b = h.points[(i + 1) % h.points.length];
+          addLine(a[0], a[1], b[0], b[1], h.layer);
+        }
+        continue;
+      }
       if (h.shape === 'round') {
         addCircle(h.cx, h.cy, h.w / 2, h.layer);
       } else {

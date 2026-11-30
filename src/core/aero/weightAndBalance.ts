@@ -4,7 +4,15 @@ import { computeBatteryMetrics, type BatteryMetrics } from './battery';
 import { generateAirfoil } from '../airfoil/naca';
 import { getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
 import { getMotorSize } from '../hardware/componentSizes';
-import { buildStickParts, buildStructuralParts, partsMass, sticksMass, type PartKind } from '../parts/structuralParts';
+import {
+  TAIL_KINDS,
+  buildStickParts,
+  buildStructuralParts,
+  partAreaCentroid,
+  partsMass,
+  sticksMass,
+  type PartKind,
+} from '../parts/structuralParts';
 
 // Re-exported for existing callers; the shape now lives in core/geometry/fuselageShape.
 export { getFuseDimsAtX, getWingBaseZ, getFuselagePodLength } from '../geometry/fuselageShape';
@@ -160,7 +168,21 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
     ? ((cfg.vStabRoot + cfg.vStabTip) / 2) * cfg.vStabHeight
     : ((cfg.vStabRoot + cfg.vStabTip) / 2) * cfg.vStabHeight * (cfg.hasWinglets ? 1.4 : 0.9);
 
-  tailMassG += (hAreaMm2 + vAreaMm2) * tailMat.thicknessMm * (tailMat.densityKgM3 * 1e-6);
+  const tailParts = parts.filter((p) => TAIL_KINDS.includes(p.kind));
+  if (tailParts.length) {
+    // Built-up lattice tail: weigh the cut parts, plus film on both faces of each outline
+    const lattice = partsMass(tailParts);
+    const film = getMaterial('film_covering');
+    const filmArealG = film.thicknessMm * film.densityKgM3 * 1e-6; // g/mm²
+    const filmMassG = tailParts.reduce(
+      (g, p) => g + 2 * partAreaCentroid({ ...p, holes: [] }).area * filmArealG * p.instances.length,
+      0
+    );
+    tailMassG = lattice.massG + filmMassG;
+    tailX = lattice.xMm;
+  } else {
+    tailMassG += (hAreaMm2 + vAreaMm2) * tailMat.thicknessMm * (tailMat.densityKgM3 * 1e-6);
+  }
   if (cfg.hasWinglets) {
     const wlArea = 2 * (cfg.tipChord * 0.85 * cfg.wingletHeight);
     tailMassG += wlArea * tailMat.thicknessMm * (tailMat.densityKgM3 * 1e-6);
