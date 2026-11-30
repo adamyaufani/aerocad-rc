@@ -21,7 +21,8 @@ export function getWingStock(cfg: PlaneConfig): WingStock | null {
   if (getBuildStyle(cfg) !== 'builtup') return null;
   return {
     leMm: snapStrip(Math.min(10, Math.max(4, cfg.rootChord * 0.035))),
-    teWidthMm: Math.round(Math.min(30, Math.max(12, cfg.rootChord * 0.11))),
+    // One strip size for the whole span, so it must also suit the (possibly tiny) tip chord
+    teWidthMm: Math.round(Math.min(30, Math.max(8, Math.min(cfg.rootChord * 0.11, cfg.tipChord * 0.2)))),
   };
 }
 

@@ -1,0 +1,134 @@
+import { describe, expect, it } from 'vitest';
+import type { BufferGeometry } from 'three';
+import { PRESET_LIST } from '../../store/presets';
+import { applyBuildStyle } from '../buildStyle';
+import type { BuildStyle, PlaneConfig } from '../types';
+import { buildStickParts, buildStructuralParts, partAreaCentroid, stickPieceLength, type Vec2 } from '../parts/structuralParts';
+import { computeWeightAndBalance } from '../aero/weightAndBalance';
+import { build2DCuttingLayout, offsetPolygon } from '../exporters/layout2d';
+import { buildAircraftMeshes } from '../geometry/aircraftGeometry';
+import { clipU, notchedBoxOutline } from '../parts/builtupStock';
+import { getMaterial } from '../materials/materials';
+
+/**
+ * Regression net for the geometry core: every preset in every build style must produce valid,
+ * cuttable parts, finite meshes and sane W&B — and the key numbers are snapshotted so refactors
+ * that change results show up as a diff.
+ */
+
+const STYLES: BuildStyle[] = ['hybrid', 'builtup'];
+const clone = (c: PlaneConfig): PlaneConfig => JSON.parse(JSON.stringify(c));
+const configFor = (cfg: PlaneConfig, style: BuildStyle) =>
+  style === 'hybrid' ? clone(cfg) : applyBuildStyle(clone(cfg), 'builtup');
+
+function pointInPoly([x, y]: Vec2, poly: Vec2[]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+const polyArea = (p: Vec2[]) =>
+  Math.abs(p.reduce((a, [x0, y0], i) => a + x0 * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * y0, 0)) / 2;
+
+function allFinite(g: BufferGeometry | null): boolean {
+  if (!g) return true;
+  const arr = g.getAttribute('position').array;
+  for (let i = 0; i < arr.length; i++) if (!Number.isFinite(arr[i])) return false;
+  return true;
+}
+
+describe.each(PRESET_LIST.map((p) => [p.type, p.config] as const))('preset %s', (_type, base) => {
+  describe.each(STYLES)('style %s', (style) => {
+    const cfg = configFor(base, style);
+    const parts = buildStructuralParts(cfg);
+
+    it('produces valid, cuttable sheet parts', () => {
+      expect(parts.length).toBeGreaterThan(5);
+      for (const p of parts) {
+        expect(p.outline.length, p.id).toBeGreaterThanOrEqual(3);
+        expect(p.instances.length, p.id).toBeGreaterThan(0);
+        for (const [u, v] of p.outline) expect(Number.isFinite(u) && Number.isFinite(v), p.id).toBe(true);
+        expect(partAreaCentroid(p).area, p.id).toBeGreaterThan(0);
+        // Every hole must lie on the part so it can actually be cut
+        for (const h of p.holes) {
+          const pts: Vec2[] =
+            h.points ??
+            (h.shape === 'round'
+              ? Array.from({ length: 12 }, (_, k): Vec2 => [
+                  h.cx + (h.w / 2 - 0.01) * Math.cos((k * Math.PI) / 6),
+                  h.cy + (h.h / 2 - 0.01) * Math.sin((k * Math.PI) / 6),
+                ])
+              : [
+                  [h.cx - h.w / 2 + 0.01, h.cy - h.h / 2 + 0.01],
+                  [h.cx + h.w / 2 - 0.01, h.cy + h.h / 2 - 0.01],
+                ]);
+          for (const pt of pts) expect(pointInPoly(pt, p.outline), `${p.id} ${h.layer}`).toBe(true);
+        }
+      }
+    });
+
+    it('builds finite meshes', () => {
+      const m = buildAircraftMeshes(cfg, null, false);
+      for (const [key, g] of Object.entries(m)) {
+        if (g && typeof g === 'object' && 'getAttribute' in g) expect(allFinite(g as BufferGeometry), key).toBe(true);
+      }
+      expect(m.skinTriangles.every(Number.isFinite)).toBe(true);
+      expect(m.skeletonTriangles.every(Number.isFinite)).toBe(true);
+    });
+
+    it('lays out a finite template with engraved codes', () => {
+      const layout = build2DCuttingLayout(cfg);
+      for (const p of layout.parts) for (const [x, y] of p.outline) expect(Number.isFinite(x + y), p.id).toBe(true);
+      const engraved = layout.parts.filter((p) => p.engrave?.length).length;
+      expect(engraved / layout.parts.length).toBeGreaterThan(0.6);
+    });
+
+    it('matches the key-numbers snapshot', () => {
+      const wb = computeWeightAndBalance(cfg);
+      const layout = build2DCuttingLayout(cfg);
+      const kinds: Record<string, number> = {};
+      for (const p of parts) kinds[p.kind] = (kinds[p.kind] ?? 0) + p.instances.length;
+      expect({
+        auwG: Math.round(wb.totalMassG),
+        cgPctMac: Math.round(wb.actualCgPercentMac * 10) / 10,
+        partCopies: kinds,
+        sticks: buildStickParts(cfg).map((s) => `${s.id}:${s.pieces.map((p) => Math.round(stickPieceLength(p))).join('/')}`),
+        cutList: layout.cutList.map((c) => `${c.qty}x${c.lengthMm} ${c.label}`),
+        sheet: [layout.sheetW, layout.sheetH],
+      }).toMatchSnapshot();
+    });
+  });
+});
+
+describe('2D helpers', () => {
+  const sq: Vec2[] = [
+    [0, 0],
+    [10, 0],
+    [10, 10],
+    [0, 10],
+  ];
+  it('offsets outward and inward', () => {
+    expect(polyArea(offsetPolygon(sq, 1))).toBeCloseTo(144, 5);
+    expect(polyArea(offsetPolygon(sq, -1))).toBeCloseTo(64, 5);
+    expect(polyArea(offsetPolygon(sq.slice().reverse(), 1))).toBeCloseTo(144, 5);
+  });
+  it('clips to a u range', () => {
+    expect(polyArea(clipU(sq, 2, 7))).toBeCloseTo(50, 5);
+  });
+  it('notches box corners for longerons', () => {
+    expect(polyArea(notchedBoxOutline(80, 100, 5))).toBeCloseTo(80 * 100 - 4 * 25, 5);
+  });
+  it('kerf-compensates laser parts only', () => {
+    const cfg = applyBuildStyle(clone(PRESET_LIST[0].config), 'builtup');
+    const layout = build2DCuttingLayout(cfg);
+    const tray = layout.parts.find((p) => p.id === 'battery_tray')!;
+    const kerf = getMaterial(cfg.materials.batteryTray).kerfMm;
+    const part = buildStructuralParts(cfg).find((p) => p.id === 'battery_tray')!;
+    const nominalW = Math.max(...part.outline.map((p) => p[0])) - Math.min(...part.outline.map((p) => p[0]));
+    expect(tray.w).toBeCloseTo(nominalW + kerf, 5);
+  });
+});

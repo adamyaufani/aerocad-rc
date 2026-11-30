@@ -346,7 +346,9 @@ export function buildStructuralParts(cfg: PlaneConfig, opts: PartBuildOptions = 
       const mount = sp.mount ?? 'through';
       if (mount === 'through') {
         const info = getAirfoilMidAndHeightAt(foil, sp.posPercent / 100);
-        holes.push({ shape: sp.shape, cx: uc, cy: info.midZ * chord, w: sp.sizeMm, h, layer: 'SPAR_HOLES' });
+        const hole: PartHole = { shape: sp.shape, cx: uc, cy: info.midZ * chord, w: sp.sizeMm, h, layer: 'SPAR_HOLES' };
+        // A spar too big for this rib (thin section, or inside the LE/TE stock) can't be cut here
+        if (holeInside(hole, outline)) holes.push(hole);
       } else {
         // Open spar-cap notch from the surface; the cap's outer face sits flush with the skin line.
         outline = notchSurface(outline, uc - sp.sizeMm / 2, uc + sp.sizeMm / 2, h, mount === 'top' ? 'upper' : 'lower');

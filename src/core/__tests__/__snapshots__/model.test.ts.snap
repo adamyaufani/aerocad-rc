@@ -1,0 +1,519 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`preset aerobatic > style builtup > matches the key-numbers snapshot 1`] = `
+{
+  "auwG": 713,
+  "cgPctMac": 25.6,
+  "cutList": [
+    "2x466 Leading Edge",
+    "2x466 Trailing Edge (segitiga)",
+    "4x925 Longeron Fuselage",
+    "1x1023 Main Spar",
+    "1x1023 Rear Spar",
+  ],
+  "partCopies": {
+    "battery_tray": 1,
+    "firewall": 1,
+    "former": 7,
+    "hardpoint": 2,
+    "tail_elevator": 1,
+    "tail_fin": 1,
+    "tail_rudder": 1,
+    "tail_stab": 1,
+    "wing_joiner": 1,
+    "wing_rib": 12,
+  },
+  "sheet": [
+    877,
+    1348,
+  ],
+  "sticks": [
+    "le_stock:466/466",
+    "te_stock:465/465",
+    "longeron:924/924/924/924",
+  ],
+}
+`;
+
+exports[`preset aerobatic > style hybrid > matches the key-numbers snapshot 1`] = `
+{
+  "auwG": 737,
+  "cgPctMac": 24.4,
+  "cutList": [
+    "1x1023 Main Spar",
+    "1x1023 Rear Spar",
+  ],
+  "partCopies": {
+    "battery_tray": 1,
+    "firewall": 1,
+    "former": 7,
+    "hardpoint": 2,
+    "wing_joiner": 1,
+    "wing_rib": 12,
+  },
+  "sheet": [
+    714,
+    795,
+  ],
+  "sticks": [],
+}
+`;
+
+exports[`preset delta > style builtup > matches the key-numbers snapshot 1`] = `
+{
+  "auwG": 604,
+  "cgPctMac": 21.4,
+  "cutList": [
+    "2x477 Leading Edge",
+    "2x377 Trailing Edge (segitiga)",
+    "2x594 Longeron Fuselage",
+    "2x595 Longeron Fuselage",
+    "1x837 Main Spar",
+    "1x837 Rear Spar",
+  ],
+  "partCopies": {
+    "battery_tray": 1,
+    "firewall": 1,
+    "former": 7,
+    "tail_fin": 1,
+    "tail_rudder": 1,
+    "wing_joiner": 1,
+    "wing_rib": 12,
+  },
+  "sheet": [
+    1053,
+    554,
+  ],
+  "sticks": [
+    "le_stock:476/476",
+    "te_stock:376/376",
+    "longeron:593/593/595/595",
+  ],
+}
+`;
+
+exports[`preset delta > style hybrid > matches the key-numbers snapshot 1`] = `
+{
+  "auwG": 602,
+  "cgPctMac": 20.9,
+  "cutList": [
+    "1x837 Main Spar",
+    "1x837 Rear Spar",
+  ],
+  "partCopies": {
+    "battery_tray": 1,
+    "firewall": 1,
+    "former": 7,
+    "wing_joiner": 1,
+    "wing_rib": 12,
+  },
+  "sheet": [
+    813,
+    533,
+  ],
+  "sticks": [],
+}
+`;
+
+exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1`] = `
+{
+  "auwG": 584,
+  "cgPctMac": 22.9,
+  "cutList": [
+    "2x596 Leading Edge",
+    "2x564 Trailing Edge (segitiga)",
+    "2x444 Longeron Fuselage",
+    "2x446 Longeron Fuselage",
+    "1x1176 Main Spar",
+    "1x1176 Rear Spar",
+  ],
+  "partCopies": {
+    "battery_tray": 1,
+    "firewall": 1,
+    "former": 7,
+    "wing_joiner": 1,
+    "wing_rib": 14,
+  },
+  "sheet": [
+    699,
+    531,
+  ],
+  "sticks": [
+    "le_stock:596/596",
+    "te_stock:563/563",
+    "longeron:444/444/445/445",
+  ],
+}
+`;
+
+exports[`preset flying_wing > style hybrid > matches the key-numbers snapshot 1`] = `
+{
+  "auwG": 567,
+  "cgPctMac": 20.4,
+  "cutList": [
+    "1x1176 Main Spar",
+    "1x1176 Rear Spar",
+  ],
+  "partCopies": {
+    "battery_tray": 1,
+    "firewall": 1,
+    "former": 7,
+    "wing_joiner": 1,
+    "wing_rib": 14,
+  },
+  "sheet": [
+    742,
+    510,
+  ],
+  "sticks": [],
+}
+`;
+
+exports[`preset glider > style builtup > matches the key-numbers snapshot 1`] = `
+{
+  "auwG": 643,
+  "cgPctMac": 26.2,
+  "cutList": [
+    "2x805 Leading Edge",
+    "2x806 Trailing Edge (segitiga)",
+    "4x1042 Longeron Fuselage",
+    "1x1685 Main Spar",
+    "1x1685 Rear Spar",
+  ],
+  "partCopies": {
+    "battery_tray": 1,
+    "firewall": 1,
+    "former": 7,
+    "hardpoint": 2,
+    "tail_elevator": 1,
+    "tail_fin": 1,
+    "tail_rudder": 1,
+    "tail_stab": 1,
+    "wing_joiner": 1,
+    "wing_rib": 20,
+  },
+  "sheet": [
+    769,
+    1423,
+  ],
+  "sticks": [
+    "le_stock:805/805",
+    "te_stock:805/805",
+    "longeron:1041/1041/1041/1041",
+  ],
+}
+`;
+
+exports[`preset glider > style hybrid > matches the key-numbers snapshot 1`] = `
+{
+  "auwG": 669,
+  "cgPctMac": 26.1,
+  "cutList": [
+    "1x1685 Main Spar",
+    "1x1685 Rear Spar",
+  ],
+  "partCopies": {
+    "battery_tray": 1,
+    "firewall": 1,
+    "former": 7,
+    "hardpoint": 2,
+    "wing_joiner": 1,
+    "wing_rib": 20,
+  },
+  "sheet": [
+    635,
+    720,
+  ],
+  "sticks": [],
+}
+`;
+
+exports[`preset jet_edf > style builtup > matches the key-numbers snapshot 1`] = `
+{
+  "auwG": 847,
+  "cgPctMac": 31.7,
+  "cutList": [
+    "2x412 Leading Edge",
+    "2x393 Trailing Edge (segitiga)",
+    "2x963 Longeron Fuselage",
+    "2x962 Longeron Fuselage",
+    "1x893 Main Spar",
+    "1x893 Rear Spar",
+  ],
+  "partCopies": {
+    "battery_tray": 1,
+    "former": 10,
+    "hardpoint": 1,
+    "tail_elevator": 1,
+    "tail_fin": 1,
+    "tail_rudder": 1,
+    "tail_stab": 1,
+    "wing_joiner": 1,
+    "wing_rib": 12,
+  },
+  "sheet": [
+    946,
+    1308,
+  ],
+  "sticks": [
+    "le_stock:412/412",
+    "te_stock:392/392",
+    "longeron:962/962/962/962",
+  ],
+}
+`;
+
+exports[`preset jet_edf > style hybrid > matches the key-numbers snapshot 1`] = `
+{
+  "auwG": 865,
+  "cgPctMac": 29.6,
+  "cutList": [
+    "1x893 Main Spar",
+    "1x893 Rear Spar",
+  ],
+  "partCopies": {
+    "battery_tray": 1,
+    "former": 10,
+    "hardpoint": 1,
+    "wing_joiner": 1,
+    "wing_rib": 12,
+  },
+  "sheet": [
+    741,
+    1003,
+  ],
+  "sticks": [],
+}
+`;
+
+exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
+{
+  "auwG": 430,
+  "cgPctMac": 19,
+  "cutList": [
+    "2x460 Leading Edge",
+    "2x460 Trailing Edge (segitiga)",
+    "2x423 Longeron Fuselage",
+    "2x424 Longeron Fuselage",
+    "1x980 Main Spar",
+    "1x980 Rear Spar",
+  ],
+  "partCopies": {
+    "battery_tray": 1,
+    "firewall": 1,
+    "former": 6,
+    "tail_fin": 1,
+    "tail_rudder": 1,
+    "wing_joiner": 1,
+    "wing_rib": 12,
+  },
+  "sheet": [
+    835,
+    529,
+  ],
+  "sticks": [
+    "le_stock:460/460",
+    "te_stock:460/460",
+    "longeron:423/423/424/424",
+  ],
+}
+`;
+
+exports[`preset plank > style hybrid > matches the key-numbers snapshot 1`] = `
+{
+  "auwG": 417,
+  "cgPctMac": 16.6,
+  "cutList": [
+    "1x980 Main Spar",
+    "1x980 Rear Spar",
+  ],
+  "partCopies": {
+    "battery_tray": 1,
+    "firewall": 1,
+    "former": 6,
+    "wing_joiner": 1,
+    "wing_rib": 12,
+  },
+  "sheet": [
+    689,
+    508,
+  ],
+  "sticks": [],
+}
+`;
+
+exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] = `
+{
+  "auwG": 580,
+  "cgPctMac": 24.4,
+  "cutList": [
+    "2x516 Leading Edge",
+    "2x516 Trailing Edge (segitiga)",
+    "4x866 Longeron Fuselage",
+    "1x1116 Main Spar",
+    "1x1116 Rear Spar",
+  ],
+  "partCopies": {
+    "battery_tray": 1,
+    "firewall": 1,
+    "former": 6,
+    "hardpoint": 3,
+    "tail_elevator": 1,
+    "tail_fin": 1,
+    "tail_rudder": 1,
+    "tail_stab": 1,
+    "wing_joiner": 1,
+    "wing_rib": 14,
+  },
+  "sheet": [
+    797,
+    1330,
+  ],
+  "sticks": [
+    "le_stock:515/515",
+    "te_stock:516/516",
+    "longeron:865/865/865/865",
+  ],
+}
+`;
+
+exports[`preset trainer > style hybrid > matches the key-numbers snapshot 1`] = `
+{
+  "auwG": 585,
+  "cgPctMac": 23.2,
+  "cutList": [
+    "1x1116 Main Spar",
+    "1x1116 Rear Spar",
+  ],
+  "partCopies": {
+    "battery_tray": 1,
+    "firewall": 1,
+    "former": 6,
+    "hardpoint": 3,
+    "wing_joiner": 1,
+    "wing_rib": 14,
+  },
+  "sheet": [
+    653,
+    757,
+  ],
+  "sticks": [],
+}
+`;
+
+exports[`preset twin_boom > style builtup > matches the key-numbers snapshot 1`] = `
+{
+  "auwG": 1129,
+  "cgPctMac": 31.7,
+  "cutList": [
+    "2x699 Leading Edge",
+    "2x700 Trailing Edge (segitiga)",
+    "2x498 Longeron Fuselage",
+    "2x496 Longeron Fuselage",
+    "1x1395 Main Spar",
+    "1x1395 Rear Spar",
+  ],
+  "partCopies": {
+    "battery_tray": 1,
+    "firewall": 1,
+    "former": 5,
+    "hardpoint": 1,
+    "tail_elevator": 1,
+    "tail_fin": 2,
+    "tail_rudder": 2,
+    "tail_stab": 1,
+    "wing_joiner": 1,
+    "wing_rib": 15,
+  },
+  "sheet": [
+    966,
+    1713,
+  ],
+  "sticks": [
+    "le_stock:698/698",
+    "te_stock:699/699",
+    "longeron:498/498/496/496",
+  ],
+}
+`;
+
+exports[`preset twin_boom > style hybrid > matches the key-numbers snapshot 1`] = `
+{
+  "auwG": 1113,
+  "cgPctMac": 28.6,
+  "cutList": [
+    "1x1395 Main Spar",
+    "1x1395 Rear Spar",
+  ],
+  "partCopies": {
+    "battery_tray": 1,
+    "firewall": 1,
+    "former": 5,
+    "hardpoint": 1,
+    "wing_joiner": 1,
+    "wing_rib": 15,
+  },
+  "sheet": [
+    828,
+    764,
+  ],
+  "sticks": [],
+}
+`;
+
+exports[`preset twin_motor > style builtup > matches the key-numbers snapshot 1`] = `
+{
+  "auwG": 854,
+  "cgPctMac": 33.1,
+  "cutList": [
+    "2x599 Leading Edge",
+    "2x600 Trailing Edge (segitiga)",
+    "4x985 Longeron Fuselage",
+    "1x1302 Main Spar",
+    "1x1302 Rear Spar",
+  ],
+  "partCopies": {
+    "battery_tray": 1,
+    "former": 8,
+    "hardpoint": 2,
+    "tail_elevator": 1,
+    "tail_fin": 1,
+    "tail_rudder": 1,
+    "tail_stab": 1,
+    "wing_joiner": 1,
+    "wing_rib": 16,
+  },
+  "sheet": [
+    875,
+    1506,
+  ],
+  "sticks": [
+    "le_stock:599/599",
+    "te_stock:600/600",
+    "longeron:985/985/985/985",
+  ],
+}
+`;
+
+exports[`preset twin_motor > style hybrid > matches the key-numbers snapshot 1`] = `
+{
+  "auwG": 844,
+  "cgPctMac": 30.4,
+  "cutList": [
+    "1x1302 Main Spar",
+    "1x1302 Rear Spar",
+  ],
+  "partCopies": {
+    "battery_tray": 1,
+    "former": 8,
+    "hardpoint": 2,
+    "wing_joiner": 1,
+    "wing_rib": 16,
+  },
+  "sheet": [
+    711,
+    945,
+  ],
+  "sticks": [],
+}
+`;
