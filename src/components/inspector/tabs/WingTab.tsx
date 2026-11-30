@@ -1,0 +1,256 @@
+import React, { useState } from 'react';
+import { Plus, Scissors, Trash2 } from 'lucide-react';
+import { SPAR_MATERIALS } from '../../../core/materials/materials';
+import { AIRFOIL_META } from '../../../core/airfoil/naca';
+import type { MaterialId } from '../../../core/types';
+import { SliderControl, MiniAirfoilThumb, AirfoilMiniPreview } from '../controls';
+import type { WeightBalanceResult } from '../../../core/aero/weightAndBalance';
+import { usePlaneStore } from '../../../store/usePlaneStore';
+
+export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
+  const {
+    config: cfg,
+    updateConfig,
+    updateControlSurface,
+    updateSpar,
+    addSpar,
+    removeSpar,
+  } = usePlaneStore();
+  const [afFilter, setAfFilter] = useState<string>('ALL');
+  const allAirfoils = Object.values(AIRFOIL_META);
+  const filteredAirfoils = afFilter === 'ALL' ? allAirfoils : allAirfoils.filter((a) => a.group === afFilter);
+
+  return (
+    <>
+      <div className="panel-section">
+        <div className="section-header">
+          <span className="section-title">Airfoil Library (KFm / MH60 / NACA)</span>
+          <span className="section-sub mono">{AIRFOIL_META[cfg.airfoil].name}</span>
+        </div>
+        <AirfoilMiniPreview />
+        <div className="pill-group">
+          {[
+            ['ALL', 'Semua'],
+            ['Polyfoam KFm', 'KFm'],
+            ['Flying Wing / Reflex', 'Reflex'],
+            ['Glider / Racer', 'Glider'],
+            ['NACA Classic', 'NACA'],
+          ].map(([val, lbl]) => (
+            <button
+              key={val}
+              className={`pill-btn ${afFilter === val ? 'active' : ''}`}
+              onClick={() => setAfFilter(val)}
+            >
+              {lbl}
+            </button>
+          ))}
+        </div>
+        <div className="airfoil-card-list">
+          {filteredAirfoils.map((af) => {
+            const active = cfg.airfoil === af.id;
+            return (
+              <button
+                key={af.id}
+                className={`airfoil-card ${active ? 'active' : ''}`}
+                onClick={() => updateConfig({ airfoil: af.id })}
+              >
+                <MiniAirfoilThumb id={af.id} active={active} />
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-primary)' }}>
+                    {af.name}
+                  </div>
+                  <div style={{ fontSize: 10.5, color: 'var(--text-secondary)', lineHeight: 1.25 }}>
+                    {af.tag}
+                  </div>
+                  <div className="af-tags">
+                    {af.tags.map((t) => (
+                      <span key={t} className="af-tag">
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="panel-section">
+        <div className="section-header">
+          <span className="section-title">Geometri Sayap & Ribs</span>
+          <span className="section-sub mono">Spasi {wb.ribSpacingMm.toFixed(0)}mm</span>
+        </div>
+
+        <SliderControl label="Wingspan (WS)" value={cfg.wingspan} min={450} max={2600} step={10} unit=" mm" onChange={(v) => updateConfig({ wingspan: v })} />
+        <SliderControl label="Root Chord" value={cfg.rootChord} min={90} max={500} step={5} unit=" mm" onChange={(v) => updateConfig({ rootChord: v })} />
+        <SliderControl label="Tip Chord" value={cfg.tipChord} min={50} max={340} step={5} unit=" mm" onChange={(v) => updateConfig({ tipChord: v })} />
+        <SliderControl label="Jumlah Ribs Total" value={cfg.ribCount} min={5} max={31} step={2} unit=" pcs" onChange={(v) => updateConfig({ ribCount: v })} />
+        <SliderControl label="Tebal Rib" value={cfg.ribThickness} min={1.5} max={6} step={0.5} unit=" mm" onChange={(v) => updateConfig({ ribThickness: v })} />
+        <SliderControl label="Dihedral Angle" value={cfg.dihedralDeg} min={-3} max={12} step={0.5} unit="°" onChange={(v) => updateConfig({ dihedralDeg: v })} />
+        <SliderControl label="Wing Sweep (- = Forward)" value={cfg.sweepMm} min={-120} max={420} step={5} unit=" mm" onChange={(v) => updateConfig({ sweepMm: v })} />
+        <SliderControl label="Washout (Tip Twist)" value={cfg.washoutDeg} min={-5} max={2} step={0.5} unit="°" onChange={(v) => updateConfig({ washoutDeg: v })} />
+        <SliderControl label="Posisi X Sayap" value={cfg.wingOffsetX} min={40} max={550} step={5} unit=" mm" onChange={(v) => updateConfig({ wingOffsetX: v })} />
+
+        <div className="select-row">
+          <label>Mount Sayap</label>
+          <div className="pill-group" style={{ width: 170 }}>
+            {(['high', 'mid', 'low'] as const).map((m) => (
+              <button
+                key={m}
+                className={`pill-btn ${cfg.wingMount === m ? 'active' : ''}`}
+                onClick={() => updateConfig({ wingMount: m })}
+              >
+                {m.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="select-row">
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={cfg.hasWinglets}
+              onChange={(e) => updateConfig({ hasWinglets: e.target.checked })}
+              style={{ accentColor: '#e47e25' }}
+            />
+            Tip Winglets (Plank / Flying Wing)
+          </label>
+          {cfg.hasWinglets && <span className="mono" style={{ fontSize: 11.5 }}>{cfg.wingletHeight}mm</span>}
+        </div>
+        {!cfg.hasWinglets && (
+          <div className="select-row">
+            <label>Ujung Sayap</label>
+            <div className="pill-group" style={{ width: 170 }}>
+              {(['rounded', 'square'] as const).map((t) => (
+                <button
+                  key={t}
+                  className={`pill-btn ${(cfg.tipStyle ?? 'rounded') === t ? 'active' : ''}`}
+                  onClick={() => updateConfig({ tipStyle: t })}
+                >
+                  {t === 'rounded' ? 'ROUNDED' : 'SQUARE'}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {cfg.hasWinglets && (
+          <SliderControl label="Tinggi Winglet" value={cfg.wingletHeight} min={40} max={180} step={5} unit=" mm" onChange={(v) => updateConfig({ wingletHeight: v })} />
+        )}
+      </div>
+
+      {/* CONTROL SURFACE (AILERON / ELEVON CUT) */}
+      <div className="panel-section">
+        <div className="section-header">
+          <span className="section-title">
+            <Scissors size={12} style={{ display: 'inline', marginRight: 5 }} />
+            Potongan Aileron / Elevon (CUT)
+          </span>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5 }}>
+            <input
+              type="checkbox"
+              checked={cfg.controlSurface.enabled}
+              onChange={(e) => updateControlSurface({ enabled: e.target.checked })}
+              style={{ accentColor: '#e47e25' }}
+            />
+            Aktif
+          </label>
+        </div>
+        {cfg.controlSurface.enabled && (
+          <>
+            <SliderControl label="Mulai Span (%)" value={cfg.controlSurface.spanStartPct} min={10} max={70} step={2} unit="%" onChange={(v) => updateControlSurface({ spanStartPct: Math.min(v, cfg.controlSurface.spanEndPct - 10) })} />
+            <SliderControl label="Akhir Span (%)" value={cfg.controlSurface.spanEndPct} min={30} max={98} step={2} unit="%" onChange={(v) => updateControlSurface({ spanEndPct: Math.max(v, cfg.controlSurface.spanStartPct + 10) })} />
+            <SliderControl label="Lebar Chord Control" value={cfg.controlSurface.chordPct} min={14} max={38} step={1} unit="% C" onChange={(v) => updateControlSurface({ chordPct: v })} />
+          </>
+        )}
+      </div>
+
+      {/* MULTI-SPAR BUILDER */}
+      <div className="panel-section">
+        <div className="section-header">
+          <span className="section-title">Multi-Spar System</span>
+          {cfg.spars.length < 3 && (
+            <button className="btn btn-sm" onClick={addSpar}>
+              <Plus size={12} /> Tambah Spar
+            </button>
+          )}
+        </div>
+
+        {cfg.spars.map((sp) => (
+          <div key={sp.id} className="spar-card">
+            <div className="section-header">
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600, fontSize: 12 }}>
+                <input
+                  type="checkbox"
+                  checked={sp.enabled}
+                  onChange={(e) => updateSpar(sp.id, { enabled: e.target.checked })}
+                  style={{ accentColor: '#e47e25' }}
+                />
+                {sp.name}
+              </label>
+              {cfg.spars.length > 1 && (
+                <button className="btn btn-sm btn-icon-only" onClick={() => removeSpar(sp.id)} title="Hapus Spar">
+                  <Trash2 size={12} />
+                </button>
+              )}
+            </div>
+
+            {sp.enabled && (
+              <>
+                <div className="select-row">
+                  <label>Material</label>
+                  <select
+                    className="cad-select"
+                    value={sp.material}
+                    onChange={(e) => updateSpar(sp.id, { material: e.target.value as MaterialId })}
+                  >
+                    {SPAR_MATERIALS.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.shortName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="select-row">
+                  <label>Profil</label>
+                  <div className="pill-group" style={{ width: 150 }}>
+                    <button className={`pill-btn ${sp.shape === 'round' ? 'active' : ''}`} onClick={() => updateSpar(sp.id, { shape: 'round' })}>
+                      Bulat (Tube)
+                    </button>
+                    <button className={`pill-btn ${sp.shape === 'square' ? 'active' : ''}`} onClick={() => updateSpar(sp.id, { shape: 'square' })}>
+                      Kotak
+                    </button>
+                  </div>
+                </div>
+                <div className="select-row">
+                  <label>Dudukan</label>
+                  <div className="pill-group" style={{ width: 170 }}>
+                    {(
+                      [
+                        ['through', 'Tembus'],
+                        ['top', 'Atas'],
+                        ['bottom', 'Bawah'],
+                      ] as const
+                    ).map(([m, lbl]) => (
+                      <button
+                        key={m}
+                        className={`pill-btn ${(sp.mount ?? 'through') === m ? 'active' : ''}`}
+                        onClick={() => updateSpar(sp.id, { mount: m })}
+                        title={m === 'through' ? 'Spar lewat lubang di tengah rib' : 'Takikan terbuka di kulit rib; spar jadi cap rata permukaan'}
+                      >
+                        {lbl}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <SliderControl label="Posisi Chord" value={sp.posPercent} min={15} max={75} step={1} unit="% C" onChange={(v) => updateSpar(sp.id, { posPercent: v })} />
+                <SliderControl label={sp.shape === 'round' ? 'Diameter Spar' : 'Ukuran Spar'} value={sp.sizeMm} min={3} max={14} step={0.5} unit=" mm" onChange={(v) => updateSpar(sp.id, { sizeMm: v, heightMm: v })} />
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+    </>
+  );
+};
