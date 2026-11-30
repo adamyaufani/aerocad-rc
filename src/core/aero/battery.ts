@@ -107,3 +107,35 @@ export function computeBatteryMetrics(cfg: BatteryConfig): BatteryMetrics {
     label: `${chemTag} ${spTag} ${cfg.mah}mAh`,
   };
 }
+
+/**
+ * Cell-by-cell placement of a cylindrical Li-Ion pack, matching computeBatteryMetrics' packing:
+ * `cols` side by side, rows stacked; more than two rows split into two end-to-end segments.
+ * Positions are pack-centred (x along the pack length, y up, z across).
+ */
+export function getLiIonCellLayout(cfg: BatteryConfig): { diaMm: number; lenMm: number; cells: [number, number, number][] } | null {
+  if (cfg.chemistry === 'lipo') return null;
+  const is21700 = cfg.chemistry === 'liion_21700';
+  const diaMm = is21700 ? 21.4 : 18.4;
+  const lenMm = is21700 ? 70.5 : 65.5;
+  const pitch = is21700 ? 22 : 19;
+  const segPitch = is21700 ? 72 : 67;
+  const total = cfg.cellsS * cfg.parallelP;
+  const cols = Math.min(cfg.cellsS, cfg.cellsS >= 4 ? 2 : cfg.cellsS);
+  const rows = Math.ceil(total / cols);
+  const segs = rows > 2 ? 2 : 1;
+  const layers = Math.ceil(rows / segs);
+  const cells: [number, number, number][] = [];
+  for (let k = 0; k < total; k++) {
+    const col = k % cols;
+    const r = Math.floor(k / cols);
+    const seg = Math.floor(r / layers);
+    const layer = r % layers;
+    cells.push([
+      (seg - (segs - 1) / 2) * segPitch,
+      (layer - (layers - 1) / 2) * pitch,
+      (col - (cols - 1) / 2) * pitch,
+    ]);
+  }
+  return { diaMm, lenMm, cells };
+}

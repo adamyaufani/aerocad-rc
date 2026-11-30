@@ -3,6 +3,7 @@ import { getMaterial } from '../materials/materials';
 import { computeBatteryMetrics, type BatteryMetrics } from './battery';
 import { generateAirfoil } from '../airfoil/naca';
 import { getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
+import { getMotorSize } from '../hardware/componentSizes';
 import { buildStructuralParts, partsMass, type PartKind } from '../parts/structuralParts';
 
 // Re-exported for existing callers; the shape now lives in core/geometry/fuselageShape.
@@ -162,11 +163,13 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   const propMassG = cfg.propulsion.mode === 'edf' ? 0 : motorCount * (cfg.propulsion.propDiaMm * 0.055);
   const totalMotorMassG = motorCount * cfg.propulsion.motorWeightG + propMassG;
 
-  let motorX = -12;
+  // Motor mass centre sits half a motor length ahead of (tractor) or behind (pusher) its mount face
+  const motorHalfLen = getMotorSize(cfg.propulsion.motorWeightG).lengthMm / 2;
+  let motorX = -motorHalfLen;
   if (cfg.propulsion.mode === 'single_pusher') {
     motorX = cfg.hasTail && !cfg.hasTwinBoom
-      ? cfg.wingOffsetX + cfg.rootChord + 14
-      : podLen + 14;
+      ? cfg.wingOffsetX + cfg.rootChord + 4 + motorHalfLen
+      : podLen + motorHalfLen;
   } else if (cfg.propulsion.mode === 'edf') {
     motorX = cfg.fuseLength * 0.62;
   } else if (cfg.propulsion.mode === 'twin_wing') {

@@ -17,6 +17,7 @@ import { PRESET_LIST } from '../../store/presets';
 import { SHEET_MATERIALS, SPAR_MATERIALS } from '../../core/materials/materials';
 import { AIRFOIL_META, generateAirfoil, getAirfoilMidAndHeightAt } from '../../core/airfoil/naca';
 import { BATTERY_PRESETS } from '../../core/aero/battery';
+import { getEscSize, getMotorSize, getServoSize, getWingServoFit } from '../../core/hardware/componentSizes';
 import type { WeightBalanceResult } from '../../core/aero/weightAndBalance';
 import type { WingStressResult } from '../../core/structure/wingStress';
 import type { AeroSimResult } from '../../core/aero/aerodynamics';
@@ -606,6 +607,14 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({ isOpen, wb, stre
               )}
 
               <SliderControl label="Berat Motor / EDF (per unit)" value={cfg.propulsion.motorWeightG} min={20} max={260} step={2} unit=" g" onChange={(v) => updatePropulsion({ motorWeightG: v })} />
+              {cfg.propulsion.mode !== 'edf' && (() => {
+                const m = getMotorSize(cfg.propulsion.motorWeightG);
+                return (
+                  <div className="mono" style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '-2px 0 8px' }}>
+                    Kelas motor: {m.className} • Ø{m.diaMm}×{m.lengthMm} mm
+                  </div>
+                );
+              })()}
               <SliderControl label="Thrust Maks (per unit)" value={cfg.propulsion.motorThrustG} min={250} max={2800} step={50} unit=" g" onChange={(v) => updatePropulsion({ motorThrustG: v })} />
             </div>
 
@@ -767,6 +776,28 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({ isOpen, wb, stre
                   </label>
                   <span className="mono" style={{ fontSize: 11 }}>{cfg.electronics.aileronServos.weightG * 2}g</span>
                 </div>
+                {cfg.electronics.aileronServos.enabled && (() => {
+                  const fit = getWingServoFit(cfg);
+                  return (
+                    <>
+                      <SliderControl
+                        label="Berat Servo (per unit)"
+                        value={cfg.electronics.aileronServos.weightG}
+                        min={3.5}
+                        max={45}
+                        step={0.5}
+                        unit=" g"
+                        onChange={(v) => updateElectronics({ aileronServos: { ...cfg.electronics.aileronServos, weightG: v } })}
+                      />
+                      <div className="mono" style={{ fontSize: 11, margin: '-2px 0 8px', color: fit.fits ? 'var(--text-secondary)' : '#ef4444' }}>
+                        {fit.size.className} • {fit.size.lengthMm}×{fit.size.thickMm}×{fit.size.heightMm} mm •{' '}
+                        {fit.fits
+                          ? `muat (tebal sayap ${fit.wingThickMm.toFixed(1)} mm)`
+                          : `TIDAK muat: tebal sayap cuma ${fit.wingThickMm.toFixed(1)} mm`}
+                      </div>
+                    </>
+                  );
+                })()}
                 {cfg.electronics.aileronServos.enabled && (
                   <SliderControl
                     label="Posisi Span Servo Sayap"
@@ -806,6 +837,25 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({ isOpen, wb, stre
                     </span>
                   </div>
                   {cfg.electronics.tailServos.enabled && (
+                    <>
+                      <SliderControl
+                        label="Berat Servo Tail (per unit)"
+                        value={cfg.electronics.tailServos.weightG}
+                        min={3.5}
+                        max={45}
+                        step={0.5}
+                        unit=" g"
+                        onChange={(v) => updateElectronics({ tailServos: { ...cfg.electronics.tailServos, weightG: v } })}
+                      />
+                      <div className="mono" style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '-2px 0 8px' }}>
+                        {(() => {
+                          const t = getServoSize(cfg.electronics.tailServos.weightG);
+                          return `${t.className} • ${t.lengthMm}×${t.thickMm}×${t.heightMm} mm`;
+                        })()}
+                      </div>
+                    </>
+                  )}
+                  {cfg.electronics.tailServos.enabled && (
                     <SliderControl
                       label="Posisi X Servo Tail"
                       value={cfg.electronics.tailServos.posX}
@@ -823,7 +873,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({ isOpen, wb, stre
 
               {/* ESC */}
               <SliderControl
-                label={`Posisi X ESC (${cfg.electronics.esc.weightG}g)`}
+                label={`Posisi X ESC (${cfg.electronics.esc.weightG}g • ${getEscSize(cfg.electronics.esc.weightG).className})`}
                 value={cfg.electronics.esc.posX}
                 min={35}
                 max={Math.max(200, cfg.fuseLength - 80)}

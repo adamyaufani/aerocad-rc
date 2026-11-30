@@ -34,6 +34,15 @@ import {
   type AircraftMeshes,
 } from '../../core/geometry/aircraftGeometry';
 import { RIB_FOIL_POINTS } from '../../core/parts/structuralParts';
+import { getLiIonCellLayout } from '../../core/aero/battery';
+import {
+  getEscSize,
+  getMotorSize,
+  getServoSize,
+  getVtxSize,
+  getWingServoFit,
+  type MotorSize,
+} from '../../core/hardware/componentSizes';
 import { buildCanopyGeometry, buildPropellerGeometry, buildSpinnerGeometry } from './partsGeometry';
 
 interface Viewport3DProps {
@@ -115,8 +124,9 @@ const CameraRig: React.FC<{ centerX: number; span: number }> = ({ centerX, span 
 const Propeller3D: React.FC<{
   position: [number, number, number];
   diaMm: number;
+  motor: MotorSize;
   direction?: 1 | -1;
-}> = ({ position, diaMm, direction = 1 }) => {
+}> = ({ position, diaMm, motor, direction = 1 }) => {
   const ref = useRef<THREE.Group>(null);
   useFrame((_, delta) => {
     if (ref.current) {
@@ -124,7 +134,11 @@ const Propeller3D: React.FC<{
     }
   });
 
-  const spinnerR = THREE.MathUtils.clamp(diaMm * 0.075, 13, 24);
+  const bellR = motor.diaMm / 2;
+  const mountLen = motor.lengthMm * 0.3;
+  const bellLen = motor.lengthMm - mountLen;
+  // Spinner at least covers the bell, like a real backplate sized to the motor
+  const spinnerR = Math.max(THREE.MathUtils.clamp(diaMm * 0.075, 13, 30), bellR * 0.95);
   const propGeo = useMemo(() => buildPropellerGeometry(diaMm, spinnerR * 0.55), [diaMm, spinnerR]);
   const spinnerGeo = useMemo(() => buildSpinnerGeometry(spinnerR), [spinnerR]);
   useEffect(() => () => propGeo.dispose(), [propGeo]);
@@ -133,16 +147,16 @@ const Propeller3D: React.FC<{
   return (
     <group position={position}>
       {/* Brushless outrunner: stator mount + rotating bell, flush to firewall at x=0 */}
-      <mesh rotation={[0, 0, Math.PI / 2]} position={[-4, 0, 0]}>
-        <cylinderGeometry args={[12, 13, 8, 28]} />
+      <mesh rotation={[0, 0, Math.PI / 2]} position={[-mountLen / 2, 0, 0]}>
+        <cylinderGeometry args={[bellR * 0.85, bellR * 0.92, mountLen, 28]} />
         <meshStandardMaterial color="#2a2f37" metalness={0.7} roughness={0.35} />
       </mesh>
-      <mesh rotation={[0, 0, Math.PI / 2]} position={[-16, 0, 0]}>
-        <cylinderGeometry args={[14, 14, 16, 32]} />
+      <mesh rotation={[0, 0, Math.PI / 2]} position={[-mountLen - bellLen / 2, 0, 0]}>
+        <cylinderGeometry args={[bellR, bellR, bellLen, 32]} />
         <meshPhysicalMaterial color="#9aa3ad" metalness={0.9} roughness={0.28} clearcoat={0.4} />
       </mesh>
       {/* Spinning group: ogive spinner + twisted two-blade prop (mirrored for counter-rotation) */}
-      <group ref={ref} position={[-24, 0, 0]} scale={[1, 1, direction]}>
+      <group ref={ref} position={[-motor.lengthMm - 1, 0, 0]} scale={[1, 1, direction]}>
         <mesh geometry={spinnerGeo}>
           <meshPhysicalMaterial color="#e47e25" metalness={0.25} roughness={0.3} clearcoat={0.8} clearcoatRoughness={0.15} />
         </mesh>
@@ -447,6 +461,13 @@ const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, aero }) 
   }, [displayMode, cfg]);
 
   const bat = wb.batteryMetrics;
+  const motorSize = getMotorSize(cfg.propulsion.motorWeightG);
+  const servoFit = getWingServoFit(cfg);
+  const ailServo = servoFit.size;
+  const tailServo = getServoSize(cfg.electronics.tailServos.weightG);
+  const escSize = getEscSize(cfg.electronics.esc.weightG);
+  const vtxSize = getVtxSize(cfg.electronics.vtx.weightG);
+  const cellLayout = getLiIonCellLayout(cfg.battery);
   const fuseAtBat = getFuseDimsAtX(cfg, cfg.battery.posX);
   const batY = fuseAtBat.zc + cfg.battery.posZ;
   const wingY = getWingBaseZ(cfg);
@@ -670,24 +691,16 @@ const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, aero }) 
                 />
                 <Edges color={wb.batteryFits ? '#0284c7' : '#ffffff'} />
               </mesh>
-              {Array.from({ length: Math.min(6, cfg.battery.cellsS) }).map((_, ci) => {
-                const dia = cfg.battery.chemistry === 'liion_21700' ? 21 : 18;
-                const cols = Math.min(cfg.battery.cellsS, cfg.battery.cellsS >= 4 ? 2 : cfg.battery.cellsS);
-                const colIdx = ci % cols;
-                const rowIdx = Math.floor(ci / cols);
-                const zOff = (colIdx - (cols - 1) / 2) * (dia + 1);
-                const yOff = (rowIdx - (Math.ceil(cfg.battery.cellsS / cols) - 1) / 2) * (dia + 1);
-                return (
-                  <mesh key={ci} position={[0, yOff, zOff]} rotation={[0, 0, Math.PI / 2]}>
-                    <cylinderGeometry args={[dia / 2, dia / 2, bat.lengthMm - 4, 14]} />
-                    <meshStandardMaterial
-                      color={cfg.battery.chemistry === 'liion_21700' ? '#10b981' : '#ec4899'}
-                      metalness={0.25}
-                      roughness={0.35}
-                    />
-                  </mesh>
-                );
-              })}
+              {cellLayout?.cells.map((pos, ci) => (
+                <mesh key={ci} position={pos} rotation={[0, 0, Math.PI / 2]}>
+                  <cylinderGeometry args={[cellLayout.diaMm / 2, cellLayout.diaMm / 2, cellLayout.lenMm, 18]} />
+                  <meshStandardMaterial
+                    color={cfg.battery.chemistry === 'liion_21700' ? '#10b981' : '#ec4899'}
+                    metalness={0.25}
+                    roughness={0.35}
+                  />
+                </mesh>
+              ))}
             </group>
           )}
         </group>
@@ -699,23 +712,24 @@ const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, aero }) 
           {/* Aileron / Elevon Servos in Wings (Blue) */}
           {ailServoPositions.map((s) => (
             <mesh key={`ail_srv_${s.side}`} position={s.pos}>
-              <boxGeometry args={[23, 12, 22]} />
-              <meshStandardMaterial color="#0ea5e9" roughness={0.35} />
-              <Edges color="#e0f2fe" />
+              {/* Lying flat in the wing: length chordwise, thickness vertical, height spanwise */}
+              <boxGeometry args={[ailServo.lengthMm, ailServo.thickMm, ailServo.heightMm]} />
+              <meshStandardMaterial color={servoFit.fits ? '#0ea5e9' : '#ef4444'} roughness={0.35} />
+              <Edges color={servoFit.fits ? '#e0f2fe' : '#ffffff'} />
             </mesh>
           ))}
 
           {/* Tail Servos in Fuselage (Blue) */}
           {elec.tailServos.enabled && cfg.hasTail && (
             <group position={[elec.tailServos.posX, getFuseDimsAtX(cfg, elec.tailServos.posX).zc, 0]}>
-              <mesh position={[0, 0, -9]}>
-                <boxGeometry args={[23, 22, 12]} />
+              <mesh position={[0, 0, elec.tailServos.count >= 2 ? -(tailServo.thickMm / 2 + 3) : 0]}>
+                <boxGeometry args={[tailServo.lengthMm, tailServo.heightMm, tailServo.thickMm]} />
                 <meshStandardMaterial color="#0284c7" roughness={0.35} />
                 <Edges color="#bae6fd" />
               </mesh>
               {elec.tailServos.count >= 2 && (
-                <mesh position={[0, 0, 9]}>
-                  <boxGeometry args={[23, 22, 12]} />
+                <mesh position={[0, 0, tailServo.thickMm / 2 + 3]}>
+                  <boxGeometry args={[tailServo.lengthMm, tailServo.heightMm, tailServo.thickMm]} />
                   <meshStandardMaterial color="#0284c7" roughness={0.35} />
                   <Edges color="#bae6fd" />
                 </mesh>
@@ -725,7 +739,7 @@ const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, aero }) 
 
           {/* ESC Block (Teal) */}
           <mesh position={[elec.esc.posX, getFuseDimsAtX(cfg, elec.esc.posX).zc - 10, 0]}>
-            <boxGeometry args={[42, 10, 24]} />
+            <boxGeometry args={[escSize.lengthMm, escSize.thickMm, escSize.heightMm]} />
             <meshStandardMaterial color="#14b8a6" roughness={0.4} />
             <Edges color="#ccfbf1" />
           </mesh>
@@ -734,12 +748,12 @@ const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, aero }) 
           {elec.vtx.enabled && (
             <group position={[elec.vtx.posX, getFuseDimsAtX(cfg, elec.vtx.posX).zc + 14, 0]}>
               <mesh>
-                <boxGeometry args={[28, 8, 22]} />
+                <boxGeometry args={[vtxSize.lengthMm, vtxSize.thickMm, vtxSize.heightMm]} />
                 <meshStandardMaterial color="#f97316" roughness={0.35} />
                 <Edges color="#ffedd5" />
               </mesh>
               {/* VTX Whip Antenna */}
-              <mesh position={[0, 28, 0]}>
+              <mesh position={[0, vtxSize.thickMm / 2 + 25, 0]}>
                 <cylinderGeometry args={[1.6, 1.6, 50, 8]} />
                 <meshStandardMaterial color="#1e293b" />
               </mesh>
@@ -765,7 +779,7 @@ const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, aero }) 
 
       {/* === PROPULSION === */}
       {cfg.propulsion.mode === 'single_tractor' && (
-        <Propeller3D position={[0, getFuseDimsAtX(cfg, 0).zc, 0]} diaMm={cfg.propulsion.propDiaMm} />
+        <Propeller3D position={[0, getFuseDimsAtX(cfg, 0).zc, 0]} diaMm={cfg.propulsion.propDiaMm} motor={motorSize} />
       )}
 
       {cfg.propulsion.mode === 'single_pusher' && (() => {
@@ -783,7 +797,7 @@ const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, aero }) 
                 <meshStandardMaterial color={fwMatSpec.colorHex} roughness={0.55} />
               </mesh>
               <group position={[pylonX + 4, motorY, 0]} rotation={[0, Math.PI, 0]}>
-                <Propeller3D position={[0, 0, 0]} diaMm={cfg.propulsion.propDiaMm} />
+                <Propeller3D position={[0, 0, 0]} diaMm={cfg.propulsion.propDiaMm} motor={motorSize} />
               </group>
             </group>
           );
@@ -792,7 +806,7 @@ const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, aero }) 
         const rearY = getFuseDimsAtX(cfg, podLen).zc;
         return (
           <group position={[rearX, rearY, 0]} rotation={[0, Math.PI, 0]}>
-            <Propeller3D position={[0, 0, 0]} diaMm={cfg.propulsion.propDiaMm} />
+            <Propeller3D position={[0, 0, 0]} diaMm={cfg.propulsion.propDiaMm} motor={motorSize} />
           </group>
         );
       })()}
@@ -805,7 +819,7 @@ const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, aero }) 
               <meshStandardMaterial color={fuseMatSpec.colorHex} roughness={0.5} />
               <Edges threshold={25} color="#475569" />
             </mesh>
-            <Propeller3D position={[0, 0, 0]} diaMm={cfg.propulsion.propDiaMm} direction={nac.side} />
+            <Propeller3D position={[0, 0, 0]} diaMm={cfg.propulsion.propDiaMm} motor={motorSize} direction={nac.side} />
           </group>
         ))}
 
