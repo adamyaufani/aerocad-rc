@@ -71,6 +71,8 @@ export interface SparConfig {
   sizeMm: number;
   heightMm: number;
   material: MaterialId;
+  /** How the spar sits in the ribs: through a hole, or as an open cap notch in the top/bottom skin. */
+  mount?: 'through' | 'top' | 'bottom';
 }
 
 export interface ControlSurfaceConfig {

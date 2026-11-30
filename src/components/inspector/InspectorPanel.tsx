@@ -512,6 +512,27 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({ isOpen, wb, stre
                           </button>
                         </div>
                       </div>
+                      <div className="select-row">
+                        <label>Dudukan</label>
+                        <div className="pill-group" style={{ width: 170 }}>
+                          {(
+                            [
+                              ['through', 'Tembus'],
+                              ['top', 'Atas'],
+                              ['bottom', 'Bawah'],
+                            ] as const
+                          ).map(([m, lbl]) => (
+                            <button
+                              key={m}
+                              className={`pill-btn ${(sp.mount ?? 'through') === m ? 'active' : ''}`}
+                              onClick={() => updateSpar(sp.id, { mount: m })}
+                              title={m === 'through' ? 'Spar lewat lubang di tengah rib' : 'Takikan terbuka di kulit rib; spar jadi cap rata permukaan'}
+                            >
+                              {lbl}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                       <SliderControl label="Posisi Chord" value={sp.posPercent} min={15} max={75} step={1} unit="% C" onChange={(v) => updateSpar(sp.id, { posPercent: v })} />
                       <SliderControl label={sp.shape === 'round' ? 'Diameter Spar' : 'Ukuran Spar'} value={sp.sizeMm} min={3} max={14} step={0.5} unit=" mm" onChange={(v) => updateSpar(sp.id, { sizeMm: v, heightMm: v })} />
                     </>

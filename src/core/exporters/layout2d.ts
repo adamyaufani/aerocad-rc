@@ -93,7 +93,7 @@ export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
     const mat = getMaterial(part.material);
     const kerf = mat.process === 'laser' ? mat.kerfMm : 0;
     if (kerf > 0) kerfUsed.set(mat.id, kerf);
-    const local = offsetPolygon(part.outline, kerf / 2);
+    const local = offsetPolygon(part.cutOutline ?? part.outline, kerf / 2);
     let minU = Infinity;
     let maxU = -Infinity;
     let minV = Infinity;
@@ -117,7 +117,8 @@ export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
         `${nominalW}×${nominalH}mm • ${mat.shortName}` +
         (part.thicknessMm !== mat.thicknessMm ? ` ${part.thicknessMm}mm` : '') +
         ` • ${PROCESS_LABEL[mat.process]}` +
-        (kerf > 0 ? ` (kerf ${kerf})` : ''),
+        (kerf > 0 ? ` (kerf ${kerf})` : '') +
+        (part.cutOutline ? ' • jig tab: potong setelah lem kering' : ''),
       material: part.material,
       dxfLayer: mat.dxfLayer,
       qty,

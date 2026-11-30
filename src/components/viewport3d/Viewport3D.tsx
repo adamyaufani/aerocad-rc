@@ -33,6 +33,7 @@ import {
   stressToRGB,
   type AircraftMeshes,
 } from '../../core/geometry/aircraftGeometry';
+import { RIB_FOIL_POINTS } from '../../core/parts/structuralParts';
 import { buildCanopyGeometry, buildPropellerGeometry, buildSpinnerGeometry } from './partsGeometry';
 
 interface Viewport3DProps {
@@ -279,6 +280,8 @@ const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, aero }) 
   const applyFlex = isStress && cfg.sim.showWingFlex;
 
   const foil = useMemo(() => generateAirfoil(cfg.airfoil, 18), [cfg.airfoil]);
+  // Same sampling as the rib cut outlines, so spars sit exactly in their holes / notches
+  const sparFoil = useMemo(() => generateAirfoil(cfg.airfoil, RIB_FOIL_POINTS), [cfg.airfoil]);
 
   const triggerCameraDirection = usePlaneStore((s) => s.triggerCameraDirection);
   const handleViewCubeClick = (e: ThreeEvent<MouseEvent>): null => {
@@ -312,15 +315,24 @@ const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, aero }) 
       if (!sp.enabled) continue;
       const mat = getMaterial(sp.material);
       const fx = sp.posPercent / 100;
-      const afInfo = getAirfoilMidAndHeightAt(foil, fx);
+      const afInfo = getAirfoilMidAndHeightAt(sparFoil, fx);
+      const mount = sp.mount ?? 'through';
+      const capH = sp.shape === 'round' ? sp.sizeMm : sp.heightMm;
+      // Section centre (chord fraction) — through: mid-camber; caps: flush under the skin line
+      const fyAt = (chord: number) =>
+        mount === 'top'
+          ? afInfo.zUpper - capH / 2 / chord
+          : mount === 'bottom'
+            ? afInfo.zLower + capH / 2 / chord
+            : afInfo.midZ;
       for (const side of [-1, 1] as const) {
         for (let k = 0; k < N; k++) {
           const ua = (k / N) * uMax;
           const ub = ((k + 1) / N) * uMax;
           const st0 = getWingStation3D(cfg, ua, side, stress, applyFlex);
           const st1 = getWingStation3D(cfg, ub, side, stress, applyFlex);
-          const p0 = new THREE.Vector3(...airfoilPointToWorld(fx, afInfo.midZ, st0));
-          const p1 = new THREE.Vector3(...airfoilPointToWorld(fx, afInfo.midZ, st1));
+          const p0 = new THREE.Vector3(...airfoilPointToWorld(fx, fyAt(st0.chord), st0));
+          const p1 = new THREE.Vector3(...airfoilPointToWorld(fx, fyAt(st1.chord), st1));
           const dir = new THREE.Vector3().subVectors(p1, p0);
           const len = dir.length();
           const mid = new THREE.Vector3().addVectors(p0, p1).multiplyScalar(0.5);
@@ -345,7 +357,7 @@ const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, aero }) 
       }
     }
     return segs;
-  }, [cfg, foil, stress, applyFlex, isStress]);
+  }, [cfg, sparFoil, stress, applyFlex, isStress]);
 
   // Control Surface (Aileron / Elevon) 3D Cut Outline on both wings — sampled so it follows flex & washout
   const controlSurfaceOutlines = useMemo(() => {
