@@ -1,4 +1,3 @@
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import type { PlaneConfig } from '../types';
 import { AIRFOIL_META } from '../airfoil/naca';
 import { getFuseDimsAtX, type WeightBalanceResult } from '../aero/weightAndBalance';
@@ -178,6 +177,8 @@ export async function generatePlanOverviewPDF(
   cfg: PlaneConfig,
   wb: WeightBalanceResult
 ): Promise<Uint8Array> {
+  // pdf-lib is loaded only when a PDF is actually exported (keeps it out of the main bundle)
+  const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
   const pdfDoc = await PDFDocument.create();
   const page = pdfDoc.addPage([841.89, 595.28]); // A4 Landscape
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica);

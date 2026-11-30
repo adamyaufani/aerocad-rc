@@ -1,4 +1,3 @@
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import type { PlaneConfig } from '../types';
 import { build2DCuttingLayout } from './layout2d';
 
@@ -22,6 +21,8 @@ export async function generateTiledA4PDF(cfg: PlaneConfig): Promise<Uint8Array> 
   const cols = Math.max(1, Math.ceil(sheetW / tileWmm));
   const rows = Math.max(1, Math.ceil(sheetH / tileHmm));
 
+  // pdf-lib is loaded only when a PDF is actually exported (keeps it out of the main bundle)
+  const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
   const pdfDoc = await PDFDocument.create();
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);

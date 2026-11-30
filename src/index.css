@@ -1197,3 +1197,11 @@ input[type='range']::-webkit-slider-thumb:hover {
   line-height: 1.5;
   color: var(--text-secondary);
 }
+
+.template-loading {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--text-secondary);
+  font-size: 13px;
+}

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Box,
   Download,
@@ -17,14 +17,12 @@ import { computeWeightAndBalance } from './core/aero/weightAndBalance';
 import { solveWingStress } from './core/structure/wingStress';
 import { solveAerodynamics } from './core/aero/aerodynamics';
 import { buildAircraftMeshes } from './core/geometry/aircraftGeometry';
-import { generateTemplateSVG } from './core/exporters/svgExporter';
-import { generateTiledA4PDF } from './core/exporters/pdfTiledExporter';
-import { generatePlanOverviewPDF } from './core/exporters/planSvgExporter';
-import { generateFusionDXF } from './core/exporters/dxfExporter';
-import { generateBinarySTL } from './core/exporters/stlExporter';
 import { Viewport3D } from './components/viewport3d/Viewport3D';
 import { InspectorPanel } from './components/inspector/InspectorPanel';
-import { Template2DView } from './components/template2d/Template2DView';
+// Template view + exporters are loaded on first use, keeping the initial bundle lean
+const Template2DView = lazy(() =>
+  import('./components/template2d/Template2DView').then((m) => ({ default: m.Template2DView }))
+);
 
 function downloadFile(data: BlobPart, filename: string, mime: string) {
   const blob = new Blob([data], { type: mime });
@@ -95,7 +93,8 @@ export default function App() {
 
   const slug = config.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'rc-plane';
 
-  const handleExportSVG = () => {
+  const handleExportSVG = async () => {
+    const { generateTemplateSVG } = await import('./core/exporters/svgExporter');
     const { svg } = generateTemplateSVG(config, false);
     downloadFile(svg, `${slug}-template-1to1.svg`, 'image/svg+xml');
     notify('SVG Template 1:1 berhasil diunduh!');
@@ -103,6 +102,7 @@ export default function App() {
 
   const handleExportPDF = async () => {
     try {
+      const { generateTiledA4PDF } = await import('./core/exporters/pdfTiledExporter');
       const pdfBytes = await generateTiledA4PDF(config);
       downloadFile(pdfBytes.buffer as ArrayBuffer, `${slug}-A4-tiled-1to1.pdf`, 'application/pdf');
       notify('Multi-Page A4 Tiled PDF (1:1) siap dicetak!');
@@ -114,6 +114,7 @@ export default function App() {
 
   const handleExportPlanPDF = async () => {
     try {
+      const { generatePlanOverviewPDF } = await import('./core/exporters/planSvgExporter');
       const pdfBytes = await generatePlanOverviewPDF(config, wb);
       downloadFile(pdfBytes.buffer as ArrayBuffer, `${slug}-top-plan-blueprint.pdf`, 'application/pdf');
       notify('Top-View Plan Blueprint PDF berhasil diunduh!');
@@ -123,14 +124,16 @@ export default function App() {
     }
   };
 
-  const handleExportDXF = () => {
+  const handleExportDXF = async () => {
+    const { generateFusionDXF } = await import('./core/exporters/dxfExporter');
     const dxf = generateFusionDXF(config);
     downloadFile(dxf, `${slug}-fusion360-layers.dxf`, 'application/dxf');
     notify('DXF (layer Polyfoam/Plywood/Balsa/Spar) siap Insert ke Fusion 360!');
   };
 
-  const handleExportSTL = () => {
+  const handleExportSTL = async () => {
     const mode = displayMode === 'skeleton' ? 'skeleton' : 'full';
+    const { generateBinarySTL } = await import('./core/exporters/stlExporter');
     const stlBuf = generateBinarySTL(config, meshes, mode);
     downloadFile(stlBuf, `${slug}-${mode}.stl`, 'model/stl');
     notify(`Binary STL (${mode === 'skeleton' ? 'Skeleton' : 'Full Assembly'}) berhasil diekspor!`);
@@ -273,13 +276,15 @@ export default function App() {
           {workspaceTab === '3d' ? (
             <Viewport3D meshes={meshes} wb={wb} stress={stress} aero={aero} />
           ) : (
-            <Template2DView
-              wb={wb}
-              onExportSVG={handleExportSVG}
-              onExportPDF={handleExportPDF}
-              onExportPlanPDF={handleExportPlanPDF}
-              onExportDXF={handleExportDXF}
-            />
+            <Suspense fallback={<div className="template-loading">Memuat template…</div>}>
+              <Template2DView
+                wb={wb}
+                onExportSVG={handleExportSVG}
+                onExportPDF={handleExportPDF}
+                onExportPlanPDF={handleExportPlanPDF}
+                onExportDXF={handleExportDXF}
+              />
+            </Suspense>
           )}
 
           {/* LIVE ENGINEERING TELEMETRY FOOTER */}
