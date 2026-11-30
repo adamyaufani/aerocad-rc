@@ -116,6 +116,23 @@ describe('2D helpers', () => {
     expect(polyArea(offsetPolygon(sq, -1))).toBeCloseTo(64, 5);
     expect(polyArea(offsetPolygon(sq.slice().reverse(), 1))).toBeCloseTo(144, 5);
   });
+  it('offsets concave outlines without self-intersection', () => {
+    // "C" shape: outward offset must stay a single simple loop and grow by ~perimeter·d
+    const c: Vec2[] = [
+      [0, 0],
+      [30, 0],
+      [30, 6],
+      [6, 6],
+      [6, 24],
+      [30, 24],
+      [30, 30],
+      [0, 30],
+    ];
+    const out = offsetPolygon(c, 0.5);
+    const grow = polyArea(out) - polyArea(c);
+    expect(grow).toBeGreaterThan(0.5 * 168 * 0.95); // perimeter 168 mm
+    expect(grow).toBeLessThan(0.5 * 168 * 1.05);
+  });
   it('clips to a u range', () => {
     expect(polyArea(clipU(sq, 2, 7))).toBeCloseTo(50, 5);
   });

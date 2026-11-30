@@ -1,6 +1,7 @@
 import type { PlaneConfig } from '../types';
 import { getBuildStyle } from '../buildStyle';
 import type { Vec2 } from './types';
+import { clipToBox } from './clipper';
 
 /**
  * Stock-strip sizing and placement for the built-up (laser kit) style:
@@ -91,22 +92,7 @@ export function notchedBoxOutline(w: number, h: number, s: number): Vec2[] {
   ];
 }
 
-/** Keep the part of a polygon with a ≤ u ≤ b (Sutherland–Hodgman against two vertical lines). */
+/** Keep the part of a polygon with a ≤ u ≤ b (robust Clipper intersection). */
 export function clipU(poly: Vec2[], a: number, b: number): Vec2[] {
-  const clip = (pts: Vec2[], inside: (p: Vec2) => boolean, cut: number): Vec2[] => {
-    const out: Vec2[] = [];
-    for (let i = 0; i < pts.length; i++) {
-      const cur = pts[i];
-      const prev = pts[(i + pts.length - 1) % pts.length];
-      const cin = inside(cur);
-      const pin = inside(prev);
-      if (cin !== pin) {
-        const t = (cut - prev[0]) / (cur[0] - prev[0]);
-        out.push([cut, prev[1] + t * (cur[1] - prev[1])]);
-      }
-      if (cin) out.push(cur);
-    }
-    return out;
-  };
-  return clip(clip(poly, (p) => p[0] >= a, a), (p) => p[0] <= b, b);
+  return clipToBox(poly, a, b, -Infinity, Infinity);
 }

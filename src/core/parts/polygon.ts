@@ -1,5 +1,5 @@
 import type { PartHole, Vec2 } from './types';
-import { clipU } from './builtupStock';
+import { clipToBox } from './clipper';
 
 /** 2D polygon helpers for part outlines (local mm coordinates). */
 
@@ -19,8 +19,7 @@ export function cleanLoop(pts: Vec2[]): Vec2[] {
 
 /** Keep the part of a polygon with a ≤ v ≤ b. */
 export function clipV(poly: Vec2[], a: number, b: number): Vec2[] {
-  const sw = (p: Vec2[]) => p.map(([u, v]) => [v, u] as Vec2);
-  return sw(clipU(sw(poly), a, b));
+  return clipToBox(poly, -Infinity, Infinity, a, b);
 }
 
 export function pointInside([x, y]: Vec2, poly: Vec2[]): boolean {

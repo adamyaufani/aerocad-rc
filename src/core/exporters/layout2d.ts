@@ -11,6 +11,7 @@ import {
 } from '../parts/structuralParts';
 import { getTipBlendStartU } from '../geometry/stations';
 import { strokeText, strokeTextWidth } from './strokeFont';
+import { offsetPolygonRobust } from '../parts/clipper';
 
 export interface CutHole2D {
   shape: 'round' | 'square' | 'poly';
@@ -64,41 +65,11 @@ export interface Layout2DSheet {
 }
 
 /**
- * Outward (d > 0) or inward (d < 0) offset of a simple polygon with mitered corners (miter capped at 2.5·d).
- * Used for laser kerf compensation, where d is half the kerf (≈0.05–0.1 mm), so self-intersection
- * is not a concern for these outlines.
+ * Outward (d > 0) or inward (d < 0) offset used for laser kerf compensation. Delegates to Clipper,
+ * so concave outlines and narrow lattice openings never self-intersect.
  */
 export function offsetPolygon(poly: Vec2[], d: number): Vec2[] {
-  if (d === 0 || poly.length < 3) return poly.slice();
-  let area2 = 0;
-  for (let i = 0; i < poly.length; i++) {
-    const [x0, y0] = poly[i];
-    const [x1, y1] = poly[(i + 1) % poly.length];
-    area2 += x0 * y1 - x1 * y0;
-  }
-  const sign = area2 >= 0 ? 1 : -1; // CCW: outward normal of edge (dx, dy) is (dy, -dx)
-  const n = poly.length;
-  const normals: Vec2[] = [];
-  for (let i = 0; i < n; i++) {
-    const [x0, y0] = poly[i];
-    const [x1, y1] = poly[(i + 1) % n];
-    const len = Math.hypot(x1 - x0, y1 - y0) || 1;
-    normals.push([(sign * (y1 - y0)) / len, (sign * -(x1 - x0)) / len]);
-  }
-  return poly.map(([x, y], i) => {
-    const n0 = normals[(i - 1 + n) % n];
-    const n1 = normals[i];
-    let mx = n0[0] + n1[0];
-    let my = n0[1] + n1[1];
-    const ml = Math.hypot(mx, my);
-    if (ml < 1e-9) return [x + n1[0] * d, y + n1[1] * d] as Vec2;
-    mx /= ml;
-    my /= ml;
-    const cos = mx * n1[0] + my * n1[1];
-    const ad = Math.abs(d);
-    const len = Math.sign(d) * Math.min(ad / Math.max(cos, 1e-6), ad * 2.5);
-    return [x + mx * len, y + my * len] as Vec2;
-  });
+  return offsetPolygonRobust(poly, d);
 }
 
 /** Short code engraved on each part so builders never mix them up. */
