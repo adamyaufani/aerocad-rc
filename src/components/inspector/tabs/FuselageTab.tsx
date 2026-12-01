@@ -35,6 +35,29 @@ export const FuselageTab: React.FC = () => {
             ))}
           </div>
         </div>
+        <div className="select-row">
+          <label>Profil Bodi (Samping)</label>
+          <div className="pill-group" style={{ width: 190 }}>
+            {(['standard', 'cessna_cabin'] as const).map((pf) => (
+              <button
+                key={pf}
+                className={`pill-btn ${(cfg.fuseProfile ?? 'standard') === pf ? 'active' : ''}`}
+                onClick={() => updateConfig({ fuseProfile: pf })}
+              >
+                {pf === 'standard' ? 'Standard' : 'Cessna Cabin'}
+              </button>
+            ))}
+          </div>
+        </div>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, cursor: 'pointer', marginTop: 4 }}>
+          <input
+            type="checkbox"
+            checked={Boolean(cfg.tricycleGear)}
+            onChange={(e) => updateConfig({ tricycleGear: e.target.checked })}
+            style={{ accentColor: '#e47e25' }}
+          />
+          Tricycle Gear + Wheel Pants (Roda Hidung)
+        </label>
       </div>
 
       <div className="panel-section">

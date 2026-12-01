@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PlaneConfig } from '../types';
 import { generateAirfoil, getAirfoilMidAndHeightAt, type AirfoilProfile } from '../airfoil/naca';
-import { getFuseDimsAtX, getFuselagePodLength } from './fuselageShape';
+import { getFormerStationsX, getFuseDimsAtX, getFuselagePodLength } from './fuselageShape';
 import {
   TWIN_BOOM_RADIUS,
   airfoilPointToWorld,
@@ -270,12 +270,11 @@ export function buildAircraftMeshes(
   // 5. FUSELAGE SKIN
   const podLen = getFuselagePodLength(cfg);
 
-  // Fuselage Skin lofting — sampled densely along the body (independent of the physical former count)
-  // so the nose bulb and tail cone read as continuous curves. Formers sit on this same surface.
-  const SKIN_STATIONS = 48;
+  // Fuselage Skin lofting: loft directly through the physical former stations for every aircraft
+  // so the outer covering/skin hugs the formers and longerons tightly (no skin bulging outside the skeleton).
+  const skinXs = getFormerStationsX(cfg);
   const skinStations: { x: number; zc: number; poly3: [number, number, number][] }[] = [];
-  for (let i = 0; i <= SKIN_STATIONS; i++) {
-    const x = (i / SKIN_STATIONS) * podLen;
+  for (const x of skinXs) {
     const dims = getFuseDimsAtX(cfg, x);
     const poly3 = getFormerPoly2D(dims.w, dims.h, dims.zc, cfg.fuseShape).map(
       ([pz, py]) => [x, py, pz] as [number, number, number]

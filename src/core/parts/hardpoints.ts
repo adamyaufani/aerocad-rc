@@ -16,7 +16,7 @@ import type { PartHole, StructuralPart, Vec2 } from './types';
 // ---------------------------------------------------------------------------
 
 export function hasLandingGear(cfg: PlaneConfig): boolean {
-  return cfg.planeType === 'trainer' || cfg.planeType === 'aerobatic';
+  return cfg.planeType === 'trainer' || cfg.planeType === 'cessna172' || cfg.planeType === 'aerobatic' || Boolean(cfg.tricycleGear);
 }
 
 /** Main landing gear geometry shared by the gear plate, the 3D legs/wheels and W&B. */

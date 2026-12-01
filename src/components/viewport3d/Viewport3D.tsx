@@ -3,6 +3,7 @@ import { Canvas } from '@react-three/fiber';
 import { OrthographicCamera, PerspectiveCamera } from '@react-three/drei';
 import { usePlaneStore } from '../../store/usePlaneStore';
 import { AircraftScene, type Viewport3DProps } from './AircraftScene';
+import { PartInspectorCard } from './PartInspectorCard';
 
 export const Viewport3D: React.FC<Viewport3DProps> = (props) => {
   const {
@@ -21,12 +22,17 @@ export const Viewport3D: React.FC<Viewport3DProps> = (props) => {
     setShowGrid,
     setShowBattery,
     setShowElectronics,
+    setSelectedPartId,
     triggerCameraView,
   } = usePlaneStore();
 
   return (
     <div className="viewport-wrap">
-      <Canvas dpr={[1, 2]} gl={{ antialias: true, preserveDrawingBuffer: true }}>
+      <Canvas
+        dpr={[1, 2]}
+        gl={{ antialias: true, preserveDrawingBuffer: true }}
+        onPointerMissed={() => setSelectedPartId(null)}
+      >
         {isOrtho ? (
           <OrthographicCamera makeDefault near={-4000} far={12000} zoom={0.45} />
         ) : (
@@ -47,7 +53,11 @@ export const Viewport3D: React.FC<Viewport3DProps> = (props) => {
           <span>
             <strong style={{ color: 'var(--text-primary)' }}>Zoom:</strong> Scroll
           </span>
+          <span>
+            <strong style={{ color: 'var(--text-primary)' }}>Pilih:</strong> Klik Part
+          </span>
         </div>
+        <PartInspectorCard wb={props.wb} />
       </div>
 
       {/* Top-Right Quick Camera Preset Bar + 360 Spin */}

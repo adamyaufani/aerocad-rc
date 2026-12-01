@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
-import { getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
+import { getFormerStationsX, getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
 import { getFormerPoly2D, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
 import { getLongeronCentres, getLongeronSize, getWingStock } from './builtupStock';
 import { getFuseInnerWidth } from './fuseSides';
@@ -88,8 +88,7 @@ export function buildStickParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): 
   const s = getLongeronSize(cfg);
   if (s) {
     const podLen = getFuselagePodLength(cfg);
-    const n = Math.max(2, cfg.formerCount);
-    const stations = Array.from({ length: n }, (_, i) => Math.min(Math.max((i / (n - 1)) * podLen, 0.5), podLen - 0.5));
+    const stations = getFormerStationsX(cfg).map((x) => Math.min(Math.max(x, 0.5), podLen - 0.5));
     const pieces: THREE.Vector3[][][] = [[], [], [], []];
     for (const x of stations) {
       const dims = getFuseDimsAtX(cfg, x);

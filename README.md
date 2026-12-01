@@ -21,3 +21,10 @@ npm run build
 ```
 
 Deploy directly on [Vercel](https://vercel.com) — `vercel.json` is preconfigured (`npm run build` → `dist`).
+
+## Contributors
+- **[@adamyaufani](https://github.com/adamyaufani)** — Creator & Maintainer
+- **Tim Claude** — Built-up Balsa/Ply CAD, Structural Joinery, Hardware Classes, Saved Designs & Laser-Cut Exporters
+- **Tim Gemini (Antigravity)** — 3D Viewport & Simulation Polish, Responsive UI, Plan/2D Fixes & End-to-End QA
+
+Lihat [CONTRIBUTING.md](CONTRIBUTING.md) untuk pembagian kerja tim dan alur kontribusi.

@@ -3,7 +3,7 @@ import type { PlaneConfig } from '../types';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { computeBatteryMetrics } from '../aero/battery';
-import { getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
+import { getFormerStationsX, getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
 import { getFormerPoly2D, getWingStation3D } from '../geometry/stations';
 import { getMotorSize } from '../hardware/componentSizes';
 import { getLongeronCentres, getLongeronSize, notchedBoxOutline } from './builtupStock';
@@ -44,17 +44,18 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   const sideT = getFuseSideThickness(cfg);
   const sideSlots: FormerSlot[] = [];
   const stations: { x: number; t: number }[] = [];
-  const n = Math.max(2, cfg.formerCount);
+  const rawXs = getFormerStationsX(cfg);
+  const n = rawXs.length;
   const holdDown = getWingHoldDown(cfg);
   // Front wing dowel goes into the last former ahead of the wing LE
   let dowelIdx = -1;
-  if (holdDown) for (let i = 0; i < n; i++) if ((i / (n - 1)) * podLen < rootSt.xLE - 4 && i !== fwIdx) dowelIdx = i;
+  if (holdDown) for (let i = 0; i < n; i++) if (rawXs[i] < rootSt.xLE - 4 && i !== fwIdx) dowelIdx = i;
   for (let i = 0; i < n; i++) {
     const isFirewall = i === fwIdx;
     const material = isFirewall ? cfg.materials.firewall : cfg.materials.fuselage;
     const t = getMaterial(material).thicknessMm;
     // End formers sit fully inside the pod (flush with the nose / tail end), not half outside it.
-    const xRaw = (i / (n - 1)) * podLen;
+    const xRaw = rawXs[i];
     const x = Math.min(Math.max(xRaw, t / 2), podLen - t / 2);
     stations.push({ x, t });
     const dims = getFuseDimsAtX(cfg, x);

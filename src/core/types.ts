@@ -1,5 +1,6 @@
 export type PlaneType =
   | 'trainer'
+  | 'cessna172'
   | 'aerobatic'
   | 'glider'
   | 'plank'
@@ -46,6 +47,7 @@ export type AirfoilId =
 
 export type WingMount = 'high' | 'mid' | 'low';
 export type FuseShape = 'box' | 'chamfered' | 'oval';
+export type FuseProfile = 'standard' | 'cessna_cabin';
 export type BatteryChemistry = 'lipo' | 'liion_18650' | 'liion_21700';
 export type PropulsionMode = 'single_tractor' | 'single_pusher' | 'twin_wing' | 'edf';
 export type ViewportDisplayMode = 'xray' | 'solid' | 'skeleton' | 'stress' | 'aero';
@@ -165,6 +167,12 @@ export interface SimulationConfig {
   showStreamlines: boolean;
 }
 
+/** Per-part material / thickness override set by clicking a part in the 3D viewport. */
+export interface PartOverride {
+  material?: MaterialId;
+  thicknessMm?: number;
+}
+
 export interface PlaneConfig {
   planeType: PlaneType;
   name: string;
@@ -206,6 +214,10 @@ export interface PlaneConfig {
   tailUpsweep?: number;
   formerCount: number;
   fuseShape: FuseShape;
+  /** Longitudinal side profile. 'cessna_cabin' adds a stepped cowling, windshield ramp, and rear cabin drop. */
+  fuseProfile?: FuseProfile;
+  /** Tricycle landing gear (nose wheel + swept main gear with wheel pants) instead of taildragger. */
+  tricycleGear?: boolean;
 
   // Tail (Empennage)
   hasTail: boolean;
@@ -227,4 +239,7 @@ export interface PlaneConfig {
 
   // Simulation
   sim: SimulationConfig;
+
+  /** Optional per-part overrides keyed by StructuralPart.id (e.g. 'rib_0', 'former_2'). */
+  partOverrides?: Record<string, PartOverride>;
 }

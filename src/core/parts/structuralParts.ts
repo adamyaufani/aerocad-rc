@@ -1,5 +1,6 @@
 import { generateAirfoil } from '../airfoil/naca';
 import { getBuildStyle } from '../buildStyle';
+import { getMaterial } from '../materials/materials';
 import type { PlaneConfig } from '../types';
 import { buildFuselageParts } from './fuselage';
 import { buildHardpoints } from './hardpoints';
@@ -15,13 +16,23 @@ import { buildWingParts } from './wing';
 export function buildStructuralParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): StructuralPart[] {
   const foil = generateAirfoil(cfg.airfoil, RIB_FOIL_POINTS);
   const wing = buildWingParts(cfg, foil, opts.stress ?? null, opts.applyFlex ?? false);
-  return [
+  const raw: StructuralPart[] = [
     ...wing.ribs,
     ...buildFuselageParts(cfg, foil),
     ...buildHardpoints(cfg, foil),
     wing.joiner,
     ...(getBuildStyle(cfg) === 'builtup' ? buildLatticeTail(cfg) : []),
   ];
+  const overrides = cfg.partOverrides;
+  if (!overrides) return raw;
+  return raw.map((part) => {
+    const ov = overrides[part.id];
+    if (!ov) return part;
+    const material = ov.material ?? part.material;
+    const thicknessMm =
+      ov.thicknessMm ?? (ov.material ? Math.max(1.5, getMaterial(ov.material).thicknessMm) : part.thicknessMm);
+    return { ...part, material, thicknessMm };
+  });
 }
 
 export * from './types';

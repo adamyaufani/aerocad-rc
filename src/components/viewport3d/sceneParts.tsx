@@ -80,9 +80,70 @@ export const Rod: React.FC<{ a: THREE.Vector3; b: THREE.Vector3; r: number; colo
   );
 };
 
+/** Streamlined Cessna-style wheel fairing (wheel pant) wrapping the upper half of a tire. */
+const WheelPant: React.FC<{ pos: [number, number, number]; r: number; ghost?: boolean }> = ({ pos, r }) => (
+  <group position={pos}>
+    {/* Tire peeking cleanly below the fairing */}
+    <mesh rotation={[Math.PI / 2, 0, 0]}>
+      <cylinderGeometry args={[r, r, r * 0.5, 28]} />
+      <meshStandardMaterial color="#1f2328" roughness={0.85} />
+    </mesh>
+    {/* Elongated teardrop wheel pant */}
+    <mesh position={[r * 0.12, r * 0.28, 0]} scale={[2.35, 1.02, 0.72]}>
+      <sphereGeometry args={[r * 0.96, 20, 14]} />
+      <meshPhysicalMaterial color="#f1f5f9" roughness={0.32} metalness={0.05} clearcoat={0.7} />
+    </mesh>
+    {/* Accent stripe on wheel pant */}
+    <mesh position={[r * 0.14, r * 0.24, 0]} scale={[2.38, 0.22, 0.74]}>
+      <sphereGeometry args={[r * 0.96, 18, 8]} />
+      <meshStandardMaterial color="#e47e25" roughness={0.4} />
+    </mesh>
+  </group>
+);
+
 export const LandingGear3D: React.FC<{ gear: NonNullable<ReturnType<typeof getLandingGear>> }> = ({ gear }) => {
+  const cfg = usePlaneStore((s) => s.config);
   const r = gear.wheelDia / 2;
   const axleY = gear.groundY + r;
+
+  if (cfg.tricycleGear) {
+    // Tricycle landing gear (Cessna 172 style): swept-back main gear behind CG + steerable nose gear
+    const mainX = Math.max(gear.x + 35, cfg.wingOffsetX + cfg.rootChord * 0.42);
+    const mainDims = getFuseDimsAtX(cfg, mainX);
+    const mainBottomY = mainDims.zc - mainDims.h / 2 + 2;
+
+    const noseX = Math.max(26, Math.min(cfg.noseLength * 0.32, gear.x - 40));
+    const noseDims = getFuseDimsAtX(cfg, noseX);
+    const noseBottomY = noseDims.zc - noseDims.h / 2 + 2;
+    const rNose = r * 0.78;
+    const noseAxleY = gear.groundY + rNose;
+
+    const noseTop = new THREE.Vector3(noseX + 6, noseBottomY, 0);
+    const noseAxle = new THREE.Vector3(noseX - 4, noseAxleY, 0);
+
+    return (
+      <group>
+        {/* Main gear: spring-steel swept legs + wheel pants */}
+        {([-1, 1] as const).map((s) => {
+          const top = new THREE.Vector3(mainX - 10, mainBottomY, s * (mainDims.w * 0.36));
+          const knee = new THREE.Vector3(mainX + 16, axleY, s * (gear.track / 2 - 4));
+          const axleEnd = new THREE.Vector3(mainX + 16, axleY, s * (gear.track / 2 + r * 0.3));
+          return (
+            <group key={s}>
+              <Rod a={top} b={knee} r={Math.max(2.6, gear.wireDia * 0.72)} color="#cbd5e1" />
+              <Rod a={knee} b={axleEnd} r={gear.wireDia / 2} color="#9ca3af" />
+              <WheelPant pos={[mainX + 16, axleY, s * (gear.track / 2 + r * 0.16)]} r={r} />
+            </group>
+          );
+        })}
+
+        {/* Nose gear: oleo strut + steerable nose wheel with fairing */}
+        <Rod a={noseTop} b={noseAxle} r={Math.max(2.4, gear.wireDia * 0.65)} color="#cbd5e1" />
+        <WheelPant pos={[noseX - 4, noseAxleY, 0]} r={rNose} />
+      </group>
+    );
+  }
+
   return (
     <group>
       {([-1, 1] as const).map((s) => {
@@ -111,14 +172,33 @@ export const LandingGear3D: React.FC<{ gear: NonNullable<ReturnType<typeof getLa
 /** Tinted canopy / windshield on top of the fuselage for cabin-style airframes. */
 export const Canopy3D: React.FC<{ ghost: boolean }> = ({ ghost }) => {
   const cfg = usePlaneStore((s) => s.config);
+  const isCessna = cfg.fuseProfile === 'cessna_cabin';
+
   const geo = useMemo(() => {
-    const hasCabin = ['trainer', 'aerobatic', 'glider', 'jet_edf'].includes(cfg.planeType);
+    const hasCabin = ['trainer', 'cessna172', 'aerobatic', 'glider', 'jet_edf'].includes(cfg.planeType) || isCessna;
     if (!hasCabin || cfg.hasTwinBoom) return null;
     const L = cfg.fuseLength;
     const top = (x: number) => {
       const d = getFuseDimsAtX(cfg, x);
       return { yTop: d.zc + d.h / 2, w: d.w, h: d.h };
     };
+
+    if (isCessna) {
+      // Flush wrap-around Cessna 172 front windshield sitting on the stepped cowl-to-roof ramp
+      const nose = Math.min(cfg.noseLength, L * 0.45);
+      const wingStart = Math.max(nose * 0.65, Math.min(cfg.wingOffsetX, L * 0.42));
+      const cowlEnd = Math.max(24, Math.min(nose * 0.78, wingStart - 42));
+      const xStart = cowlEnd - 4;
+      const xEnd = wingStart + 10;
+      const len = Math.max(24, xEnd - xStart);
+      return buildCanopyGeometry((t) => {
+        const x = xStart + len * t;
+        const f = top(x);
+        // Slightly proud of the fuselage skin so it reads as flush tinted acrylic glass
+        const bulge = Math.sin(Math.PI * t) * 4.5 + 1.8;
+        return { x, yBase: f.yTop - f.h * 0.22, halfW: f.w * 0.46, h: f.h * 0.22 + bulge };
+      });
+    }
 
     if (cfg.wingMount === 'high') {
       // Cabin windshield: rises from the nose deck and tucks under the wing leading edge
@@ -145,24 +225,67 @@ export const Canopy3D: React.FC<{ ghost: boolean }> = ({ ghost }) => {
       const p = Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(t, 0.65))), 0.8);
       return { x, yBase: f.yTop - f.h * 0.08, halfW: f.w * 0.34 * Math.pow(p, 0.55), h: hMax * p };
     });
-  }, [cfg]);
+  }, [cfg, isCessna]);
+
+  // Rear Omni-Vision window for Cessna 172 cabin profile
+  const rearWinGeo = useMemo(() => {
+    if (!isCessna || cfg.hasTwinBoom) return null;
+    const L = cfg.fuseLength;
+    const nose = Math.min(cfg.noseLength, L * 0.45);
+    const wingStart = Math.max(nose * 0.65, Math.min(cfg.wingOffsetX, L * 0.42));
+    const cabinEnd = Math.max(wingStart + 40, Math.min(wingStart + cfg.rootChord * 0.88, L * 0.62));
+    const rearStepEnd = Math.max(cabinEnd + 45, Math.min(cabinEnd + Math.max(68, cfg.rootChord * 0.44), L * 0.78));
+    const xStart = cabinEnd - 6;
+    const len = Math.max(24, rearStepEnd - xStart - 4);
+    return buildCanopyGeometry((t) => {
+      const x = xStart + len * t;
+      const f = getFuseDimsAtX(cfg, x);
+      const yTop = f.zc + f.h / 2;
+      const bulge = Math.sin(Math.PI * t) * 3.2 + 1.4;
+      return { x, yBase: yTop - f.h * 0.2, halfW: f.w * 0.43, h: f.h * 0.2 + bulge };
+    });
+  }, [cfg, isCessna]);
+
   useEffect(() => () => geo?.dispose(), [geo]);
+  useEffect(() => () => rearWinGeo?.dispose(), [rearWinGeo]);
   if (!geo) return null;
 
+  // Side cabin window dimensions (Cessna 172)
+  const L = cfg.fuseLength;
+  const nose = Math.min(cfg.noseLength, L * 0.45);
+  const wingStart = Math.max(nose * 0.65, Math.min(cfg.wingOffsetX, L * 0.42));
+  const cabinEnd = Math.max(wingStart + 40, Math.min(wingStart + cfg.rootChord * 0.88, L * 0.62));
+  const sideWinLen = Math.max(36, (cabinEnd - wingStart) * 0.82);
+  const sideWinX = (wingStart + cabinEnd) / 2;
+  const sideWinH = cfg.fuseHeight * 0.34;
+  const sideWinY = cfg.fuseHeight * 0.22;
+  const sideWinZ = cfg.fuseWidth / 2 + 0.8;
+
+  const glassMat = (
+    <meshPhysicalMaterial
+      color="#0c1724"
+      roughness={0.06}
+      metalness={0.3}
+      clearcoat={1}
+      clearcoatRoughness={0.04}
+      transparent
+      opacity={ghost ? 0.3 : 0.9}
+      depthWrite={!ghost}
+      side={THREE.DoubleSide}
+    />
+  );
+
   return (
-    <mesh geometry={geo}>
-      <meshPhysicalMaterial
-        color="#0c1724"
-        roughness={0.06}
-        metalness={0.3}
-        clearcoat={1}
-        clearcoatRoughness={0.04}
-        transparent
-        opacity={ghost ? 0.3 : 0.9}
-        depthWrite={!ghost}
-        side={THREE.DoubleSide}
-      />
-    </mesh>
+    <group>
+      <mesh geometry={geo}>{glassMat}</mesh>
+      {rearWinGeo && <mesh geometry={rearWinGeo}>{glassMat}</mesh>}
+      {isCessna && !cfg.hasTwinBoom && ([-1, 1] as const).map((s) => (
+        <mesh key={s} position={[sideWinX, sideWinY, s * sideWinZ]}>
+          <boxGeometry args={[sideWinLen, sideWinH, 1.4]} />
+          {glassMat}
+        </mesh>
+      ))}
+    </group>
   );
 };
 

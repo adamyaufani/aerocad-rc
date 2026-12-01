@@ -5,6 +5,7 @@ import type {
   ControlSurfaceConfig,
   ElectronicsConfig,
   MaterialAssignment,
+  PartOverride,
   PlaneConfig,
   PlaneType,
   PropulsionConfig,
@@ -33,6 +34,8 @@ interface PlaneStore {
   showGrid: boolean;
   showBattery: boolean;
   showElectronics: boolean;
+  /** Currently clicked element in the 3D viewport: StructuralPart.id, 'spar:<id>', or 'battery'. */
+  selectedPartId: string | null;
   cameraCommand: { view: CameraView; seq: number; dir?: [number, number, number] };
 
   setWorkspaceTab: (tab: WorkspaceTab) => void;
@@ -45,6 +48,9 @@ interface PlaneStore {
   setShowGrid: (v: boolean) => void;
   setShowBattery: (v: boolean) => void;
   setShowElectronics: (v: boolean) => void;
+  setSelectedPartId: (id: string | null) => void;
+  setPartOverride: (partId: string, patch: Partial<PartOverride>) => void;
+  clearPartOverride: (partId: string) => void;
   triggerCameraView: (view: CameraView) => void;
   /** Point the camera from an arbitrary world direction (used by the ViewCube faces/edges/corners). */
   triggerCameraDirection: (dir: [number, number, number]) => void;
@@ -189,6 +195,7 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
   showGrid: true,
   showBattery: true,
   showElectronics: true,
+  selectedPartId: null,
   cameraCommand: { view: 'iso', seq: 0 },
 
   setWorkspaceTab: (workspaceTab) => set({ workspaceTab }),
@@ -201,6 +208,28 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
   setShowGrid: (showGrid) => set({ showGrid }),
   setShowBattery: (showBattery) => set({ showBattery }),
   setShowElectronics: (showElectronics) => set({ showElectronics }),
+  setSelectedPartId: (selectedPartId) => set({ selectedPartId }),
+  setPartOverride: (partId, patch) =>
+    set((s) => ({
+      config: {
+        ...s.config,
+        partOverrides: {
+          ...(s.config.partOverrides ?? {}),
+          [partId]: { ...(s.config.partOverrides?.[partId] ?? {}), ...patch },
+        },
+      },
+    })),
+  clearPartOverride: (partId) =>
+    set((s) => {
+      const next = { ...(s.config.partOverrides ?? {}) };
+      delete next[partId];
+      return {
+        config: {
+          ...s.config,
+          partOverrides: Object.keys(next).length > 0 ? next : undefined,
+        },
+      };
+    }),
   triggerCameraView: (view) =>
     set((s) => ({ cameraCommand: { view, seq: s.cameraCommand.seq + 1 }, autoRotate: false })),
   triggerCameraDirection: (dir) =>
@@ -218,6 +247,7 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
       config: balanceBattery(applyBuildStyle(cloneConfig(PLANE_PRESETS[type].config), getBuildStyle(s.config))),
       activeDesignId: null,
       savedSnapshot: null,
+      selectedPartId: null,
       cameraCommand: { view: 'iso', seq: s.cameraCommand.seq + 1 },
     })),
 

@@ -41,7 +41,7 @@ export const AirframeTab: React.FC = () => {
 
       <div className="panel-section">
         <div className="section-header">
-          <span className="section-title">Pilih Tipe Pesawat (9 Preset)</span>
+          <span className="section-title">Pilih Tipe Pesawat ({PRESET_LIST.length} Preset)</span>
         </div>
         <div className="preset-grid">
           {PRESET_LIST.map((p) => (

@@ -31,7 +31,10 @@ import {
   getWingServoFit,
 } from '../../core/hardware/componentSizes';
 import { CameraRig } from './CameraRig';
-import { Canopy3D, LandingGear3D, Propeller3D, SkinMaterial, StudioEnvironment } from './sceneParts';
+import { LandingGear3D, Propeller3D, SkinMaterial, StudioEnvironment } from './sceneParts';
+import { SelectableParts } from './SelectableParts';
+
+const NOOP_RAYCAST: THREE.Object3D['raycast'] = () => {};
 
 export interface Viewport3DProps  {
   meshes: AircraftMeshes;
@@ -48,6 +51,8 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
   const showGrid = usePlaneStore((s) => s.showGrid);
   const showBattery = usePlaneStore((s) => s.showBattery);
   const showElectronics = usePlaneStore((s) => s.showElectronics);
+  const selectedPartId = usePlaneStore((s) => s.selectedPartId);
+  const setSelectedPartId = usePlaneStore((s) => s.setSelectedPartId);
 
   const isLight = theme === 'light';
   const skinMatSpec = getMaterial(cfg.materials.wingSkin);
@@ -56,8 +61,6 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
   const fuseSkinSpec = getMaterial(cfg.materials.fuseSkin ?? cfg.materials.fuselage);
   const stripSpec = getMaterial('balsa_strip');
   const fwMatSpec = getMaterial(cfg.materials.firewall);
-  const trayMatSpec = getMaterial(cfg.materials.batteryTray);
-  const joinerMatSpec = getMaterial(cfg.materials.wingJoiner);
   const tailMatSpec = getMaterial(cfg.materials.tail);
 
   const showSkin = displayMode !== 'skeleton';
@@ -86,6 +89,7 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
   const sparSegments = useMemo(() => {
     const segs: {
       key: string;
+      sparId: string;
       pos: [number, number, number];
       quat: THREE.Quaternion;
       length: number;
@@ -132,6 +136,7 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
           }
           segs.push({
             key: `${sp.id}_${side}_${k}`,
+            sparId: sp.id,
             pos: [mid.x, mid.y, mid.z],
             quat,
             // Small overlap hides seams between segments
@@ -302,7 +307,7 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
 
       {/* === WING SKIN === */}
       {showSkin && (
-        <mesh geometry={meshes.wingSkin}>
+        <mesh geometry={meshes.wingSkin} raycast={isXray || isStress ? NOOP_RAYCAST : undefined}>
           {isStress ? (
             <SkinMaterial vertexColors ghost ghostOpacity={0.55} />
           ) : (
@@ -329,18 +334,8 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
         />
       ))}
 
-      {/* === WING RIBS & PLYWOOD JOINER === */}
-      {showInternal && (
-        <>
-          <mesh geometry={meshes.wingRibs}>
-            <meshStandardMaterial color={ribMatSpec.colorHex} roughness={0.65} />
-            <Edges threshold={25} color="#475569" />
-          </mesh>
-          <mesh geometry={meshes.wingJoiner}>
-            <meshStandardMaterial color={joinerMatSpec.colorHex} roughness={0.6} />
-          </mesh>
-        </>
-      )}
+      {/* === CLICKABLE STRUCTURAL PARTS (Ribs, Formers, Firewall, Trays, Joiner, Built-up Tail) === */}
+      {showInternal && <SelectableParts stress={stress} applyFlex={applyFlex} />}
 
       {/* === BUILT-UP STRIP STOCK: LE / TE and fuselage longerons === */}
       {showInternal && meshes.wingStock && (
@@ -373,22 +368,39 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
         </mesh>
       )}
 
-      {/* === MULTI-SPARS === */}
+      {/* === MULTI-SPARS (clickable) === */}
       {showInternal &&
-        sparSegments.map((sp) => (
-          <mesh key={sp.key} position={sp.pos} quaternion={sp.quat}>
-            {sp.shape === 'round' ? (
-              <cylinderGeometry args={[sp.sizeMm / 2, sp.sizeMm / 2, sp.length, 12]} />
-            ) : (
-              <boxGeometry args={[sp.sizeMm, sp.length, sp.heightMm]} />
-            )}
-            <meshStandardMaterial color={sp.color} metalness={0.35} roughness={0.4} />
-          </mesh>
-        ))}
+        sparSegments.map((sp) => {
+          const isSel = selectedPartId === `spar:${sp.sparId}`;
+          return (
+            <mesh
+              key={sp.key}
+              position={sp.pos}
+              quaternion={sp.quat}
+              onClick={(e) => {
+                e.stopPropagation();
+                setSelectedPartId(isSel ? null : `spar:${sp.sparId}`);
+              }}
+            >
+              {sp.shape === 'round' ? (
+                <cylinderGeometry args={[sp.sizeMm / 2, sp.sizeMm / 2, sp.length, 12]} />
+              ) : (
+                <boxGeometry args={[sp.sizeMm, sp.length, sp.heightMm]} />
+              )}
+              <meshStandardMaterial
+                color={isSel ? '#f97316' : sp.color}
+                emissive={isSel ? '#ea580c' : '#000000'}
+                emissiveIntensity={isSel ? 0.4 : 0}
+                metalness={0.35}
+                roughness={0.4}
+              />
+            </mesh>
+          );
+        })}
 
-      {/* === FUSELAGE SKIN & INTERNAL FORMERS === */}
+      {/* === FUSELAGE SKIN === */}
       {showSkin && (
-        <mesh geometry={meshes.fuseSkin}>
+        <mesh geometry={meshes.fuseSkin} raycast={isXray || isStress ? NOOP_RAYCAST : undefined}>
           <SkinMaterial
             color={isLight && fuseSkinSpec.id.startsWith('polyfoam') ? '#cbd5e1' : fuseSkinSpec.colorHex}
             ghost={isXray || isStress}
@@ -398,29 +410,11 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
         </mesh>
       )}
 
-      {showInternal && (
-        <>
-          <mesh geometry={meshes.fuseFormers}>
-            <meshStandardMaterial color={fuseMatSpec.colorHex} roughness={0.65} />
-            <Edges threshold={25} color="#475569" />
-          </mesh>
-          <mesh geometry={meshes.firewall}>
-            <meshStandardMaterial color={fwMatSpec.colorHex} roughness={0.55} />
-            <Edges threshold={20} color="#78350f" />
-          </mesh>
-          <mesh geometry={meshes.batteryTray}>
-            <meshStandardMaterial color={trayMatSpec.colorHex} roughness={0.6} />
-            <Edges threshold={20} color="#78350f" />
-          </mesh>
-        </>
-      )}
-
-      {/* === CANOPY === */}
-      {showSkin && <Canopy3D ghost={isXray || isStress} />}
+      {/* Canopy temporarily hidden across all airframes until redesigned to hug the skeleton cleanly */}
 
       {/* === TAIL (EMPENNAGE) === */}
       {meshes.tailSkin && showSkin && (
-        <mesh geometry={meshes.tailSkin}>
+        <mesh geometry={meshes.tailSkin} raycast={isXray || isStress ? NOOP_RAYCAST : undefined}>
           <SkinMaterial
             color={
               getBuildStyle(cfg) === 'builtup'
@@ -435,7 +429,7 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
           {showSkinEdges && <Edges threshold={24} color="#475569" />}
         </mesh>
       )}
-      {meshes.tailRibs && showInternal && (
+      {meshes.tailRibs && showInternal && getBuildStyle(cfg) !== 'builtup' && (
         <mesh geometry={meshes.tailRibs}>
           <meshStandardMaterial color={ribMatSpec.colorHex} roughness={0.65} />
         </mesh>
@@ -465,9 +459,15 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
         </mesh>
       )}
 
-      {/* === 3D BATTERY PACK === */}
+      {/* === 3D BATTERY PACK (clickable) === */}
       {showBattery && (
-        <group position={[cfg.battery.posX, batY, 0]}>
+        <group
+          position={[cfg.battery.posX, batY, 0]}
+          onClick={(e) => {
+            e.stopPropagation();
+            setSelectedPartId(selectedPartId === 'battery' ? null : 'battery');
+          }}
+        >
           {cfg.battery.chemistry === 'lipo' ? (
             <mesh>
               <boxGeometry args={[bat.lengthMm, bat.heightMm, bat.widthMm]} />
