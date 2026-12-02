@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Box,
   Download,
@@ -62,32 +62,30 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toastMsg]);
 
-  const wb = useMemo(() => computeWeightAndBalance(config), [config]);
-  const stress = useMemo(() => solveWingStress(config, wb), [config, wb]);
-  const aero = useMemo(() => solveAerodynamics(config, wb), [config, wb]);
+  // Defer heavy 3D mesh & physics rebuilds while dragging sliders so input response stays silky 60fps
+  const deferredConfig = useDeferredValue(config);
+  const wb = useMemo(() => computeWeightAndBalance(deferredConfig), [deferredConfig]);
+  const stress = useMemo(() => solveWingStress(deferredConfig, wb), [deferredConfig, wb]);
+  const aero = useMemo(() => solveAerodynamics(deferredConfig, wb), [deferredConfig, wb]);
 
-  const applyFlex = displayMode === 'stress' && config.sim.showWingFlex;
+  const applyFlex = displayMode === 'stress' && deferredConfig.sim.showWingFlex;
   const meshes = useMemo(
-    () => buildAircraftMeshes(config, stress, applyFlex),
-    [config, stress, applyFlex]
+    () => buildAircraftMeshes(deferredConfig, stress, applyFlex),
+    [deferredConfig, stress, applyFlex]
   );
 
   useEffect(() => {
     return () => {
       meshes.wingSkin.dispose();
-      meshes.wingRibs.dispose();
-      meshes.wingJoiner.dispose();
       meshes.winglets?.dispose();
       meshes.fuseSkin.dispose();
-      meshes.fuseFormers.dispose();
-      meshes.firewall.dispose();
-      meshes.batteryTray.dispose();
       meshes.tailSkin?.dispose();
       meshes.tailRibs?.dispose();
       meshes.vStab?.dispose();
       meshes.booms?.dispose();
-      meshes.wingStock?.dispose();
-      meshes.longerons?.dispose();
+      meshes.struts?.dispose();
+      for (const m of meshes.partMeshes) m.geometry.dispose();
+      for (const m of meshes.stickMeshes) m.geometry.dispose();
     };
   }, [meshes]);
 

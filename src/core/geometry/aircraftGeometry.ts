@@ -40,27 +40,48 @@ import {
   buildStructuralParts,
   TAIL_KINDS,
   type PartKind,
+  type StickPart,
+  type StructuralPart,
 } from '../parts/structuralParts';
+
+export interface PartMeshItem {
+  part: StructuralPart;
+  geometry: THREE.BufferGeometry;
+}
+
+export interface StickMeshItem {
+  stick: StickPart;
+  geometry: THREE.BufferGeometry;
+}
 
 export interface AircraftMeshes {
   wingSkin: THREE.BufferGeometry;
-  wingRibs: THREE.BufferGeometry;
-  wingJoiner: THREE.BufferGeometry;
   winglets: THREE.BufferGeometry | null;
   fuseSkin: THREE.BufferGeometry;
-  fuseFormers: THREE.BufferGeometry;
-  firewall: THREE.BufferGeometry;
-  batteryTray: THREE.BufferGeometry;
   tailSkin: THREE.BufferGeometry | null;
   tailRibs: THREE.BufferGeometry | null;
   vStab: THREE.BufferGeometry | null;   // vertical fin(s), flat sheet
   booms: THREE.BufferGeometry | null;   // twin carbon tail booms
-  wingStock: THREE.BufferGeometry | null; // built-up LE/TE strip stock
-  longerons: THREE.BufferGeometry | null; // built-up fuselage longerons
-  struts: THREE.BufferGeometry | null; // bush-plane wing struts (external, always shown)
+  struts: THREE.BufferGeometry | null;  // bush-plane wing struts (external, always shown)
+  /** Individual structural parts (ribs, formers, firewall, trays, joiner, built-up tail), extruded once. */
+  partMeshes: PartMeshItem[];
+  /** Individual internal strip stock (LE/TE strips, longerons), built once. */
+  stickMeshes: StickMeshItem[];
   // Raw triangle buffer for direct Binary STL export
   skinTriangles: Float32Array;
   skeletonTriangles: Float32Array;
+}
+
+function concatFloat32(arrays: (Float32Array | number[])[]): Float32Array {
+  let total = 0;
+  for (const a of arrays) total += a.length;
+  const out = new Float32Array(total);
+  let offset = 0;
+  for (const a of arrays) {
+    out.set(a, offset);
+    offset += a.length;
+  }
+  return out;
 }
 
 export function stressToRGB(ratio: number): [number, number, number] {
@@ -388,60 +409,52 @@ export function buildAircraftMeshes(
     }
   }
 
-  const wingRibsGeo = buildPartsGeometry(ofKind('wing_rib'));
-  const wingJoinerGeo = buildPartsGeometry(ofKind('wing_joiner'));
-  const fuseFormersGeo = buildPartsGeometry(ofKind('former', 'fuse_side'));
-  const firewallGeo = buildPartsGeometry(ofKind('firewall'));
-  const batteryTrayGeo = buildPartsGeometry(ofKind('battery_tray'));
-  // Built-up tail: lattice (skeleton) + film covering plates (outline without openings)
+  // Build each structural part geometry ONCE (reused by 3D clickable viewport & Binary STL export)
+  const partMeshes: PartMeshItem[] = parts.map((part) => ({
+    part,
+    geometry: buildPartsGeometry([part]),
+  }));
+
+  // Built-up tail film covering plates (outline without lattice openings)
   const tailParts = ofKind(...TAIL_KINDS);
-  const tailLatticeGeo = tailParts.length ? buildPartsGeometry(tailParts) : null;
   const tailCoverGeo = tailParts.length
     ? buildPartsGeometry(tailParts.map((p) => ({ ...p, holes: [], thicknessMm: p.thicknessMm + 0.4 })))
     : null;
-  const posOf = (g: THREE.BufferGeometry) => Array.from(g.getAttribute('position').array as Float32Array);
+
   const sticks = applyFlex ? buildStickParts(cfg, { stress, applyFlex }) : computeModel(cfg).sticks;
-  const wingStockSticks = sticks.filter((s) => s.kind === 'le' || s.kind === 'te');
   const strutSticks = sticks.filter((s) => s.kind === 'strut');
   const strutGeo = strutSticks.length ? buildSticksGeometry(strutSticks) : null;
-  const longeronSticks = sticks.filter((s) => s.kind === 'longeron');
-  const wingStockGeo = wingStockSticks.length ? buildSticksGeometry(wingStockSticks) : null;
-  const longeronGeo = longeronSticks.length ? buildSticksGeometry(longeronSticks) : null;
+  const stickMeshes: StickMeshItem[] = sticks
+    .filter((s) => s.kind !== 'strut')
+    .map((stick) => ({ stick, geometry: buildSticksGeometry([stick]) }));
 
-  // Combine STL triangle arrays
-  const allSkin = [...wingSkinPos, ...wingletPos, ...fuseSkinPos, ...tailSkinPos, ...(tailCoverGeo ? posOf(tailCoverGeo) : [])];
-  const allSkel = [
-    ...posOf(wingRibsGeo),
-    ...posOf(wingJoinerGeo),
-    ...posOf(fuseFormersGeo),
-    ...posOf(firewallGeo),
-    ...posOf(batteryTrayGeo),
-    ...tailRibsPos,
-    ...(tailLatticeGeo ? posOf(tailLatticeGeo) : []),
-    ...vStabPos,
-    ...boomPos,
-    ...(wingStockGeo ? posOf(wingStockGeo) : []),
-    ...(longeronGeo ? posOf(longeronGeo) : []),
-    ...(strutGeo ? posOf(strutGeo) : []),
+  const posArr = (g: THREE.BufferGeometry) => g.getAttribute('position').array as Float32Array;
+
+  // Combine STL triangle arrays directly into Float32Arrays (no intermediate JS array copies)
+  const skinChunks: (Float32Array | number[])[] = [wingSkinPos, wingletPos, fuseSkinPos, tailSkinPos];
+  if (tailCoverGeo) skinChunks.push(posArr(tailCoverGeo));
+
+  const skelChunks: (Float32Array | number[])[] = [
+    ...partMeshes.map((m) => posArr(m.geometry)),
+    tailRibsPos,
+    vStabPos,
+    boomPos,
+    ...stickMeshes.map((m) => posArr(m.geometry)),
   ];
+  if (strutGeo) skelChunks.push(posArr(strutGeo));
 
   return {
     wingSkin: makeGeo(wingSkinPos, wingSkinCol, true),
-    wingRibs: wingRibsGeo,
-    wingJoiner: wingJoinerGeo,
     winglets: wingletPos.length > 0 ? makeGeo(wingletPos) : null,
     fuseSkin: makeGeo(fuseSkinPos, undefined, true),
-    fuseFormers: fuseFormersGeo,
-    firewall: firewallGeo,
-    batteryTray: batteryTrayGeo,
     tailSkin: tailCoverGeo ?? (tailSkinPos.length > 0 ? makeGeo(tailSkinPos, undefined, true) : null),
-    tailRibs: tailLatticeGeo ?? (tailRibsPos.length > 0 ? makeGeo(tailRibsPos) : null),
+    tailRibs: tailRibsPos.length > 0 ? makeGeo(tailRibsPos) : null,
     vStab: vStabPos.length > 0 ? makeGeo(vStabPos, undefined, true) : null,
     booms: boomPos.length > 0 ? makeGeo(boomPos) : null,
-    wingStock: wingStockGeo,
-    longerons: longeronGeo,
     struts: strutGeo,
-    skinTriangles: new Float32Array(allSkin),
-    skeletonTriangles: new Float32Array(allSkel),
+    partMeshes,
+    stickMeshes,
+    skinTriangles: concatFloat32(skinChunks),
+    skeletonTriangles: concatFloat32(skelChunks),
   };
 }

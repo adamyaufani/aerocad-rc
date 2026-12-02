@@ -3,7 +3,7 @@ import { RotateCcw, X } from 'lucide-react';
 import { usePlaneStore } from '../../store/usePlaneStore';
 import { computeModel } from '../../core/model';
 import { SHEET_MATERIALS, SPAR_MATERIALS, getMaterial } from '../../core/materials/materials';
-import { partAreaCentroid } from '../../core/parts/structuralParts';
+import { partAreaCentroid, stickPieceLength } from '../../core/parts/structuralParts';
 import type { MaterialId } from '../../core/types';
 import type { WeightBalanceResult } from '../../core/aero/weightAndBalance';
 
@@ -32,16 +32,76 @@ export const PartInspectorCard: React.FC<{ wb: WeightBalanceResult }> = ({ wb })
     setSelectedPartId,
     setPartOverride,
     clearPartOverride,
+    updateConfig,
     updateSpar,
     updateBattery,
   } = usePlaneStore();
 
   const structuralPart = useMemo(() => {
-    if (!selectedPartId || selectedPartId.startsWith('spar:') || selectedPartId === 'battery') return null;
+    if (
+      !selectedPartId ||
+      selectedPartId.startsWith('spar:') ||
+      selectedPartId.startsWith('stick:') ||
+      selectedPartId === 'battery'
+    ) {
+      return null;
+    }
     return computeModel(cfg).parts.find((p) => p.id === selectedPartId) ?? null;
   }, [cfg, selectedPartId]);
 
   if (!selectedPartId) return null;
+
+  // ---- Case 0: Clicked a Strip Stock (LE/TE Strip or Fuselage Longeron) ----
+  if (selectedPartId.startsWith('stick:')) {
+    const stickId = selectedPartId.slice(6);
+    const stick = computeModel(cfg).sticks.find((s) => s.id === stickId);
+    if (!stick) return null;
+    const matSpec = getMaterial(stick.material);
+    const lengths = stick.pieces.map((p) => Math.round(stickPieceLength(p)));
+    const totalLenMm = lengths.reduce((sum, l) => sum + l, 0);
+    const massG = (stick.sectionArea * totalLenMm * matSpec.densityKgM3) / 1e6;
+    const minL = Math.min(...lengths);
+    const maxL = Math.max(...lengths);
+    const lenLabel = minL === maxL ? `${minL} mm` : `${minL}–${maxL} mm`;
+    const isWingEdge = stick.kind === 'le' || stick.kind === 'te';
+
+    return (
+      <div className="part-inspector-card" onClick={(e) => e.stopPropagation()}>
+        <div className="part-inspector-head">
+          <div>
+            <div className="part-inspector-title">
+              {stick.label}
+              <span className="pi-badge">Strip Stock</span>
+            </div>
+            <div className="part-inspector-sub">
+              {matSpec.shortName} • {stick.sectionLabel} mm • {lengths.length}× @ {lenLabel} • ~{massG.toFixed(1)} g
+            </div>
+          </div>
+          <button className="btn btn-sm btn-icon-only" onClick={() => setSelectedPartId(null)} title="Tutup">
+            <X size={13} />
+          </button>
+        </div>
+
+        <div className="part-inspector-body">
+          <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+            Batangan lurus (beli jadi) — otomatis tercatat di tabel <strong>Cut List / BOM</strong> pada lembar 2D &amp; PDF A4 (total {(totalLenMm / 1000).toFixed(2)} m).
+          </div>
+          {isWingEdge && (
+            <button
+              className="btn btn-sm"
+              style={{ width: '100%', justifyContent: 'center' }}
+              onClick={() => {
+                updateConfig({ wingEdgeStock: false });
+                setSelectedPartId(null);
+              }}
+            >
+              Matikan LE &amp; TE Strip (Tanpa Amplas LE)
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   // ---- Case 1: Clicked a Spar ----
   if (selectedPartId.startsWith('spar:')) {

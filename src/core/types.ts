@@ -197,6 +197,8 @@ export interface PlaneConfig {
   wingletHeight: number;
   /** Bush-plane V-struts from the fuselage bottom to the wing (high wing only). */
   wingStruts?: boolean;
+  /** Built-up style: include LE/TE balsa strips (uncheck for folded foam/sheeted wings without LE sanding). Default true. */
+  wingEdgeStock?: boolean;
   controlSurface: ControlSurfaceConfig;
 
   // Spars

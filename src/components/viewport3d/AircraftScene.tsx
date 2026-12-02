@@ -32,7 +32,7 @@ import {
 } from '../../core/hardware/componentSizes';
 import { CameraRig } from './CameraRig';
 import { LandingGear3D, Propeller3D, SkinMaterial, StudioEnvironment } from './sceneParts';
-import { SelectableParts } from './SelectableParts';
+import { SelectableParts, SelectableSticks } from './SelectableParts';
 
 const NOOP_RAYCAST: THREE.Object3D['raycast'] = () => {};
 
@@ -59,7 +59,6 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
   const ribMatSpec = getMaterial(cfg.materials.wingRibs);
   const fuseMatSpec = getMaterial(cfg.materials.fuselage);
   const fuseSkinSpec = getMaterial(cfg.materials.fuseSkin ?? cfg.materials.fuselage);
-  const stripSpec = getMaterial('balsa_strip');
   const fwMatSpec = getMaterial(cfg.materials.firewall);
   const tailMatSpec = getMaterial(cfg.materials.tail);
 
@@ -335,19 +334,10 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
       ))}
 
       {/* === CLICKABLE STRUCTURAL PARTS (Ribs, Formers, Firewall, Trays, Joiner, Built-up Tail) === */}
-      {showInternal && <SelectableParts stress={stress} applyFlex={applyFlex} />}
+      {showInternal && <SelectableParts items={meshes.partMeshes} />}
 
-      {/* === BUILT-UP STRIP STOCK: LE / TE and fuselage longerons === */}
-      {showInternal && meshes.wingStock && (
-        <mesh geometry={meshes.wingStock}>
-          <meshStandardMaterial color={stripSpec.colorHex} roughness={0.7} side={THREE.DoubleSide} />
-        </mesh>
-      )}
-      {showInternal && meshes.longerons && (
-        <mesh geometry={meshes.longerons}>
-          <meshStandardMaterial color={stripSpec.colorHex} roughness={0.7} side={THREE.DoubleSide} />
-        </mesh>
-      )}
+      {/* === BUILT-UP STRIP STOCK (clickable): LE / TE and fuselage longerons === */}
+      {showInternal && <SelectableSticks items={meshes.stickMeshes} />}
 
       {/* === WING STRUTS (external: shown in every view) === */}
       {meshes.struts && (

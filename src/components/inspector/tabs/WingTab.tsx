@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Plus, Scissors, Trash2 } from 'lucide-react';
 import { SPAR_MATERIALS } from '../../../core/materials/materials';
+import { getBuildStyle } from '../../../core/buildStyle';
 import { AIRFOIL_META } from '../../../core/airfoil/naca';
 import type { MaterialId } from '../../../core/types';
 import { SliderControl, MiniAirfoilThumb, AirfoilMiniPreview } from '../controls';
@@ -107,6 +108,22 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
           </div>
         </div>
 
+        {getBuildStyle(cfg) === 'builtup' && (
+          <div className="select-row">
+            <label
+              style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
+              title="Matikan jika kulit sayap dilipat langsung membungkus rib (tanpa strip balsa LE/TE yang perlu diamplas)"
+            >
+              <input
+                type="checkbox"
+                checked={cfg.wingEdgeStock ?? true}
+                onChange={(e) => updateConfig({ wingEdgeStock: e.target.checked })}
+                style={{ accentColor: '#e47e25' }}
+              />
+              LE &amp; TE Balsa Strip (Built-up)
+            </label>
+          </div>
+        )}
         {cfg.wingMount === 'high' && (
           <div className="select-row">
             <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>

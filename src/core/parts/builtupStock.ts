@@ -19,7 +19,7 @@ export interface WingStock {
 }
 
 export function getWingStock(cfg: PlaneConfig): WingStock | null {
-  if (getBuildStyle(cfg) !== 'builtup') return null;
+  if (getBuildStyle(cfg) !== 'builtup' || cfg.wingEdgeStock === false) return null;
   return {
     leMm: snapStrip(Math.min(10, Math.max(4, cfg.rootChord * 0.035))),
     // One strip size for the whole span, so it must also suit the (possibly tiny) tip chord
@@ -27,9 +27,13 @@ export function getWingStock(cfg: PlaneConfig): WingStock | null {
   };
 }
 
-/** Square longeron size (mm), or null when the style has no longerons. */
+/**
+ * Square longeron size (mm), or null when the fuselage doesn't need corner longerons.
+ * Built-up 'box' fuselages already have full interlocking balsa side walls, so redundant
+ * corner longerons are skipped automatically (kept on chamfered/oval stringer fuselages).
+ */
 export function getLongeronSize(cfg: PlaneConfig): number | null {
-  if (getBuildStyle(cfg) !== 'builtup') return null;
+  if (getBuildStyle(cfg) !== 'builtup' || cfg.fuseShape === 'box') return null;
   return snapStrip(Math.min(6, Math.max(3, Math.min(cfg.fuseWidth, cfg.fuseHeight) * 0.055)));
 }
 

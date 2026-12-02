@@ -1,53 +1,21 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import type * as THREE from 'three';
+import React, { useEffect, useState } from 'react';
+import * as THREE from 'three';
 import type { ThreeEvent } from '@react-three/fiber';
 import { Edges } from '@react-three/drei';
 import { usePlaneStore } from '../../store/usePlaneStore';
-import { computeModel } from '../../core/model';
 import { getMaterial } from '../../core/materials/materials';
-import {
-  buildPartsGeometry,
-  buildStructuralParts,
-  type StructuralPart,
-} from '../../core/parts/structuralParts';
-import type { WingStressResult } from '../../core/structure/wingStress';
-
-interface SelectablePartsProps {
-  stress: WingStressResult;
-  applyFlex: boolean;
-}
-
-interface PartMeshEntry {
-  part: StructuralPart;
-  geometry: THREE.BufferGeometry;
-}
+import type { PartMeshItem, StickMeshItem } from '../../core/geometry/aircraftGeometry';
 
 /**
  * Renders every flat structural part (ribs, formers, firewall, trays, joiner, built-up tail)
- * as an individually clickable mesh so users can click any part in the 3D viewport to inspect
- * or override its material/thickness.
+ * using the pre-built geometries from `AircraftMeshes.partMeshes` (zero duplicate extrusions).
+ * Only mounts `<Edges>` on the hovered/selected part to keep slider dragging at 60fps.
  */
-export const SelectableParts: React.FC<SelectablePartsProps> = ({ stress, applyFlex }) => {
-  const cfg = usePlaneStore((s) => s.config);
+export const SelectableParts: React.FC<{ items: PartMeshItem[] }> = ({ items }) => {
+  const partOverrides = usePlaneStore((s) => s.config.partOverrides);
   const selectedPartId = usePlaneStore((s) => s.selectedPartId);
   const setSelectedPartId = usePlaneStore((s) => s.setSelectedPartId);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-
-  const entries = useMemo<PartMeshEntry[]>(() => {
-    const parts = applyFlex
-      ? buildStructuralParts(cfg, { stress, applyFlex: true })
-      : computeModel(cfg).parts;
-    return parts.map((part) => ({
-      part,
-      geometry: buildPartsGeometry([part]),
-    }));
-  }, [cfg, stress, applyFlex]);
-
-  useEffect(() => {
-    return () => {
-      for (const e of entries) e.geometry.dispose();
-    };
-  }, [entries]);
 
   useEffect(() => {
     document.body.style.cursor = hoveredId ? 'pointer' : 'auto';
@@ -63,19 +31,12 @@ export const SelectableParts: React.FC<SelectablePartsProps> = ({ stress, applyF
 
   return (
     <group>
-      {entries.map(({ part, geometry }) => {
+      {items.map(({ part, geometry }) => {
         const isSelected = selectedPartId === part.id;
         const isHovered = hoveredId === part.id;
         const matSpec = getMaterial(part.material);
-        const isOverridden = Boolean(cfg.partOverrides?.[part.id]);
+        const isOverridden = Boolean(partOverrides?.[part.id]);
         const baseColor = isSelected ? '#f97316' : matSpec.colorHex;
-        const edgeColor = isSelected
-          ? '#fff7ed'
-          : isHovered
-            ? '#fb923c'
-            : part.kind === 'firewall' || part.kind === 'battery_tray'
-              ? '#78350f'
-              : '#475569';
 
         return (
           <mesh
@@ -97,7 +58,63 @@ export const SelectableParts: React.FC<SelectablePartsProps> = ({ stress, applyF
               emissiveIntensity={isSelected ? 0.35 : isHovered ? 0.18 : isOverridden ? 0.12 : 0}
               roughness={part.kind === 'firewall' ? 0.55 : 0.65}
             />
-            <Edges threshold={part.kind === 'firewall' || part.kind === 'battery_tray' ? 20 : 25} color={edgeColor} />
+            {(isSelected || isHovered) && (
+              <Edges threshold={25} color={isSelected ? '#fff7ed' : '#fb923c'} />
+            )}
+          </mesh>
+        );
+      })}
+    </group>
+  );
+};
+
+/**
+ * Renders internal strip stock (wing LE/TE strips and fuselage longerons) using the pre-built
+ * geometries from `AircraftMeshes.stickMeshes` (zero duplicate builds).
+ */
+export const SelectableSticks: React.FC<{ items: StickMeshItem[] }> = ({ items }) => {
+  const selectedPartId = usePlaneStore((s) => s.selectedPartId);
+  const setSelectedPartId = usePlaneStore((s) => s.setSelectedPartId);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (hoveredId) document.body.style.cursor = 'pointer';
+    return () => {
+      if (hoveredId) document.body.style.cursor = 'auto';
+    };
+  }, [hoveredId]);
+
+  return (
+    <group>
+      {items.map(({ stick, geometry }) => {
+        const selKey = `stick:${stick.id}`;
+        const isSelected = selectedPartId === selKey;
+        const isHovered = hoveredId === selKey;
+        const matSpec = getMaterial(stick.material);
+        return (
+          <mesh
+            key={stick.id}
+            geometry={geometry}
+            onClick={(e) => {
+              e.stopPropagation();
+              setSelectedPartId(isSelected ? null : selKey);
+            }}
+            onPointerOver={(e) => {
+              e.stopPropagation();
+              setHoveredId(selKey);
+            }}
+            onPointerOut={(e) => {
+              e.stopPropagation();
+              setHoveredId((cur) => (cur === selKey ? null : cur));
+            }}
+          >
+            <meshStandardMaterial
+              color={isSelected ? '#f97316' : matSpec.colorHex}
+              emissive={isSelected ? '#ea580c' : isHovered ? '#f97316' : '#000000'}
+              emissiveIntensity={isSelected ? 0.38 : isHovered ? 0.2 : 0}
+              roughness={0.68}
+              side={THREE.DoubleSide}
+            />
           </mesh>
         );
       })}
