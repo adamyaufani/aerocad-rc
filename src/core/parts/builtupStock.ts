@@ -1,5 +1,6 @@
 import type { MaterialId, PlaneConfig } from '../types';
 import { getBuildStyle } from '../buildStyle';
+import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import type { Vec2 } from './types';
 import { clipToBox } from './clipper';
 
@@ -12,41 +13,36 @@ const STRIP_SIZES = [3, 4, 5, 6, 8, 10];
 const snapStrip = (mm: number) => STRIP_SIZES.reduce((best, s) => (Math.abs(s - mm) < Math.abs(best - mm) ? s : best));
 
 export interface WingStock {
-  /** LE strip chordwise depth (mm) slotted into the full-airfoil rib nose. */
+  /** LE stock chordwise depth (mm); ribs are cut flat this far behind the nose. */
   leMm: number;
-  /** LE strip height (mm). Equals leMm for square balsa, or taller for a vertical 3mm ply strip. */
+  /** LE stock height as bought (mm): the full nose height at the rib face (root), plus sanding stock. */
   leHeightMm: number;
-  /** Material for the LE strip ('balsa_strip' or 'plywood_3mm'). */
+  /** Material for the LE stock ('balsa_strip', or 'plywood_3mm' for a ply false LE). */
   leMaterial: MaterialId;
   /** Chordwise width of the triangular TE stock; ribs end this far ahead of the TE. */
   teWidthMm: number;
 }
 
+const LE_HEIGHTS = [5, 6, 8, 10, 12, 15, 20, 25];
+
+/**
+ * Leading edge as a real kit does it: a strip as tall as the airfoil nose, glued flat to the cut-off
+ * rib noses and sanded to the airfoil afterwards — so the covering follows the full nose curve
+ * between ribs too (a small square strip in a rib slot leaves the film sagging between ribs).
+ */
 export function getWingStock(cfg: PlaneConfig): WingStock | null {
   if (getBuildStyle(cfg) !== 'builtup' || cfg.wingEdgeStock === false) return null;
   const preset = cfg.wingLePreset ?? 'auto';
-  let leMm: number;
-  let leHeightMm: number;
-  let leMaterial: MaterialId;
-  if (preset === 'balsa_5x5') {
-    leMm = 5;
-    leHeightMm = 5;
-    leMaterial = 'balsa_strip';
-  } else if (preset === 'ply_3mm') {
-    leMm = 3;
-    leHeightMm = Math.max(5, Math.min(8, Math.round(cfg.rootChord * 0.032)));
-    leMaterial = 'plywood_3mm';
-  } else {
-    // Auto: snap to standard shop strip stock (3..6 mm) proportional to chord so scaling always stays buildable
-    const s = snapStrip(Math.min(6, Math.max(3, cfg.rootChord * 0.025)));
-    leMm = s;
-    leHeightMm = s;
-    leMaterial = 'balsa_strip';
-  }
+  const leMm =
+    preset === 'ply_3mm' ? 3 : preset === 'balsa_5x5' ? 5 : snapStrip(Math.min(10, Math.max(4, cfg.rootChord * 0.03)));
+  const foil = generateAirfoil(cfg.airfoil, 40);
+  const noseH = getAirfoilMidAndHeightAt(foil, leMm / cfg.rootChord).thickness * cfg.rootChord;
+  const need = noseH + 1; // sanding allowance
+  const leHeightMm = LE_HEIGHTS.find((h) => h >= need) ?? Math.ceil(need);
   return {
     leMm,
     leHeightMm,
-    leMaterial,
+    leMaterial: preset === 'ply_3mm' ? 'plywood_3mm' : 'balsa_strip',
     // One strip size for the whole span, so it must also suit the (possibly tiny) tip chord
     teWidthMm: Math.round(Math.min(30, Math.max(8, Math.min(cfg.rootChord * 0.11, cfg.tipChord * 0.2)))),
   };

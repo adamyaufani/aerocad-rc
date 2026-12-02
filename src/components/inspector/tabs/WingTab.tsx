@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Plus, Scissors, Trash2 } from 'lucide-react';
 import { SPAR_MATERIALS } from '../../../core/materials/materials';
 import { getBuildStyle } from '../../../core/buildStyle';
+import { getWingStock } from '../../../core/parts/builtupStock';
 import { AIRFOIL_META } from '../../../core/airfoil/naca';
 import type { MaterialId } from '../../../core/types';
 import { SliderControl, MiniAirfoilThumb, AirfoilMiniPreview } from '../controls';
@@ -131,7 +132,7 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
                   {(
                     [
                       ['auto', 'Auto'],
-                      ['balsa_5x5', 'Balsa 5×5'],
+                      ['balsa_5x5', 'Balsa 5mm'],
                       ['ply_3mm', 'Ply 3mm'],
                     ] as const
                   ).map(([val, lbl]) => (
@@ -146,6 +147,16 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
                 </div>
               </div>
             )}
+            {(cfg.wingEdgeStock ?? true) &&
+              (() => {
+                const le = getWingStock(cfg);
+                return le ? (
+                  <div className="mono" style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '-2px 0 8px' }}>
+                    Beli {le.leMm}×{le.leHeightMm} mm ({le.leMaterial === 'plywood_3mm' ? 'ply, false LE' : 'balsa'}) — setinggi hidung
+                    airfoil, dilem rata ke rib lalu diamplas mengikuti profil
+                  </div>
+                ) : null;
+              })()}
           </>
         )}
         {cfg.wingMount === 'high' && (

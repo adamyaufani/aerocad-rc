@@ -5,7 +5,6 @@ import { getMaterial } from '../materials/materials';
 import { airfoilPointToWorld, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
 import type { WingStressResult } from '../structure/wingStress';
 import { clipU, getWingStock } from './builtupStock';
-import { subtractPolygon } from './clipper';
 import { NEG, X, Y, Z, frame, ribMatrix } from './frames';
 import { cleanLoop, holeInside, notchSurface, splitAtLE, vAt } from './polygon';
 import { resolvePartSpec } from './overrides';
@@ -141,41 +140,16 @@ export function buildWingParts(
     const st0 = ribStation(u);
     const chord = st0.chord;
     let outline = cleanLoop(foil.loop.map(([fx, fy]) => [fx * chord, fy * chord] as Vec2));
-    // Built-up: keep the rib airfoil FULL to the nose (u = 0) and cut a precision slot for the LE strip;
-    // ribs inside the aileron/elevon span stop cleanly at the hinge spar so the control surface never overlaps them.
+    // Built-up: the rib nose is cut flat behind the full-height LE stock (glued on, sanded to the
+    // airfoil); ribs inside the aileron/elevon span stop at the hinge spar.
     const cs = cfg.controlSurface;
     // Aileron zone runs rib to rib (same bounding ribs as the hinge spar / aileron stock in sticks.ts)
     const inAilZone = ailZone !== null && u > ailZone.uStart + 1e-6 && u < ailZone.uEnd - 1e-6;
-    const ribU0 = 0;
+    const ribU0 = stock ? stock.leMm : 0;
     const defaultU1 = stock ? chord - Math.min(stock.teWidthMm, chord * 0.3) : chord;
     const ribU1 = inAilZone ? Math.min(defaultU1, chord * (1 - cs.chordPct / 100) - 3) : defaultU1;
     if (stock || inAilZone) {
       outline = cleanLoop(clipU(outline, ribU0, ribU1));
-    }
-    if (stock) {
-      const vc = getAirfoilMidAndHeightAt(foil, Math.min(0.15, stock.leMm / 2 / chord)).midZ * chord;
-      const slotH = stock.leHeightMm + SLOT_CLEARANCE_MM;
-      const slotD = stock.leMm + SLOT_CLEARANCE_MM / 2;
-      const leNotch: Vec2[] = [
-        [-2, vc - slotH / 2],
-        [slotD, vc - slotH / 2],
-        [slotD, vc + slotH / 2],
-        [-2, vc + slotH / 2],
-      ];
-      const cut = subtractPolygon(outline, leNotch);
-      if (cut.outline.length >= 3) outline = cut.outline;
-      // The rib lips above and below the slot taper to nothing at the nose; balsa that thin just
-      // snaps off, so trim the nose back to where both lips are at least 1.5 mm thick.
-      const up = foil.upper.map(([x, y]) => [x * chord, y * chord] as Vec2);
-      const lo = foil.lower.map(([x, y]) => [x * chord, y * chord] as Vec2);
-      let uTrim = slotD;
-      for (let uu = 0; uu <= slotD; uu += 0.25) {
-        if (vAt(up, uu) - (vc + slotH / 2) >= 1.5 && vc - slotH / 2 - vAt(lo, uu) >= 1.5) {
-          uTrim = uu;
-          break;
-        }
-      }
-      if (uTrim > 0.05) outline = cleanLoop(clipU(outline, uTrim, Infinity));
     }
     const holes: PartHole[] = [];
     const lowerNotches: [number, number][] = [];

@@ -7,7 +7,8 @@ import { SLOT_CLEARANCE_MM, buildStickParts, buildStructuralParts, getFuseInnerW
 import { computeWeightAndBalance } from '../aero/weightAndBalance';
 import { build2DCuttingLayout, offsetPolygon } from '../exporters/layout2d';
 import { buildAircraftMeshes } from '../geometry/aircraftGeometry';
-import { clipU, notchedBoxOutline } from '../parts/builtupStock';
+import { clipU, getWingStock, notchedBoxOutline } from '../parts/builtupStock';
+import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { balanceBattery } from '../balance';
 import { getFuseDimsAtX } from '../geometry/fuselageShape';
@@ -221,6 +222,20 @@ describe('cross-part fit (keels, joiner, control surfaces)', () => {
     expect(ids).toContain('control_surfaces');
     expect(ids).toContain('servo_hatch');
     expect(buildStructuralParts(cfg).flatMap((p) => p.holes).some((h) => h.layer === 'HINGE_SPAR_SLOT')).toBe(false);
+  });
+});
+
+describe('leading edge covers the full nose', () => {
+  it.each(PRESET_LIST.map((p) => [p.type, p.config] as const))('%s: LE stock as tall as the nose, ribs cut flat behind it', (_t, base) => {
+    const cfg = applyBuildStyle(clone(base), 'builtup');
+    const le = getWingStock(cfg);
+    if (!le) return;
+    const foil = generateAirfoil(cfg.airfoil, 40);
+    const noseH = getAirfoilMidAndHeightAt(foil, le.leMm / cfg.rootChord).thickness * cfg.rootChord;
+    expect(le.leHeightMm).toBeGreaterThanOrEqual(noseH);
+    for (const rib of buildStructuralParts(cfg).filter((p) => p.kind === 'wing_rib')) {
+      expect(Math.min(...rib.outline.map((q) => q[0])), rib.id).toBeCloseTo(le.leMm, 3);
+    }
   });
 });
 

@@ -44,13 +44,24 @@ export function buildStickParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): 
     const leH = stock.leHeightMm;
     const teW = stock.teWidthMm;
 
+    // LE as finished: the bought strip sanded to the airfoil nose (u = 0 … leW) at every station
+    const NOSE_N = 10;
+    const noseSection = (chord: number): Vec2[] => {
+      const up = upper.map(([x, y]) => [x * chord, y * chord] as Vec2);
+      const lo = lower.map(([x, y]) => [x * chord, y * chord] as Vec2);
+      // Cosine spacing packs points into the round nose
+      const nu = Array.from({ length: NOSE_N + 1 }, (_, k) => leW * (1 - Math.cos((Math.PI / 2) * (k / NOSE_N))));
+      return [
+        ...nu.slice().reverse().map((u): Vec2 => [u, vAt(up, u)]),
+        ...nu.slice(1).map((u): Vec2 => [u, vAt(lo, u)]),
+      ];
+    };
     const leRing = (st: ReturnType<typeof getWingStation3D>) => {
       const m = ribMatrix(st);
-      const vc = getAirfoilMidAndHeightAt(foil, Math.min(0.15, leW / 2 / st.chord)).midZ * st.chord;
-      return ([[0, vc - leH / 2], [leW, vc - leH / 2], [leW, vc + leH / 2], [0, vc + leH / 2]] as Vec2[]).map(([u, v]) =>
-        new THREE.Vector3(u, v, 0).applyMatrix4(m)
-      );
+      return noseSection(st.chord).map(([u, v]) => new THREE.Vector3(u, v, 0).applyMatrix4(m));
     };
+    const polyArea = (p: Vec2[]) =>
+      Math.abs(p.reduce((a, [x0, y0], i) => a + x0 * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * y0, 0)) / 2;
     const teRing = (st: ReturnType<typeof getWingStation3D>) => {
       const m = ribMatrix(st);
       const w = Math.min(teW, st.chord * 0.3);
@@ -91,8 +102,9 @@ export function buildStickParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): 
       label: 'Leading Edge',
       kind: 'le',
       material: stock.leMaterial,
-      sectionLabel: `${leW}×${leH}`,
-      sectionArea: leW * leH,
+      // Bought size in the cut list; mass from the sanded nose at the mean chord
+      sectionLabel: `${leW}×${leH} (amplas ikut profil)`,
+      sectionArea: polyArea(noseSection((cfg.rootChord + cfg.tipChord) / 2)),
       pieces: [half(-1, leRing), half(1, leRing)],
     });
     // Full-span ailerons leave no plain trailing edge to stock
