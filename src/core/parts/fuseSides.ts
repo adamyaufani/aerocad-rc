@@ -4,7 +4,7 @@ import type { generateAirfoil } from '../airfoil/naca';
 import { getBuildStyle } from '../buildStyle';
 import { getMaterial } from '../materials/materials';
 import { getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
-import { getWingStation3D } from '../geometry/stations';
+import { airfoilPointToWorld, getWingRootU, getWingStation3D } from '../geometry/stations';
 import { offsetPolygonRobust, subtractPolygon, subtractPolygonAll } from './clipper';
 import { X, Y, Z, frame } from './frames';
 import { cleanLoop, polyAreaCentroid, polyHole } from './polygon';
@@ -95,13 +95,19 @@ export function buildFuseSides(
   let outline = cleanLoop([...top, ...bot.reverse()]);
   const holes: PartHole[] = [];
 
-  // Wing saddle: the root airfoil (+0.5 mm clearance) is cut out — a notch for a high/low wing,
-  // a closed opening when the wing passes through the side.
-  const root = getWingStation3D(cfg, 0, 1, null, false);
+  // Wing saddle: sample the wing airfoil at the fuselage side wall (not centreline u=0) so swept
+  // and tapered wings (Flying Wing, Delta, Plank) get an exact-fitting cutout instead of an oversized one.
+  const halfSpan = Math.max(1, cfg.wingspan / 2);
+  const uRoot = getWingRootU(cfg);
+  const uSide = uRoot > 0 ? uRoot : Math.min(0.5, (cfg.fuseWidth / 2) / halfSpan);
+  const sideSt = getWingStation3D(cfg, uSide, 1, null, false);
   const upper = [...(foil.upper as Vec2[])].sort((a, b) => a[0] - b[0]);
   const lower = [...(foil.lower as Vec2[])].sort((a, b) => b[0] - a[0]);
   const wingLoop = cleanLoop(
-    [...upper, ...lower].map(([fx, fy]): Vec2 => [dev.uAt(root.xLE + fx * root.chord), root.yBase + fy * root.chord])
+    [...upper, ...lower].map(([fx, fy]): Vec2 => {
+      const [wx, wy] = airfoilPointToWorld(fx, fy, sideSt);
+      return [dev.uAt(wx), wy];
+    })
   );
   if (wingLoop.length >= 3) {
     const cut = subtractPolygon(outline, offsetPolygonRobust(wingLoop, 0.5));
@@ -125,7 +131,7 @@ export function buildFuseSides(
   // Truss openings in the bays aft of the wing (lightly loaded, and weight there costs CG): the sheet
   // keeps a frame along the longerons and around each former, plus one diagonal per bay. Diagonals
   // alternate direction (Warren truss), so neighbouring bays' diagonals meet at the same former.
-  const wingTE = root.xLE + root.chord;
+  const wingTE = sideSt.xLE + sideSt.chord;
   const frameV = longeronMm + 5;
   const edgeAt = (x: number) => {
     const d = getFuseDimsAtX(cfg, x);
