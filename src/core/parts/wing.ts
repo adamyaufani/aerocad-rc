@@ -236,27 +236,56 @@ export function buildWingParts(
       }
     }
 
-    // Lightening holes (reduce rib weight & double as servo/ESC wire pass-throughs)
-    // Placed in safe bays along the chord only where thickness & clearance to spars/edges are generous.
-    for (const fx of [0.16, 0.46, 0.68]) {
+    // Lightening & servo-plug pass-through cutouts (rounded rectangles, uniform height where airfoil allows).
+    // Standard 3-pin JR/Futaba servo connector plug is ~8.5×3.2 mm, so minimum opening is 10×6 mm.
+    const makeRoundedRect = (cx: number, cy: number, w: number, h: number, r: number): Vec2[] => {
+      const rr = Math.min(r, w / 2 - 0.3, h / 2 - 0.3);
+      const pts: Vec2[] = [];
+      const corners: [number, number, number][] = [
+        [cx + w / 2 - rr, cy + h / 2 - rr, 0],
+        [cx - w / 2 + rr, cy + h / 2 - rr, Math.PI / 2],
+        [cx - w / 2 + rr, cy - h / 2 + rr, Math.PI],
+        [cx + w / 2 - rr, cy - h / 2 + rr, (3 * Math.PI) / 2],
+      ];
+      for (const [ox, oy, a0] of corners) {
+        for (let k = 0; k <= 3; k++) {
+          const a = a0 + (k / 3) * (Math.PI / 2);
+          pts.push([ox + Math.cos(a) * rr, oy + Math.sin(a) * rr]);
+        }
+      }
+      return pts;
+    };
+
+    const refThick = getAirfoilMidAndHeightAt(foil, 0.45).thickness * chord;
+    const uniformH = Math.min(14, Math.max(6.5, refThick * 0.48));
+    for (const [fx, wFrac] of [
+      [0.16, 0.085],
+      [0.46, 0.12],
+      [0.7, 0.1],
+    ] as const) {
       const cx = fx * chord;
-      if (cx > ribU1 - 12 || cx < 14) continue;
+      if (cx > ribU1 - 14 || cx < 16) continue;
       const afL = getAirfoilMidAndHeightAt(foil, fx);
       const localThick = afL.thickness * chord;
-      const dia = Math.min(18, localThick * 0.52);
-      if (dia < 6) continue;
-      const h: PartHole = {
-        shape: 'round',
+      const h = Math.min(uniformH, localThick * 0.54);
+      const w = Math.min(28, Math.max(10, chord * wFrac));
+      if (h < 6) continue;
+      const pts = makeRoundedRect(cx, afL.midZ * chord, w, h, Math.min(3, h * 0.35));
+      const hole: PartHole = {
+        shape: 'poly',
         cx,
         cy: afL.midZ * chord,
-        w: dia,
-        h: dia,
+        w,
+        h,
         layer: 'LIGHTENING_HOLE',
+        points: pts,
       };
       const clear = holes.every(
-        (o) => Math.hypot(o.cx - h.cx, o.cy - h.cy) > (Math.max(o.w, o.h) + dia) / 2 + 4
+        (o) =>
+          Math.abs(o.cx - hole.cx) > (o.w + w) / 2 + 4 ||
+          Math.abs(o.cy - hole.cy) > (o.h + h) / 2 + 4
       );
-      if (clear && holeInside(h, outline)) holes.push(h);
+      if (clear && holeInside(hole, outline)) holes.push(hole);
     }
 
     // Jig tabs reach a common flat building board, so washout is built in automatically.
