@@ -4,9 +4,10 @@ Daftar ide peningkatan prioritas dengan prinsip **best practice manufaktur, kemu
 
 ---
 
-## 1. Struktur Fuselage `Chamfer` & `Oval` Lebih Kokoh (*Side Keels / Crutches*)
-- **Latar belakang:** Saat ini bodi `Box` sudah sangat kaku berkat *Side Wall* penuh kiri–kanan, sedangkan `Chamfer` / `Oval` baru memiliki *Top & Bottom Keel* + 4 longeron sehingga kekakuan lateralnya lebih rendah.
-- **Usulan:** Tambahkan **2× Side Keel / Crutch (kiri & kanan)** hasil potong laser pada `src/core/parts/fuseKeels.ts` dengan slot *half-lap* ke setiap former (mengikuti pola kit balsa klasik: kerangka silang penuh Atas + Bawah + Kiri + Kanan).
+## 1. Struktur Fuselage Lebih Kokoh & Siap Produksi
+- **Side Keels / Crutches (`Chamfer` & `Oval`):** Tambahkan **2× Side Keel / Crutch (kiri & kanan)** hasil potong laser pada `src/core/parts/fuseKeels.ts` dengan slot *half-lap* ke setiap former (kerangka silang penuh Atas + Bawah + Kiri + Kanan) agar kekakuan lateralnya setara dengan `Box`.
+- **Top Wall & Bottom Wall berongga peringan:** Tambahkan papan atas (*top deck*) dan papan bawah (*bottom sheet*) fuselage dengan **rongga peringan (*lightening cutouts* / *truss bays*)** agar bodi jauh lebih kaku terhadap puntiran tanpa menambah bobot berlebih (sekaligus berfungsi sebagai *hatch* akses baterai/ESC di bagian atas).
+- **Motor Mount Doubler Plywood:** Tambahkan **pelat *doubler* plywood 3 mm** (lapis ganda / `2×` di belakang firewall) untuk dudukan motor agar lebih kuat menahan torsi, getaran, dan benturan hidung (ikut terhitung di W&B dan muncul otomatis di `Parts Sheet 1:1` / DXF).
 
 ## 2. Part Siap Laser-Cut Tambahan (dari Referensi Kit Balsa)
 - **Laser-Cut Wingtip Bow (`2×`):** Saat `tipStyle === 'rounded'` di mode `builtup`, hasilkan part lengkungan ujung sayap berbentuk C dari lembaran balsa (siap potong di `Parts Sheet 1:1`, DXF, PDF A4) agar ujung sayap membulat bisa langsung dilem ke rib terluar.
