@@ -153,5 +153,62 @@ export function buildFuseKeels(
     if (topKeel) out.push(topKeel);
   }
 
+  // 3. Left & Right Side Keels (Crutches) in the horizontal (X, Z) plane for lateral & torsional rigidity
+  // Follows the exact fuselage half-width curve along the former stations with half-lap former slots.
+  const makeSideKeel = (side: -1 | 1): StructuralPart | null => {
+    const ptsX = Array.from(
+      new Set([xStart, ...xs.filter((x) => x > xStart + 2 && x < xEnd - 2), xEnd])
+    ).sort((a, b) => a - b);
+    if (ptsX.length < 2 || xEnd - xStart < 40) return null;
+
+    const outer: Vec2[] = [];
+    const inner: Vec2[] = [];
+    for (const x of ptsX) {
+      const d = getFuseDimsAtX(cfg, x);
+      const zOut = side * (d.w / 2);
+      const zIn = side * Math.max(4, d.w / 2 - depth);
+      outer.push([x, zOut]);
+      inner.push([x, zIn]);
+    }
+    let outline = cleanLoop([...outer, ...inner.reverse()]);
+    if (outline.length < 3) return null;
+
+    for (const st of stations) {
+      if (st.x <= xStart + 4 || st.x >= xEnd - 4) continue;
+      const d = getFuseDimsAtX(cfg, st.x);
+      const hw = (st.t + SLOT_CLEARANCE_MM) / 2;
+      const slotDepth = depth * 0.5;
+      const zIn = side * Math.max(4, d.w / 2 - depth);
+      const z0 = side > 0 ? zIn - 2 : zIn - slotDepth;
+      const z1 = side > 0 ? zIn + slotDepth : zIn + 2;
+      const notch: Vec2[] = [
+        [st.x - hw, z0],
+        [st.x + hw, z0],
+        [st.x + hw, z1],
+        [st.x - hw, z1],
+      ];
+      const cut = subtractPolygon(outline, notch);
+      if (cut.outline.length >= 3) outline = cut.outline;
+    }
+
+    const midDims = getFuseDimsAtX(cfg, (xStart + xEnd) / 2);
+    return {
+      id: side < 0 ? 'fuse_keel_side_l' : 'fuse_keel_side_r',
+      label: side < 0 ? 'Side Keel Kiri (Crutch)' : 'Side Keel Kanan (Crutch)',
+      kind: 'fuse_side',
+      material,
+      thicknessMm: t,
+      outline,
+      holes: [],
+      // u = +X (aft), v = +Z (span), w = −Y (thickness centred at mid-fuselage height)
+      instances: [frame(X, Z, Y.clone().negate(), new THREE.Vector3(0, midDims.zc, 0))],
+    };
+  };
+
+  const sideL = makeSideKeel(-1);
+  const sideR = makeSideKeel(1);
+  if (sideL) out.push(sideL);
+  if (sideR) out.push(sideR);
+
   return out;
 }

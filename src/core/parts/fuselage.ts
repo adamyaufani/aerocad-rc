@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
+import { getBuildStyle } from '../buildStyle';
 import { getMaterial } from '../materials/materials';
 import { computeBatteryMetrics } from '../aero/battery';
 import { getFormerStationsX, getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
@@ -13,6 +14,7 @@ import { subtractPolygon, unionPolygons } from './clipper';
 import { resolvePartSpec } from './overrides';
 import { buildFuseSides, getFuseInnerWidth, getFuseSideThickness, type FormerSlot } from './fuseSides';
 import { buildFuseKeels, getKeelSpec, keelSlotsForFormer } from './fuseKeels';
+import { buildFuseTopBotWalls } from './fuseTopBot';
 import { cleanLoop, clipV, holeInside, vAt } from './polygon';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
@@ -189,6 +191,22 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
         holes: pc.holes,
         instances: [stationFrame(x, dims.zc)],
       });
+      // Laminated Plywood 3mm Motor Mount Doubler seated flush behind the firewall for torque & crash strength
+      if (isFirewall && !pc.top && getBuildStyle(cfg) === 'builtup') {
+        const doublerMat = cfg.materials.firewall;
+        const doublerT = getMaterial(doublerMat).thicknessMm;
+        const xDoubler = cfg.propulsion.mode === 'single_tractor' ? x + t / 2 + doublerT / 2 : x - t / 2 - doublerT / 2;
+        parts.push({
+          id: 'firewall_doubler',
+          label: `F${i + 1} Motor Mount Doubler`,
+          kind: 'firewall',
+          material: doublerMat,
+          thicknessMm: doublerT,
+          outline: pc.outline,
+          holes: pc.holes,
+          instances: [stationFrame(xDoubler, dims.zc)],
+        });
+      }
     }
   }
 
@@ -202,6 +220,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   const sides = buildFuseSides(cfg, foil, sideSlots, stations, longeron ?? 0, solidX);
   if (sides) parts.push(sides);
   parts.push(...buildFuseKeels(cfg, stations));
+  parts.push(...buildFuseTopBotWalls(cfg, stations));
 
   // ---- BATTERY TRAY (horizontal plate directly under the pack) ----
   {

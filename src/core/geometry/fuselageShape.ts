@@ -107,8 +107,9 @@ export function getWingBaseZ(cfg: PlaneConfig): number {
     return 0;
   }
   const h = cfg.fuseHeight;
-  if (cfg.wingMount === 'high') return h * 0.46;
-  if (cfg.wingMount === 'low') return -h * 0.36;
+  // Unified side-wall plug-in wing: High sits flush inside upper cabin, Low sits flush inside lower belly
+  if (cfg.wingMount === 'high') return h * 0.34;
+  if (cfg.wingMount === 'low') return -h * 0.30;
   return 0;
 }
 

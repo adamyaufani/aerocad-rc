@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
+import { getBuildStyle } from '../buildStyle';
 import { getMaterial } from '../materials/materials';
 import { airfoilPointToWorld, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
 import type { WingStressResult } from '../structure/wingStress';
@@ -278,15 +279,33 @@ export function buildWingParts(
       }
     }
 
+    // Root rib R0 on a 2-piece plug-in wing gets a Ø4 mm Anti-Rotation Pin hole & Plywood 3mm default
+    if (i === 0 && throughFuse) {
+      const pinFx = 0.68;
+      const afPin = getAirfoilMidAndHeightAt(foil, pinFx);
+      const pinH: PartHole = {
+        shape: 'round',
+        cx: pinFx * chord,
+        cy: afPin.midZ * chord,
+        w: 4 + SLOT_CLEARANCE_MM,
+        h: 4 + SLOT_CLEARANCE_MM,
+        layer: 'ANTI_ROTATION_PIN',
+      };
+      if (holeInside(pinH, outline)) holes.push(pinH);
+    }
+
     // Jig tabs reach a common flat building board, so washout is built in automatically.
     const cutOutline = isCentre ? undefined : addJigTabs(outline, chord, st0.twistRad, jigBoardY, lowerNotches, ribU0 + 2, ribU1 - 2);
 
     const instances = sides.map((side) => ribMatrix(getWingStation3D(cfg, u, side, stress, applyFlex)));
+    const isPlugInRoot = i === 0 && throughFuse && getBuildStyle(cfg) === 'builtup';
+    const defRibMat = isPlugInRoot ? 'plywood_3mm' : cfg.materials.wingRibs;
+    const defRibT = isPlugInRoot ? getMaterial('plywood_3mm').thicknessMm : cfg.ribThickness;
     parts.push({
       id: `rib_${i}`,
-      label: i === 0 ? (throughFuse ? 'R0 Root' : 'R0 Center') : `R${i}`,
+      label: i === 0 ? (throughFuse ? 'R0 Root (Plug-In)' : 'R0 Center') : `R${i}`,
       kind: 'wing_rib',
-      ...resolvePartSpec(cfg, `rib_${i}`, cfg.materials.wingRibs, cfg.ribThickness),
+      ...resolvePartSpec(cfg, `rib_${i}`, defRibMat, defRibT),
       outline,
       cutOutline,
       holes,
@@ -381,6 +400,50 @@ export function buildWingParts(
       holes: hingeMarks,
       instances: [makeInstance(-1), makeInstance(1)],
     };
+  }
+
+  // ---- LASER-CUT WINGTIP BOW (2× flat C-shaped balsa bow outboard of the last rib) ----
+  if (cfg.tipStyle !== 'square' && getBuildStyle(cfg) === 'builtup') {
+    const uTip = ribUs[ribUs.length - 1];
+    const stTip = getWingStation3D(cfg, uTip, 1, stress, applyFlex);
+    const tipSpan = Math.max(18, Math.min(48, (cfg.wingspan / 2) * (1 - uTip)));
+    const cTip = stTip.chord;
+    const bowW = Math.max(8, Math.min(14, cTip * 0.08));
+    // C-shaped bow in local (u = chord 0..cTip, v = outboard 0..tipSpan)
+    const segs = 14;
+    const outer: Vec2[] = [];
+    const inner: Vec2[] = [];
+    for (let k = 0; k <= segs; k++) {
+      const a = (k / segs) * Math.PI;
+      const u = (cTip / 2) * (1 - Math.cos(a));
+      const vOut = Math.sin(a) * tipSpan;
+      const vIn = Math.max(0, vOut - bowW);
+      outer.push([u, vOut]);
+      inner.push([u, vIn]);
+    }
+    const bowOutline = cleanLoop([...outer, ...inner.reverse()]);
+    if (bowOutline.length >= 3) {
+      const makeBowInst = (side: -1 | 1) => {
+        const s = getWingStation3D(cfg, uTip, side, stress, applyFlex);
+        const pLE = new THREE.Vector3(...airfoilPointToWorld(0, 0, s));
+        const pTE = new THREE.Vector3(...airfoilPointToWorld(1, 0, s));
+        const uAxis = new THREE.Vector3().subVectors(pTE, pLE).normalize();
+        const vAxis = new THREE.Vector3(0, 0, side);
+        const wAxis = new THREE.Vector3().crossVectors(uAxis, vAxis).normalize();
+        return frame(uAxis, vAxis, wAxis, pLE);
+      };
+      const bowMat = cfg.materials.wingRibs;
+      const bowT = getMaterial(bowMat).thicknessMm;
+      ribs.push({
+        id: 'wing_tip_bow',
+        label: 'Wingtip Bow',
+        kind: 'wing_rib',
+        ...resolvePartSpec(cfg, 'wing_tip_bow', bowMat, bowT),
+        outline: bowOutline,
+        holes: [],
+        instances: [makeBowInst(-1), makeBowInst(1)],
+      });
+    }
   }
 
   return { ribs, joiner: parts[0], aileron, servo: buildWingServoParts(cfg, servoBay) };
