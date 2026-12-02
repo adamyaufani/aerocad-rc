@@ -100,7 +100,7 @@ function baseFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; z
 
   if (cfg.fuseProfile === 'cessna_cabin') {
     // Classic Cessna 172 Skyhawk side & planform profile:
-    // low rounded cowling -> steep windshield ramp -> level high-wing cabin -> Omni-Vision rear step -> slender tail cone
+    // low rounded cowling -> steep windshield ramp -> level high-wing cabin -> rear-window drop -> straight tail cone
     const n0 = cfg.noseCowlScale ?? 0.56;
     const wingStart = Math.max(nose * 0.65, Math.min(cfg.wingOffsetX, L * 0.42));
     const cowlEnd = Math.max(24, Math.min(nose * 0.78, wingStart - 42));
@@ -109,7 +109,7 @@ function baseFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; z
 
     const cowlTop = H * 0.16;      // cowl deck sits well below the cabin roof (+0.50 H)
     const cabinTop = H * 0.50;
-    const spineTop = H * 0.16;     // dorsal spine behind the Omni-Vision rear window
+    const spineTop = H * 0.16;     // dorsal spine behind the rear-window drop
     const tailTop = H * 0.10;
     const tailMinH = H * Math.max(tTaper * 0.95, 0.22);
     const tailBot = tailTop - tailMinH;
@@ -138,19 +138,25 @@ function baseFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; z
       yTop = cabinTop;
       yBot = -H * 0.50;
       wScale = 1.0;
-    } else if (x <= rearStepEnd) {
-      // Omni-Vision rear window drop + initial belly upsweep
-      const s = smoothstep((x - cabinEnd) / Math.max(rearStepEnd - cabinEnd, 1));
-      yTop = cabinTop + (spineTop - cabinTop) * s;
-      yBot = -H * 0.50 + (-H * 0.34 - -H * 0.50) * s;
-      wScale = 1.0 - (1.0 - Math.max(0.62, tTaper)) * s;
     } else {
-      // Slender tapering tail cone to the tail post
-      const s = smoothstep((x - rearStepEnd) / Math.max(L - rearStepEnd, 1));
-      const midW = Math.max(0.62, tTaper);
-      yTop = spineTop + (tailTop - spineTop) * s;
-      yBot = -H * 0.34 + (tailBot - -H * 0.34) * s;
-      wScale = midW + (tTaper - midW) * s;
+      // Rear fuselage. Side view: the top drops behind the wing (rear window), then runs straight
+      // to the tail post; the drop eases into the straight line's slope so there is no kink.
+      // Bottom and plan-view sides are straight from the cabin to the tail post.
+      const s = Math.min(1, Math.max(0, (x - cabinEnd) / Math.max(L - cabinEnd, 1)));
+      const tailSlope = (tailTop - spineTop) / Math.max(L - rearStepEnd, 1);
+      if (x <= rearStepEnd) {
+        // Cubic Hermite: slope 0 at the cabin roof, the tail line's slope at the end of the drop
+        const len = Math.max(rearStepEnd - cabinEnd, 1);
+        const t = Math.min(1, Math.max(0, (x - cabinEnd) / len));
+        const h00 = 2 * t ** 3 - 3 * t ** 2 + 1;
+        const h01 = -2 * t ** 3 + 3 * t ** 2;
+        const h11 = t ** 3 - t ** 2;
+        yTop = h00 * cabinTop + h01 * spineTop + h11 * len * tailSlope;
+      } else {
+        yTop = spineTop + tailSlope * (x - rearStepEnd);
+      }
+      yBot = -H * 0.5 + (tailBot + H * 0.5) * s;
+      wScale = 1 + (tTaper - 1) * s;
     }
 
     const h = Math.max(12, yTop - yBot);
