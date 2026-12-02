@@ -32,6 +32,7 @@ import {
 import { CameraRig } from './CameraRig';
 import { Canopy3D, LandingGear3D, Propeller3D, SkinMaterial, StudioEnvironment } from './sceneParts';
 import { SelectableParts, SelectableSticks } from './SelectableParts';
+import { ControlSurfaces3D } from './ControlSurfaces3D';
 
 const NOOP_RAYCAST: THREE.Object3D['raycast'] = () => {};
 
@@ -315,7 +316,7 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
         </mesh>
       )}
 
-      {/* === AILERON / ELEVON CUT LINES ON 3D WING === */}
+      {/* === AILERON / ELEVON CUT LINES & LIVE 3D DEFLECTION === */}
       {controlSurfaceOutlines.map((pts, idx) => (
         <Line
           key={`cs_${idx}`}
@@ -327,6 +328,7 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
           gapSize={5}
         />
       ))}
+      <ControlSurfaces3D stress={stress} applyFlex={applyFlex} />
 
       {/* === CLICKABLE STRUCTURAL PARTS (Ribs, Formers, Firewall, Trays, Joiner, Built-up Tail) === */}
       {showInternal && <SelectableParts items={meshes.partMeshes} />}

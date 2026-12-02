@@ -21,6 +21,7 @@ export type PartKind =
   | 'fuse_side'
   | 'battery_tray'
   | 'wing_joiner'
+  | 'wing_aileron'
   | 'tail_stab'
   | 'tail_elevator'
   | 'tail_fin'

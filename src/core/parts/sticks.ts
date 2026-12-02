@@ -40,13 +40,14 @@ export function buildStickParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): 
     const upper = foil.upper;
     const lower = foil.lower;
     const vAtFoil = (line: [number, number][], fx: number) => vAt(line as Vec2[], fx);
-    const le = stock.leMm;
+    const leW = stock.leMm;
+    const leH = stock.leHeightMm;
     const teW = stock.teWidthMm;
 
     const leRing = (st: ReturnType<typeof getWingStation3D>) => {
       const m = ribMatrix(st);
-      const vc = getAirfoilMidAndHeightAt(foil, Math.min(0.2, le / 2 / st.chord)).midZ * st.chord;
-      return ([[0, vc - le / 2], [le, vc - le / 2], [le, vc + le / 2], [0, vc + le / 2]] as Vec2[]).map(([u, v]) =>
+      const vc = getAirfoilMidAndHeightAt(foil, Math.min(0.15, leW / 2 / st.chord)).midZ * st.chord;
+      return ([[0, vc - leH / 2], [leW, vc - leH / 2], [leW, vc + leH / 2], [0, vc + leH / 2]] as Vec2[]).map(([u, v]) =>
         new THREE.Vector3(u, v, 0).applyMatrix4(m)
       );
     };
@@ -69,9 +70,9 @@ export function buildStickParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): 
       id: 'le_stock',
       label: 'Leading Edge',
       kind: 'le',
-      material: 'balsa_strip',
-      sectionLabel: `${le}×${le}`,
-      sectionArea: le * le,
+      material: stock.leMaterial,
+      sectionLabel: `${leW}×${leH}`,
+      sectionArea: leW * leH,
       pieces: [half(-1, leRing), half(1, leRing)],
     });
     sticks.push({
@@ -83,6 +84,42 @@ export function buildStickParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): 
       sectionArea: 0.5 * teW * Math.max(3, rootH),
       pieces: [half(-1, teRing), half(1, teRing)],
     });
+
+    // Sub-TE Hinge Spar along the aileron/elevon cutout so shortened ribs & CA hinges mount solidly
+    if (cfg.controlSurface.enabled) {
+      const u0 = cfg.controlSurface.spanStartPct / 100;
+      const u1 = cfg.controlSurface.spanEndPct / 100;
+      const cf = cfg.controlSurface.chordPct / 100;
+      const subW = 3;
+      const hingeRing = (st: ReturnType<typeof getWingStation3D>) => {
+        const m = ribMatrix(st);
+        const fx = 1 - cf;
+        const vU = vAtFoil(upper, fx) * st.chord;
+        const vL = vAtFoil(lower, fx) * st.chord;
+        const x1 = fx * st.chord;
+        const x0 = x1 - subW;
+        return ([[x0, vL], [x1, vL], [x1, vU], [x0, vU]] as Vec2[]).map(([u, v]) =>
+          new THREE.Vector3(u, v, 0).applyMatrix4(m)
+        );
+      };
+      // Extend the Sub-TE Hinge Spar to the bounding ribs on both ends so it glues flush into physical ribs (never floats in mid-air)
+      const uStart = us.reduce((best, u) => (u <= u0 + 0.005 ? u : best), us[0]);
+      const uEnd = us.find((u) => u >= u1 - 0.005) ?? us[us.length - 1];
+      const ailUs = us.filter((u) => u >= uStart - 1e-6 && u <= uEnd + 1e-6);
+      const hMid = getAirfoilMidAndHeightAt(foil, 1 - cf).thickness * ((cfg.rootChord + cfg.tipChord) / 2);
+      sticks.push({
+        id: 'ail_hinge_spar',
+        label: 'Aileron Hinge Spar (Sub-TE)',
+        kind: 'te',
+        material: 'balsa_strip',
+        sectionLabel: `${subW}×${Math.max(4, Math.round(hMid))}`,
+        sectionArea: subW * Math.max(4, hMid),
+        pieces: [
+          ailUs.map((u) => hingeRing(getWingStation3D(cfg, u, -1, stress, applyFlex))),
+          ailUs.map((u) => hingeRing(getWingStation3D(cfg, u, 1, stress, applyFlex))),
+        ],
+      });
+    }
   }
 
   const s = getLongeronSize(cfg);

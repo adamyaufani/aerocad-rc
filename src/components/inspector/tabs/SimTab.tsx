@@ -12,10 +12,53 @@ export const SimTab: React.FC<{ wb: WeightBalanceResult; stress: WingStressResul
     displayMode,
     setDisplayMode,
     updateSim,
+    controlInput,
+    setControlInput,
+    resetControlInput,
   } = usePlaneStore();
+
+  const isTailless = !cfg.hasTail;
 
   return (
     <>
+      <div className="panel-section">
+        <div className="section-header">
+          <span className="section-title">Uji Gerak Control Surface (3D)</span>
+          <button className="btn btn-sm" onClick={resetControlInput}>
+            Center (0°)
+          </button>
+        </div>
+        <SliderControl
+          label={isTailless ? 'Roll (Elevon Mix)' : 'Roll (Aileron)'}
+          value={Math.round(controlInput.roll * 25)}
+          min={-25}
+          max={25}
+          step={1}
+          unit="°"
+          onChange={(v) => setControlInput({ roll: v / 25 })}
+        />
+        <SliderControl
+          label={isTailless ? 'Pitch (Elevon Mix)' : 'Pitch (Elevator)'}
+          value={Math.round(controlInput.pitch * 25)}
+          min={-25}
+          max={25}
+          step={1}
+          unit="°"
+          onChange={(v) => setControlInput({ pitch: v / 25 })}
+        />
+        {cfg.vStabHeight > 20 && (
+          <SliderControl
+            label="Yaw (Rudder)"
+            value={Math.round(controlInput.yaw * 28)}
+            min={-28}
+            max={28}
+            step={1}
+            unit="°"
+            onChange={(v) => setControlInput({ yaw: v / 28 })}
+          />
+        )}
+      </div>
+
       <div className="panel-section">
         <div className="section-header">
           <span className="section-title">Simulasi Kekuatan Struktur Sayap</span>
