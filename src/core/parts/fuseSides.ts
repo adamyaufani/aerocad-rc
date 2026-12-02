@@ -222,6 +222,7 @@ export function buildFuseSides(
   // Solid where something bears on the wall: the wing root (R0 glues to it, and the joiner, spars,
   // pin and lock tab pass through) and around every tab slot (formers, servo tray).
   const keep: Vec2[][] = [];
+  let rootKeep: Vec2[] = [];
   {
     const upper = [...(foil.upper as Vec2[])].sort((a, b) => a[0] - b[0]);
     const lower = [...(foil.lower as Vec2[])].sort((a, b) => b[0] - a[0]);
@@ -231,7 +232,8 @@ export function buildFuseSides(
         return [dev.uAt(wx), wy];
       })
     );
-    if (root.length >= 3) keep.push(offsetPolygonRobust(root, 6));
+    if (root.length >= 3) rootKeep = offsetPolygonRobust(root, 6);
+    if (rootKeep.length >= 3) keep.push(rootKeep);
   }
   for (const sl of slots) {
     const cu = dev.uAt(sl.x);
@@ -244,30 +246,50 @@ export function buildFuseSides(
     ]);
   }
   const frameV = longeronMm + 5;
-  // Nothing above the frame line under the wall's top edge (exact even where the low Cessna wall steps
-  // up at the wing, which the sampled bay outline below would cut across)
+  // Nothing above the frame line under the wall's top edge (continuous, so the 4 mm samples follow it)
   const wallTops = dev.xs.map((x) => getSideWallTopY(cfg, x) - frameV);
-  keep.push([
-    // Staircase that never rises above the true top line between samples
-    ...dev.xs.slice(0, -1).flatMap((_, i): Vec2[] => {
-      const y = Math.min(wallTops[i], wallTops[i + 1]);
-      return [
-        [dev.us[i], y],
-        [dev.us[i + 1], y],
-      ];
-    }),
+  const topKeep: Vec2[] = [
+    ...dev.us.map((u, k): Vec2 => [u, wallTops[k]]),
     [dev.us[dev.us.length - 1], 1e4],
     [dev.us[0], 1e4],
-  ]);
+  ];
+  keep.push(topKeep);
   const edgeAt = (x: number) => {
     const d = getFuseDimsAtX(cfg, x);
     return { top: getSideWallTopY(cfg, x) - frameV, bot: d.zc - d.h / 2 + frameV };
   };
   const diagW = Math.max(5, longeronMm + 2);
-  // Cessna kit: the cabin bays under the wing (and the rear quarter behind it) get scale side windows
-  // instead of a truss: rounded openings from a sill line up to just under the wing root, the formers
-  // between them standing in for the door/window posts, and a lightening opening below the sill rail.
+  // Cessna kit: scale side windows instead of a truss ahead of and under the wing: a front quarter
+  // triangle under the A-pillar and one rectangle per cabin bay, with solid sheet framing them.
   const cs = isCessnaKit(cfg) ? getCessnaStations(cfg) : null;
+  const sillAt = (x: number) => {
+    const d = getFuseDimsAtX(cfg, x);
+    return d.zc - d.h * 0.08;
+  };
+  const addWindow = (win: Vec2[]) => {
+    let pieces = [win];
+    for (const kz of keep) pieces = pieces.flatMap((pc) => (pc.length >= 3 ? subtractPolygonAll(pc, kz) : []));
+    for (const pc of pieces) {
+      const w = roundCorners(pc, 3);
+      if (w.length >= 3 && polyAreaCentroid(w).area > 250) holes.push(polyHole(w, 'LIGHTENING_HOLES'));
+    }
+  };
+  if (cs) {
+    // Front quarter window: the triangle between the A-pillar (the wall's top edge ramping up the
+    // windshield line), the sill and the wing, inset by the frame width
+    const xA = Math.max(cs.cowlEnd, dev.xs[0]);
+    const xB = cs.wingStart;
+    if (xB - xA > 30) {
+      const n = 8;
+      const topEdge = Array.from({ length: n + 1 }, (_, j): Vec2 => {
+        const x = xA + ((xB - xA) * j) / n;
+        return [dev.uAt(x), getSideWallTopY(cfg, x)];
+      });
+      const tri = cleanLoop([...topEdge, [dev.uAt(xB), sillAt(xB)]]);
+      const inner = offsetPolygonRobust(tri, -frameV);
+      if (inner.length >= 3 && polyAreaCentroid(inner).area < polyAreaCentroid(tri).area) addWindow(inner);
+    }
+  }
   const sorted = [...stations].sort((a, b) => a.x - b.x);
   for (let i = 1; i + 1 < sorted.length; i++) {
     const a = sorted[i];
@@ -281,27 +303,22 @@ export function buildFuseSides(
     const e = xs.map(edgeAt);
     if (Math.min(...e.map((q) => q.top - q.bot)) < 15) continue;
     const mid = (a.x + b.x) / 2;
-    if (cs && mid > cs.wingStart && mid < cs.rearStepEnd) {
-      const sill = xs.map((x, j) => {
-        const d = getFuseDimsAtX(cfg, x);
-        return Math.max(e[j].bot, d.zc - d.h * 0.08);
-      });
-      const win: Vec2[] = [
-        ...xs.map((x, j): Vec2 => [dev.uAt(x), sill[j]]),
-        ...xs.map((x, j): Vec2 => [dev.uAt(x), e[j].top]).reverse(),
-      ];
-      // Lightening under the sill too, leaving a sill rail as wide as the longeron frame
-      const low: Vec2[] = [
-        ...xs.map((x, j): Vec2 => [dev.uAt(x), e[j].bot]),
-        ...xs.map((x, j): Vec2 => [dev.uAt(x), sill[j] - frameV]).reverse(),
-      ];
-      const lowOk = xs.every((_, j) => sill[j] - frameV - e[j].bot > 15);
-      let pieces = lowOk ? [win, low] : [win];
-      for (const kz of keep) pieces = pieces.flatMap((pc) => (pc.length >= 3 ? subtractPolygonAll(pc, kz) : []));
-      for (const pc of pieces) {
-        const r = Math.min(12, (Math.max(...pc.map((q) => q[1])) - Math.min(...pc.map((q) => q[1]))) * 0.3);
-        const w = roundCorners(pc, r);
-        if (w.length >= 3 && polyAreaCentroid(w).area > 250) holes.push(polyHole(w, 'LIGHTENING_HOLES'));
+    if (cs && mid > cs.cowlEnd && mid < cs.wingStart) continue; // front quarter window (below)
+    if (cs && mid > cs.wingStart && mid < cs.cabinEnd) {
+      // Door / rear cabin window: a plain rectangle from the sill up to a straight head under the wing
+      // root, solid sheet all round it (the frame and the panel below the sill carry the cabin loads)
+      const u0 = dev.uAt(x0);
+      const u1 = dev.uAt(x1);
+      const sill = Math.max(...xs.map((x, j) => Math.max(e[j].bot, sillAt(x))));
+      const underWing = rootKeep.filter(([u]) => u >= u0 - 2 && u <= u1 + 2).map(([, v]) => v);
+      const head = Math.min(...e.map((q) => q.top), ...(underWing.length ? [Math.min(...underWing) - 4] : []));
+      if (head - sill > 15) {
+        // A long bay is split into the door window and the rear window by a solid post
+        const post = Math.max(12, frameV * 1.5);
+        const split = u1 - u0 > 2 * (head - sill) + post;
+        const um = (u0 + u1) / 2;
+        const spans: [number, number][] = split ? [[u0, um - post / 2], [um + post / 2, u1]] : [[u0, u1]];
+        for (const [a0, a1] of spans) addWindow([[a0, sill], [a1, sill], [a1, head], [a0, head]]);
       }
       continue;
     }
