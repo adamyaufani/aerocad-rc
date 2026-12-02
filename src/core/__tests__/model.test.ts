@@ -305,6 +305,38 @@ describe('plug-in wing halves', () => {
     }
   );
 
+  it.each(PRESET_LIST.map((p) => [p.type, p.config] as const))(
+    '%s (box side walls): wing-lock tab keyed through R0, R1 and the wall, bolt just inside the wall',
+    (_t, base) => {
+      const cfg = applyBuildStyle(clone(base), 'builtup');
+      cfg.fuseShape = 'box';
+      const parts = buildStructuralParts(cfg);
+      const tab = parts.find((p) => p.id === 'wing_lock_tab')!;
+      expect(tab).toBeDefined();
+      expect(tab.instances).toHaveLength(2);
+      for (const id of ['rib_0', 'rib_1']) {
+        const rib = parts.find((p) => p.id === id)!;
+        const slot = rib.holes.find((h) => h.layer === 'LOCK_TAB_SLOT')!;
+        expect(slot).toBeDefined();
+        // Clear of every other hole in the rib
+        for (const h of rib.holes)
+          if (h !== slot) expect(Math.abs(h.cx - slot.cx) >= (h.w + slot.w) / 2 || Math.abs(h.cy - slot.cy) >= (h.h + slot.h) / 2).toBe(true);
+      }
+      // The wall is cut where the tab passes (a closed slot or an open notch both change the sheet)
+      const withLock = parts.find((p) => p.id === 'fuse_side')!;
+      const x = new Vector3().setFromMatrixPosition(tab.instances[0]).x;
+      const bolt = tab.holes.find((h) => h.layer === 'WING_BOLT')!;
+      const inner = getFuseInnerWidth(cfg, x) / 2;
+      expect(bolt.cx + bolt.w / 2).toBeLessThanOrEqual(inner);
+      expect(bolt.cx + bolt.w / 2).toBeGreaterThan(inner - 1);
+      expect(Math.max(...tab.outline.map((q) => q[0]))).toBeGreaterThan(inner + 20);
+      const u = getSideWallU(cfg, x)!;
+      const y = tab.outline.reduce((a, q) => a + q[1], 0) / tab.outline.length;
+      const inSlot = withLock.holes.some((h) => Math.abs(h.cx - u) < h.w / 2 && Math.abs(h.cy - y) < h.h / 2) || !pointInPoly([u, y], withLock.outline);
+      expect(inSlot).toBe(true);
+    }
+  );
+
   it('high wing: the side wall backs the whole root rib (body follows the root airfoil)', () => {
     let checked = 0;
     for (const p of PRESET_LIST.filter((q) => q.config.wingMount === 'high')) {

@@ -6,7 +6,7 @@ import { getBuildStyle } from '../buildStyle';
 import { getMaterial } from '../materials/materials';
 import { getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
 import { airfoilPointToWorld, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
-import { getWingPin, planJoiner } from './wing';
+import { getWingLockTab, getWingPin, planJoiner } from './wing';
 import { offsetPolygonRobust, subtractPolygon, subtractPolygonAll } from './clipper';
 import { X, Y, Z, frame } from './frames';
 import { cleanLoop, holeInside, polyAreaCentroid, polyHole, vAt } from './polygon';
@@ -168,6 +168,11 @@ export function buildFuseSides(
     const zWall = jd.w / 2 - ts / 2;
     if (joiner.halfL > zWall) {
       cuts.push(ring(dev.uAt(joiner.x), joiner.yAt(zWall), joiner.thickness + SLOT_CLEARANCE_MM, joiner.height + SLOT_CLEARANCE_MM, false));
+    }
+    // Wing-lock tab slot (the tab runs inboard through the wall to its M3 bolt)
+    const lock = getWingLockTab(cfg, foil);
+    if (lock) {
+      cuts.push(ring(dev.uAt(lock.x), lock.yAt(dev.zAt(lock.x)), lock.thickness + SLOT_CLEARANCE_MM, lock.height + SLOT_CLEARANCE_MM, false));
     }
     for (const c of cuts) {
       const res = subtractPolygon(outline, c);

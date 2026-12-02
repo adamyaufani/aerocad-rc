@@ -94,7 +94,7 @@ export function partCode(part: StructuralPart): string {
     case 'battery_tray':
       return 'TRAY';
     case 'wing_joiner':
-      return 'JOIN';
+      return part.id === 'wing_lock_tab' ? 'LOCK' : 'JOIN';
     case 'tail_stab':
       return 'STAB';
     case 'fuse_keel':

@@ -29,7 +29,8 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
   structuralParts.ts        orchestrator + barrel export (import dari sini)
   types.ts                  Vec2, PartKind, PartHole, StructuralPart, StickPart, konstanta
   wing.ts                   rib (slot joiner, lubang/takikan spar, potong LE/TE, jig tab) + joiner;
-                            getWingPin: pin anti-putar sayap colok (R0, R1, side wall)
+                            getWingPin: pin anti-putar sayap colok (R0, R1, side wall);
+                            getWingLockTab: tab pengunci ply + baut M3 (R0, R1, side wall; hanya bila ada side wall)
   fuselage.ts               former (mount motor, takikan longeron, wing saddle, dowel, tab side wall) + battery tray
   fuseSides.ts              side wall fuselage box Built-up (dibentang/ditekuk via `warp`, slot tab former,
                             saddle sayap, bukaan truss Warren di bay belakang); getFuseInnerWidth()
