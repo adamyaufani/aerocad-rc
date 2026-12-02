@@ -246,10 +246,12 @@ export function buildFuseSides(
     ]);
   }
   const frameV = longeronMm + 5;
-  // Nothing above the frame line under the wall's top edge (continuous, so the 4 mm samples follow it)
+  // Nothing above the frame line under the wall's top edge. Each sample takes the lowest of its
+  // neighbours, so the line never rises above the true edge between samples, even where the low
+  // Cessna wall steps up at the wing.
   const wallTops = dev.xs.map((x) => getSideWallTopY(cfg, x) - frameV);
   const topKeep: Vec2[] = [
-    ...dev.us.map((u, k): Vec2 => [u, wallTops[k]]),
+    ...dev.us.map((u, k): Vec2 => [u, Math.min(...wallTops.slice(Math.max(0, k - 1), k + 2))]),
     [dev.us[dev.us.length - 1], 1e4],
     [dev.us[0], 1e4],
   ];
@@ -259,8 +261,8 @@ export function buildFuseSides(
     return { top: getSideWallTopY(cfg, x) - frameV, bot: d.zc - d.h / 2 + frameV };
   };
   const diagW = Math.max(5, longeronMm + 2);
-  // Cessna kit: scale side windows instead of a truss ahead of and under the wing: a front quarter
-  // triangle under the A-pillar and one rectangle per cabin bay, with solid sheet framing them.
+  // Cessna kit: scale side windows instead of a truss in the cabin: door and rear windows under the
+  // wing and a rear quarter triangle under the dropping roofline, with solid sheet framing them.
   const cs = isCessnaKit(cfg) ? getCessnaStations(cfg) : null;
   const sillAt = (x: number) => {
     const d = getFuseDimsAtX(cfg, x);
@@ -275,17 +277,17 @@ export function buildFuseSides(
     }
   };
   if (cs) {
-    // Front quarter window: the triangle between the A-pillar (the wall's top edge ramping up the
-    // windshield line), the sill and the wing, inset by the frame width
-    const xA = Math.max(cs.cowlEnd, dev.xs[0]);
-    const xB = cs.wingStart;
+    // Rear quarter window: the triangle behind the cabin between the roofline dropping to the rear
+    // deck, the back of the cabin and a line from the sill up to where the drop ends, inset by the frame
+    const xA = cs.cabinEnd;
+    const xB = cs.rearStepEnd;
     if (xB - xA > 30) {
       const n = 8;
       const topEdge = Array.from({ length: n + 1 }, (_, j): Vec2 => {
         const x = xA + ((xB - xA) * j) / n;
         return [dev.uAt(x), getSideWallTopY(cfg, x)];
       });
-      const tri = cleanLoop([...topEdge, [dev.uAt(xB), sillAt(xB)]]);
+      const tri = cleanLoop([...topEdge, [dev.uAt(xA), sillAt(xA)]]);
       const inner = offsetPolygonRobust(tri, -frameV);
       if (inner.length >= 3 && polyAreaCentroid(inner).area < polyAreaCentroid(tri).area) addWindow(inner);
     }
@@ -303,7 +305,7 @@ export function buildFuseSides(
     const e = xs.map(edgeAt);
     if (Math.min(...e.map((q) => q.top - q.bot)) < 15) continue;
     const mid = (a.x + b.x) / 2;
-    if (cs && mid > cs.cowlEnd && mid < cs.wingStart) continue; // front quarter window (below)
+    if (cs && mid > cs.cabinEnd && mid < cs.rearStepEnd) continue; // rear quarter window (above)
     if (cs && mid > cs.wingStart && mid < cs.cabinEnd) {
       // Door / rear cabin window: a plain rectangle from the sill up to a straight head under the wing
       // root, solid sheet all round it (the frame and the panel below the sill carry the cabin loads)

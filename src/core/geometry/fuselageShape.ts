@@ -284,17 +284,9 @@ export function getSideWallTopY(cfg: PlaneConfig, x: number): number {
   const d = getFuseDimsAtX(cfg, x);
   const top = d.zc + d.h / 2;
   if (!isCessnaKit(cfg)) return top;
-  // Full height from just ahead of the wing root (R0 bears on the wall). Ahead of it the top edge
-  // ramps down along the windshield line (the A-pillar, framing the front quarter window) to the low
-  // deck line, which runs forward from the cowl/windshield break to the firewall.
+  // Full height from just ahead of the wing root (R0 bears on the wall), low deck line ahead of it
   const xWing = (wingRootEnvelope(cfg)?.x0 ?? cfg.wingOffsetX) - 6;
-  if (x >= xWing) return top;
-  const deck = getCessnaDeckY(cfg);
-  const xRamp = getCessnaStations(cfg).cowlEnd;
-  if (x <= xRamp || xWing <= xRamp) return Math.min(top, deck);
-  const dw = getFuseDimsAtX(cfg, xWing);
-  const yWing = dw.zc + dw.h / 2;
-  return Math.min(top, deck + ((x - xRamp) / (xWing - xRamp)) * (yWing - deck));
+  return x >= xWing ? top : Math.min(top, getCessnaDeckY(cfg));
 }
 
 /** Top of the Cessna kit's low side wall ahead of the wing (world Y). */
