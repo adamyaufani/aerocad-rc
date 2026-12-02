@@ -4,10 +4,17 @@ import type { generateAirfoil } from '../airfoil/naca';
 import { getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getBuildStyle } from '../buildStyle';
 import { getMaterial } from '../materials/materials';
-import { getFuseDimsAtX, getFuselagePodLength, getFuselageStartX, getSideWallTopY } from '../geometry/fuselageShape';
+import {
+  getCessnaStations,
+  getFuseDimsAtX,
+  getFuselagePodLength,
+  getFuselageStartX,
+  getSideWallTopY,
+  isCessnaKit,
+} from '../geometry/fuselageShape';
 import { airfoilPointToWorld, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
 import { getWingLockTab, getWingPin, planJoiner } from './wing';
-import { offsetPolygonRobust, subtractPolygon, subtractPolygonAll } from './clipper';
+import { offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll } from './clipper';
 import { X, Y, Z, frame } from './frames';
 import { cleanLoop, holeInside, polyAreaCentroid, polyHole, vAt } from './polygon';
 import { resolvePartSpec } from './overrides';
@@ -257,6 +264,10 @@ export function buildFuseSides(
     return { top: getSideWallTopY(cfg, x) - frameV, bot: d.zc - d.h / 2 + frameV };
   };
   const diagW = Math.max(5, longeronMm + 2);
+  // Cessna kit: the cabin bays under the wing (and the rear quarter behind it) get scale side windows
+  // instead of a truss: rounded openings from a sill line up to just under the wing root, the formers
+  // between them standing in for the door/window posts, and a lightening opening below the sill rail.
+  const cs = isCessnaKit(cfg) ? getCessnaStations(cfg) : null;
   const sorted = [...stations].sort((a, b) => a.x - b.x);
   for (let i = 1; i + 1 < sorted.length; i++) {
     const a = sorted[i];
@@ -269,6 +280,31 @@ export function buildFuseSides(
     const xs = Array.from({ length: k + 1 }, (_, j) => x0 + ((x1 - x0) * j) / k);
     const e = xs.map(edgeAt);
     if (Math.min(...e.map((q) => q.top - q.bot)) < 15) continue;
+    const mid = (a.x + b.x) / 2;
+    if (cs && mid > cs.wingStart && mid < cs.rearStepEnd) {
+      const sill = xs.map((x, j) => {
+        const d = getFuseDimsAtX(cfg, x);
+        return Math.max(e[j].bot, d.zc - d.h * 0.08);
+      });
+      const win: Vec2[] = [
+        ...xs.map((x, j): Vec2 => [dev.uAt(x), sill[j]]),
+        ...xs.map((x, j): Vec2 => [dev.uAt(x), e[j].top]).reverse(),
+      ];
+      // Lightening under the sill too, leaving a sill rail as wide as the longeron frame
+      const low: Vec2[] = [
+        ...xs.map((x, j): Vec2 => [dev.uAt(x), e[j].bot]),
+        ...xs.map((x, j): Vec2 => [dev.uAt(x), sill[j] - frameV]).reverse(),
+      ];
+      const lowOk = xs.every((_, j) => sill[j] - frameV - e[j].bot > 15);
+      let pieces = lowOk ? [win, low] : [win];
+      for (const kz of keep) pieces = pieces.flatMap((pc) => (pc.length >= 3 ? subtractPolygonAll(pc, kz) : []));
+      for (const pc of pieces) {
+        const r = Math.min(12, (Math.max(...pc.map((q) => q[1])) - Math.min(...pc.map((q) => q[1]))) * 0.3);
+        const w = roundCorners(pc, r);
+        if (w.length >= 3 && polyAreaCentroid(w).area > 250) holes.push(polyHole(w, 'LIGHTENING_HOLES'));
+      }
+      continue;
+    }
     const pts: Vec2[] = [
       ...xs.map((x, j): Vec2 => [dev.uAt(x), e[j].bot]),
       ...xs.map((x, j): Vec2 => [dev.uAt(x), e[j].top]).reverse(),

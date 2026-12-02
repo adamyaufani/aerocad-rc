@@ -68,6 +68,21 @@ export function offsetPolygonRobust(poly: Vec2[], d: number): Vec2[] {
 }
 
 /**
+ * Round a polygon's convex corners to radius r (shrink by r, then grow back with round joins).
+ * Features narrower than 2r vanish; returns [] when nothing is left.
+ */
+export function roundCorners(poly: Vec2[], r: number): Vec2[] {
+  if (r <= 0 || poly.length < 3) return poly.slice();
+  const inner = offsetPolygonRobust(poly, -r);
+  if (inner.length < 3 || Math.abs(signedArea(inner)) >= Math.abs(signedArea(poly))) return [];
+  const co = new ClipperLib.ClipperOffset(2, 0.1 * SCALE);
+  co.AddPath(toPath(inner), ClipperLib.JoinType.jtRound, ClipperLib.EndType.etClosedPolygon);
+  const out: ClipperLib.Paths = [];
+  co.Execute(out, r * SCALE);
+  return pickLargest(out, signedArea(poly));
+}
+
+/**
  * Keep the part of a polygon inside an axis-aligned box. The result starts at the vertex with the
  * greatest u (then greatest v) — for an airfoil loop that is the upper trailing-edge corner, the same
  * start the uncut loop has — so upper/lower skin walking keeps working after the cut.
