@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
+import { getWingAttach } from '../types';
 import { generateAirfoil } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { getFuseDimsAtX } from '../geometry/fuselageShape';
@@ -41,9 +42,13 @@ export function getLandingGear(cfg: PlaneConfig) {
   };
 }
 
-/** Wing hold-down for saddle-mounted high wings: front dowel + rear bolt plate. */
+/**
+ * Wing hold-down for one-piece saddle-mounted high wings: front dowel + rear bolt plate.
+ * Twin-boom aircraft qualify too: the wing sits on the central pod, whose formers carry the dowel and plate
+ * (the booms only hold the tail). Low-wing hold-down and mid-wing wing tubes are not implemented yet.
+ */
 export function getWingHoldDown(cfg: PlaneConfig) {
-  if (cfg.wingMount !== 'high' || cfg.hasTwinBoom) return null;
+  if (cfg.wingMount !== 'high' || getWingAttach(cfg) !== 'one_piece') return null;
   const root = getWingStation3D(cfg, 0, 1, null, false);
   return {
     dowelDia: cfg.wingspan > 1300 ? 8 : 6,

@@ -12,6 +12,9 @@ import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { balanceBattery } from '../balance';
 import { getFuseDimsAtX } from '../geometry/fuselageShape';
+import { airfoilPointToWorld, getWingRootU, getWingStation3D } from '../geometry/stations';
+import { getWingAttach } from '../types';
+import * as THREE from 'three';
 
 /**
  * Regression net for the geometry core: every preset in every build style must produce valid,
@@ -222,6 +225,82 @@ describe('cross-part fit (keels, joiner, control surfaces)', () => {
     expect(ids).toContain('control_surfaces');
     expect(ids).toContain('servo_hatch');
     expect(buildStructuralParts(cfg).flatMap((p) => p.holes).some((h) => h.layer === 'HINGE_SPAR_SLOT')).toBe(false);
+  });
+});
+
+describe('one-piece high wing', () => {
+  const highPresets = PRESET_LIST.filter((p) => p.config.wingMount === 'high');
+  const pip = ([x, y]: Vec2, poly: Vec2[]) => pointInPoly([x, y], poly);
+
+  it('has the expected high-wing presets', () => {
+    expect(highPresets.length).toBeGreaterThanOrEqual(5);
+    for (const p of highPresets) expect(getWingAttach(p.config)).toBe('one_piece');
+  });
+
+  it('has exactly one centre rib copy and a wing hold-down (built-up)', () => {
+    for (const p of highPresets) {
+      const cfg = applyBuildStyle(clone(p.config), 'builtup');
+      expect(getWingRootU(cfg), p.type).toBe(0);
+      const parts = buildStructuralParts(cfg);
+      const r0 = parts.filter((q) => q.id === 'rib_0');
+      expect(r0.length, p.type).toBe(1);
+      expect(r0[0].instances.length, p.type).toBe(1);
+      expect(parts.some((q) => q.holes.some((h) => h.layer === 'WING_BOLT')), `${p.type} bolt plate`).toBe(true);
+    }
+  });
+
+  it('plug-in mount keeps the through-fuselage root-rib pair', () => {
+    const cfg = applyBuildStyle(clone(PRESET_LIST.find((p) => p.type === 'trainer')!.config), 'builtup');
+    cfg.wingAttach = 'plug_in';
+    expect(getWingRootU(cfg)).toBeGreaterThan(0);
+    expect(buildStructuralParts(cfg).find((q) => q.id === 'rib_0')!.instances.length).toBe(2);
+  });
+
+  it('no wing part lies inside solid side-wall or former material', () => {
+    let tested = 0;
+    for (const p of highPresets) {
+      const cfg = applyBuildStyle(clone(p.config), 'builtup');
+      const parts = buildStructuralParts(cfg);
+      const foil = generateAirfoil(cfg.airfoil, 24);
+      const half = cfg.wingspan / 2;
+      const loopAt = (z: number) => {
+        const st = getWingStation3D(cfg, Math.min(1, Math.abs(z) / half), 1, null, false);
+        return [...(foil.upper as Vec2[]), ...(foil.lower as Vec2[])].map(([fx, fy]): Vec2 => {
+          const [wx, wy] = airfoilPointToWorld(fx, fy, st);
+          return [wx, wy];
+        });
+      };
+      const joiner = parts.find((q) => q.kind === 'wing_joiner')!;
+      const jInv = joiner.instances[0].clone().invert();
+      const solid = (q: (typeof parts)[number], pt: Vec2) => pip(pt, q.outline) && !q.holes.some((h) => (h.points ? pip(pt, h.points) : false));
+      for (const q of parts.filter((x) => x.kind === 'fuse_side' || x.kind === 'former')) {
+        const us = q.outline.map((o) => o[0]);
+        const vs = q.outline.map((o) => o[1]);
+        const [u0, u1, v0, v1] = [Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)];
+        q.instances.forEach((m, k) => {
+          for (let a = 0; a <= 24; a++)
+            for (let b = 0; b <= 12; b++) {
+              const pt: Vec2 = [u0 + ((u1 - u0) * a) / 24, v0 + ((v1 - v0) * b) / 12];
+              if (!solid(q, pt)) continue;
+              const w = q.warp ? q.warp(new THREE.Vector3(pt[0], pt[1], 0), k) : new THREE.Vector3(pt[0], pt[1], 0).applyMatrix4(m);
+              // Solid sheet must not be inside the wing section (0.8 mm margin for rounding)
+              tested++;
+              const loop = loopAt(w.z);
+              const inWing = pip([w.x, w.y], loop) && pointInPoly([w.x, w.y], loop);
+              if (inWing) {
+                // allow a thin skin of overlap right at the airfoil edge
+                const near = loop.some(([lx, ly]) => Math.hypot(lx - w.x, ly - w.y) < 0.8);
+                expect(near, `${p.type} ${q.id}#${k} (${w.x.toFixed(1)},${w.y.toFixed(1)},${w.z.toFixed(1)}) inside wing`).toBe(true);
+              }
+              // ...nor inside the dihedral joiner
+              const lj = w.clone().applyMatrix4(jInv);
+              const inJoiner = Math.abs(lj.z) < joiner.thicknessMm / 2 - 0.05 && pip([lj.x, lj.y], joiner.outline);
+              expect(inJoiner, `${p.type} ${q.id}#${k} inside joiner`).toBe(false);
+            }
+        });
+      }
+    }
+    expect(tested).toBeGreaterThan(500);
   });
 });
 
