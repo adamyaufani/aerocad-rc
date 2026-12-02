@@ -4,7 +4,7 @@ import type { generateAirfoil } from '../airfoil/naca';
 import { getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getBuildStyle } from '../buildStyle';
 import { getMaterial } from '../materials/materials';
-import { getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
+import { getFuseDimsAtX, getFuselagePodLength, getFuselageStartX, getSideWallTopY } from '../geometry/fuselageShape';
 import { airfoilPointToWorld, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
 import { getWingLockTab, getWingPin, planJoiner } from './wing';
 import { offsetPolygonRobust, subtractPolygon, subtractPolygonAll } from './clipper';
@@ -52,8 +52,9 @@ export interface FormerSlot {
 /** Developed (unrolled) side: arc length u along the plan-view mid-surface ↔ station x. */
 function developSide(cfg: PlaneConfig, ts: number) {
   const podLen = getFuselagePodLength(cfg);
-  const n = Math.max(24, Math.ceil(podLen / 4));
-  const xs = Array.from({ length: n + 1 }, (_, i) => (i / n) * podLen);
+  const x0 = getFuselageStartX(cfg);
+  const n = Math.max(24, Math.ceil((podLen - x0) / 4));
+  const xs = Array.from({ length: n + 1 }, (_, i) => x0 + (i / n) * (podLen - x0));
   const zm = xs.map((x) => getFuseDimsAtX(cfg, x).w / 2 - ts / 2);
   const us = [0];
   for (let i = 1; i <= n; i++) us.push(us[i - 1] + Math.hypot(xs[i] - xs[i - 1], zm[i] - zm[i - 1]));
@@ -66,7 +67,7 @@ function developSide(cfg: PlaneConfig, ts: number) {
   };
   /** Plan-view slope dz/dx of the mid-surface at station x. */
   const slope = (x: number) => {
-    const i = Math.min(n, Math.max(1, Math.ceil((x / podLen) * n)));
+    const i = Math.min(n, Math.max(1, Math.ceil(((x - x0) / (podLen - x0)) * n)));
     return (zm[i] - zm[i - 1]) / (xs[i] - xs[i - 1]);
   };
   return {
@@ -95,7 +96,7 @@ export function buildFuseSides(
   const bot: Vec2[] = [];
   dev.xs.forEach((x, i) => {
     const d = getFuseDimsAtX(cfg, x);
-    top.push([dev.us[i], d.zc + d.h / 2]);
+    top.push([dev.us[i], getSideWallTopY(cfg, x)]);
     bot.push([dev.us[i], d.zc - d.h / 2]);
   });
   let outline = cleanLoop([...top, ...bot.reverse()]);
@@ -236,9 +237,24 @@ export function buildFuseSides(
     ]);
   }
   const frameV = longeronMm + 5;
+  // Nothing above the frame line under the wall's top edge (exact even where the low Cessna wall steps
+  // up at the wing, which the sampled bay outline below would cut across)
+  const wallTops = dev.xs.map((x) => getSideWallTopY(cfg, x) - frameV);
+  keep.push([
+    // Staircase that never rises above the true top line between samples
+    ...dev.xs.slice(0, -1).flatMap((_, i): Vec2[] => {
+      const y = Math.min(wallTops[i], wallTops[i + 1]);
+      return [
+        [dev.us[i], y],
+        [dev.us[i + 1], y],
+      ];
+    }),
+    [dev.us[dev.us.length - 1], 1e4],
+    [dev.us[0], 1e4],
+  ]);
   const edgeAt = (x: number) => {
     const d = getFuseDimsAtX(cfg, x);
-    return { top: d.zc + d.h / 2 - frameV, bot: d.zc - d.h / 2 + frameV };
+    return { top: getSideWallTopY(cfg, x) - frameV, bot: d.zc - d.h / 2 + frameV };
   };
   const diagW = Math.max(5, longeronMm + 2);
   const sorted = [...stations].sort((a, b) => a.x - b.x);

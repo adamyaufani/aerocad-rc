@@ -71,54 +71,51 @@ exports[`preset aerobatic > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 702,
-  "cgPctMac": 27.5,
+  "auwG": 713,
+  "cgPctMac": 22.5,
   "cutList": [
     "2x600 Leading Edge",
     "2x258 Trailing Edge (segitiga)",
     "2x340 Aileron Hinge Spar (Sub-TE)",
     "2x340 Aileron (balsa baji)",
-    "2x1000 Longeron Fuselage",
-    "2x984 Longeron Fuselage",
     "2x376 Wing Strut",
     "2x379 Wing Strut",
-    "2x95 Pin Anti-putar Sayap",
+    "2x98 Pin Anti-putar Sayap",
     "1x1302 Main Spar",
     "1x1302 Rear Spar",
   ],
   "partCopies": {
     "battery_tray": 1,
-    "firewall": 1,
+    "firewall": 6,
     "former": 8,
-    "fuse_keel": 3,
+    "fuse_side": 2,
     "hardpoint": 2,
     "tail_elevator": 1,
     "tail_fin": 1,
     "tail_rudder": 1,
     "tail_stab": 1,
-    "wing_joiner": 1,
+    "wing_joiner": 3,
     "wing_rib": 16,
     "wing_servo": 14,
   },
   "sheet": [
-    1754,
-    1436,
+    997,
+    1590,
   ],
   "sticks": [
     "le_stock:599/599",
     "te_stock:257/257",
     "ail_hinge_spar:340/340",
     "aileron_stock:340/340",
-    "longeron:1000/1000/983/983",
     "wing_strut:376/378/376/378",
-    "wing_pin:95/95",
+    "wing_pin:98/98",
   ],
 }
 `;
 
 exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 670,
+  "auwG": 671,
   "cgPctMac": 22,
   "cutList": [
     "2x376 Wing Strut",

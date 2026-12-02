@@ -4,6 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import { Environment, Lightformer } from '@react-three/drei';
 import { usePlaneStore } from '../../store/usePlaneStore';
 import { getFuseDimsAtX } from '../../core/aero/weightAndBalance';
+import { getFuselageStartX } from '../../core/geometry/fuselageShape';
 import { getLandingGear } from '../../core/parts/structuralParts';
 import type { MotorSize } from '../../core/hardware/componentSizes';
 import { buildCanopyGeometry, buildPropellerGeometry, buildSpinnerGeometry } from './partsGeometry';
@@ -112,7 +113,8 @@ export const LandingGear3D: React.FC<{ gear: NonNullable<ReturnType<typeof getLa
     const mainDims = getFuseDimsAtX(cfg, mainX);
     const mainBottomY = mainDims.zc - mainDims.h / 2 + 2;
 
-    const noseX = Math.max(26, Math.min(cfg.noseLength * 0.32, gear.x - 40));
+    // Nose leg mounts on the body, behind the firewall when a motor box sits ahead of it
+    const noseX = Math.max(26, getFuselageStartX(cfg) + 15, Math.min(cfg.noseLength * 0.32, gear.x - 40));
     const noseDims = getFuseDimsAtX(cfg, noseX);
     const noseBottomY = noseDims.zc - noseDims.h / 2 + 2;
     const rNose = r * 0.78;

@@ -213,6 +213,8 @@ export interface PlaneConfig {
   fuseWidth: number;
   fuseHeight: number;
   noseLength: number;
+  /** Built-up Cessna (box): ply motor box length in front of the firewall (mm); 0 = none, unset = auto. */
+  motorBoxMm?: number;
   tailTaper: number;
   /** Cross-section scale at the firewall (cowl size). Default 0.48; ~0.8 gives a blunt bush-plane cowl. */
   noseCowlScale?: number;

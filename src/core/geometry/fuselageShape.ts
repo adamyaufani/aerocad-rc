@@ -1,5 +1,7 @@
 import type { PlaneConfig } from '../types';
 import { generateAirfoil } from '../airfoil/naca';
+import { getBuildStyle } from '../buildStyle';
+import { getMotorSize } from '../hardware/componentSizes';
 
 function smoothstep(t: number): number {
   const c = Math.max(0, Math.min(1, t));
@@ -102,12 +104,7 @@ function baseFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; z
     // Classic Cessna 172 Skyhawk side & planform profile:
     // low rounded cowling -> steep windshield ramp -> level high-wing cabin -> rear-window drop -> straight tail cone
     const n0 = cfg.noseCowlScale ?? 0.56;
-    const wingStart = Math.max(nose * 0.65, Math.min(cfg.wingOffsetX, L * 0.42));
-    const cowlEnd = Math.max(24, Math.min(nose * 0.78, wingStart - 42));
-    const cabinEnd = Math.max(wingStart + 40, Math.min(wingStart + cfg.rootChord * 0.88, L * 0.62));
-    const rearStepEnd = Math.max(cabinEnd + 45, Math.min(cabinEnd + Math.max(68, cfg.rootChord * 0.44), L * 0.78));
-
-    const cowlTop = H * 0.16;      // cowl deck sits well below the cabin roof (+0.50 H)
+    const { wingStart, cowlEnd, cabinEnd, rearStepEnd, cowlTop } = getCessnaStations(cfg);
     const cabinTop = H * 0.50;
     const spineTop = H * 0.16;     // dorsal spine behind the rear-window drop
     const tailTop = H * 0.10;
@@ -218,14 +215,10 @@ export function getFormerStationsX(cfg: PlaneConfig): number[] {
   if (cfg.fuseProfile !== 'cessna_cabin' || n < 6) {
     return Array.from({ length: n }, (_, i) => (i / (n - 1)) * podLen);
   }
-  const L = cfg.fuseLength;
-  const nose = Math.min(cfg.noseLength, L * 0.45);
-  const wingStart = Math.max(nose * 0.65, Math.min(cfg.wingOffsetX, L * 0.42));
-  const cowlEnd = Math.max(24, Math.min(nose * 0.78, wingStart - 42));
-  const cabinEnd = Math.max(wingStart + 40, Math.min(wingStart + cfg.rootChord * 0.88, L * 0.62));
-  const rearStepEnd = Math.max(cabinEnd + 45, Math.min(cabinEnd + Math.max(68, cfg.rootChord * 0.44), L * 0.78));
-
-  const anchors = [0, cowlEnd, wingStart, cabinEnd, rearStepEnd, podLen]
+  const { wingStart, cowlEnd, cabinEnd, rearStepEnd } = getCessnaStations(cfg);
+  // With a motor box the body (and its firewall) starts behind the box
+  const x0 = getFuselageStartX(cfg);
+  const anchors = [x0, ...(cowlEnd > x0 + 20 ? [cowlEnd] : []), wingStart, cabinEnd, rearStepEnd, podLen]
     .filter((x) => x >= 0 && x <= podLen)
     .sort((a, b) => a - b);
 
@@ -244,4 +237,59 @@ export function getFormerStationsX(cfg: PlaneConfig): number[] {
     pts.splice(bestIdx + 1, 0, (pts[bestIdx] + pts[bestIdx + 1]) / 2);
   }
   return pts;
+}
+
+/** Break stations of the 'cessna_cabin' profile (mm from nose) and the cowl deck height. */
+export function getCessnaStations(cfg: PlaneConfig) {
+  const L = cfg.fuseLength;
+  const nose = Math.min(cfg.noseLength, L * 0.45);
+  const wingStart = Math.max(nose * 0.65, Math.min(cfg.wingOffsetX, L * 0.42));
+  const cowlEnd = Math.max(24, Math.min(nose * 0.78, wingStart - 42));
+  const cabinEnd = Math.max(wingStart + 40, Math.min(wingStart + cfg.rootChord * 0.88, L * 0.62));
+  const rearStepEnd = Math.max(cabinEnd + 45, Math.min(cabinEnd + Math.max(68, cfg.rootChord * 0.44), L * 0.78));
+  return { wingStart, cowlEnd, cabinEnd, rearStepEnd, cowlTop: cfg.fuseHeight * 0.16 };
+}
+
+/**
+ * Built-up Cessna kit (box fuselage): a low side wall ahead of the wing with full-height formers
+ * standing above it (sheeted with balsa, frameless clear canopy, no wood in the windshield), and a
+ * ply motor box in front of the firewall for a custom cowl.
+ */
+export function isCessnaKit(cfg: PlaneConfig): boolean {
+  return cfg.fuseProfile === 'cessna_cabin' && cfg.fuseShape === 'box' && getBuildStyle(cfg) === 'builtup';
+}
+
+/** Default motor box length (mm): the motor's body length, 25–60 mm. */
+export function getAutoMotorBoxMm(cfg: PlaneConfig): number {
+  return Math.round(Math.min(60, Math.max(25, getMotorSize(cfg.propulsion.motorWeightG).lengthMm)));
+}
+
+/**
+ * Length of the ply motor box (mm), 0 when there is none. The motor mount face stays at x = 0 (prop and
+ * motor where they were); the body and its firewall start this far aft, and the box bridges the gap.
+ */
+export function getMotorBoxLen(cfg: PlaneConfig): number {
+  if (!isCessnaKit(cfg) || cfg.propulsion.mode !== 'single_tractor') return 0;
+  const len = cfg.motorBoxMm ?? getAutoMotorBoxMm(cfg);
+  return Math.max(0, Math.min(len, getCessnaStations(cfg).cowlEnd - 20));
+}
+
+/** X (mm from nose) where the fuselage body starts: behind the motor box, else 0. */
+export function getFuselageStartX(cfg: PlaneConfig): number {
+  return getMotorBoxLen(cfg);
+}
+
+/** World Y of the side wall's top edge at station x (the body top, except the Cessna kit's low wall). */
+export function getSideWallTopY(cfg: PlaneConfig, x: number): number {
+  const d = getFuseDimsAtX(cfg, x);
+  const top = d.zc + d.h / 2;
+  if (!isCessnaKit(cfg)) return top;
+  // Full height from just ahead of the wing root (R0 bears on the wall), low deck line ahead of it
+  const xWing = (wingRootEnvelope(cfg)?.x0 ?? cfg.wingOffsetX) - 6;
+  return x >= xWing ? top : Math.min(top, getCessnaDeckY(cfg));
+}
+
+/** Top of the Cessna kit's low side wall ahead of the wing (world Y). */
+export function getCessnaDeckY(cfg: PlaneConfig): number {
+  return cfg.fuseHeight * 0.06;
 }

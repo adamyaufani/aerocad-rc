@@ -1,5 +1,6 @@
 import React from 'react';
 import { getMotorSize } from '../../../core/hardware/componentSizes';
+import { getAutoMotorBoxMm, getCessnaStations, isCessnaKit } from '../../../core/geometry/fuselageShape';
 import type { PropulsionMode } from '../../../core/types';
 import { SliderControl } from '../controls';
 import { usePlaneStore } from '../../../store/usePlaneStore';
@@ -21,6 +22,17 @@ export const FuselageTab: React.FC = () => {
         <SliderControl label="Lebar Fuselage" value={cfg.fuseWidth} min={44} max={210} step={2} unit=" mm" onChange={(v) => updateConfig({ fuseWidth: v })} />
         <SliderControl label="Tinggi Fuselage" value={cfg.fuseHeight} min={44} max={210} step={2} unit=" mm" onChange={(v) => updateConfig({ fuseHeight: v })} />
         <SliderControl label="Panjang Nose" value={cfg.noseLength} min={60} max={380} step={5} unit=" mm" onChange={(v) => updateConfig({ noseLength: v })} />
+        {isCessnaKit(cfg) && cfg.propulsion.mode === 'single_tractor' && (
+          <SliderControl
+            label="Motor Box (untuk cowl custom; 0 = tanpa)"
+            value={cfg.motorBoxMm ?? getAutoMotorBoxMm(cfg)}
+            min={0}
+            max={Math.max(20, Math.round(getCessnaStations(cfg).cowlEnd - 20))}
+            step={1}
+            unit=" mm"
+            onChange={(v) => updateConfig({ motorBoxMm: v })}
+          />
+        )}
         <SliderControl label="Jumlah Formers" value={cfg.formerCount} min={4} max={14} step={1} unit=" pcs" onChange={(v) => updateConfig({ formerCount: v })} />
         <SliderControl label="Tail Taper" value={cfg.tailTaper} min={0.18} max={0.75} step={0.02} onChange={(v) => updateConfig({ tailTaper: v })} />
         <SliderControl label="Ukuran Cowling" value={cfg.noseCowlScale ?? 0.48} min={0.4} max={0.95} step={0.01} onChange={(v) => updateConfig({ noseCowlScale: v })} />

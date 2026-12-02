@@ -272,7 +272,7 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
     ...stickItems,
     { id: 'fuselage', name: fuseSkinMat.id === fuseMat.id ? `Fuselage (${fuseMat.shortName})` : `Fuselage (${fuseSkinMat.shortName} + formers${ofKind('fuse_side').length ? ' & side wall' : ''} ${fuseMat.shortName})`, massG: fuseMassG, xMm: fuseCentroidX, category: 'structure' },
     ...(firewallMassG > 0
-      ? [{ id: 'firewall', name: `Firewall (${fwMat.shortName})`, massG: firewallMassG, xMm: firewallX, category: 'structure' as const }]
+      ? [{ id: 'firewall', name: `Firewall${ofKind('firewall').some((p) => p.id.startsWith('motor_box')) ? ' + Motor Box' : ''} (${fwMat.shortName})`, massG: firewallMassG, xMm: firewallX, category: 'structure' as const }]
       : []),
     { id: 'bat_tray', name: `Battery Tray (${trayMat.shortName})`, massG: batteryTrayMassG, xMm: batteryTrayX, category: 'structure' },
     { id: 'tail', name: cfg.hasTail ? `Empennage (${tailMat.shortName})` : `Fins / Winglets (${tailMat.shortName})`, massG: tailMassG, xMm: tailX, category: 'structure' },

@@ -3,7 +3,7 @@ import type { PlaneConfig } from '../types';
 import { generateAirfoil } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { computeBatteryMetrics } from '../aero/battery';
-import { getFormerStationsX, getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
+import { getCessnaStations, getFormerStationsX, getFuseDimsAtX, getFuselagePodLength, getFuselageStartX, getMotorBoxLen, getSideWallTopY, isCessnaKit } from '../geometry/fuselageShape';
 import { getFormerPoly2D, getWingStation3D } from '../geometry/stations';
 import { getMotorSize } from '../hardware/componentSizes';
 import { getLongeronCentres, getLongeronSize, notchedBoxOutline } from './builtupStock';
@@ -50,6 +50,10 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   const n = rawXs.length;
   // Built-up keels (chamfered/oval) half-lap into every former they cross
   const keelSpec = getKeelSpec(cfg, rawXs.map((x) => ({ x })));
+  const x0Body = getFuselageStartX(cfg);
+  const box = getMotorBoxPlan(cfg);
+  const cessnaKit = isCessnaKit(cfg);
+  const cessna = cfg.fuseProfile === 'cessna_cabin' ? getCessnaStations(cfg) : null;
   for (let i = 0; i < n; i++) {
     const isFirewall = i === fwIdx;
     const baseMat = isFirewall ? cfg.materials.firewall : cfg.materials.fuselage;
@@ -57,12 +61,29 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     const { material, thicknessMm: t } = resolvePartSpec(cfg, `former_${i}`, baseMat, getMaterial(baseMat).thicknessMm);
     // End formers sit fully inside the pod (flush with the nose / tail end), not half outside it.
     const xRaw = rawXs[i];
-    const x = Math.min(Math.max(xRaw, t / 2), podLen - t / 2);
+    const x = Math.min(Math.max(xRaw, x0Body + t / 2), podLen - t / 2);
     stations.push({ x, t });
     const dims = getFuseDimsAtX(cfg, x);
     // Between the side walls (when present) the former is narrower than the skin line
     const fw = getFuseInnerWidth(cfg, x);
     let outline = getFormerPoly2D(fw, dims.h, 0, cfg.fuseShape).map(([pz, py]) => [pz, py] as Vec2);
+    // Cessna kit: the low side wall stops below the deck line; above it the former widens to the full
+    // body width (balsa sheeting lands on it), so it stands at the real nose / cabin height
+    const wallTopV = getSideWallTopY(cfg, x) - dims.zc;
+    if (cessnaKit && sideT && wallTopV < dims.h / 2 - 2) {
+      outline = unionPolygons(outline, [
+        [
+          [-dims.w / 2, wallTopV],
+          [dims.w / 2, wallTopV],
+          [dims.w / 2, dims.h / 2],
+          [-dims.w / 2, dims.h / 2],
+        ],
+      ]);
+    }
+    // ...but no wood in the windshield: formers between the cowl deck and the wing stop at the sill
+    if (cessnaKit && cessna && x > cessna.cowlEnd + 2 && x < cessna.wingStart - 2) {
+      outline = cleanLoop(clipV(outline, -Infinity, cessna.cowlTop - dims.zc));
+    }
     const holes: PartHole[] = [];
     if (longeron) {
       if (cfg.fuseShape === 'box') outline = notchedBoxOutline(fw, dims.h, longeron);
@@ -71,26 +92,20 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
           holes.push({ shape: 'square', cx: cu, cy: cv, w: longeron + SLOT_CLEARANCE_MM, h: longeron + SLOT_CLEARANCE_MM, layer: 'LONGERON_SLOT' });
     }
     const isEdfStation = cfg.propulsion.mode === 'edf' && i >= 2;
-    if (isFirewall) {
-      // Cross ("X") motor mount: shaft/circlip clearance + two bolt pairs on the diagonals
-      const mm = getMotorSize(cfg.propulsion.motorWeightG).mount;
-      holes.push({ shape: 'round', cx: 0, cy: 0, w: mm.shaftClearMm, h: mm.shaftClearMm, layer: 'MOTOR_MOUNT' });
-      const d = Math.SQRT1_2;
-      for (const [spacing, dx, dy] of [
-        [mm.spacingA, d, d],
-        [mm.spacingB, d, -d],
-      ] as const) {
-        for (const sgn of [-1, 1]) {
-          holes.push({
-            shape: 'round',
-            cx: sgn * dx * (spacing / 2),
-            cy: sgn * dy * (spacing / 2),
-            w: mm.holeMm,
-            h: mm.holeMm,
-            layer: 'MOTOR_MOUNT',
-          });
-        }
-      }
+    if (isFirewall && box) {
+      // Motor box keys into the firewall: four tab slots and a lead hole into the fuselage
+      const dy = box.yc - dims.zc;
+      const half = box.S / 2 - box.t / 2;
+      const c = SLOT_CLEARANCE_MM;
+      holes.push(
+        { shape: 'square', cx: 0, cy: dy + half, w: box.tabW + c, h: box.t + c, layer: 'MOTOR_BOX_SLOT' },
+        { shape: 'square', cx: 0, cy: dy - half, w: box.tabW + c, h: box.t + c, layer: 'MOTOR_BOX_SLOT' },
+        { shape: 'square', cx: half, cy: dy, w: box.t + c, h: box.tabW + c, layer: 'MOTOR_BOX_SLOT' },
+        { shape: 'square', cx: -half, cy: dy, w: box.t + c, h: box.tabW + c, layer: 'MOTOR_BOX_SLOT' },
+        { shape: 'round', cx: 0, cy: dy, w: box.leadHole, h: box.leadHole, layer: 'MOTOR_LEADS' }
+      );
+    } else if (isFirewall) {
+      holes.push(...motorMountHoles(cfg));
     } else if (isEdfStation) {
       const ductDia = Math.min(cfg.propulsion.edfDiaMm, fw - 10, dims.h - 10);
       if (ductDia > 16) holes.push({ shape: 'round', cx: 0, cy: 0, w: ductDia, h: ductDia, layer: 'EDF_DUCT' });
@@ -143,7 +158,8 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
           wHigh = Math.max(wHigh, b.high - dims.zc);
         }
       }
-      const edge = dims.h / 2 - (longeron ?? 0) - 2;
+      // Tabs only where the side wall is (it may stop low, below the deck line)
+      const edge = Math.min(dims.h / 2, wallTopV) - (longeron ?? 0) - 2;
       for (const pc of pieces) {
         const ys = pc.outline.map((p) => p[1]);
         let lo = Math.max(-edge, Math.min(...ys) + 1);
@@ -186,6 +202,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   }
   const sides = buildFuseSides(cfg, foil, sideSlots, stations, longeron ?? 0);
   if (sides) parts.push(sides);
+  if (box) parts.push(...buildMotorBox(cfg, box));
   parts.push(...buildFuseKeels(cfg, stations));
 
   // ---- BATTERY TRAY (horizontal plate directly under the pack) ----
@@ -196,7 +213,8 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     const dims = getFuseDimsAtX(cfg, cfg.battery.posX);
     const L = Math.min(Math.max(bat.lengthMm + 24, 95), Math.max(40, podLen - 12));
     const W = Math.max(12, Math.min(Math.max(30, bat.widthMm + 16), getFuseInnerWidth(cfg, cfg.battery.posX) - 6));
-    const x0 = Math.min(Math.max(cfg.battery.posX - L / 2, 6), Math.max(6, podLen - L - 6));
+    const xMin = x0Body + 6;
+    const x0 = Math.min(Math.max(cfg.battery.posX - L / 2, xMin), Math.max(xMin, podLen - L - 6));
     const yTop = dims.zc + cfg.battery.posZ - bat.heightMm / 2;
     const slotV = W / 2 - 5;
     const holes: PartHole[] =
@@ -226,4 +244,88 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   }
 
   return parts;
+}
+
+/** Motor mount bolt pattern (cross / "X" mount) centred on the thrust line, in a plate's local (u, v). */
+function motorMountHoles(cfg: PlaneConfig): PartHole[] {
+  const mm = getMotorSize(cfg.propulsion.motorWeightG).mount;
+  const holes: PartHole[] = [{ shape: 'round', cx: 0, cy: 0, w: mm.shaftClearMm, h: mm.shaftClearMm, layer: 'MOTOR_MOUNT' }];
+  const d = Math.SQRT1_2;
+  for (const [spacing, dx, dy] of [
+    [mm.spacingA, d, d],
+    [mm.spacingB, d, -d],
+  ] as const) {
+    for (const sgn of [-1, 1]) {
+      holes.push({ shape: 'round', cx: sgn * dx * (spacing / 2), cy: sgn * dy * (spacing / 2), w: mm.holeMm, h: mm.holeMm, layer: 'MOTOR_MOUNT' });
+    }
+  }
+  return holes;
+}
+
+/**
+ * Ply motor box of the built-up Cessna: a square tube from the motor mount plate (face at x = 0, so
+ * motor and prop stay where they were) back to the firewall, keyed into it with one tab per wall.
+ * A custom cowl goes over it. Null when there is no box or it doesn't fit the firewall.
+ */
+export function getMotorBoxPlan(cfg: PlaneConfig) {
+  const len = getMotorBoxLen(cfg);
+  if (len <= 0) return null;
+  const fwIdx = getFirewallFormerIndex(cfg) ?? 0;
+  const tFw = resolvePartSpec(cfg, `former_${fwIdx}`, cfg.materials.firewall, getMaterial(cfg.materials.firewall).thicknessMm).thicknessMm;
+  const t = getMaterial(cfg.materials.firewall).thicknessMm;
+  const motor = getMotorSize(cfg.propulsion.motorWeightG);
+  const yc = getFuseDimsAtX(cfg, 0).zc; // thrust line, as the prop is drawn
+  const xFw = len + tFw / 2;
+  const d = getFuseDimsAtX(cfg, xFw);
+  const maxS = Math.min(getFuseInnerWidth(cfg, xFw), d.h - 2 * Math.abs(yc - d.zc)) - 8;
+  const S = Math.min(maxS, Math.max(motor.diaMm + 6, motor.mount.spacingB + motor.mount.holeMm + 12));
+  if (S < 26 || len - t < 10) return null;
+  return { len, S, t, tFw, yc, tabW: Math.round(S * 0.4), leadHole: Math.min(20, S - 2 * t - 6) };
+}
+
+function buildMotorBox(cfg: PlaneConfig, box: NonNullable<ReturnType<typeof getMotorBoxPlan>>): StructuralPart[] {
+  const { len, S, t, tFw, yc, tabW } = box;
+  const material = cfg.materials.firewall;
+  const L = len - t; // walls run from the back of the mount plate to the firewall face
+  const rect = (u0: number, u1: number, v0: number, v1: number): Vec2[] => [
+    [u0, v0],
+    [u1, v0],
+    [u1, v1],
+    [u0, v1],
+  ];
+  const wall = (halfV: number) => unionPolygons(rect(0, L, -halfV, halfV), [rect(L - 0.05, L + tFw, -tabW / 2, tabW / 2)]);
+  const half = S / 2 - t / 2;
+  return [
+    {
+      id: 'motor_box_plate',
+      label: 'Motor Box: Plat Mount',
+      kind: 'firewall',
+      material,
+      thicknessMm: t,
+      outline: rect(-S / 2, S / 2, -S / 2, S / 2),
+      holes: motorMountHoles(cfg),
+      // u = +Z, v = +Y, w = −X; occupies x = 0…t
+      instances: [frame(Z, Y, NEG(X), new THREE.Vector3(t / 2, yc, 0))],
+    },
+    {
+      id: 'motor_box_tb',
+      label: 'Motor Box: Atas/Bawah',
+      kind: 'firewall',
+      material,
+      thicknessMm: t,
+      outline: wall(S / 2),
+      holes: [],
+      instances: [frame(X, NEG(Z), Y, new THREE.Vector3(t, yc + half, 0)), frame(X, NEG(Z), Y, new THREE.Vector3(t, yc - half, 0))],
+    },
+    {
+      id: 'motor_box_side',
+      label: 'Motor Box: Samping',
+      kind: 'firewall',
+      material,
+      thicknessMm: t,
+      outline: wall(S / 2 - t),
+      holes: [],
+      instances: [frame(X, Y, Z, new THREE.Vector3(t, yc, half)), frame(X, Y, Z, new THREE.Vector3(t, yc, -half))],
+    },
+  ];
 }
