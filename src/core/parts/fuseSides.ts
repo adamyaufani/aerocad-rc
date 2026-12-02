@@ -8,6 +8,7 @@ import { getWingStation3D } from '../geometry/stations';
 import { offsetPolygonRobust, subtractPolygon, subtractPolygonAll } from './clipper';
 import { X, Y, Z, frame } from './frames';
 import { cleanLoop, polyAreaCentroid, polyHole } from './polygon';
+import { resolvePartSpec } from './overrides';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
 /**
@@ -19,7 +20,12 @@ import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from
 /** Side sheet thickness (mm), or null when this fuselage has no side walls. */
 export function getFuseSideThickness(cfg: PlaneConfig): number | null {
   if (getBuildStyle(cfg) !== 'builtup' || cfg.fuseShape !== 'box') return null;
-  return getMaterial(cfg.materials.fuselage).thicknessMm;
+  return fuseSideSpec(cfg).thicknessMm;
+}
+
+function fuseSideSpec(cfg: PlaneConfig) {
+  const m = cfg.materials.fuselage;
+  return resolvePartSpec(cfg, 'fuse_side', m, getMaterial(m).thicknessMm);
 }
 
 /** Width between the side walls at station x (the full outer width when there are none). */
@@ -165,7 +171,7 @@ export function buildFuseSides(
     id: 'fuse_side',
     label: 'Side Wall Fuselage',
     kind: 'fuse_side',
-    material: cfg.materials.fuselage,
+    material: fuseSideSpec(cfg).material,
     thicknessMm: ts,
     outline,
     holes,

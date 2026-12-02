@@ -5,6 +5,7 @@ import { Edges } from '@react-three/drei';
 import { usePlaneStore } from '../../store/usePlaneStore';
 import { getMaterial } from '../../core/materials/materials';
 import type { PartMeshItem, StickMeshItem } from '../../core/geometry/aircraftGeometry';
+import { overrideKey } from '../../core/parts/structuralParts';
 
 /**
  * Renders every flat structural part (ribs, formers, firewall, trays, joiner, built-up tail)
@@ -35,7 +36,7 @@ export const SelectableParts: React.FC<{ items: PartMeshItem[] }> = ({ items }) 
         const isSelected = selectedPartId === part.id;
         const isHovered = hoveredId === part.id;
         const matSpec = getMaterial(part.material);
-        const isOverridden = Boolean(partOverrides?.[part.id]);
+        const isOverridden = Boolean(partOverrides?.[overrideKey(part.id)]);
         const baseColor = isSelected ? '#f97316' : matSpec.colorHex;
 
         return (

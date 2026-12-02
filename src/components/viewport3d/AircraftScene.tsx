@@ -31,7 +31,7 @@ import {
   getWingServoFit,
 } from '../../core/hardware/componentSizes';
 import { CameraRig } from './CameraRig';
-import { LandingGear3D, Propeller3D, SkinMaterial, StudioEnvironment } from './sceneParts';
+import { Canopy3D, LandingGear3D, Propeller3D, SkinMaterial, StudioEnvironment } from './sceneParts';
 import { SelectableParts, SelectableSticks } from './SelectableParts';
 
 const NOOP_RAYCAST: THREE.Object3D['raycast'] = () => {};
@@ -400,7 +400,8 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
         </mesh>
       )}
 
-      {/* Canopy temporarily hidden across all airframes until redesigned to hug the skeleton cleanly */}
+      {/* === CANOPY === (hidden on the Cessna cabin profile until its glazing is redesigned to fit) */}
+      {showSkin && cfg.fuseProfile !== 'cessna_cabin' && <Canopy3D ghost={isXray || isStress} />}
 
       {/* === TAIL (EMPENNAGE) === */}
       {meshes.tailSkin && showSkin && (

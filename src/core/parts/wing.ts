@@ -7,6 +7,7 @@ import type { WingStressResult } from '../structure/wingStress';
 import { clipU, getWingStock } from './builtupStock';
 import { NEG, X, Y, Z, frame, ribMatrix } from './frames';
 import { cleanLoop, holeInside, notchSurface, splitAtLE, vAt } from './polygon';
+import { resolvePartSpec } from './overrides';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
 /** Wing ribs (joiner slot, spar holes/notches, LE/TE stock cut-back, jig tabs) and the dihedral joiner. */
@@ -24,7 +25,8 @@ interface JoinerPlan {
  * its ends land flush on the outer face of a rib, so it is captured by that rib's slot.
  */
 export function planJoiner(cfg: PlaneConfig, foil: ReturnType<typeof generateAirfoil>, ribZs: number[]): JoinerPlan {
-  const thickness = getMaterial(cfg.materials.wingJoiner).thicknessMm;
+  // Override resolved here so every rib's joiner slot matches the joiner actually cut
+  const thickness = resolvePartSpec(cfg, 'wing_joiner', cfg.materials.wingJoiner, getMaterial(cfg.materials.wingJoiner).thicknessMm).thicknessMm;
   const target = Math.min(cfg.wingspan * 0.12, 130);
   const cap = cfg.wingspan * 0.2;
   const endRibZ = ribZs.filter((z) => z >= target * 0.8 && z <= cap).sort((a, b) => a - b)[0];
@@ -175,8 +177,7 @@ export function buildWingParts(
       id: `rib_${i}`,
       label: i === 0 ? (throughFuse ? 'R0 Root' : 'R0 Center') : `R${i}`,
       kind: 'wing_rib',
-      material: cfg.materials.wingRibs,
-      thicknessMm: cfg.ribThickness,
+      ...resolvePartSpec(cfg, `rib_${i}`, cfg.materials.wingRibs, cfg.ribThickness),
       outline,
       cutOutline,
       holes,
@@ -187,7 +188,7 @@ export function buildWingParts(
   const ribs = parts.splice(0);
   // ---- WING DIHEDRAL JOINER (vertical plate just aft of the main spar; ends flush at a rib) ----
   {
-    const material = cfg.materials.wingJoiner;
+    const { material } = resolvePartSpec(cfg, 'wing_joiner', cfg.materials.wingJoiner, joiner.thickness);
     const { halfL, height: joinH, x } = joiner;
     const dy = halfL * Math.tan((cfg.dihedralDeg * Math.PI) / 180);
     parts.push({

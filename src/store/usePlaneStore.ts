@@ -16,6 +16,7 @@ import type {
 } from '../core/types';
 import { PLANE_PRESETS } from './presets';
 import { applyBuildStyle, getBuildStyle } from '../core/buildStyle';
+import { overrideKey } from '../core/parts/structuralParts';
 import { balanceBattery } from '../core/balance';
 
 export type CameraView = 'iso' | 'top' | 'front' | 'right' | 'rear';
@@ -209,8 +210,10 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
   setShowBattery: (showBattery) => set({ showBattery }),
   setShowElectronics: (showElectronics) => set({ showElectronics }),
   setSelectedPartId: (selectedPartId) => set({ selectedPartId }),
-  setPartOverride: (partId, patch) =>
-    set((s) => ({
+  setPartOverride: (rawId, patch) =>
+    set((s) => {
+      const partId = overrideKey(rawId);
+      return {
       config: {
         ...s.config,
         partOverrides: {
@@ -218,9 +221,11 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
           [partId]: { ...(s.config.partOverrides?.[partId] ?? {}), ...patch },
         },
       },
-    })),
-  clearPartOverride: (partId) =>
+      };
+    }),
+  clearPartOverride: (rawId) =>
     set((s) => {
+      const partId = overrideKey(rawId);
       const next = { ...(s.config.partOverrides ?? {}) };
       delete next[partId];
       return {

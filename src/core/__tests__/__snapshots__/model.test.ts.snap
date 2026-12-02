@@ -59,6 +59,73 @@ exports[`preset aerobatic > style hybrid > matches the key-numbers snapshot 1`] 
 }
 `;
 
+exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`] = `
+{
+  "auwG": 659,
+  "cgPctMac": 22.8,
+  "cutList": [
+    "2x600 Leading Edge",
+    "2x600 Trailing Edge (segitiga)",
+    "2x1000 Longeron Fuselage",
+    "2x985 Longeron Fuselage",
+    "2x376 Wing Strut",
+    "2x379 Wing Strut",
+    "1x1302 Main Spar",
+    "1x1302 Rear Spar",
+  ],
+  "partCopies": {
+    "battery_tray": 1,
+    "firewall": 1,
+    "former": 8,
+    "hardpoint": 3,
+    "tail_elevator": 1,
+    "tail_fin": 1,
+    "tail_rudder": 1,
+    "tail_stab": 1,
+    "wing_joiner": 1,
+    "wing_rib": 16,
+  },
+  "sheet": [
+    877,
+    1419,
+  ],
+  "sticks": [
+    "le_stock:599/599",
+    "te_stock:600/600",
+    "longeron:1000/1000/985/985",
+    "wing_strut:376/378/376/378",
+  ],
+}
+`;
+
+exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] = `
+{
+  "auwG": 663,
+  "cgPctMac": 21,
+  "cutList": [
+    "2x376 Wing Strut",
+    "2x379 Wing Strut",
+    "1x1302 Main Spar",
+    "1x1302 Rear Spar",
+  ],
+  "partCopies": {
+    "battery_tray": 1,
+    "firewall": 1,
+    "former": 8,
+    "hardpoint": 3,
+    "wing_joiner": 1,
+    "wing_rib": 16,
+  },
+  "sheet": [
+    688,
+    933,
+  ],
+  "sticks": [
+    "wing_strut:376/378/376/378",
+  ],
+}
+`;
+
 exports[`preset delta > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 604,
@@ -344,13 +411,11 @@ exports[`preset plank > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 682,
-  "cgPctMac": 37.1,
+  "auwG": 663,
+  "cgPctMac": 33.5,
   "cutList": [
     "2x560 Leading Edge",
     "2x560 Trailing Edge (segitiga)",
-    "2x882 Longeron Fuselage",
-    "2x887 Longeron Fuselage",
     "2x351 Wing Strut",
     "2x355 Wing Strut",
     "1x1209 Main Spar",
@@ -371,12 +436,11 @@ exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] =
   },
   "sheet": [
     928,
-    1539,
+    1528,
   ],
   "sticks": [
     "le_stock:560/560",
     "te_stock:560/560",
-    "longeron:881/881/887/887",
     "wing_strut:350/355/350/355",
   ],
 }

@@ -1,6 +1,6 @@
 import { generateAirfoil } from '../airfoil/naca';
 import { getBuildStyle } from '../buildStyle';
-import { getMaterial } from '../materials/materials';
+import { overrideKey, resolvePartSpec } from './overrides';
 import type { PlaneConfig } from '../types';
 import { buildFuselageParts } from './fuselage';
 import { buildHardpoints } from './hardpoints';
@@ -23,19 +23,16 @@ export function buildStructuralParts(cfg: PlaneConfig, opts: PartBuildOptions = 
     wing.joiner,
     ...(getBuildStyle(cfg) === 'builtup' ? buildLatticeTail(cfg) : []),
   ];
-  const overrides = cfg.partOverrides;
-  if (!overrides) return raw;
-  return raw.map((part) => {
-    const ov = overrides[part.id];
-    if (!ov) return part;
-    const material = ov.material ?? part.material;
-    const thicknessMm =
-      ov.thicknessMm ?? (ov.material ? Math.max(1.5, getMaterial(ov.material).thicknessMm) : part.thicknessMm);
-    return { ...part, material, thicknessMm };
-  });
+  // Parts with mating slots (ribs, joiner, formers, side walls) already applied their override while
+  // being built; this pass covers the rest (trays, hardpoints, tail) and is a no-op for the former.
+  if (!cfg.partOverrides) return raw;
+  return raw.map((part) =>
+    cfg.partOverrides?.[overrideKey(part.id)] ? { ...part, ...resolvePartSpec(cfg, part.id, part.material, part.thicknessMm) } : part
+  );
 }
 
 export * from './types';
+export { overrideKey } from './overrides';
 export { polyHole } from './polygon';
 export { partAreaCentroid, partsMass } from './measure';
 export { buildPartsGeometry, partToShape } from './partGeometry';

@@ -291,9 +291,15 @@ export function buildAircraftMeshes(
   // 5. FUSELAGE SKIN
   const podLen = getFuselagePodLength(cfg);
 
-  // Fuselage Skin lofting: loft directly through the physical former stations for every aircraft
-  // so the outer covering/skin hugs the formers and longerons tightly (no skin bulging outside the skeleton).
-  const skinXs = getFormerStationsX(cfg);
+  // Fuselage skin lofting.
+  // Built-up: covering film is stretched straight between formers/longerons, so loft through the
+  // physical former stations (skin hugs the skeleton). Hybrid/foam: the skin is a smooth shell, so
+  // sample the body densely to keep the nose bulb and tail cone as continuous curves.
+  const SMOOTH_SKIN_STATIONS = 48;
+  const skinXs =
+    getBuildStyle(cfg) === 'builtup'
+      ? getFormerStationsX(cfg)
+      : Array.from({ length: SMOOTH_SKIN_STATIONS + 1 }, (_, i) => (i / SMOOTH_SKIN_STATIONS) * podLen);
   const skinStations: { x: number; zc: number; poly3: [number, number, number][] }[] = [];
   for (const x of skinXs) {
     const dims = getFuseDimsAtX(cfg, x);

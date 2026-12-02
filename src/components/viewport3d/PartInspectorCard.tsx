@@ -6,6 +6,7 @@ import { SHEET_MATERIALS, SPAR_MATERIALS, getMaterial } from '../../core/materia
 import { partAreaCentroid, stickPieceLength } from '../../core/parts/structuralParts';
 import type { MaterialId } from '../../core/types';
 import type { WeightBalanceResult } from '../../core/aero/weightAndBalance';
+import { overrideKey } from '../../core/parts/structuralParts';
 
 const KIND_LABELS: Record<string, string> = {
   wing_rib: 'Wing Rib',
@@ -213,7 +214,7 @@ export const PartInspectorCard: React.FC<{ wb: WeightBalanceResult }> = ({ wb })
   // ---- Case 3: Clicked any StructuralPart (Rib, Former, Firewall, Tray, Joiner, Tail...) ----
   if (!structuralPart) return null;
 
-  const override = cfg.partOverrides?.[structuralPart.id];
+  const override = cfg.partOverrides?.[overrideKey(structuralPart.id)];
   const matSpec = getMaterial(structuralPart.material);
   const { area } = partAreaCentroid(structuralPart);
   const qty = structuralPart.instances.length;

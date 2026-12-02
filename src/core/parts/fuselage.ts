@@ -10,6 +10,7 @@ import { getLongeronCentres, getLongeronSize, notchedBoxOutline } from './builtu
 import { NEG, X, Y, Z, frame, stationFrame } from './frames';
 import { getWingHoldDown } from './hardpoints';
 import { unionPolygons } from './clipper';
+import { resolvePartSpec } from './overrides';
 import { buildFuseSides, getFuseInnerWidth, getFuseSideThickness, type FormerSlot } from './fuseSides';
 import { cleanLoop, clipV, holeInside, vAt } from './polygon';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
@@ -52,8 +53,9 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   if (holdDown) for (let i = 0; i < n; i++) if (rawXs[i] < rootSt.xLE - 4 && i !== fwIdx) dowelIdx = i;
   for (let i = 0; i < n; i++) {
     const isFirewall = i === fwIdx;
-    const material = isFirewall ? cfg.materials.firewall : cfg.materials.fuselage;
-    const t = getMaterial(material).thicknessMm;
+    const baseMat = isFirewall ? cfg.materials.firewall : cfg.materials.fuselage;
+    // Per-part override resolved up front so the side-wall slots below are sized for it too
+    const { material, thicknessMm: t } = resolvePartSpec(cfg, `former_${i}`, baseMat, getMaterial(baseMat).thicknessMm);
     // End formers sit fully inside the pod (flush with the nose / tail end), not half outside it.
     const xRaw = rawXs[i];
     const x = Math.min(Math.max(xRaw, t / 2), podLen - t / 2);

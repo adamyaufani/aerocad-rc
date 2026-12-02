@@ -3,7 +3,7 @@ import type { BufferGeometry } from 'three';
 import { PRESET_LIST } from '../../store/presets';
 import { applyBuildStyle } from '../buildStyle';
 import type { BuildStyle, PlaneConfig } from '../types';
-import { buildStickParts, buildStructuralParts, partAreaCentroid, stickPieceLength, type Vec2 } from '../parts/structuralParts';
+import { SLOT_CLEARANCE_MM, buildStickParts, buildStructuralParts, partAreaCentroid, stickPieceLength, type Vec2 } from '../parts/structuralParts';
 import { computeWeightAndBalance } from '../aero/weightAndBalance';
 import { build2DCuttingLayout, offsetPolygon } from '../exporters/layout2d';
 import { buildAircraftMeshes } from '../geometry/aircraftGeometry';
@@ -113,6 +113,30 @@ describe('CG trim', () => {
       expect(wb.cgStatus, `${wb.actualCgPercentMac.toFixed(1)}% MAC`).toBe('SAFE');
     }
   );
+});
+
+describe('per-part overrides keep mating slots matched', () => {
+  const base = applyBuildStyle(clone(PRESET_LIST.find((p) => p.type === 'trainer')!.config), 'builtup');
+  const parts0 = buildStructuralParts(base);
+  const former = parts0.find((p) => p.kind === 'former')!;
+
+  it('former thickness override resizes its side-wall slots', () => {
+    const cfg = { ...base, partOverrides: { [former.id]: { thicknessMm: 6 } } };
+    const parts = buildStructuralParts(cfg);
+    expect(parts.find((p) => p.id === former.id)!.thicknessMm).toBe(6);
+    const slots = parts.find((p) => p.kind === 'fuse_side')!.holes.filter((h) => h.layer === 'FORMER_SLOT');
+    // At least one slot (the overridden former's) is now 6 mm + clearance wide
+    expect(slots.some((h) => Math.abs(Math.min(h.w, h.h) - (6 + SLOT_CLEARANCE_MM)) < 1e-6)).toBe(true);
+  });
+
+  it('joiner thickness override resizes every rib joiner slot', () => {
+    const cfg = { ...base, partOverrides: { wing_joiner: { thicknessMm: 6 } } };
+    const parts = buildStructuralParts(cfg);
+    expect(parts.find((p) => p.kind === 'wing_joiner')!.thicknessMm).toBe(6);
+    const ribSlots = parts.flatMap((p) => p.holes.filter((h) => h.layer === 'JOINER_SLOT'));
+    expect(ribSlots.length).toBeGreaterThan(0);
+    for (const h of ribSlots) expect(h.w).toBeCloseTo(6 + SLOT_CLEARANCE_MM, 6);
+  });
 });
 
 describe('2D helpers', () => {
