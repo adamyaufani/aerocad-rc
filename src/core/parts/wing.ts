@@ -259,31 +259,36 @@ export function buildWingParts(
       [midBayFx, 0.14, true],
       [0.74, 0.095, false],
     ] as const) {
-      const cx = fx * chord;
-      if (cx > ribU1 - 14 || cx < 16) continue;
-      const afL = getAirfoilMidAndHeightAt(foil, fx);
-      const localThick = afL.thickness * chord;
-      const h = Math.min(uniformH, localThick * 0.54);
-      const w = Math.min(30, Math.max(10, chord * wFrac));
-      if (h < 6) continue;
-      const pts = makeRoundedRect(cx, afL.midZ * chord, w, h, Math.min(3, h * 0.35));
-      const hole: PartHole = {
-        shape: 'poly',
-        cx,
-        cy: afL.midZ * chord,
-        w,
-        h,
-        layer: 'LIGHTENING_HOLE',
-        points: pts,
-      };
-      const clear = holes.every(
-        (o) =>
-          Math.abs(o.cx - hole.cx) > (o.w + w) / 2 + 3.5 ||
-          Math.abs(o.cy - hole.cy) > (o.h + h) / 2 + 3.5
-      );
-      if (clear && holeInside(hole, outline)) {
-        holes.push(hole);
-        if (isMid) hasMidLighteningHole = true;
+      const baseCx = fx * chord;
+      const offsets = isMid ? [0, 10, 18, -8] : [0];
+      for (const dx of offsets) {
+        const cx = baseCx + dx;
+        if (cx > ribU1 - 14 || cx < 16) continue;
+        const afL = getAirfoilMidAndHeightAt(foil, cx / chord);
+        const localThick = afL.thickness * chord;
+        const h = Math.min(uniformH, localThick * 0.54);
+        const w = Math.min(30, Math.max(10, chord * wFrac));
+        if (h < 6) continue;
+        const pts = makeRoundedRect(cx, afL.midZ * chord, w, h, Math.min(3, h * 0.35));
+        const hole: PartHole = {
+          shape: 'poly',
+          cx,
+          cy: afL.midZ * chord,
+          w,
+          h,
+          layer: 'LIGHTENING_HOLE',
+          points: pts,
+        };
+        const clear = holes.every(
+          (o) =>
+            Math.abs(o.cx - hole.cx) > (o.w + w) / 2 + 3.5 ||
+            Math.abs(o.cy - hole.cy) > (o.h + h) / 2 + 3.5
+        );
+        if (clear && holeInside(hole, outline)) {
+          holes.push(hole);
+          if (isMid) hasMidLighteningHole = true;
+          break;
+        }
       }
     }
 
