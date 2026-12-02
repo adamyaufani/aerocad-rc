@@ -3,7 +3,7 @@ import type { PlaneConfig } from '../types';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { getFormerStationsX, getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
-import { getFormerPoly2D, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
+import { getControlSurfaceSpanU, getFormerPoly2D, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
 import { getLongeronCentres, getLongeronSize, getWingStock } from './builtupStock';
 import { getFuseInnerWidth } from './fuseSides';
 import { getWingPin } from './wing';
@@ -83,10 +83,7 @@ export function buildStickParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): 
     const cs = cfg.controlSurface;
     const ail = cs.enabled
       ? (() => {
-          const u0 = cs.spanStartPct / 100;
-          const u1 = cs.spanEndPct / 100;
-          const uStart = us.reduce((best, u) => (u <= u0 + 0.005 ? u : best), us[0]);
-          const uEnd = us.find((u) => u >= u1 - 0.005) ?? us[us.length - 1];
+          const { u0: uStart, u1: uEnd } = getControlSurfaceSpanU(cfg);
           const d = cfg.ribThickness / 2 / Math.max(1, cfg.wingspan / 2);
           const inner = [uStart + d, ...us.filter((u) => u > uStart + 1e-6 && u < uEnd - 1e-6), uEnd - d];
           return { uStart, uEnd, inner };

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
-import { airfoilPointToWorld, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
+import { airfoilPointToWorld, getControlSurfaceSpanU, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
 import type { WingStressResult } from '../structure/wingStress';
 import { clipU, getWingStock } from './builtupStock';
 import { NEG, X, Y, Z, frame, ribMatrix } from './frames';
@@ -84,7 +84,7 @@ export function getWingPin(cfg: PlaneConfig, foil: ReturnType<typeof generateAir
   // hinge). Fallback: between the LE stock and the front spar.
   let maxRear = Math.min(0.9, 1 - ((getWingStock(cfg)?.teWidthMm ?? 0) + dia / 2 + 3) / chordR1);
   const cs = cfg.controlSurface;
-  if (cs.enabled && cs.spanStartPct / 100 <= uR1 + 0.01) maxRear = Math.min(maxRear, 1 - cs.chordPct / 100 - (3 + dia / 2 + 2) / chordR1);
+  if (cs.enabled && getControlSurfaceSpanU(cfg).u0 <= uR1 + 0.01) maxRear = Math.min(maxRear, 1 - cs.chordPct / 100 - (3 + dia / 2 + 2) / chordR1);
   const last = spars[spars.length - 1];
   const first = spars[0];
   const bands: [number, number][] = [
@@ -252,8 +252,8 @@ export function buildWingParts(
   const lock = getWingLockTab(cfg, foil);
   const ailZone = cfg.controlSurface.enabled
     ? {
-        uStart: ribUs.reduce((best, ru) => (ru <= cfg.controlSurface.spanStartPct / 100 + 0.005 ? ru : best), ribUs[0]),
-        uEnd: ribUs.find((ru) => ru >= cfg.controlSurface.spanEndPct / 100 - 0.005) ?? ribUs[ribUs.length - 1],
+        uStart: getControlSurfaceSpanU(cfg).u0,
+        uEnd: getControlSurfaceSpanU(cfg).u1,
       }
     : null;
 
@@ -483,8 +483,7 @@ export function buildWingParts(
   // Built-up kits use tapered aileron stock (cut list, sticks.ts); the flat sheet panel is for the
   // other styles, where the control surface is cut from the wing panel material.
   if (cfg.controlSurface.enabled && !stock) {
-    const u0 = cfg.controlSurface.spanStartPct / 100;
-    const u1 = cfg.controlSurface.spanEndPct / 100;
+    const { u0, u1 } = getControlSurfaceSpanU(cfg);
     const cf = cfg.controlSurface.chordPct / 100;
     const gap = 1.5; // hinge clearance (mm)
     const stR0 = getWingStation3D(cfg, u0, 1, stress, applyFlex);

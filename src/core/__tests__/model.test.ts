@@ -12,6 +12,7 @@ import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { balanceBattery } from '../balance';
 import { getFuseDimsAtX } from '../geometry/fuselageShape';
+import { getWingRibU } from '../geometry/stations';
 
 /**
  * Regression net for the geometry core: every preset in every build style must produce valid,
@@ -142,6 +143,21 @@ describe('per-part overrides keep mating slots matched', () => {
 });
 
 describe('servo installation matches real-world mounting', () => {
+  it.each(PRESET_LIST.map((p) => [p.type, p.config] as const))('%s: wing servo bay lies within the aileron span', (_t, base) => {
+    for (const style of STYLES) {
+      const cfg = configFor(base, style);
+      const bay = getWingServoBay(cfg);
+      if (!bay || !cfg.controlSurface.enabled) continue;
+      const halfRibs = Math.max(1, Math.floor((cfg.ribCount - 1) / 2));
+      const uIn = getWingRibU(cfg, bay.ribIn, halfRibs);
+      const uOut = getWingRibU(cfg, bay.ribOut, halfRibs);
+      // Inside the aileron's span, allowing for the ailerons being trimmed to the nearest ribs
+      const tol = (getWingRibU(cfg, 1, halfRibs) - getWingRibU(cfg, 0, halfRibs)) / 2;
+      expect(uIn).toBeGreaterThanOrEqual(cfg.controlSurface.spanStartPct / 100 - tol);
+      expect(uOut).toBeLessThanOrEqual(cfg.controlSurface.spanEndPct / 100 + tol);
+    }
+  });
+
   it.each(PRESET_LIST.map((p) => [p.type, p.config] as const))('%s: wing servo sits inside a rib bay, hatch parts present', (_t, base) => {
     const cfg = applyBuildStyle(clone(base), 'builtup');
     const bay = getWingServoBay(cfg);

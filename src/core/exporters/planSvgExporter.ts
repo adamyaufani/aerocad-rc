@@ -1,6 +1,7 @@
 import type { PlaneConfig } from '../types';
 import { AIRFOIL_META } from '../airfoil/naca';
 import { getFuseDimsAtX, type WeightBalanceResult } from '../aero/weightAndBalance';
+import { getControlSurfaceSpanU } from '../geometry/stations';
 
 /**
  * Generates a crisp Top-View Engineering Blueprint Plan SVG (WingForge PLAN-style)
@@ -91,8 +92,7 @@ export function generateTopViewPlanSVG(
 
   // Control Surfaces (Aileron / Elevon cutlines!)
   if (cfg.controlSurface.enabled) {
-    const u0 = cfg.controlSurface.spanStartPct / 100;
-    const u1 = cfg.controlSurface.spanEndPct / 100;
+    const { u0, u1 } = getControlSurfaceSpanU(cfg);
     const cf = cfg.controlSurface.chordPct / 100;
     const c0 = cfg.rootChord + (cfg.tipChord - cfg.rootChord) * u0;
     const c1 = cfg.rootChord + (cfg.tipChord - cfg.rootChord) * u1;
@@ -248,8 +248,7 @@ export async function generatePlanOverviewPDF(
 
   // Control Surfaces
   if (cfg.controlSurface.enabled) {
-    const u0 = cfg.controlSurface.spanStartPct / 100;
-    const u1 = cfg.controlSurface.spanEndPct / 100;
+    const { u0, u1 } = getControlSurfaceSpanU(cfg);
     const cf = cfg.controlSurface.chordPct / 100;
     const c0 = cfg.rootChord + (cfg.tipChord - cfg.rootChord) * u0;
     const c1 = cfg.rootChord + (cfg.tipChord - cfg.rootChord) * u1;

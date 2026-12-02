@@ -15,6 +15,7 @@ import type { WingStressResult } from '../../core/structure/wingStress';
 import type { AeroSimResult } from '../../core/aero/aerodynamics';
 import {
   airfoilPointToWorld,
+  getControlSurfaceSpanU,
   getTipBlendStartU,
   getWingStation3D,
   stressToRGB,
@@ -154,8 +155,8 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
   // Control Surface (Aileron / Elevon) 3D Cut Outline on both wings — sampled so it follows flex & washout
   const controlSurfaceOutlines = useMemo(() => {
     if (!cfg.controlSurface.enabled) return [];
-    const u0 = cfg.controlSurface.spanStartPct / 100;
-    const u1 = Math.min(cfg.controlSurface.spanEndPct / 100, getTipBlendStartU(cfg));
+    const { u0, u1: u1Rib } = getControlSurfaceSpanU(cfg);
+    const u1 = Math.min(u1Rib, getTipBlendStartU(cfg));
     const cf = cfg.controlSurface.chordPct / 100;
     const af = getAirfoilMidAndHeightAt(foil, 1 - cf);
     const yLift = 1.5;

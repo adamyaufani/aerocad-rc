@@ -4,6 +4,7 @@ import { Edges } from '@react-three/drei';
 import { usePlaneStore } from '../../store/usePlaneStore';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../../core/airfoil/naca';
 import { airfoilPointToWorld, getWingStation3D } from '../../core/geometry/aircraftGeometry';
+import { getControlSurfaceSpanU } from '../../core/geometry/stations';
 import { getTailFrame } from '../../core/geometry/tailPlanform';
 import type { WingStressResult } from '../../core/structure/wingStress';
 
@@ -70,8 +71,7 @@ export const ControlSurfaces3D: React.FC<{ stress: WingStressResult; applyFlex: 
   // Only render the 3D flap geometry when deflected (or always show subtle flaps when any control is moved)
   const ailerons = useMemo(() => {
     if (!cfg.controlSurface.enabled) return [];
-    const u0 = cfg.controlSurface.spanStartPct / 100;
-    const u1 = cfg.controlSurface.spanEndPct / 100;
+    const { u0, u1 } = getControlSurfaceSpanU(cfg);
     const cf = cfg.controlSurface.chordPct / 100;
     const af = getAirfoilMidAndHeightAt(foil, 1 - cf);
 

@@ -43,8 +43,8 @@ exports[`preset aerobatic > style builtup > matches the key-numbers snapshot 1`]
 
 exports[`preset aerobatic > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 744,
-  "cgPctMac": 24.8,
+  "auwG": 745,
+  "cgPctMac": 24.9,
   "cutList": [
     "2x104 Pin Anti-putar Sayap",
     "1x1023 Main Spar",
@@ -60,7 +60,7 @@ exports[`preset aerobatic > style hybrid > matches the key-numbers snapshot 1`] 
     "wing_rib": 12,
   },
   "sheet": [
-    1171,
+    1205,
     801,
   ],
   "sticks": [
@@ -72,7 +72,7 @@ exports[`preset aerobatic > style hybrid > matches the key-numbers snapshot 1`] 
 exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 698,
-  "cgPctMac": 27,
+  "cgPctMac": 26.9,
   "cutList": [
     "2x600 Leading Edge",
     "2x258 Trailing Edge (segitiga)",
@@ -118,7 +118,7 @@ exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`]
 
 exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 667,
+  "auwG": 668,
   "cgPctMac": 21.5,
   "cutList": [
     "2x376 Wing Strut",
@@ -137,7 +137,7 @@ exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] 
     "wing_rib": 16,
   },
   "sheet": [
-    1024,
+    1058,
     939,
   ],
   "sticks": [
@@ -188,8 +188,8 @@ exports[`preset delta > style builtup > matches the key-numbers snapshot 1`] = `
 
 exports[`preset delta > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 610,
-  "cgPctMac": 21.6,
+  "auwG": 611,
+  "cgPctMac": 21.8,
   "cutList": [
     "2x88 Pin Anti-putar Sayap",
     "1x837 Main Spar",
@@ -204,7 +204,7 @@ exports[`preset delta > style hybrid > matches the key-numbers snapshot 1`] = `
     "wing_rib": 12,
   },
   "sheet": [
-    1174,
+    1226,
     538,
   ],
   "sticks": [
@@ -270,7 +270,7 @@ exports[`preset flying_wing > style hybrid > matches the key-numbers snapshot 1`
     "wing_rib": 14,
   },
   "sheet": [
-    1200,
+    1243,
     515,
   ],
   "sticks": [
@@ -342,7 +342,7 @@ exports[`preset glider > style hybrid > matches the key-numbers snapshot 1`] = `
     "wing_rib": 20,
   },
   "sheet": [
-    1091,
+    1112,
     725,
   ],
   "sticks": [
@@ -394,8 +394,8 @@ exports[`preset jet_edf > style builtup > matches the key-numbers snapshot 1`] =
 
 exports[`preset jet_edf > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 869,
-  "cgPctMac": 29.9,
+  "auwG": 871,
+  "cgPctMac": 30,
   "cutList": [
     "2x90 Pin Anti-putar Sayap",
     "1x893 Main Spar",
@@ -410,7 +410,7 @@ exports[`preset jet_edf > style hybrid > matches the key-numbers snapshot 1`] = 
     "wing_rib": 12,
   },
   "sheet": [
-    1086,
+    1161,
     1009,
   ],
   "sticks": [
@@ -460,8 +460,8 @@ exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
 
 exports[`preset plank > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 426,
-  "cgPctMac": 17.9,
+  "auwG": 428,
+  "cgPctMac": 18.2,
   "cutList": [
     "2x103 Pin Anti-putar Sayap",
     "1x980 Main Spar",
@@ -476,7 +476,7 @@ exports[`preset plank > style hybrid > matches the key-numbers snapshot 1`] = `
     "wing_rib": 12,
   },
   "sheet": [
-    1090,
+    1184,
     513,
   ],
   "sticks": [
@@ -531,7 +531,7 @@ exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] =
 
 exports[`preset trainer > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 639,
+  "auwG": 640,
   "cgPctMac": 33.1,
   "cutList": [
     "2x351 Wing Strut",
@@ -550,7 +550,7 @@ exports[`preset trainer > style hybrid > matches the key-numbers snapshot 1`] = 
     "wing_rib": 16,
   },
   "sheet": [
-    990,
+    1009,
     970,
   ],
   "sticks": [
@@ -623,7 +623,7 @@ exports[`preset twin_boom > style hybrid > matches the key-numbers snapshot 1`] 
     "wing_rib": 16,
   },
   "sheet": [
-    1096,
+    1118,
     770,
   ],
   "sticks": [
@@ -678,7 +678,7 @@ exports[`preset twin_motor > style builtup > matches the key-numbers snapshot 1`
 exports[`preset twin_motor > style hybrid > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 849,
-  "cgPctMac": 30.9,
+  "cgPctMac": 30.8,
   "cutList": [
     "2x97 Pin Anti-putar Sayap",
     "1x1302 Main Spar",
@@ -693,7 +693,7 @@ exports[`preset twin_motor > style hybrid > matches the key-numbers snapshot 1`]
     "wing_rib": 16,
   },
   "sheet": [
-    1090,
+    1081,
     950,
   ],
   "sticks": [
