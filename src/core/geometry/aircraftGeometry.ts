@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PlaneConfig } from '../types';
 import { generateAirfoil, getAirfoilMidAndHeightAt, type AirfoilProfile } from '../airfoil/naca';
-import { getFormerStationsX, getFuseDimsAtX, getFuselagePodLength } from './fuselageShape';
+import { getFormerStationsX, getFuseDimsAtX, getFuselagePodLength, getWingFairingXs } from './fuselageShape';
 import {
   TWIN_BOOM_RADIUS,
   airfoilPointToWorld,
@@ -298,7 +298,7 @@ export function buildAircraftMeshes(
   const SMOOTH_SKIN_STATIONS = 48;
   const skinXs =
     getBuildStyle(cfg) === 'builtup'
-      ? getFormerStationsX(cfg)
+      ? [...new Set([...getFormerStationsX(cfg), ...getWingFairingXs(cfg)])].sort((a, b) => a - b)
       : Array.from({ length: SMOOTH_SKIN_STATIONS + 1 }, (_, i) => (i / SMOOTH_SKIN_STATIONS) * podLen);
   const skinStations: { x: number; zc: number; poly3: [number, number, number][] }[] = [];
   for (const x of skinXs) {

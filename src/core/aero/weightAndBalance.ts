@@ -107,6 +107,7 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   // Built-up stock strips (LE/TE, longerons)
   const wingStock = sticksMass(sticks.filter((s) => s.kind === 'le' || s.kind === 'te'));
   const struts = sticksMass(sticks.filter((s) => s.kind === 'strut'));
+  const wingPins = sticksMass(sticks.filter((s) => s.kind === 'pin'));
   const longerons = sticksMass(sticks.filter((s) => s.kind === 'longeron'));
   const hardpoints = partsMass(ofKind('hardpoint'));
   // Control surfaces: tapered aileron stock (built-up) or the flat sheet panel (other styles)
@@ -130,11 +131,14 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
       ? [{ id: 'servo_hatch', name: 'Servo Hatch Sayap (bearer, tutup, blok)', massG: hatch.massG, xMm: hatch.xMm, category: 'structure' as const }]
       : []),
     ...(hardpoints.massG > 0
-      ? [{ id: 'hardpoints', name: 'Hardpoint Ply (servo tray / bolt / gear plate)', massG: hardpoints.massG, xMm: hardpoints.xMm, category: 'structure' as const }]
+      ? [{ id: 'hardpoints', name: 'Hardpoint Ply (servo tray / gear plate)', massG: hardpoints.massG, xMm: hardpoints.xMm, category: 'structure' as const }]
       : []),
     ...(gear ? [{ id: 'landing_gear', name: `Landing Gear (kawat Ø${gear.wireDia} + roda ${gear.wheelDia}mm)`, massG: gearMassG, xMm: gear.x, category: 'structure' as const }] : []),
     ...(wingStock.massG > 0
       ? [{ id: 'wing_stock', name: 'LE/TE Stock (Balsa Strip)', massG: wingStock.massG, xMm: wingStock.xMm, category: 'structure' as const }]
+      : []),
+    ...(wingPins.massG > 0
+      ? [{ id: 'wing_pins', name: 'Pin Anti-putar Sayap ×2 (carbon)', massG: wingPins.massG, xMm: wingPins.xMm, category: 'structure' as const }]
       : []),
     ...(struts.massG > 0
       ? [{ id: 'wing_struts', name: 'Wing Strut ×4 (Balsa Strip)', massG: struts.massG, xMm: struts.xMm, category: 'structure' as const }]

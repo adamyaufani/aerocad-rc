@@ -6,7 +6,7 @@ import { getBuildStyle } from '../buildStyle';
 import { getMaterial } from '../materials/materials';
 import { getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
 import { airfoilPointToWorld, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
-import { planJoiner } from './wing';
+import { getWingPin, planJoiner } from './wing';
 import { offsetPolygonRobust, subtractPolygon, subtractPolygonAll } from './clipper';
 import { X, Y, Z, frame } from './frames';
 import { cleanLoop, holeInside, polyAreaCentroid, polyHole, vAt } from './polygon';
@@ -104,10 +104,10 @@ export function buildFuseSides(
   const holes: PartHole[] = [];
 
   // Wing interface on the fuselage side wall:
-  // - High/low wing (uRoot === 0): cut a wing saddle notch into the top/bottom edge so the 1-piece wing seats in it.
-  // - Side-mounted / through-fuselage wing (uRoot > 0, e.g. Mid-Wing, Flying Wing, Delta, Plank):
-  //   keep the side wall SOLID so the root rib R0 gets a full-area flush glue joint, and punch only
-  //   precision alignment holes for the wing spars and servo wire pass-through!
+  // - Plug-in wing halves (uRoot > 0, every mount): the wall stays SOLID so root rib R0 bears flat on
+  //   it (the body follows the root airfoil on high/low wings, so the wall backs the whole rib); only
+  //   the joiner, spars, anti-rotation pin and servo lead pass through.
+  // - No root ribs at the sides (uRoot === 0): cut a saddle so a one-piece wing seats in it.
   const halfSpan = Math.max(1, cfg.wingspan / 2);
   const uRoot = getWingRootU(cfg);
   const uSide = uRoot > 0 ? uRoot : Math.min(0.5, (cfg.fuseWidth / 2) / halfSpan);
@@ -175,6 +175,15 @@ export function buildFuseSides(
         outline = res.outline;
         for (const h of res.holes) if (h.length >= 3) holes.push(polyHole(h, 'SPAR_HOLES'));
       }
+    }
+    // Anti-rotation pin of the plug-in half: its axis (R1 → R0) carried on to the wall's mid-plane
+    const pin = getWingPin(cfg, foil);
+    if (pin) {
+      const p0 = pin.at(pin.uR0, 1);
+      const d = p0.clone().sub(pin.at(pin.uR1, 1));
+      const q = p0.clone().addScaledVector(d, (dev.zAt(p0.x) - p0.z) / d.z);
+      const ph: PartHole = { shape: 'round', cx: dev.uAt(q.x), cy: q.y, w: pin.dia + SLOT_CLEARANCE_MM, h: pin.dia + SLOT_CLEARANCE_MM, layer: 'WING_PIN' };
+      if (holeInside(ph, outline)) holes.push(ph);
     }
     // Servo lead pass-through midway between the spars, only where it fits on the sheet
     const sparFracs = cfg.spars.filter((sp) => sp.enabled).map((sp) => sp.posPercent / 100).sort((a, b) => a - b);

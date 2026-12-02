@@ -1,4 +1,5 @@
 import type { PlaneConfig } from '../types';
+import { generateAirfoil } from '../airfoil/naca';
 
 function smoothstep(t: number): number {
   const c = Math.max(0, Math.min(1, t));
@@ -10,6 +11,86 @@ function smoothstep(t: number): number {
  * x is measured from the nose (mm); returns local width, height and vertical centre offset.
  */
 export function getFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; zc: number } {
+  const d = baseFuseDimsAtX(cfg, x);
+  const env = wingRootEnvelope(cfg);
+  if (!env || x < env.x0 || x > env.x1) return d;
+  // Plug-in wing: the side wall must back the whole root rib, so the body's top (high wing) or
+  // bottom (low wing) follows the root airfoil wherever the airfoil sticks out of the base shape.
+  let top = d.zc + d.h / 2;
+  let bot = d.zc - d.h / 2;
+  if (env.side === 'top') top = Math.max(top, env.at(x));
+  else bot = Math.min(bot, env.at(x));
+  return { w: d.w, h: top - bot, zc: (top + bot) / 2 };
+}
+
+interface RootEnvelope {
+  side: 'top' | 'bottom';
+  x0: number;
+  x1: number;
+  /** World Y of the root airfoil's upper (high wing) or lower (low wing) surface at station x */
+  at: (x: number) => number;
+}
+
+const envelopeCache = new WeakMap<PlaneConfig, RootEnvelope | null>();
+
+/**
+ * Root airfoil where it meets the fuselage side (plug-in wing halves), for high and low wings only.
+ * Same station math as getWingStation3D/airfoilPointToWorld (kept local: stations.ts imports this file).
+ */
+function wingRootEnvelope(cfg: PlaneConfig): RootEnvelope | null {
+  if (envelopeCache.has(cfg)) return envelopeCache.get(cfg)!;
+  let env: RootEnvelope | null = null;
+  const yWing = getWingBaseZ(cfg);
+  const halfSpan = cfg.wingspan / 2;
+  if (yWing !== 0 && (cfg.wingMount === 'high' || cfg.wingMount === 'low') && halfSpan > 0 && cfg.fuseWidth > 0) {
+    const z = cfg.fuseWidth / 2;
+    const u = Math.min(0.5, z / halfSpan);
+    const chord = cfg.rootChord + (cfg.tipChord - cfg.rootChord) * u;
+    const xLE = cfg.wingOffsetX + cfg.sweepMm * u;
+    const yBase = yWing + z * Math.tan((cfg.dihedralDeg * Math.PI) / 180);
+    const tw = (cfg.washoutDeg * u * Math.PI) / 180;
+    const foil = generateAirfoil(cfg.airfoil, 40);
+    const side = cfg.wingMount === 'high' ? 'top' : 'bottom';
+    const pts = (side === 'top' ? foil.upper : foil.lower)
+      .map(([fx, fy]): [number, number] => {
+        const dx = (fx - 0.25) * chord;
+        const dy = fy * chord;
+        return [xLE + dx * Math.cos(tw) + dy * Math.sin(tw) + 0.25 * chord, yBase - dx * Math.sin(tw) + dy * Math.cos(tw)];
+      })
+      .sort((a, b) => a[0] - b[0]);
+    const at = (x: number) => {
+      for (let i = 1; i < pts.length; i++) {
+        if (x <= pts[i][0]) {
+          const [x0, y0] = pts[i - 1];
+          const [x1, y1] = pts[i];
+          return x1 > x0 ? y0 + ((x - x0) / (x1 - x0)) * (y1 - y0) : y1;
+        }
+      }
+      return pts[pts.length - 1][1];
+    };
+    env = { side, x0: pts[0][0], x1: pts[pts.length - 1][0], at };
+  }
+  envelopeCache.set(cfg, env);
+  return env;
+}
+
+/**
+ * Extra stations (mm from nose) where the body follows the root airfoil, so a skin lofted only
+ * through the formers still follows the wing fairing. Empty when the body has no fairing.
+ */
+export function getWingFairingXs(cfg: PlaneConfig, n = 16): number[] {
+  const env = wingRootEnvelope(cfg);
+  if (!env) return [];
+  const podLen = getFuselagePodLength(cfg);
+  const xs: number[] = [];
+  for (let k = 0; k <= n; k++) {
+    const x = env.x0 + ((env.x1 - env.x0) * k) / n;
+    if (x >= 0 && x <= podLen) xs.push(x);
+  }
+  return xs;
+}
+
+function baseFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; zc: number } {
   const L = cfg.fuseLength;
   const W = cfg.fuseWidth;
   const H = cfg.fuseHeight;

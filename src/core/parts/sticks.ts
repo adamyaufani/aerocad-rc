@@ -6,6 +6,7 @@ import { getFormerStationsX, getFuseDimsAtX, getFuselagePodLength } from '../geo
 import { getFormerPoly2D, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
 import { getLongeronCentres, getLongeronSize, getWingStock } from './builtupStock';
 import { getFuseInnerWidth } from './fuseSides';
+import { getWingPin } from './wing';
 import { ribMatrix, stationFrame } from './frames';
 import { vAt } from './polygon';
 import { RIB_FOIL_POINTS, type PartBuildOptions, type StickPart, type Vec2 } from './types';
@@ -197,7 +198,44 @@ export function buildStickParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): 
   }
   const strut = strutStick(cfg);
   if (strut) sticks.push(strut);
+  const pin = wingPinStick(cfg);
+  if (pin) sticks.push(pin);
   return sticks;
+}
+
+/**
+ * Plug-in wing anti-rotation pins (carbon rod, one per half): from R1's outer face, through R0 and
+ * the side wall, 6 mm into the fuselage.
+ */
+function wingPinStick(cfg: PlaneConfig): StickPart | null {
+  const pin = getWingPin(cfg, generateAirfoil(cfg.airfoil, RIB_FOIL_POINTS));
+  if (!pin) return null;
+  const r = pin.dia / 2;
+  return {
+    id: 'wing_pin',
+    label: 'Pin Anti-putar Sayap',
+    kind: 'pin',
+    material: 'carbon_tube',
+    sectionLabel: `Ø${pin.dia} rod`,
+    sectionArea: Math.PI * r * r,
+    pieces: ([-1, 1] as const).map((side) => {
+      const p0 = pin.at(pin.uR0, side);
+      const p1 = pin.at(pin.uR1, side);
+      const d = p1.clone().sub(p0);
+      const pointAtZ = (zAbs: number) => p0.clone().addScaledVector(d, (side * zAbs - p0.z) / d.z);
+      const a = pointAtZ(getFuseInnerWidth(cfg, p0.x) / 2 - 6);
+      const b = pointAtZ(Math.abs(p1.z) + cfg.ribThickness / 2);
+      const dir = d.clone().normalize();
+      const n1 = new THREE.Vector3(1, 0, 0).addScaledVector(dir, -dir.x).normalize();
+      const n2 = new THREE.Vector3().crossVectors(dir, n1);
+      const ring = (c: THREE.Vector3) =>
+        Array.from({ length: 8 }, (_, k) => {
+          const th = (k / 8) * Math.PI * 2;
+          return c.clone().addScaledVector(n1, r * Math.cos(th)).addScaledVector(n2, r * Math.sin(th));
+        });
+      return [ring(a), ring(b)];
+    }),
+  };
 }
 
 /**
