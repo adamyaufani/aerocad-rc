@@ -8,7 +8,7 @@ import { getFormerPoly2D, getWingStation3D } from '../geometry/stations';
 import { getMotorSize } from '../hardware/componentSizes';
 import { getLongeronCentres, getLongeronSize, notchedBoxOutline } from './builtupStock';
 import { NEG, X, Y, Z, frame, stationFrame } from './frames';
-import { getWingHoldDown } from './hardpoints';
+import { getServoTrayPlan, getWingHoldDown } from './hardpoints';
 import { unionPolygons } from './clipper';
 import { resolvePartSpec } from './overrides';
 import { buildFuseSides, getFuseInnerWidth, getFuseSideThickness, type FormerSlot } from './fuseSides';
@@ -184,7 +184,14 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     }
   }
 
-  const sides = buildFuseSides(cfg, foil, sideSlots, stations, longeron ?? 0);
+  // Tail servo tray keys into both side walls; keep the truss bay around it solid
+  const tray = getServoTrayPlan(cfg);
+  const solidX: [number, number][] = [];
+  if (tray && tray.tabDepth > 0) {
+    for (const u of tray.tabU) sideSlots.push({ x: tray.x0 + u, t: tray.tabLen, yc: tray.yMid, h: tray.t });
+    solidX.push([tray.x0, tray.x0 + tray.L]);
+  }
+  const sides = buildFuseSides(cfg, foil, sideSlots, stations, longeron ?? 0, solidX);
   if (sides) parts.push(sides);
 
   // ---- BATTERY TRAY (horizontal plate directly under the pack) ----

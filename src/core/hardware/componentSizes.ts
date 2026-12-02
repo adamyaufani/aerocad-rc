@@ -1,6 +1,3 @@
-import type { PlaneConfig } from '../types';
-import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
-import { getWingStation3D } from '../geometry/stations';
 
 /**
  * Physical size classes for off-the-shelf RC hardware, picked from the weight the user enters.
@@ -83,15 +80,4 @@ export function getVtxSize(weightG: number): BoxSize {
   if (weightG <= 4) return { className: 'Nano 16×16', lengthMm: 20, thickMm: 4, heightMm: 20 };
   if (weightG <= 10) return { className: 'Mini 20×20', lengthMm: 26, thickMm: 6, heightMm: 26 };
   return { className: 'Full 30.5×30.5', lengthMm: 36, thickMm: 9, heightMm: 36 };
-}
-
-/** Does the aileron/elevon servo (lying flat) fit inside the wing thickness at its station? */
-export function getWingServoFit(cfg: PlaneConfig): { size: BoxSize; wingThickMm: number; fits: boolean } {
-  const size = getServoSize(cfg.electronics.aileronServos.weightG);
-  const u = cfg.electronics.aileronServos.spanPct / 100;
-  const cf = cfg.electronics.aileronServos.chordPct / 100;
-  const st = getWingStation3D(cfg, u, 1, null, false);
-  const af = getAirfoilMidAndHeightAt(generateAirfoil(cfg.airfoil, 40), cf);
-  const wingThickMm = af.thickness * st.chord;
-  return { size, wingThickMm, fits: size.thickMm <= wingThickMm };
 }

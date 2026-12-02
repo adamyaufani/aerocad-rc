@@ -19,6 +19,7 @@ export type MaterialId =
   | 'pine_strip'
   | 'foamboard_5mm'
   | 'lw_pla'
+  | 'plywood_1_5mm'
   | 'balsa_strip'
   | 'film_covering';
 

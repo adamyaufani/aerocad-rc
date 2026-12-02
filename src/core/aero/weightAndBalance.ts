@@ -8,6 +8,8 @@ import { computeModel } from '../model';
 import {
   TAIL_KINDS,
   getLandingGear,
+  getWingServoBay,
+  getWingServoCentres,
   partAreaCentroid,
   partsMass,
   sticksMass,
@@ -234,7 +236,11 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
 
   const uAil = elec.aileronServos.spanPct / 100;
   const chordAtAil = cr + (ct - cr) * uAil;
-  const ailServoX = cfg.wingOffsetX + cfg.sweepMm * uAil + (elec.aileronServos.chordPct / 100) * chordAtAil;
+  // Servo sits mid-bay on its hatch (snapped span position); fall back to the raw setting
+  const servoBay = getWingServoBay(cfg);
+  const ailServoX = servoBay
+    ? getWingServoCentres(cfg, servoBay)[0].x
+    : cfg.wingOffsetX + cfg.sweepMm * uAil + (elec.aileronServos.chordPct / 100) * chordAtAil;
   const ailServoMassG = elec.aileronServos.enabled ? 2 * elec.aileronServos.weightG : 0;
 
   const tailServoMassG = elec.tailServos.enabled && cfg.hasTail ? elec.tailServos.count * elec.tailServos.weightG : 0;

@@ -25,7 +25,8 @@ export type PartKind =
   | 'tail_elevator'
   | 'tail_fin'
   | 'tail_rudder'
-  | 'hardpoint';
+  | 'hardpoint'
+  | 'wing_servo';
 
 export const TAIL_KINDS: PartKind[] = ['tail_stab', 'tail_elevator', 'tail_fin', 'tail_rudder'];
 

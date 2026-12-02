@@ -8,6 +8,7 @@ import { clipU, getWingStock } from './builtupStock';
 import { NEG, X, Y, Z, frame, ribMatrix } from './frames';
 import { cleanLoop, holeInside, notchSurface, splitAtLE, vAt } from './polygon';
 import { resolvePartSpec } from './overrides';
+import { HATCH_BEARER_W, buildWingServoParts, getHatchNotches, getServoLeadHole, getWingServoBay } from './wingServo';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
 /** Wing ribs (joiner slot, spar holes/notches, LE/TE stock cut-back, jig tabs) and the dihedral joiner. */
@@ -111,7 +112,7 @@ export function buildWingParts(
   foil: ReturnType<typeof generateAirfoil>,
   stress: WingStressResult | null,
   applyFlex: boolean
-): { ribs: StructuralPart[]; joiner: StructuralPart } {
+): { ribs: StructuralPart[]; joiner: StructuralPart; servo: StructuralPart[] } {
   const parts: StructuralPart[] = [];
   // ---- WING RIBS (+ joiner slot, spar notches, jig tabs) ----
   const halfRibs = Math.max(1, Math.floor((cfg.ribCount - 1) / 2));
@@ -123,6 +124,7 @@ export function buildWingParts(
   const enabledSpars = cfg.spars.filter((sp) => sp.enabled);
   const stock = getWingStock(cfg);
   const jigBoardY = jigBoardLevel(cfg, foil, ribUs, throughFuse);
+  const servoBay = getWingServoBay(cfg);
 
   for (let i = 0; i <= halfRibs; i++) {
     const u = ribUs[i];
@@ -155,6 +157,16 @@ export function buildWingParts(
       }
     }
 
+    // Servo hatch bearers sit in open notches in the bottom of the two bay ribs
+    for (const n of getHatchNotches(cfg, servoBay, i)) {
+      const a = n.u - HATCH_BEARER_W / 2 - SLOT_CLEARANCE_MM / 2;
+      const b = n.u + HATCH_BEARER_W / 2 + SLOT_CLEARANCE_MM / 2;
+      const { lower } = splitAtLE(outline);
+      const depth = Math.max(0.5, n.vCeil - vAt(lower, (a + b) / 2));
+      outline = notchSurface(outline, a, b, depth, 'lower');
+      lowerNotches.push([a, b]);
+    }
+
     if (Math.abs(st0.z) <= joiner.halfL + 0.5) {
       // Joiner slot: the joiner's centre point expressed in this rib's local frame
       const toLocal = ribMatrix(st0).invert();
@@ -167,6 +179,19 @@ export function buildWingParts(
         h: joiner.height + SLOT_CLEARANCE_MM,
         layer: 'JOINER_SLOT',
       });
+    }
+
+    // Servo extension lead runs inboard through every rib from the root to the servo bay
+    const lead = getServoLeadHole(servoBay, i, chord, getAirfoilMidAndHeightAt(foil, servoBay?.chordFrac ?? 0.5).midZ * chord);
+    if (lead) {
+      for (const du of [0, 9, -9, 18, -18]) {
+        const h = { ...lead, cx: lead.cx + du };
+        const clear = holes.every((o) => Math.abs(o.cx - h.cx) > (o.w + h.w) / 2 + 2 || Math.abs(o.cy - h.cy) > (o.h + h.h) / 2 + 2);
+        if (clear && holeInside(h, outline)) {
+          holes.push(h);
+          break;
+        }
+      }
     }
 
     // Jig tabs reach a common flat building board, so washout is built in automatically.
@@ -211,5 +236,5 @@ export function buildWingParts(
     });
   }
 
-  return { ribs, joiner: parts[0] };
+  return { ribs, joiner: parts[0], servo: buildWingServoParts(cfg, servoBay) };
 }

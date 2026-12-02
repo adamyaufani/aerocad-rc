@@ -20,7 +20,7 @@ import {
   stressToRGB,
   type AircraftMeshes,
 } from '../../core/geometry/aircraftGeometry';
-import { RIB_FOIL_POINTS, getLandingGear } from '../../core/parts/structuralParts';
+import { RIB_FOIL_POINTS, getLandingGear, getWingServoBay, getWingServoCentres } from '../../core/parts/structuralParts';
 import { getBuildStyle } from '../../core/buildStyle';
 import { getLiIonCellLayout } from '../../core/aero/battery';
 import {
@@ -28,7 +28,6 @@ import {
   getMotorSize,
   getServoSize,
   getVtxSize,
-  getWingServoFit,
 } from '../../core/hardware/componentSizes';
 import { CameraRig } from './CameraRig';
 import { Canopy3D, LandingGear3D, Propeller3D, SkinMaterial, StudioEnvironment } from './sceneParts';
@@ -179,19 +178,15 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
   }, [cfg, foil, stress, applyFlex]);
 
   // Wing-mounted Aileron/Elevon Servo 3D positions
-  const ailServoPositions = useMemo(() => {
-    if (!cfg.electronics.aileronServos.enabled) return [];
-    const u = cfg.electronics.aileronServos.spanPct / 100;
-    const cf = cfg.electronics.aileronServos.chordPct / 100;
-    const af = getAirfoilMidAndHeightAt(foil, cf);
-    return ([-1, 1] as const).map((side) => {
-      const st = getWingStation3D(cfg, u, side, stress, applyFlex);
-      return {
-        side,
-        pos: [st.xLE + cf * st.chord, st.yBase + af.midZ * st.chord, st.z] as [number, number, number],
-      };
-    });
-  }, [cfg, foil, stress, applyFlex]);
+  // Servo sits on its hatch cover in the middle of a rib bay (same placement the parts are built for)
+  const servoBay = useMemo(() => getWingServoBay(cfg), [cfg]);
+  const ailServoPositions = useMemo(
+    () =>
+      servoBay
+        ? getWingServoCentres(cfg, servoBay).map((p, k) => ({ side: k === 0 ? 1 : -1, pos: p.toArray() as [number, number, number] }))
+        : [],
+    [cfg, servoBay]
+  );
 
   // Aero Lift Distribution 3D Curve
   const liftCurves = useMemo(() => {
@@ -240,8 +235,8 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
 
   const bat = wb.batteryMetrics;
   const motorSize = getMotorSize(cfg.propulsion.motorWeightG);
-  const servoFit = getWingServoFit(cfg);
-  const ailServo = servoFit.size;
+  const ailServo = servoBay?.size ?? getServoSize(cfg.electronics.aileronServos.weightG);
+  const servoFits = !servoBay || (servoBay.fitsSpan && servoBay.fitsHeight);
   const tailServo = getServoSize(cfg.electronics.tailServos.weightG);
   const escSize = getEscSize(cfg.electronics.esc.weightG);
   const vtxSize = getVtxSize(cfg.electronics.vtx.weightG);
@@ -505,8 +500,8 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
             <mesh key={`ail_srv_${s.side}`} position={s.pos}>
               {/* Lying flat in the wing: length chordwise, thickness vertical, height spanwise */}
               <boxGeometry args={[ailServo.lengthMm, ailServo.thickMm, ailServo.heightMm]} />
-              <meshStandardMaterial color={servoFit.fits ? '#0ea5e9' : '#ef4444'} roughness={0.35} />
-              <Edges color={servoFit.fits ? '#e0f2fe' : '#ffffff'} />
+              <meshStandardMaterial color={servoFits ? '#0ea5e9' : '#ef4444'} roughness={0.35} />
+              <Edges color={servoFits ? '#e0f2fe' : '#ffffff'} />
             </mesh>
           ))}
 

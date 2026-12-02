@@ -18,6 +18,7 @@ export function buildStructuralParts(cfg: PlaneConfig, opts: PartBuildOptions = 
   const wing = buildWingParts(cfg, foil, opts.stress ?? null, opts.applyFlex ?? false);
   const raw: StructuralPart[] = [
     ...wing.ribs,
+    ...wing.servo,
     ...buildFuselageParts(cfg, foil),
     ...buildHardpoints(cfg, foil),
     wing.joiner,
@@ -39,4 +40,5 @@ export { buildPartsGeometry, partToShape } from './partGeometry';
 export { buildStickParts, buildSticksGeometry, getWingStrutGeometry, stickPieceLength, sticksMass } from './sticks';
 export { getLandingGear, getWingHoldDown, hasLandingGear } from './hardpoints';
 export { getFirewallFormerIndex } from './fuselage';
+export { getWingServoBay, getWingServoCentres, type WingServoBay } from './wingServo';
 export { getFuseInnerWidth, getFuseSideThickness } from './fuseSides';

@@ -32,7 +32,10 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
   fuselage.ts               former (mount motor, takikan longeron, wing saddle, dowel, tab side wall) + battery tray
   fuseSides.ts              side wall fuselage box Built-up (dibentang/ditekuk via `warp`, slot tab former,
                             saddle sayap, bukaan truss Warren di bay belakang); getFuseInnerWidth()
-  hardpoints.ts             servo tray, wing bolt plate, landing gear plate (+ data gear 3D)
+  hardpoints.ts             servo tray (tab ke slot side wall; getServoTrayPlan), wing bolt plate, landing gear plate
+  wingServo.ts              bay servo sayap: snap ke tengah bay rib, geser chord agar bebas spar, bearer hatch
+                            (takikan bawah rib, mengikuti dihedral), tutup hatch ply 1,5 mm L/R, blok dudukan,
+                            lubang kabel rib root→bay; getWingServoBay()/getWingServoCentres() dipakai 3D & W&B
   tail.ts                   ekor rangka built-up (stab/elevator, fin/rudder)
   sticks.ts                 strip yang dibeli jadi: LE/TE stock, longeron, wing strut V (cut list, bukan laser)
   builtupStock.ts           ukuran strip & posisi longeron; clipU
@@ -75,7 +78,7 @@ components/                 inspector/tabs/* (satu file per tab), viewport3d/* (
 
 ## Roadmap (belum dikerjakan)
 
-- Built-up: sheeting D-box, shear web, cap strip (+ slot di rib); doubler ply depan & sheeting atas/bawah fuselage; side wall untuk bentuk chamfered/oval; hatch servo sayap; lubang kabel di rib & pushrod di former; slot pemasangan stab/sirip; saddle mengikuti dihedral.
+- Built-up: sheeting D-box, shear web, cap strip (+ slot di rib); doubler ply depan & sheeting atas/bawah fuselage; side wall untuk bentuk chamfered/oval; lubang pushrod di former; slot pemasangan stab/sirip; saddle mengikuti dihedral; servo tray untuk fuselage tanpa side wall (masih hanya menempel).
 - Nesting part ke ukuran lembar balsa/ply standar.
 - Performa saat detail bertambah: rebuild per sub-rakitan, mode ringan saat slider digeser, Web Worker bila perlu (sekarang mesh ~55 ms, layout ~46 ms per perubahan).
 - `schemaVersion` + migrasi untuk desain tersimpan; i18n teks UI; toggle landing gear di panel; override pola mount motor.

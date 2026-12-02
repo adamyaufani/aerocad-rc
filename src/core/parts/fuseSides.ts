@@ -76,7 +76,9 @@ export function buildFuseSides(
   foil: ReturnType<typeof generateAirfoil>,
   slots: FormerSlot[],
   stations: { x: number; t: number }[],
-  longeronMm: number
+  longeronMm: number,
+  /** X ranges whose truss bay must stay solid sheet (e.g. where the servo tray keys in) */
+  solidX: [number, number][] = []
 ): StructuralPart | null {
   const ts = getFuseSideThickness(cfg);
   if (!ts) return null;
@@ -135,6 +137,7 @@ export function buildFuseSides(
     const a = sorted[i];
     const b = sorted[i + 1];
     if (a.x < wingTE + 5) continue;
+    if (solidX.some(([s0, s1]) => s1 > a.x && s0 < b.x)) continue;
     const x0 = dev.xAt(dev.uAt(a.x) + a.t / 2 + 7);
     const x1 = dev.xAt(dev.uAt(b.x) - b.t / 2 - 7);
     if (x1 - x0 < 15) continue;

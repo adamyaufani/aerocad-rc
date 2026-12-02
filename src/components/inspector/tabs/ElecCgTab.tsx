@@ -1,7 +1,8 @@
 import React from 'react';
 import { Cpu } from 'lucide-react';
 import { BATTERY_PRESETS } from '../../../core/aero/battery';
-import { getEscSize, getServoSize, getWingServoFit } from '../../../core/hardware/componentSizes';
+import { getEscSize, getServoSize } from '../../../core/hardware/componentSizes';
+import { getWingServoBay } from '../../../core/parts/structuralParts';
 import type { BatteryChemistry } from '../../../core/types';
 import { SliderControl } from '../controls';
 import type { WeightBalanceResult } from '../../../core/aero/weightAndBalance';
@@ -158,7 +159,9 @@ export const ElecCgTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
             <span className="mono" style={{ fontSize: 11 }}>{cfg.electronics.aileronServos.weightG * 2}g</span>
           </div>
           {cfg.electronics.aileronServos.enabled && (() => {
-            const fit = getWingServoFit(cfg);
+            const bay = getWingServoBay(cfg);
+            const sz = bay?.size ?? getServoSize(cfg.electronics.aileronServos.weightG);
+            const ok = !bay || (bay.fitsSpan && bay.fitsHeight);
             return (
               <>
                 <SliderControl
@@ -170,18 +173,25 @@ export const ElecCgTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
                   unit=" g"
                   onChange={(v) => updateElectronics({ aileronServos: { ...cfg.electronics.aileronServos, weightG: v } })}
                 />
-                <div className="mono" style={{ fontSize: 11, margin: '-2px 0 8px', color: fit.fits ? 'var(--text-secondary)' : '#ef4444' }}>
-                  {fit.size.className} • {fit.size.lengthMm}×{fit.size.thickMm}×{fit.size.heightMm} mm •{' '}
-                  {fit.fits
-                    ? `muat (tebal sayap ${fit.wingThickMm.toFixed(1)} mm)`
-                    : `TIDAK muat: tebal sayap cuma ${fit.wingThickMm.toFixed(1)} mm`}
+                <div className="mono" style={{ fontSize: 11, margin: '-2px 0 8px', color: ok ? 'var(--text-secondary)' : '#ef4444' }}>
+                  {sz.className} • {sz.lengthMm}×{sz.thickMm}×{sz.heightMm} mm
+                  {bay && (
+                    <>
+                      <br />
+                      Bay R{bay.ribIn}–R{bay.ribOut} @ {Math.round(bay.uc * 100)}% • lebar {bay.bayWidthMm.toFixed(0)} mm
+                      {bay.fitsSpan ? '' : ` — terlalu sempit (perlu ≥ ${(sz.heightMm + 4).toFixed(0)} mm)`}
+                      <br />
+                      ruang tinggi {bay.headroomMm.toFixed(1)} mm
+                      {bay.fitsHeight ? ' • muat' : ` — TIDAK muat (servo ${sz.thickMm} mm)`}
+                    </>
+                  )}
                 </div>
               </>
             );
           })()}
           {cfg.electronics.aileronServos.enabled && (
             <SliderControl
-              label="Posisi Span Servo Sayap"
+              label="Posisi Span Servo Sayap (di-snap ke tengah bay rib)"
               value={cfg.electronics.aileronServos.spanPct}
               min={20}
               max={75}

@@ -3,7 +3,7 @@ import type { BufferGeometry } from 'three';
 import { PRESET_LIST } from '../../store/presets';
 import { applyBuildStyle } from '../buildStyle';
 import type { BuildStyle, PlaneConfig } from '../types';
-import { SLOT_CLEARANCE_MM, buildStickParts, buildStructuralParts, partAreaCentroid, stickPieceLength, type Vec2 } from '../parts/structuralParts';
+import { SLOT_CLEARANCE_MM, buildStickParts, buildStructuralParts, getFuseInnerWidth, getWingServoBay, getWingServoCentres, partAreaCentroid, stickPieceLength, type Vec2 } from '../parts/structuralParts';
 import { computeWeightAndBalance } from '../aero/weightAndBalance';
 import { build2DCuttingLayout, offsetPolygon } from '../exporters/layout2d';
 import { buildAircraftMeshes } from '../geometry/aircraftGeometry';
@@ -136,6 +136,39 @@ describe('per-part overrides keep mating slots matched', () => {
     const ribSlots = parts.flatMap((p) => p.holes.filter((h) => h.layer === 'JOINER_SLOT'));
     expect(ribSlots.length).toBeGreaterThan(0);
     for (const h of ribSlots) expect(h.w).toBeCloseTo(6 + SLOT_CLEARANCE_MM, 6);
+  });
+});
+
+describe('servo installation matches real-world mounting', () => {
+  it.each(PRESET_LIST.map((p) => [p.type, p.config] as const))('%s: wing servo sits inside a rib bay, hatch parts present', (_t, base) => {
+    const cfg = applyBuildStyle(clone(base), 'builtup');
+    const bay = getWingServoBay(cfg);
+    if (!bay) return;
+    const parts = buildStructuralParts(cfg);
+    const ribZ = parts
+      .filter((p) => p.kind === 'wing_rib')
+      .flatMap((p) => p.instances.map((m) => ({ z: m.elements[14], t: p.thicknessMm })))
+      .filter((r) => r.z >= 0);
+    const [centre] = getWingServoCentres(cfg, bay);
+    const half = bay.size.heightMm / 2;
+    // No rib face inside the servo's span extent
+    for (const r of ribZ) expect(Math.abs(r.z - centre.z) >= half + r.t / 2, `rib at z=${r.z.toFixed(1)}`).toBe(true);
+    if (bay.fitsSpan) {
+      const ids = parts.filter((p) => p.kind === 'wing_servo').map((p) => p.id).sort();
+      expect(ids).toEqual(['servo_bearer', 'servo_block', 'servo_hatch_L', 'servo_hatch_R']);
+    }
+  });
+
+  it('tail servo tray keys into both side walls on a built-up box fuselage', () => {
+    const cfg = applyBuildStyle(clone(PRESET_LIST.find((p) => p.type === 'trainer')!.config), 'builtup');
+    const parts = buildStructuralParts(cfg);
+    const tray = parts.find((p) => p.id === 'hp_servo_tray')!;
+    const inner = getFuseInnerWidth(cfg, cfg.electronics.tailServos.posX);
+    const trayHalf = Math.max(...tray.outline.map((p) => Math.abs(p[1])));
+    expect(trayHalf).toBeGreaterThan(inner / 2 + 1); // tabs reach into the walls
+    const side = parts.find((p) => p.kind === 'fuse_side')!;
+    const t = tray.thicknessMm + SLOT_CLEARANCE_MM;
+    expect(side.holes.filter((h) => h.layer === 'FORMER_SLOT' && Math.abs(h.h - t) < 1e-6).length).toBe(2);
   });
 });
 

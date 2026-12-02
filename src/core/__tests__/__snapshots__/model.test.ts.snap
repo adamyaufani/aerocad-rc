@@ -22,6 +22,7 @@ exports[`preset aerobatic > style builtup > matches the key-numbers snapshot 1`]
     "tail_stab": 1,
     "wing_joiner": 1,
     "wing_rib": 12,
+    "wing_servo": 14,
   },
   "sheet": [
     877,
@@ -62,7 +63,7 @@ exports[`preset aerobatic > style hybrid > matches the key-numbers snapshot 1`] 
 exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 659,
-  "cgPctMac": 22.8,
+  "cgPctMac": 22.9,
   "cutList": [
     "2x600 Leading Edge",
     "2x600 Trailing Edge (segitiga)",
@@ -84,6 +85,7 @@ exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`]
     "tail_stab": 1,
     "wing_joiner": 1,
     "wing_rib": 16,
+    "wing_servo": 14,
   },
   "sheet": [
     877,
@@ -101,7 +103,7 @@ exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`]
 exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 663,
-  "cgPctMac": 21,
+  "cgPctMac": 21.1,
   "cutList": [
     "2x376 Wing Strut",
     "2x379 Wing Strut",
@@ -129,7 +131,7 @@ exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] 
 exports[`preset delta > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 604,
-  "cgPctMac": 21.4,
+  "cgPctMac": 21.2,
   "cutList": [
     "2x477 Leading Edge",
     "2x377 Trailing Edge (segitiga)",
@@ -146,6 +148,7 @@ exports[`preset delta > style builtup > matches the key-numbers snapshot 1`] = `
     "tail_rudder": 1,
     "wing_joiner": 1,
     "wing_rib": 12,
+    "wing_servo": 14,
   },
   "sheet": [
     1057,
@@ -162,7 +165,7 @@ exports[`preset delta > style builtup > matches the key-numbers snapshot 1`] = `
 exports[`preset delta > style hybrid > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 602,
-  "cgPctMac": 20.9,
+  "cgPctMac": 20.7,
   "cutList": [
     "1x837 Main Spar",
     "1x837 Rear Spar",
@@ -184,7 +187,7 @@ exports[`preset delta > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 584,
+  "auwG": 583,
   "cgPctMac": 22.9,
   "cutList": [
     "2x596 Leading Edge",
@@ -200,6 +203,7 @@ exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1
     "former": 7,
     "wing_joiner": 1,
     "wing_rib": 14,
+    "wing_servo": 14,
   },
   "sheet": [
     699,
@@ -216,7 +220,7 @@ exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1
 exports[`preset flying_wing > style hybrid > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 567,
-  "cgPctMac": 20.4,
+  "cgPctMac": 20.5,
   "cutList": [
     "1x1176 Main Spar",
     "1x1176 Rear Spar",
@@ -258,6 +262,7 @@ exports[`preset glider > style builtup > matches the key-numbers snapshot 1`] = 
     "tail_stab": 1,
     "wing_joiner": 1,
     "wing_rib": 20,
+    "wing_servo": 14,
   },
   "sheet": [
     771,
@@ -317,6 +322,7 @@ exports[`preset jet_edf > style builtup > matches the key-numbers snapshot 1`] =
     "tail_stab": 1,
     "wing_joiner": 1,
     "wing_rib": 12,
+    "wing_servo": 14,
   },
   "sheet": [
     946,
@@ -332,8 +338,8 @@ exports[`preset jet_edf > style builtup > matches the key-numbers snapshot 1`] =
 
 exports[`preset jet_edf > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 865,
-  "cgPctMac": 29.6,
+  "auwG": 866,
+  "cgPctMac": 29.5,
   "cutList": [
     "1x893 Main Spar",
     "1x893 Rear Spar",
@@ -356,7 +362,7 @@ exports[`preset jet_edf > style hybrid > matches the key-numbers snapshot 1`] = 
 exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 430,
-  "cgPctMac": 19,
+  "cgPctMac": 18.7,
   "cutList": [
     "2x460 Leading Edge",
     "2x460 Trailing Edge (segitiga)",
@@ -373,6 +379,7 @@ exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
     "tail_rudder": 1,
     "wing_joiner": 1,
     "wing_rib": 12,
+    "wing_servo": 14,
   },
   "sheet": [
     843,
@@ -389,7 +396,7 @@ exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
 exports[`preset plank > style hybrid > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 417,
-  "cgPctMac": 16.6,
+  "cgPctMac": 16.4,
   "cutList": [
     "1x980 Main Spar",
     "1x980 Rear Spar",
@@ -411,8 +418,8 @@ exports[`preset plank > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 663,
-  "cgPctMac": 33.5,
+  "auwG": 673,
+  "cgPctMac": 34.9,
   "cutList": [
     "2x560 Leading Edge",
     "2x560 Trailing Edge (segitiga)",
@@ -433,6 +440,7 @@ exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] =
     "tail_stab": 1,
     "wing_joiner": 1,
     "wing_rib": 16,
+    "wing_servo": 14,
   },
   "sheet": [
     928,
@@ -449,7 +457,7 @@ exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] =
 exports[`preset trainer > style hybrid > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 636,
-  "cgPctMac": 32.6,
+  "cgPctMac": 32.7,
   "cutList": [
     "2x351 Wing Strut",
     "2x355 Wing Strut",
@@ -497,6 +505,7 @@ exports[`preset twin_boom > style builtup > matches the key-numbers snapshot 1`]
     "tail_stab": 1,
     "wing_joiner": 1,
     "wing_rib": 15,
+    "wing_servo": 14,
   },
   "sheet": [
     966,
@@ -555,6 +564,7 @@ exports[`preset twin_motor > style builtup > matches the key-numbers snapshot 1`
     "tail_stab": 1,
     "wing_joiner": 1,
     "wing_rib": 16,
+    "wing_servo": 14,
   },
   "sheet": [
     875,
@@ -570,8 +580,8 @@ exports[`preset twin_motor > style builtup > matches the key-numbers snapshot 1`
 
 exports[`preset twin_motor > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 844,
-  "cgPctMac": 30.4,
+  "auwG": 845,
+  "cgPctMac": 30.5,
   "cutList": [
     "1x1302 Main Spar",
     "1x1302 Rear Spar",

@@ -3,7 +3,8 @@ import type { PlaneConfig } from '../types';
 import { generateAirfoil } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { getFuseDimsAtX } from '../geometry/fuselageShape';
-import { getFuseInnerWidth } from './fuseSides';
+import { getFuseInnerWidth, getFuseSideThickness } from './fuseSides';
+import { unionPolygons } from './clipper';
 import { getWingStation3D } from '../geometry/stations';
 import { getServoSize } from '../hardware/componentSizes';
 import { getLongeronSize } from './builtupStock';
@@ -52,43 +53,80 @@ export function getWingHoldDown(cfg: PlaneConfig) {
   };
 }
 
+/**
+ * Tail servo tray layout, shared with the side walls (which cut the slots for its tabs).
+ * Null when there is no tail servo.
+ */
+export function getServoTrayPlan(cfg: PlaneConfig) {
+  const ts = cfg.electronics.tailServos;
+  if (!cfg.hasTail || !ts.enabled) return null;
+  const sv = getServoSize(ts.weightG);
+  const dims = getFuseDimsAtX(cfg, ts.posX);
+  const t = getMaterial(cfg.materials.batteryTray).thicknessMm;
+  const L = sv.lengthMm + 16;
+  const inner = getFuseInnerWidth(cfg, ts.posX);
+  // Wall to wall (glued to the skin/side sheet); tabs only where there are side walls to key into
+  const W = Math.max(sv.thickMm * ts.count + 14, inner);
+  const sideT = getFuseSideThickness(cfg) ?? 0;
+  const earDrop = sv.heightMm * 0.27;
+  const yTop = dims.zc + sv.heightMm / 2 - earDrop;
+  const tabLen = Math.min(12, L * 0.3);
+  return {
+    sv,
+    x0: ts.posX - L / 2,
+    L,
+    W,
+    yMid: yTop - t / 2,
+    t,
+    zOffs: ts.count >= 2 ? [-(sv.thickMm / 2 + 3), sv.thickMm / 2 + 3] : [0],
+    tabLen,
+    tabDepth: sideT,
+    tabU: [L * 0.22, L * 0.78],
+  };
+}
+
 export function buildHardpoints(cfg: PlaneConfig, foil: ReturnType<typeof generateAirfoil>): StructuralPart[] {
   const out: StructuralPart[] = [];
   const ply = cfg.materials.batteryTray;
   const t = getMaterial(ply).thicknessMm;
   const horiz = (x0: number, yMid: number) => frame(X, NEG(Z), Y, new THREE.Vector3(x0, yMid, 0));
 
-  // Servo tray: servos stand through rectangular cutouts, screwed down through their ears
-  const ts = cfg.electronics.tailServos;
-  if (cfg.hasTail && ts.enabled) {
-    const sv = getServoSize(ts.weightG);
-    const dims = getFuseDimsAtX(cfg, ts.posX);
-    const L = sv.lengthMm + 16;
-    const W = Math.max(sv.thickMm * ts.count + 14, getFuseInnerWidth(cfg, ts.posX) - 4);
-    const earDrop = sv.heightMm * 0.27;
-    const yTop = dims.zc + sv.heightMm / 2 - earDrop;
-    const zOffs = ts.count >= 2 ? [-(sv.thickMm / 2 + 3), sv.thickMm / 2 + 3] : [0];
+  // Servo tray: servos stand through rectangular cutouts, screwed down through their ears.
+  // On a side-walled box fuselage it spans wall to wall and keys into both walls with two tabs.
+  const tp = getServoTrayPlan(cfg);
+  if (tp) {
+    const { sv, L, W, tabLen, tabDepth } = tp;
     const holes: PartHole[] = [];
-    for (const z of zOffs) {
+    for (const z of tp.zOffs) {
       const v = -z;
       holes.push({ shape: 'square', cx: L / 2, cy: v, w: sv.lengthMm + 0.6, h: sv.thickMm + 0.6, layer: 'SERVO_CUTOUT' });
       for (const sx of [-1, 1])
         holes.push({ shape: 'round', cx: L / 2 + sx * (sv.lengthMm / 2 + 2.8), cy: v, w: 1.6, h: 1.6, layer: 'SCREW_PILOT' });
     }
+    const rect = (u0: number, u1: number, v0: number, v1: number): Vec2[] => [
+      [u0, v0],
+      [u1, v0],
+      [u1, v1],
+      [u0, v1],
+    ];
+    let outline = rect(0, L, -W / 2, W / 2);
+    if (tabDepth > 0)
+      outline = unionPolygons(
+        outline,
+        tp.tabU.flatMap((u) => [
+          rect(u - tabLen / 2, u + tabLen / 2, W / 2 - 0.05, W / 2 + tabDepth),
+          rect(u - tabLen / 2, u + tabLen / 2, -W / 2 - tabDepth, -W / 2 + 0.05),
+        ])
+      );
     out.push({
       id: 'hp_servo_tray',
       label: `Servo Tray (${sv.className})`,
       kind: 'hardpoint',
       material: ply,
       thicknessMm: t,
-      outline: [
-        [0, -W / 2],
-        [L, -W / 2],
-        [L, W / 2],
-        [0, W / 2],
-      ],
+      outline,
       holes,
-      instances: [horiz(ts.posX - L / 2, yTop - t / 2)],
+      instances: [horiz(tp.x0, tp.yMid)],
     });
   }
 
