@@ -9,10 +9,10 @@ import { getMotorSize } from '../hardware/componentSizes';
 import { getLongeronCentres, getLongeronSize, notchedBoxOutline } from './builtupStock';
 import { NEG, X, Y, Z, frame, stationFrame } from './frames';
 import { getServoTrayPlan, getWingHoldDown } from './hardpoints';
-import { unionPolygons } from './clipper';
+import { subtractPolygon, unionPolygons } from './clipper';
 import { resolvePartSpec } from './overrides';
 import { buildFuseSides, getFuseInnerWidth, getFuseSideThickness, type FormerSlot } from './fuseSides';
-import { buildFuseKeels } from './fuseKeels';
+import { buildFuseKeels, getKeelSpec, keelSlotsForFormer } from './fuseKeels';
 import { cleanLoop, clipV, holeInside, vAt } from './polygon';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
@@ -52,6 +52,8 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   // Front wing dowel goes into the last former ahead of the wing LE
   let dowelIdx = -1;
   if (holdDown) for (let i = 0; i < n; i++) if (rawXs[i] < rootSt.xLE - 4 && i !== fwIdx) dowelIdx = i;
+  // Built-up keels (chamfered/oval) half-lap into every former they cross
+  const keelSpec = getKeelSpec(cfg, rawXs.map((x) => ({ x })));
   for (let i = 0; i < n; i++) {
     const isFirewall = i === fwIdx;
     const baseMat = isFirewall ? cfg.materials.firewall : cfg.materials.fuselage;
@@ -106,6 +108,11 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
       const r = holdDown.dowelDia / 2;
       const cv = Math.min(Math.max(leMid, vBot + r + 4), vTop - r - (longeron ?? 0) - 2);
       holes.push({ shape: 'round', cx: 0, cy: cv, w: holdDown.dowelDia + 0.2, h: holdDown.dowelDia + 0.2, layer: 'WING_DOWEL' });
+    }
+
+    for (const slot of keelSlotsForFormer(keelSpec, x, dims.h)) {
+      const res = subtractPolygon(outline, slot);
+      if (res.outline.length >= 3) outline = res.outline;
     }
 
     // Wing saddle: a former inside the wing chord is cut where the wing passes, leaving a lower

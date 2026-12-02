@@ -5,10 +5,11 @@ import { getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getBuildStyle } from '../buildStyle';
 import { getMaterial } from '../materials/materials';
 import { getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
-import { airfoilPointToWorld, getWingRootU, getWingStation3D } from '../geometry/stations';
+import { airfoilPointToWorld, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
+import { planJoiner } from './wing';
 import { offsetPolygonRobust, subtractPolygon, subtractPolygonAll } from './clipper';
 import { X, Y, Z, frame } from './frames';
-import { cleanLoop, polyAreaCentroid, polyHole } from './polygon';
+import { cleanLoop, holeInside, polyAreaCentroid, polyHole, vAt } from './polygon';
 import { resolvePartSpec } from './overrides';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
@@ -32,6 +33,12 @@ function fuseSideSpec(cfg: PlaneConfig) {
 /** Width between the side walls at station x (the full outer width when there are none). */
 export function getFuseInnerWidth(cfg: PlaneConfig, x: number): number {
   return getFuseDimsAtX(cfg, x).w - 2 * (getFuseSideThickness(cfg) ?? 0);
+}
+
+/** Developed (flat-pattern) u of station x on the side wall, or null when there are no side walls. */
+export function getSideWallU(cfg: PlaneConfig, x: number): number | null {
+  const ts = getFuseSideThickness(cfg);
+  return ts ? developSide(cfg, ts).uAt(x) : null;
 }
 
 /** A former tab keyed into both side walls (world X of the former, its thickness, tab centre Y and height). */
@@ -123,36 +130,59 @@ export function buildFuseSides(
       }
     }
   } else {
-    // Solid side wall + precision spar alignment holes & servo-wire pass-through
+    // Solid side wall (the root rib glues flat to its outer face). Everything that runs *through* the
+    // wall is cut by subtracting its real section, so a part that crosses the wall's top or bottom edge
+    // (common on a high wing sitting on the fuselage) becomes an open notch instead of an uncuttable hole.
+    const cuts: Vec2[][] = [];
+    const ring = (cu: number, cv: number, w: number, h: number, round: boolean): Vec2[] =>
+      round
+        ? Array.from({ length: 20 }, (_, k): Vec2 => [cu + (w / 2) * Math.cos((k * Math.PI) / 10), cv + (h / 2) * Math.sin((k * Math.PI) / 10)])
+        : [
+            [cu - w / 2, cv - h / 2],
+            [cu + w / 2, cv - h / 2],
+            [cu + w / 2, cv + h / 2],
+            [cu - w / 2, cv + h / 2],
+          ];
+    const upperC = foil.upper as Vec2[];
+    const lowerC = foil.lower as Vec2[];
     for (const sp of cfg.spars) {
       if (!sp.enabled) continue;
       const fx = sp.posPercent / 100;
-      const af = getAirfoilMidAndHeightAt(foil, fx);
-      const [wx, wy] = airfoilPointToWorld(fx, af.midZ, sideSt);
-      const w = sp.sizeMm + SLOT_CLEARANCE_MM;
-      const h = (sp.shape === 'round' ? sp.sizeMm : sp.heightMm) + SLOT_CLEARANCE_MM;
-      holes.push({
-        shape: sp.shape === 'round' ? 'round' : 'square',
-        cx: dev.uAt(wx),
-        cy: wy,
-        w,
-        h,
-        layer: 'SPAR_HOLE',
-      });
+      const sh = sp.shape === 'round' ? sp.sizeMm : sp.heightMm;
+      const mount = sp.mount ?? 'through';
+      // Spar centre in chord units, matching how the ribs hold it (hole at mid-camber, or flush cap)
+      const fy =
+        mount === 'top'
+          ? vAt(upperC, fx) - sh / 2 / sideSt.chord
+          : mount === 'bottom'
+            ? vAt(lowerC, fx) + sh / 2 / sideSt.chord
+            : getAirfoilMidAndHeightAt(foil, fx).midZ;
+      const [wx, wy] = airfoilPointToWorld(fx, fy, sideSt);
+      cuts.push(ring(dev.uAt(wx), wy, sp.sizeMm + SLOT_CLEARANCE_MM, sh + SLOT_CLEARANCE_MM, sp.shape === 'round'));
     }
-    // Servo wire pass-through hole (10 mm round) midway between spars
-    const sparFracs = cfg.spars.filter((s) => s.enabled).map((s) => s.posPercent / 100).sort((a, b) => a - b);
+    // Dihedral joiner crosses the wall when it is longer than the fuselage is wide
+    const halfRibs = Math.max(1, Math.floor((cfg.ribCount - 1) / 2));
+    const ribZs = Array.from({ length: halfRibs + 1 }, (_, i) => getWingStation3D(cfg, getWingRibU(cfg, i, halfRibs), 1, null, false).z);
+    const joiner = planJoiner(cfg, foil, ribZs);
+    const jd = getFuseDimsAtX(cfg, joiner.x);
+    const zWall = jd.w / 2 - ts / 2;
+    if (joiner.halfL > zWall) {
+      cuts.push(ring(dev.uAt(joiner.x), joiner.yAt(zWall), joiner.thickness + SLOT_CLEARANCE_MM, joiner.height + SLOT_CLEARANCE_MM, false));
+    }
+    for (const c of cuts) {
+      const res = subtractPolygon(outline, c);
+      if (res.outline.length >= 3) {
+        outline = res.outline;
+        for (const h of res.holes) if (h.length >= 3) holes.push(polyHole(h, 'SPAR_HOLES'));
+      }
+    }
+    // Servo lead pass-through midway between the spars, only where it fits on the sheet
+    const sparFracs = cfg.spars.filter((sp) => sp.enabled).map((sp) => sp.posPercent / 100).sort((a, b) => a - b);
     const wireFx = sparFracs.length >= 2 ? (sparFracs[0] + sparFracs[1]) / 2 : 0.48;
-    const afW = getAirfoilMidAndHeightAt(foil, wireFx);
-    const [wxW, wyW] = airfoilPointToWorld(wireFx, afW.midZ, sideSt);
-    holes.push({
-      shape: 'round',
-      cx: dev.uAt(wxW),
-      cy: wyW,
-      w: 10,
-      h: 10,
-      layer: 'SERVO_WIRE_HOLE',
-    });
+    const [wxW, wyW] = airfoilPointToWorld(wireFx, getAirfoilMidAndHeightAt(foil, wireFx).midZ, sideSt);
+    const wire: PartHole = { shape: 'round', cx: dev.uAt(wxW), cy: wyW, w: 10, h: 10, layer: 'SERVO_LEAD' };
+    if (holeInside(wire, outline) && holes.every((h) => Math.hypot(h.cx - wire.cx, h.cy - wire.cy) > (h.w + wire.w) / 2 + 2))
+      holes.push(wire);
   }
 
   for (const s of slots) {

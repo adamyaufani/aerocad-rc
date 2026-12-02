@@ -42,4 +42,4 @@ export { buildStickParts, buildSticksGeometry, getWingStrutGeometry, stickPieceL
 export { getLandingGear, getWingHoldDown, hasLandingGear } from './hardpoints';
 export { getFirewallFormerIndex } from './fuselage';
 export { getWingServoBay, getWingServoCentres, type WingServoBay } from './wingServo';
-export { getFuseInnerWidth, getFuseSideThickness } from './fuseSides';
+export { getFuseInnerWidth, getFuseSideThickness, getSideWallU } from './fuseSides';

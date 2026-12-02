@@ -126,6 +126,12 @@ export function buildWingParts(
   const stock = getWingStock(cfg);
   const jigBoardY = jigBoardLevel(cfg, foil, ribUs, throughFuse);
   const servoBay = getWingServoBay(cfg);
+  const ailZone = cfg.controlSurface.enabled
+    ? {
+        uStart: ribUs.reduce((best, ru) => (ru <= cfg.controlSurface.spanStartPct / 100 + 0.005 ? ru : best), ribUs[0]),
+        uEnd: ribUs.find((ru) => ru >= cfg.controlSurface.spanEndPct / 100 - 0.005) ?? ribUs[ribUs.length - 1],
+      }
+    : null;
 
   for (let i = 0; i <= halfRibs; i++) {
     const u = ribUs[i];
@@ -138,7 +144,8 @@ export function buildWingParts(
     // Built-up: keep the rib airfoil FULL to the nose (u = 0) and cut a precision slot for the LE strip;
     // ribs inside the aileron/elevon span stop cleanly at the hinge spar so the control surface never overlaps them.
     const cs = cfg.controlSurface;
-    const inAilZone = cs.enabled && u >= cs.spanStartPct / 100 - 0.005 && u <= cs.spanEndPct / 100 + 0.005;
+    // Aileron zone runs rib to rib (same bounding ribs as the hinge spar / aileron stock in sticks.ts)
+    const inAilZone = ailZone !== null && u > ailZone.uStart + 1e-6 && u < ailZone.uEnd - 1e-6;
     const ribU0 = 0;
     const defaultU1 = stock ? chord - Math.min(stock.teWidthMm, chord * 0.3) : chord;
     const ribU1 = inAilZone ? Math.min(defaultU1, chord * (1 - cs.chordPct / 100) - 3) : defaultU1;
@@ -157,6 +164,18 @@ export function buildWingParts(
       ];
       const cut = subtractPolygon(outline, leNotch);
       if (cut.outline.length >= 3) outline = cut.outline;
+      // The rib lips above and below the slot taper to nothing at the nose; balsa that thin just
+      // snaps off, so trim the nose back to where both lips are at least 1.5 mm thick.
+      const up = foil.upper.map(([x, y]) => [x * chord, y * chord] as Vec2);
+      const lo = foil.lower.map(([x, y]) => [x * chord, y * chord] as Vec2);
+      let uTrim = slotD;
+      for (let uu = 0; uu <= slotD; uu += 0.25) {
+        if (vAt(up, uu) - (vc + slotH / 2) >= 1.5 && vc - slotH / 2 - vAt(lo, uu) >= 1.5) {
+          uTrim = uu;
+          break;
+        }
+      }
+      if (uTrim > 0.05) outline = cleanLoop(clipU(outline, uTrim, Infinity));
     }
     const holes: PartHole[] = [];
     const lowerNotches: [number, number][] = [];
@@ -203,28 +222,6 @@ export function buildWingParts(
 
     // Servo extension lead runs inboard through every rib from the root to the servo bay
     // (Servo lead pass-through is now handled by the centered mid-bay lightening cutout below, with fallback.)
-
-    // Bounding ribs at both ends of the Aileron Hinge Spar get a vertical lock slot so the spar keys in solidly
-    if (cs.enabled && !inAilZone) {
-      const u0 = cs.spanStartPct / 100;
-      const u1 = cs.spanEndPct / 100;
-      const uStart = ribUs.reduce((best, ru) => (ru <= u0 + 0.005 ? ru : best), ribUs[0]);
-      const uEnd = ribUs.find((ru) => ru >= u1 - 0.005) ?? ribUs[ribUs.length - 1];
-      if (Math.abs(u - uStart) < 1e-6 || Math.abs(u - uEnd) < 1e-6) {
-        const fx = 1 - cs.chordPct / 100;
-        const afSub = getAirfoilMidAndHeightAt(foil, fx);
-        const slotH = Math.max(3.5, afSub.thickness * chord * 0.42);
-        const h: PartHole = {
-          shape: 'square',
-          cx: fx * chord - 1.5,
-          cy: afSub.midZ * chord,
-          w: 3 + SLOT_CLEARANCE_MM,
-          h: slotH + SLOT_CLEARANCE_MM,
-          layer: 'HINGE_SPAR_SLOT',
-        };
-        if (holeInside(h, outline)) holes.push(h);
-      }
-    }
 
     // Lightening & servo-plug pass-through cutouts (rounded rectangles, centered cleanly between spars).
     // Standard 3-pin JR/Futaba servo connector plug is ~8.5×3.2 mm, so minimum opening is 10×6 mm.
@@ -276,7 +273,7 @@ export function buildWingParts(
           cy: afL.midZ * chord,
           w,
           h,
-          layer: 'LIGHTENING_HOLE',
+          layer: 'LIGHTENING_HOLES',
           points: pts,
         };
         const clear = holes.every(
@@ -351,7 +348,9 @@ export function buildWingParts(
 
   // ---- AILERON / ELEVON (2× separate cuttable trapezoidal sheet panels) ----
   let aileron: StructuralPart | null = null;
-  if (cfg.controlSurface.enabled) {
+  // Built-up kits use tapered aileron stock (cut list, sticks.ts); the flat sheet panel is for the
+  // other styles, where the control surface is cut from the wing panel material.
+  if (cfg.controlSurface.enabled && !stock) {
     const u0 = cfg.controlSurface.spanStartPct / 100;
     const u1 = cfg.controlSurface.spanEndPct / 100;
     const cf = cfg.controlSurface.chordPct / 100;

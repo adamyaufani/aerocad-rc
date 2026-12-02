@@ -14,6 +14,53 @@ import { SLOT_CLEARANCE_MM, type StructuralPart, type Vec2 } from './types';
  * spine curve in the centreline (X, Y) plane and carries half-lap interlocking slots at every
  * former station it crosses — matching classic laser-cut balsa kit construction.
  */
+/** Keel cross-section and where the top/bottom keels run; shared with the formers' mating slots. */
+export interface KeelSpec {
+  t: number;
+  depth: number;
+  /** Fraction of the keel depth slotted from its inner edge (the former takes the rest from its outer edge) */
+  slotFrac: number;
+  bottom: [number, number] | null;
+  top: [number, number][];
+}
+
+export function getKeelSpec(cfg: PlaneConfig, stations: { x: number }[]): KeelSpec | null {
+  if (getBuildStyle(cfg) !== 'builtup' || cfg.fuseShape === 'box' || stations.length < 3) return null;
+  const t = getMaterial(cfg.materials.fuselage).thicknessMm;
+  const depth = Math.max(8, Math.min(13, Math.round(cfg.fuseHeight * 0.1)));
+  const xStart = stations[0].x;
+  const xEnd = stations[stations.length - 1].x;
+  const top: [number, number][] =
+    cfg.wingMount === 'high'
+      ? [
+          [xStart, cfg.wingOffsetX - 2],
+          [cfg.wingOffsetX + cfg.rootChord + 2, xEnd],
+        ]
+      : [[xStart, xEnd]];
+  return { t, depth, slotFrac: 0.52, bottom: [xStart, xEnd], top: top.filter(([a, b]) => b - a >= 35) };
+}
+
+/**
+ * Half-lap slot a former at station x needs for the keels (in its local frame: u = span, v = up,
+ * centred on the fuselage centre line). The former takes the outer (1 − slotFrac) of the keel depth.
+ */
+export function keelSlotsForFormer(spec: KeelSpec | null, x: number, h: number): Vec2[][] {
+  if (!spec) return [];
+  const inside = ([a, b]: [number, number]) => x > a + 4 && x < b - 4;
+  const hw = (spec.t + SLOT_CLEARANCE_MM) / 2;
+  const d = spec.depth * (1 - spec.slotFrac) + SLOT_CLEARANCE_MM;
+  const rect = (v0: number, v1: number): Vec2[] => [
+    [-hw, v0],
+    [hw, v0],
+    [hw, v1],
+    [-hw, v1],
+  ];
+  const out: Vec2[][] = [];
+  if (spec.bottom && inside(spec.bottom)) out.push(rect(-h / 2 - 2, -h / 2 + d));
+  if (spec.top.some(inside)) out.push(rect(h / 2 - d, h / 2 + 2));
+  return out;
+}
+
 export function buildFuseKeels(
   cfg: PlaneConfig,
   stations: { x: number; t: number }[]
@@ -75,7 +122,7 @@ export function buildFuseKeels(
     return {
       id,
       label,
-      kind: 'fuse_side',
+      kind: 'fuse_keel',
       material,
       thicknessMm: t,
       outline,

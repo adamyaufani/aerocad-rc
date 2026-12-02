@@ -109,6 +109,12 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   const struts = sticksMass(sticks.filter((s) => s.kind === 'strut'));
   const longerons = sticksMass(sticks.filter((s) => s.kind === 'longeron'));
   const hardpoints = partsMass(ofKind('hardpoint'));
+  // Control surfaces: tapered aileron stock (built-up) or the flat sheet panel (other styles)
+  const ailStock = sticksMass(sticks.filter((s) => s.kind === 'aileron'));
+  const ailSheet = partsMass(ofKind('wing_aileron'));
+  const ctrlMassG = ailStock.massG + ailSheet.massG;
+  const ctrlX = ctrlMassG > 0 ? (ailStock.massG * ailStock.xMm + ailSheet.massG * ailSheet.xMm) / ctrlMassG : 0;
+  const hatch = partsMass(ofKind('wing_servo'));
   const gear = getLandingGear(cfg);
   let gearMassG = 0;
   if (gear) {
@@ -117,6 +123,12 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
     gearMassG = wireG + 2 * gear.wheelDia * 0.28; // + two foam/rubber wheels
   }
   const stickItems: MassItem[] = [
+    ...(ctrlMassG > 0
+      ? [{ id: 'control_surfaces', name: cfg.hasTail ? 'Aileron ×2' : 'Elevon ×2', massG: ctrlMassG, xMm: ctrlX, category: 'structure' as const }]
+      : []),
+    ...(hatch.massG > 0
+      ? [{ id: 'servo_hatch', name: 'Servo Hatch Sayap (bearer, tutup, blok)', massG: hatch.massG, xMm: hatch.xMm, category: 'structure' as const }]
+      : []),
     ...(hardpoints.massG > 0
       ? [{ id: 'hardpoints', name: 'Hardpoint Ply (servo tray / bolt / gear plate)', massG: hardpoints.massG, xMm: hardpoints.xMm, category: 'structure' as const }]
       : []),
@@ -163,7 +175,7 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   const podLen = getFuselagePodLength(cfg);
   const avgFusePerim = 2 * (cfg.fuseWidth + cfg.fuseHeight) * 0.82;
   const fuseSkinMassG = avgFusePerim * podLen * fuseSkinMat.thicknessMm * (fuseSkinMat.densityKgM3 * 1e-6);
-  const formers = partsMass([...ofKind('former'), ...ofKind('fuse_side')]);
+  const formers = partsMass([...ofKind('former'), ...ofKind('fuse_side'), ...ofKind('fuse_keel')]);
   const fuseMassG = fuseSkinMassG + formers.massG;
   const fuseCentroidX =
     fuseMassG > 0 ? (fuseSkinMassG * podLen * 0.44 + formers.massG * formers.xMm) / fuseMassG : podLen * 0.44;

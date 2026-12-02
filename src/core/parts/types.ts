@@ -19,6 +19,7 @@ export type PartKind =
   | 'former'
   | 'firewall'
   | 'fuse_side'
+  | 'fuse_keel'
   | 'battery_tray'
   | 'wing_joiner'
   | 'wing_aileron'
@@ -73,7 +74,7 @@ export const RIB_FOIL_POINTS = 40;
 /** Extra width/height given to every slot over the mating sheet's nominal size (mm). */
 export const SLOT_CLEARANCE_MM = 0.2;
 
-export type StickKind = 'le' | 'te' | 'longeron' | 'strut';
+export type StickKind = 'le' | 'te' | 'longeron' | 'strut' | 'aileron';
 
 export interface StickPart {
   id: string;

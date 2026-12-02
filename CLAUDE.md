@@ -36,8 +36,10 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
   wingServo.ts              bay servo sayap: snap ke tengah bay rib, geser chord agar bebas spar, bearer hatch
                             (takikan bawah rib, mengikuti dihedral), tutup hatch ply 1,5 mm L/R, blok dudukan,
                             lubang kabel rib root→bay; getWingServoBay()/getWingServoCentres() dipakai 3D & W&B
+  fuseKeels.ts              keel atas/bawah (chamfered/oval) + slot half-lap pasangannya di former (getKeelSpec)
   tail.ts                   ekor rangka built-up (stab/elevator, fin/rudder)
-  sticks.ts                 strip yang dibeli jadi: LE/TE stock, longeron, wing strut V (cut list, bukan laser)
+  sticks.ts                 strip yang dibeli jadi: LE/TE stock (TE berhenti di rib batas aileron), hinge spar
+                            & aileron stock baji (Built-up), longeron, wing strut V (cut list, bukan laser)
   builtupStock.ts           ukuran strip & posisi longeron; clipU
   clipper.ts / polygon.ts   operasi poligon (Clipper untuk offset & potong)
   frames.ts                 matriks penempatan lokal→dunia
@@ -62,6 +64,8 @@ components/                 inspector/tabs/* (satu file per tab), viewport3d/* (
 - Part yang ditekuk (side wall) punya `warp` (lokal → dunia) menggantikan matriks instance untuk 3D & W&B; `outline` = bentuk bentangan (as-cut). Lebar dalam fuselage pakai `getFuseInnerWidth()`.
 - Hasil `computeModel` dipakai bersama: **jangan dimutasi**, salin dulu.
 - Strip/tube yang dibeli (LE, TE, longeron, spar) masuk **cut list**, bukan part laser.
+- Part yang menembus part lain (joiner/spar ↔ side wall, keel ↔ former) harus dipotong di **kedua** sisi; `subtractPolygon` mengubah potongan yang kena tepi jadi takikan terbuka.
+- Part/strip baru wajib masuk W&B (`weightAndBalance.ts` menjumlah per kind).
 - Default CG preset harus SAFE: `balanceBattery()` dijalankan saat load preset / ganti gaya.
 
 ## Test

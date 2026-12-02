@@ -3,13 +3,14 @@ import type { BufferGeometry } from 'three';
 import { PRESET_LIST } from '../../store/presets';
 import { applyBuildStyle } from '../buildStyle';
 import type { BuildStyle, PlaneConfig } from '../types';
-import { SLOT_CLEARANCE_MM, buildStickParts, buildStructuralParts, getFuseInnerWidth, getWingServoBay, getWingServoCentres, partAreaCentroid, stickPieceLength, type Vec2 } from '../parts/structuralParts';
+import { SLOT_CLEARANCE_MM, buildStickParts, buildStructuralParts, getFuseInnerWidth, getSideWallU, getWingServoBay, getWingServoCentres, partAreaCentroid, stickPieceLength, type Vec2 } from '../parts/structuralParts';
 import { computeWeightAndBalance } from '../aero/weightAndBalance';
 import { build2DCuttingLayout, offsetPolygon } from '../exporters/layout2d';
 import { buildAircraftMeshes } from '../geometry/aircraftGeometry';
 import { clipU, notchedBoxOutline } from '../parts/builtupStock';
 import { getMaterial } from '../materials/materials';
 import { balanceBattery } from '../balance';
+import { getFuseDimsAtX } from '../geometry/fuselageShape';
 
 /**
  * Regression net for the geometry core: every preset in every build style must produce valid,
@@ -169,6 +170,57 @@ describe('servo installation matches real-world mounting', () => {
     const side = parts.find((p) => p.kind === 'fuse_side')!;
     const t = tray.thicknessMm + SLOT_CLEARANCE_MM;
     expect(side.holes.filter((h) => h.layer === 'FORMER_SLOT' && Math.abs(h.h - t) < 1e-6).length).toBe(2);
+  });
+});
+
+describe('cross-part fit (keels, joiner, control surfaces)', () => {
+  const pip = ([x, y]: Vec2, poly: Vec2[]) => pointInPoly([x, y], poly);
+
+  it('dihedral joiner never runs through solid side-wall sheet', () => {
+    for (const p of PRESET_LIST) {
+      const cfg = applyBuildStyle(clone(p.config), 'builtup');
+      const parts = buildStructuralParts(cfg);
+      const side = parts.find((q) => q.kind === 'fuse_side');
+      const joiner = parts.find((q) => q.kind === 'wing_joiner');
+      if (!side || !joiner) continue;
+      const m = joiner.instances[0].elements;
+      const jx = m[12];
+      const u = getSideWallU(cfg, jx)!;
+      const halfW = getFuseDimsAtX(cfg, jx).w / 2;
+      const halfL = Math.max(...joiner.outline.map((q) => q[0]));
+      if (halfL <= halfW) continue;
+      // Centre of the joiner section where it meets the wall: must be outside the sheet or inside a cut-out
+      const yc = m[13] + Math.abs(halfW) * Math.tan((cfg.dihedralDeg * Math.PI) / 180);
+      const onSheet = pip([u, yc], side.outline) && !side.holes.some((h) => (h.points ? pip([u, yc], h.points) : false));
+      expect(onSheet, `${p.type}: joiner at x=${jx.toFixed(0)}`).toBe(false);
+    }
+  });
+
+  it('formers crossed by a keel carry the matching half-lap slot', () => {
+    const cfg = applyBuildStyle(clone(PRESET_LIST.find((p) => p.type === 'aerobatic')!.config), 'builtup');
+    const parts = buildStructuralParts(cfg);
+    expect(parts.some((p) => p.kind === 'fuse_keel')).toBe(true);
+    const formers = parts.filter((p) => p.kind === 'former' && !p.id.endsWith('_top'));
+    const slotted = formers.filter((f) => {
+      const bot = Math.min(...f.outline.map((q) => q[1]));
+      return !pip([0, bot + 1], f.outline);
+    });
+    expect(slotted.length).toBeGreaterThan(0);
+  });
+
+  it('TE stock stops at the aileron bounding ribs; aileron stock and hatch/ailerons are weighed', () => {
+    const cfg = applyBuildStyle(clone(PRESET_LIST.find((p) => p.type === 'trainer')!.config), 'builtup');
+    const sticks = buildStickParts(cfg);
+    const ail = sticks.find((s) => s.kind === 'aileron')!;
+    const zs = ail.pieces[1].map((r) => r[0].z);
+    const [z0, z1] = [Math.min(...zs), Math.max(...zs)];
+    const te = sticks.find((s) => s.id === 'te_stock')!;
+    for (const piece of te.pieces)
+      for (const ring of piece) if (ring[0].z > 0) expect(ring[0].z <= z0 + 0.01 || ring[0].z >= z1 - 0.01).toBe(true);
+    const ids = computeWeightAndBalance(cfg).items.map((i) => i.id);
+    expect(ids).toContain('control_surfaces');
+    expect(ids).toContain('servo_hatch');
+    expect(buildStructuralParts(cfg).flatMap((p) => p.holes).some((h) => h.layer === 'HINGE_SPAR_SLOT')).toBe(false);
   });
 });
 
