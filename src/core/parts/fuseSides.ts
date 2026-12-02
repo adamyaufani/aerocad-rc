@@ -84,9 +84,7 @@ export function buildFuseSides(
   foil: ReturnType<typeof generateAirfoil>,
   slots: FormerSlot[],
   stations: { x: number; t: number }[],
-  longeronMm: number,
-  /** X ranges whose truss bay must stay solid sheet (e.g. where the servo tray keys in) */
-  solidX: [number, number][] = []
+  longeronMm: number
 ): StructuralPart | null {
   const ts = getFuseSideThickness(cfg);
   if (!ts) return null;
@@ -210,10 +208,33 @@ export function buildFuseSides(
     });
   }
 
-  // Truss openings in the bays aft of the wing (lightly loaded, and weight there costs CG): the sheet
+  // Truss openings in every bay except the nose bay behind the firewall (motor loads): the sheet
   // keeps a frame along the longerons and around each former, plus one diagonal per bay. Diagonals
   // alternate direction (Warren truss), so neighbouring bays' diagonals meet at the same former.
-  const wingTE = sideSt.xLE + sideSt.chord;
+  // Solid where something bears on the wall: the wing root (R0 glues to it, and the joiner, spars,
+  // pin and lock tab pass through) and around every tab slot (formers, servo tray).
+  const keep: Vec2[][] = [];
+  {
+    const upper = [...(foil.upper as Vec2[])].sort((a, b) => a[0] - b[0]);
+    const lower = [...(foil.lower as Vec2[])].sort((a, b) => b[0] - a[0]);
+    const root = cleanLoop(
+      [...upper, ...lower].map(([fx, fy]): Vec2 => {
+        const [wx, wy] = airfoilPointToWorld(fx, fy, sideSt);
+        return [dev.uAt(wx), wy];
+      })
+    );
+    if (root.length >= 3) keep.push(offsetPolygonRobust(root, 6));
+  }
+  for (const sl of slots) {
+    const cu = dev.uAt(sl.x);
+    const m = 5;
+    keep.push([
+      [cu - sl.t / 2 - m, sl.yc - sl.h / 2 - m],
+      [cu + sl.t / 2 + m, sl.yc - sl.h / 2 - m],
+      [cu + sl.t / 2 + m, sl.yc + sl.h / 2 + m],
+      [cu - sl.t / 2 - m, sl.yc + sl.h / 2 + m],
+    ]);
+  }
   const frameV = longeronMm + 5;
   const edgeAt = (x: number) => {
     const d = getFuseDimsAtX(cfg, x);
@@ -221,11 +242,9 @@ export function buildFuseSides(
   };
   const diagW = Math.max(5, longeronMm + 2);
   const sorted = [...stations].sort((a, b) => a.x - b.x);
-  for (let i = 0; i + 1 < sorted.length; i++) {
+  for (let i = 1; i + 1 < sorted.length; i++) {
     const a = sorted[i];
     const b = sorted[i + 1];
-    if (a.x < wingTE + 5) continue;
-    if (solidX.some(([s0, s1]) => s1 > a.x && s0 < b.x)) continue;
     const x0 = dev.xAt(dev.uAt(a.x) + a.t / 2 + 7);
     const x1 = dev.xAt(dev.uAt(b.x) - b.t / 2 - 7);
     if (x1 - x0 < 15) continue;
@@ -252,8 +271,14 @@ export function buildFuseSides(
       [pb[0] + dx * ext - nx, pb[1] + dy * ext - ny],
       [pa[0] - dx * ext - nx, pa[1] - dy * ext - ny],
     ];
-    for (const tri of subtractPolygonAll(pts, strut)) {
-      if (tri.length >= 3 && polyAreaCentroid(tri).area > 150) holes.push(polyHole(tri, 'LIGHTENING_HOLES'));
+    let pieces = subtractPolygonAll(pts, strut);
+    for (const kz of keep) pieces = pieces.flatMap((pc) => (pc.length >= 3 ? subtractPolygonAll(pc, kz) : []));
+    for (const pc of pieces) {
+      // Skip slivers: a real opening needs some area and some width
+      const ys = pc.map((q) => q[1]);
+      const us = pc.map((q) => q[0]);
+      if (pc.length >= 3 && polyAreaCentroid(pc).area > 250 && Math.max(...ys) - Math.min(...ys) > 10 && Math.max(...us) - Math.min(...us) > 10)
+        holes.push(polyHole(pc, 'LIGHTENING_HOLES'));
     }
   }
 

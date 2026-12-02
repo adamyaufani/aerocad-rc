@@ -179,14 +179,12 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     }
   }
 
-  // Tail servo tray keys into both side walls; keep the truss bay around it solid
+  // Tail servo tray keys into both side walls (the wall stays solid around its slots)
   const tray = getServoTrayPlan(cfg);
-  const solidX: [number, number][] = [];
   if (tray && tray.tabDepth > 0) {
     for (const u of tray.tabU) sideSlots.push({ x: tray.x0 + u, t: tray.tabLen, yc: tray.yMid, h: tray.t });
-    solidX.push([tray.x0, tray.x0 + tray.L]);
   }
-  const sides = buildFuseSides(cfg, foil, sideSlots, stations, longeron ?? 0, solidX);
+  const sides = buildFuseSides(cfg, foil, sideSlots, stations, longeron ?? 0);
   if (sides) parts.push(sides);
   parts.push(...buildFuseKeels(cfg, stations));
 
