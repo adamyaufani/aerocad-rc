@@ -213,7 +213,7 @@ export function buildWingParts(
       if (Math.abs(u - uStart) < 1e-6 || Math.abs(u - uEnd) < 1e-6) {
         const fx = 1 - cs.chordPct / 100;
         const afSub = getAirfoilMidAndHeightAt(foil, fx);
-        const slotH = Math.max(4, afSub.thickness * chord * 0.7);
+        const slotH = Math.max(3.5, afSub.thickness * chord * 0.42);
         const h: PartHole = {
           shape: 'square',
           cx: fx * chord - 1.5,
