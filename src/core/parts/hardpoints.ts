@@ -1,19 +1,16 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
-import { generateAirfoil } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { getFuseDimsAtX } from '../geometry/fuselageShape';
 import { getFuseInnerWidth, getFuseSideThickness } from './fuseSides';
 import { unionPolygons } from './clipper';
-import { getWingStation3D } from '../geometry/stations';
 import { getServoSize } from '../hardware/componentSizes';
 import { getLongeronSize } from './builtupStock';
 import { NEG, X, Y, Z, frame } from './frames';
-import { vAt } from './polygon';
 import type { PartHole, StructuralPart, Vec2 } from './types';
 
 // ---------------------------------------------------------------------------
-// HARDPOINTS: servo tray, wing hold-down (dowel + bolt plate), landing-gear plate
+// HARDPOINTS: servo tray, plug-in wing anti-rotation pin, landing-gear plate
 // ---------------------------------------------------------------------------
 
 export function hasLandingGear(cfg: PlaneConfig): boolean {
@@ -38,18 +35,6 @@ export function getLandingGear(cfg: PlaneConfig) {
     groundY,
     track: Math.round(Math.max(dims.w * 1.6, cfg.wingspan * 0.18)),
     wireDia: cfg.wingspan > 1300 ? 3 : 2.5,
-  };
-}
-
-/** Wing hold-down for saddle-mounted high wings: front dowel + rear bolt plate. */
-export function getWingHoldDown(cfg: PlaneConfig) {
-  if (cfg.wingMount !== 'high' || cfg.hasTwinBoom) return null;
-  const root = getWingStation3D(cfg, 0, 1, null, false);
-  return {
-    dowelDia: cfg.wingspan > 1300 ? 8 : 6,
-    boltHole: cfg.wingspan >= 1000 ? 5.2 : 4.2, // M5 / M4 nylon
-    boltX: root.xLE + root.chord * 0.78,
-    root,
   };
 }
 
@@ -85,7 +70,7 @@ export function getServoTrayPlan(cfg: PlaneConfig) {
   };
 }
 
-export function buildHardpoints(cfg: PlaneConfig, foil: ReturnType<typeof generateAirfoil>): StructuralPart[] {
+export function buildHardpoints(cfg: PlaneConfig): StructuralPart[] {
   const out: StructuralPart[] = [];
   const ply = cfg.materials.batteryTray;
   const t = getMaterial(ply).thicknessMm;
@@ -127,32 +112,6 @@ export function buildHardpoints(cfg: PlaneConfig, foil: ReturnType<typeof genera
       outline,
       holes,
       instances: [horiz(tp.x0, tp.yMid)],
-    });
-  }
-
-  // Rear wing bolt plate: under the wing's rear, nylon bolts come down through the wing into it
-  const hd = getWingHoldDown(cfg);
-  if (hd) {
-    const fx = Math.min(1, Math.max(0, (hd.boltX - hd.root.xLE) / hd.root.chord));
-    const yWingLow = hd.root.yBase + vAt(foil.lower as Vec2[], fx) * hd.root.chord;
-    const dims = getFuseDimsAtX(cfg, hd.boltX);
-    const W = Math.max(24, getFuseInnerWidth(cfg, hd.boltX) - 4);
-    const L = 30;
-    const sp = Math.min(W / 2 - 8, 25);
-    out.push({
-      id: 'hp_wing_bolt',
-      label: 'Wing Bolt Plate',
-      kind: 'hardpoint',
-      material: ply,
-      thicknessMm: t,
-      outline: [
-        [0, -W / 2],
-        [L, -W / 2],
-        [L, W / 2],
-        [0, W / 2],
-      ],
-      holes: [-sp, sp].map((v) => ({ shape: 'round', cx: L / 2, cy: v, w: hd.boltHole, h: hd.boltHole, layer: 'WING_BOLT' })),
-      instances: [horiz(hd.boltX - L / 2, Math.min(yWingLow, dims.zc + dims.h / 2) - 0.5 - t / 2)],
     });
   }
 

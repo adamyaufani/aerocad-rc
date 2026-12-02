@@ -64,6 +64,51 @@ export function boardY(u: number, v: number, chord: number, twist: number): numb
   return -(u - 0.25 * chord) * Math.sin(twist) + v * Math.cos(twist);
 }
 
+/**
+ * Anti-rotation pin of a plug-in wing half: a carbon rod glued through R0 and R1 (behind the rear spar,
+ * or ahead of the front spar when the aileron leaves no room),
+ * sliding into a matching hole in the fuselage side wall. The joiner carries the bending load; the pin
+ * stops the half from pitching about it. Null when the wing has no root ribs at the fuselage sides.
+ */
+export function getWingPin(cfg: PlaneConfig, foil: ReturnType<typeof generateAirfoil>) {
+  if (getWingRootU(cfg) <= 0) return null;
+  const dia = cfg.wingspan > 1300 ? 5 : 4;
+  const halfRibs = Math.max(1, Math.floor((cfg.ribCount - 1) / 2));
+  const uR0 = getWingRibU(cfg, 0, halfRibs);
+  const uR1 = getWingRibU(cfg, 1, halfRibs);
+  const chordR1 = getWingStation3D(cfg, uR1, 1, null, false).chord;
+  const spars = cfg.spars.filter((sp) => sp.enabled).sort((a, b) => a.posPercent - b.posPercent);
+  const clear = (sp: (typeof spars)[number]) => (sp.sizeMm / 2 + dia / 2 + 3) / chordR1;
+  // Preferred: between the rear spar and the TE stock (R1 may already be cut back at the aileron
+  // hinge). Fallback: between the LE stock and the front spar.
+  let maxRear = Math.min(0.9, 1 - ((getWingStock(cfg)?.teWidthMm ?? 0) + dia / 2 + 3) / chordR1);
+  const cs = cfg.controlSurface;
+  if (cs.enabled && cs.spanStartPct / 100 <= uR1 + 0.01) maxRear = Math.min(maxRear, 1 - cs.chordPct / 100 - (3 + dia / 2 + 2) / chordR1);
+  const last = spars[spars.length - 1];
+  const first = spars[0];
+  const bands: [number, number][] = [
+    [last ? last.posPercent / 100 + clear(last) : 0.35, maxRear],
+    [((getWingStock(cfg)?.leMm ?? 0) + dia / 2 + 3) / chordR1, first ? first.posPercent / 100 - clear(first) : 0.2],
+  ];
+  // Middle of the first band that fits, else the spot nearest its middle that leaves 2 mm of rib wall
+  let best: { fx: number; midZ: number } | null = null;
+  for (const [minFx, maxFx] of bands) {
+    const mid = (minFx + maxFx) / 2;
+    for (let k = 0; k <= 20 && minFx <= maxFx; k++) {
+      const fx = minFx + ((maxFx - minFx) * k) / 20;
+      const { midZ, thickness } = getAirfoilMidAndHeightAt(foil, fx);
+      if (thickness * chordR1 < dia + 4) continue;
+      if (!best || Math.abs(fx - mid) < Math.abs(best.fx - mid)) best = { fx, midZ };
+    }
+    if (best) break;
+  }
+  if (!best) return null;
+  const { fx, midZ } = best;
+  /** World point of the pin axis at span station u */
+  const at = (u: number, side: -1 | 1) => new THREE.Vector3(...airfoilPointToWorld(fx, midZ, getWingStation3D(cfg, u, side, null, false)));
+  return { dia, fx, fy: midZ, uR0, uR1, at };
+}
+
 /** Common board level for one wing half: JIG_TAB_MIN below the lowest rib point. */
 export function jigBoardLevel(cfg: PlaneConfig, foil: ReturnType<typeof generateAirfoil>, ribUs: number[], throughFuse: boolean): number {
   let lowest = Infinity;
@@ -125,6 +170,7 @@ export function buildWingParts(
   const stock = getWingStock(cfg);
   const jigBoardY = jigBoardLevel(cfg, foil, ribUs, throughFuse);
   const servoBay = getWingServoBay(cfg);
+  const pin = getWingPin(cfg, foil);
   const ailZone = cfg.controlSurface.enabled
     ? {
         uStart: ribUs.reduce((best, ru) => (ru <= cfg.controlSurface.spanStartPct / 100 + 0.005 ? ru : best), ribUs[0]),
@@ -178,6 +224,12 @@ export function buildWingParts(
       const depth = Math.max(0.5, n.vCeil - vAt(lower, (a + b) / 2));
       outline = notchSurface(outline, a, b, depth, 'lower');
       lowerNotches.push([a, b]);
+    }
+
+    // Plug-in wing: the anti-rotation pin is glued through R0 and R1
+    if (pin && i <= 1) {
+      const ph: PartHole = { shape: 'round', cx: pin.fx * chord, cy: pin.fy * chord, w: pin.dia + SLOT_CLEARANCE_MM, h: pin.dia + SLOT_CLEARANCE_MM, layer: 'WING_PIN' };
+      if (holeInside(ph, outline)) holes.push(ph);
     }
 
     if (Math.abs(st0.z) <= joiner.halfL + 0.5) {

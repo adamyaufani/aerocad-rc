@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
-import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
+import { generateAirfoil } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { computeBatteryMetrics } from '../aero/battery';
 import { getFormerStationsX, getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
@@ -8,7 +8,7 @@ import { getFormerPoly2D, getWingStation3D } from '../geometry/stations';
 import { getMotorSize } from '../hardware/componentSizes';
 import { getLongeronCentres, getLongeronSize, notchedBoxOutline } from './builtupStock';
 import { NEG, X, Y, Z, frame, stationFrame } from './frames';
-import { getServoTrayPlan, getWingHoldDown } from './hardpoints';
+import { getServoTrayPlan } from './hardpoints';
 import { subtractPolygon, unionPolygons } from './clipper';
 import { resolvePartSpec } from './overrides';
 import { buildFuseSides, getFuseInnerWidth, getFuseSideThickness, type FormerSlot } from './fuseSides';
@@ -17,7 +17,7 @@ import { cleanLoop, clipV, holeInside, vAt } from './polygon';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
 /**
- * Fuselage formers (firewall motor mount, longeron notches, wing saddle, dowel, side-wall tabs),
+ * Fuselage formers (firewall motor mount, longeron notches, wing cut-outs, side-wall tabs),
  * the side walls and the battery tray.
  */
 
@@ -48,10 +48,6 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   const stations: { x: number; t: number }[] = [];
   const rawXs = getFormerStationsX(cfg);
   const n = rawXs.length;
-  const holdDown = getWingHoldDown(cfg);
-  // Front wing dowel goes into the last former ahead of the wing LE
-  let dowelIdx = -1;
-  if (holdDown) for (let i = 0; i < n; i++) if (rawXs[i] < rootSt.xLE - 4 && i !== fwIdx) dowelIdx = i;
   // Built-up keels (chamfered/oval) half-lap into every former they cross
   const keelSpec = getKeelSpec(cfg, rawXs.map((x) => ({ x })));
   for (let i = 0; i < n; i++) {
@@ -101,15 +97,6 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     } else if (fw > 38 && dims.h > 38) {
       holes.push({ shape: 'square', cx: 0, cy: 0, w: fw * 0.55, h: dims.h * 0.55, layer: 'LIGHTENING_HOLES' });
     }
-    if (i === dowelIdx && holdDown) {
-      const vTop = Math.max(...outline.map((p) => p[1]));
-      const vBot = Math.min(...outline.map((p) => p[1]));
-      const leMid = rootSt.yBase + getAirfoilMidAndHeightAt(foil, 0.05).midZ * rootSt.chord - dims.zc;
-      const r = holdDown.dowelDia / 2;
-      const cv = Math.min(Math.max(leMid, vBot + r + 4), vTop - r - (longeron ?? 0) - 2);
-      holes.push({ shape: 'round', cx: 0, cy: cv, w: holdDown.dowelDia + 0.2, h: holdDown.dowelDia + 0.2, layer: 'WING_DOWEL' });
-    }
-
     for (const slot of keelSlotsForFormer(keelSpec, x, dims.h)) {
       const res = subtractPolygon(outline, slot);
       if (res.outline.length >= 3) outline = res.outline;

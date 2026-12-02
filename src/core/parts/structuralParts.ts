@@ -20,7 +20,7 @@ export function buildStructuralParts(cfg: PlaneConfig, opts: PartBuildOptions = 
     ...wing.ribs,
     ...wing.servo,
     ...buildFuselageParts(cfg, foil),
-    ...buildHardpoints(cfg, foil),
+    ...buildHardpoints(cfg),
     wing.joiner,
     ...(wing.aileron ? [wing.aileron] : []),
     ...(getBuildStyle(cfg) === 'builtup' ? buildLatticeTail(cfg) : []),
@@ -39,7 +39,7 @@ export { polyHole } from './polygon';
 export { partAreaCentroid, partsMass } from './measure';
 export { buildPartsGeometry, partToShape } from './partGeometry';
 export { buildStickParts, buildSticksGeometry, getWingStrutGeometry, stickPieceLength, sticksMass } from './sticks';
-export { getLandingGear, getWingHoldDown, hasLandingGear } from './hardpoints';
+export { getLandingGear, hasLandingGear } from './hardpoints';
 export { getFirewallFormerIndex } from './fuselage';
 export { getWingServoBay, getWingServoCentres, type WingServoBay } from './wingServo';
 export { getFuseInnerWidth, getFuseSideThickness, getSideWallU } from './fuseSides';

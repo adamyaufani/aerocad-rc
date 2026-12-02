@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { BufferGeometry } from 'three';
+import { Vector3, type BufferGeometry } from 'three';
 import { PRESET_LIST } from '../../store/presets';
 import { applyBuildStyle } from '../buildStyle';
 import type { BuildStyle, PlaneConfig } from '../types';
@@ -283,4 +283,56 @@ describe('2D helpers', () => {
     const nominalW = Math.max(...part.outline.map((p) => p[0])) - Math.min(...part.outline.map((p) => p[0]));
     expect(tray.w).toBeCloseTo(nominalW + kerf, 5);
   });
+});
+
+describe('plug-in wing halves', () => {
+  it.each(PRESET_LIST.flatMap((p) => STYLES.map((st) => [p.type, st, p.config] as const)))(
+    '%s / %s: two root ribs at the fuselage sides, pinned in R0, R1 and the side wall',
+    (_t, style, base) => {
+      const cfg = configFor(base, style);
+      const parts = buildStructuralParts(cfg);
+      const r0 = parts.find((p) => p.id === 'rib_0')!;
+      expect(r0.instances).toHaveLength(2);
+      expect(parts.some((p) => p.id === 'hp_wing_bolt')).toBe(false);
+      expect(parts.some((p) => p.holes.some((h) => h.layer === 'WING_DOWEL'))).toBe(false);
+      const pinIn = (id: string) => parts.find((p) => p.id === id)?.holes.some((h) => h.layer === 'WING_PIN') ?? false;
+      expect(pinIn('rib_0')).toBe(true);
+      expect(pinIn('rib_1')).toBe(true);
+      if (parts.some((p) => p.id === 'fuse_side')) expect(pinIn('fuse_side')).toBe(true);
+      const pin = buildStickParts(cfg).find((s) => s.kind === 'pin');
+      expect(pin?.pieces).toHaveLength(2);
+      expect(computeWeightAndBalance(cfg).items.some((i) => i.id === 'wing_pins')).toBe(true);
+    }
+  );
+
+  it('high wing: the side wall backs the whole root rib (body follows the root airfoil)', () => {
+    let checked = 0;
+    for (const p of PRESET_LIST.filter((q) => q.config.wingMount === 'high')) {
+      const cfg = applyBuildStyle(clone(p.config), 'builtup');
+      if (cfg.fuseShape !== 'box') continue;
+      const side = buildStructuralParts(cfg).find((q) => q.id === 'fuse_side')!;
+      const r0 = buildStructuralParts(cfg).find((q) => q.id === 'rib_0')!;
+      // R0's outline (minus 1 mm) carried to world, then onto the developed wall
+      const m = r0.instances[0];
+      for (const [u, v] of offsetPolygon(r0.outline, -1)) {
+        const w = new Vector3(u, v, 0).applyMatrix4(m);
+        expect(pointInPoly([getSideWallU(cfg, w.x)!, w.y], side.outline)).toBe(true);
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(20);
+  });
+
+  it.each(PRESET_LIST.filter((q) => q.config.wingMount === 'high').map((p) => [p.type, p.config] as const))(
+    '%s: the body top reaches the root rib upper surface along the whole chord',
+    (_t, base) => {
+      const cfg = clone(base);
+      const r0 = buildStructuralParts(cfg).find((q) => q.id === 'rib_0')!;
+      for (const [u, v] of r0.outline) {
+        const w = new Vector3(u, v, 0).applyMatrix4(r0.instances[0]);
+        const d = getFuseDimsAtX(cfg, w.x);
+        expect(d.zc + d.h / 2).toBeGreaterThanOrEqual(w.y - 0.5);
+      }
+    }
+  );
 });

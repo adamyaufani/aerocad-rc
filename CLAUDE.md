@@ -28,11 +28,12 @@ core/model.ts               computeModel(cfg) → { parts, sticks }, memo WeakMa
 core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
   structuralParts.ts        orchestrator + barrel export (import dari sini)
   types.ts                  Vec2, PartKind, PartHole, StructuralPart, StickPart, konstanta
-  wing.ts                   rib (slot joiner, lubang/takikan spar, potong LE/TE, jig tab) + joiner
+  wing.ts                   rib (slot joiner, lubang/takikan spar, potong LE/TE, jig tab) + joiner;
+                            getWingPin: pin anti-putar sayap colok (R0, R1, side wall)
   fuselage.ts               former (mount motor, takikan longeron, wing saddle, dowel, tab side wall) + battery tray
   fuseSides.ts              side wall fuselage box Built-up (dibentang/ditekuk via `warp`, slot tab former,
                             saddle sayap, bukaan truss Warren di bay belakang); getFuseInnerWidth()
-  hardpoints.ts             servo tray (tab ke slot side wall; getServoTrayPlan), wing bolt plate, landing gear plate
+  hardpoints.ts             servo tray (tab ke slot side wall; getServoTrayPlan), landing gear plate
   wingServo.ts              bay servo sayap: snap ke tengah bay rib, geser chord agar bebas spar, bearer hatch
                             (takikan bawah rib, mengikuti dihedral), tutup hatch ply 1,5 mm L/R, blok dudukan,
                             lubang kabel rib root→bay; getWingServoBay()/getWingServoCentres() dipakai 3D & W&B
@@ -66,6 +67,7 @@ components/                 inspector/tabs/* (satu file per tab), viewport3d/* (
 - Strip/tube yang dibeli (LE, TE, longeron, spar) masuk **cut list**, bukan part laser.
 - Part yang menembus part lain (joiner/spar ↔ side wall, keel ↔ former) harus dipotong di **kedua** sisi; `subtractPolygon` mengubah potongan yang kena tepi jadi takikan terbuka.
 - Part/strip baru wajib masuk W&B (`weightAndBalance.ts` menjumlah per kind).
+- **Sayap selalu dua potong (colok)** bila ada fuselage: R0 di tiap sisi fuselage, joiner menembus side wall, pin anti-putar. Pada high/low wing, `getFuseDimsAtX` menaikkan atas (high) / menurunkan bawah (low) badan mengikuti airfoil akar supaya side wall menopang seluruh R0.
 - Default CG preset harus SAFE: `balanceBattery()` dijalankan saat load preset / ganti gaya.
 
 ## Test
