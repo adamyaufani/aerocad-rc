@@ -202,17 +202,7 @@ export function buildWingParts(
     }
 
     // Servo extension lead runs inboard through every rib from the root to the servo bay
-    const lead = getServoLeadHole(servoBay, i, chord, getAirfoilMidAndHeightAt(foil, servoBay?.chordFrac ?? 0.5).midZ * chord);
-    if (lead) {
-      for (const du of [0, 9, -9, 18, -18]) {
-        const h = { ...lead, cx: lead.cx + du };
-        const clear = holes.every((o) => Math.abs(o.cx - h.cx) > (o.w + h.w) / 2 + 2 || Math.abs(o.cy - h.cy) > (o.h + h.h) / 2 + 2);
-        if (clear && holeInside(h, outline)) {
-          holes.push(h);
-          break;
-        }
-      }
-    }
+    // (Servo lead pass-through is now handled by the centered mid-bay lightening cutout below, with fallback.)
 
     // Bounding ribs at both ends of the Aileron Hinge Spar get a vertical lock slot so the spar keys in solidly
     if (cs.enabled && !inAilZone) {
@@ -236,8 +226,10 @@ export function buildWingParts(
       }
     }
 
-    // Lightening & servo-plug pass-through cutouts (rounded rectangles, uniform height where airfoil allows).
+    // Lightening & servo-plug pass-through cutouts (rounded rectangles, centered cleanly between spars).
     // Standard 3-pin JR/Futaba servo connector plug is ~8.5×3.2 mm, so minimum opening is 10×6 mm.
+    // Because the centered bay cutout already passes servo leads cleanly, we only fall back to the
+    // small round SERVO_LEAD hole if no centered lightening cutout fits on this rib.
     const makeRoundedRect = (cx: number, cy: number, w: number, h: number, r: number): Vec2[] => {
       const rr = Math.min(r, w / 2 - 0.3, h / 2 - 0.3);
       const pts: Vec2[] = [];
@@ -256,19 +248,23 @@ export function buildWingParts(
       return pts;
     };
 
-    const refThick = getAirfoilMidAndHeightAt(foil, 0.45).thickness * chord;
+    const sparFracs = enabledSpars.map((s) => s.posPercent / 100).sort((a, b) => a - b);
+    const midBayFx = sparFracs.length >= 2 ? (sparFracs[0] + sparFracs[1]) / 2 : 0.46;
+    const refThick = getAirfoilMidAndHeightAt(foil, midBayFx).thickness * chord;
     const uniformH = Math.min(14, Math.max(6.5, refThick * 0.48));
-    for (const [fx, wFrac] of [
-      [0.16, 0.085],
-      [0.46, 0.12],
-      [0.7, 0.1],
+    let hasMidLighteningHole = false;
+
+    for (const [fx, wFrac, isMid] of [
+      [0.14, 0.08, false],
+      [midBayFx, 0.14, true],
+      [0.74, 0.095, false],
     ] as const) {
       const cx = fx * chord;
       if (cx > ribU1 - 14 || cx < 16) continue;
       const afL = getAirfoilMidAndHeightAt(foil, fx);
       const localThick = afL.thickness * chord;
       const h = Math.min(uniformH, localThick * 0.54);
-      const w = Math.min(28, Math.max(10, chord * wFrac));
+      const w = Math.min(30, Math.max(10, chord * wFrac));
       if (h < 6) continue;
       const pts = makeRoundedRect(cx, afL.midZ * chord, w, h, Math.min(3, h * 0.35));
       const hole: PartHole = {
@@ -282,10 +278,28 @@ export function buildWingParts(
       };
       const clear = holes.every(
         (o) =>
-          Math.abs(o.cx - hole.cx) > (o.w + w) / 2 + 4 ||
-          Math.abs(o.cy - hole.cy) > (o.h + h) / 2 + 4
+          Math.abs(o.cx - hole.cx) > (o.w + w) / 2 + 3.5 ||
+          Math.abs(o.cy - hole.cy) > (o.h + h) / 2 + 3.5
       );
-      if (clear && holeInside(hole, outline)) holes.push(hole);
+      if (clear && holeInside(hole, outline)) {
+        holes.push(hole);
+        if (isMid) hasMidLighteningHole = true;
+      }
+    }
+
+    // Fallback: only add the small round servo-lead hole if the centered bay cutout didn't fit
+    if (!hasMidLighteningHole) {
+      const lead = getServoLeadHole(servoBay, i, chord, getAirfoilMidAndHeightAt(foil, servoBay?.chordFrac ?? 0.5).midZ * chord);
+      if (lead) {
+        for (const du of [0, 9, -9, 18, -18]) {
+          const h = { ...lead, cx: lead.cx + du };
+          const clear = holes.every((o) => Math.abs(o.cx - h.cx) > (o.w + h.w) / 2 + 2 || Math.abs(o.cy - h.cy) > (o.h + h.h) / 2 + 2);
+          if (clear && holeInside(h, outline)) {
+            holes.push(h);
+            break;
+          }
+        }
+      }
     }
 
     // Jig tabs reach a common flat building board, so washout is built in automatically.
