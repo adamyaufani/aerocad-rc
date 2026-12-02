@@ -277,19 +277,27 @@ export function buildFuseSides(
     }
   };
   if (cs) {
-    // Rear quarter window: the triangle behind the cabin between the roofline dropping to the rear
-    // deck, the back of the cabin and a line from the sill up to where the drop ends, inset by the frame
-    const xA = cs.cabinEnd;
-    const xB = cs.rearStepEnd;
-    if (xB - xA > 30) {
-      const n = 8;
-      const topEdge = Array.from({ length: n + 1 }, (_, j): Vec2 => {
-        const x = xA + ((xB - xA) * j) / n;
-        return [dev.uAt(x), getSideWallTopY(cfg, x)];
-      });
-      const tri = cleanLoop([...topEdge, [dev.uAt(xA), sillAt(xA)]]);
-      const inner = offsetPolygonRobust(tri, -frameV);
-      if (inner.length >= 3 && polyAreaCentroid(inner).area < polyAreaCentroid(tri).area) addWindow(inner);
+    // Rear quarter window: a plain three-sided triangle behind the cabin. Vertical front edge just aft
+    // of the cabin-end former, straight head line kept a frame width under the dropping roofline and
+    // clear of the wing root, apex just ahead of the next former, straight foot back down to the sill.
+    const tAt = (x: number) => stations.reduce((b, st) => (Math.abs(st.x - x) < Math.abs(b.x - x) ? st : b), stations[0]).t;
+    const uA = dev.uAt(cs.cabinEnd) + tAt(cs.cabinEnd) / 2 + 7;
+    const uB = dev.uAt(cs.rearStepEnd) - tAt(cs.rearStepEnd) / 2 - 7;
+    if (uB - uA > 30) {
+      const headAt = (u: number) => getSideWallTopY(cfg, dev.xAt(u)) - frameV;
+      const [yA, yB] = [headAt(uA), headAt(uB)];
+      const line = (u: number) => yA + ((u - uA) / (uB - uA)) * (yB - yA);
+      // Lower the straight head until it clears the roofline and the wing-root keep zone everywhere
+      let drop = 0;
+      for (let k = 0; k <= 24; k++) {
+        const u = uA + ((uB - uA) * k) / 24;
+        drop = Math.max(drop, line(u) - headAt(u));
+      }
+      for (const [u, v] of rootKeep) if (u >= uA - 1 && u <= uB + 1) drop = Math.max(drop, line(u) - (v - 2));
+      const sill = sillAt(dev.xAt(uA));
+      const apex: Vec2 = [uB, line(uB) - drop];
+      const head: Vec2 = [uA, yA - drop];
+      if (head[1] - sill > 20 && apex[1] > sill) addWindow([[uA, sill], apex, head]);
     }
   }
   const sorted = [...stations].sort((a, b) => a.x - b.x);
