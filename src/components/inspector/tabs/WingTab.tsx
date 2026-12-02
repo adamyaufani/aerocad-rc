@@ -109,20 +109,44 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
         </div>
 
         {getBuildStyle(cfg) === 'builtup' && (
-          <div className="select-row">
-            <label
-              style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
-              title="Matikan jika kulit sayap dilipat langsung membungkus rib (tanpa strip balsa LE/TE yang perlu diamplas)"
-            >
-              <input
-                type="checkbox"
-                checked={cfg.wingEdgeStock ?? true}
-                onChange={(e) => updateConfig({ wingEdgeStock: e.target.checked })}
-                style={{ accentColor: '#e47e25' }}
-              />
-              LE &amp; TE Balsa Strip (Built-up)
-            </label>
-          </div>
+          <>
+            <div className="select-row">
+              <label
+                style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
+                title="Matikan jika kulit sayap dilipat langsung membungkus rib (tanpa strip LE/TE)"
+              >
+                <input
+                  type="checkbox"
+                  checked={cfg.wingEdgeStock ?? true}
+                  onChange={(e) => updateConfig({ wingEdgeStock: e.target.checked })}
+                  style={{ accentColor: '#e47e25' }}
+                />
+                LE &amp; TE Strip (Slotted Rib)
+              </label>
+            </div>
+            {(cfg.wingEdgeStock ?? true) && (
+              <div className="select-row">
+                <label>Stok Leading Edge</label>
+                <div className="pill-group" style={{ width: 190 }}>
+                  {(
+                    [
+                      ['auto', 'Auto'],
+                      ['balsa_5x5', 'Balsa 5×5'],
+                      ['ply_3mm', 'Ply 3mm'],
+                    ] as const
+                  ).map(([val, lbl]) => (
+                    <button
+                      key={val}
+                      className={`pill-btn ${(cfg.wingLePreset ?? 'auto') === val ? 'active' : ''}`}
+                      onClick={() => updateConfig({ wingLePreset: val })}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
         )}
         {cfg.wingMount === 'high' && (
           <div className="select-row">

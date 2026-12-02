@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import type { generateAirfoil } from '../airfoil/naca';
+import { getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getBuildStyle } from '../buildStyle';
 import { getMaterial } from '../materials/materials';
 import { getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
@@ -95,26 +96,63 @@ export function buildFuseSides(
   let outline = cleanLoop([...top, ...bot.reverse()]);
   const holes: PartHole[] = [];
 
-  // Wing saddle: sample the wing airfoil at the fuselage side wall (not centreline u=0) so swept
-  // and tapered wings (Flying Wing, Delta, Plank) get an exact-fitting cutout instead of an oversized one.
+  // Wing interface on the fuselage side wall:
+  // - High/low wing (uRoot === 0): cut a wing saddle notch into the top/bottom edge so the 1-piece wing seats in it.
+  // - Side-mounted / through-fuselage wing (uRoot > 0, e.g. Mid-Wing, Flying Wing, Delta, Plank):
+  //   keep the side wall SOLID so the root rib R0 gets a full-area flush glue joint, and punch only
+  //   precision alignment holes for the wing spars and servo wire pass-through!
   const halfSpan = Math.max(1, cfg.wingspan / 2);
   const uRoot = getWingRootU(cfg);
   const uSide = uRoot > 0 ? uRoot : Math.min(0.5, (cfg.fuseWidth / 2) / halfSpan);
   const sideSt = getWingStation3D(cfg, uSide, 1, null, false);
-  const upper = [...(foil.upper as Vec2[])].sort((a, b) => a[0] - b[0]);
-  const lower = [...(foil.lower as Vec2[])].sort((a, b) => b[0] - a[0]);
-  const wingLoop = cleanLoop(
-    [...upper, ...lower].map(([fx, fy]): Vec2 => {
-      const [wx, wy] = airfoilPointToWorld(fx, fy, sideSt);
-      return [dev.uAt(wx), wy];
-    })
-  );
-  if (wingLoop.length >= 3) {
-    const cut = subtractPolygon(outline, offsetPolygonRobust(wingLoop, 0.5));
-    if (cut.outline.length >= 3) {
-      outline = cut.outline;
-      for (const h of cut.holes) if (h.length >= 3) holes.push(polyHole(h, 'WING_SADDLE'));
+
+  if (uRoot === 0) {
+    const upper = [...(foil.upper as Vec2[])].sort((a, b) => a[0] - b[0]);
+    const lower = [...(foil.lower as Vec2[])].sort((a, b) => b[0] - a[0]);
+    const wingLoop = cleanLoop(
+      [...upper, ...lower].map(([fx, fy]): Vec2 => {
+        const [wx, wy] = airfoilPointToWorld(fx, fy, sideSt);
+        return [dev.uAt(wx), wy];
+      })
+    );
+    if (wingLoop.length >= 3) {
+      const cut = subtractPolygon(outline, offsetPolygonRobust(wingLoop, 0.5));
+      if (cut.outline.length >= 3) {
+        outline = cut.outline;
+        for (const h of cut.holes) if (h.length >= 3) holes.push(polyHole(h, 'WING_SADDLE'));
+      }
     }
+  } else {
+    // Solid side wall + precision spar alignment holes & servo-wire pass-through
+    for (const sp of cfg.spars) {
+      if (!sp.enabled) continue;
+      const fx = sp.posPercent / 100;
+      const af = getAirfoilMidAndHeightAt(foil, fx);
+      const [wx, wy] = airfoilPointToWorld(fx, af.midZ, sideSt);
+      const w = sp.sizeMm + SLOT_CLEARANCE_MM;
+      const h = (sp.shape === 'round' ? sp.sizeMm : sp.heightMm) + SLOT_CLEARANCE_MM;
+      holes.push({
+        shape: sp.shape === 'round' ? 'round' : 'square',
+        cx: dev.uAt(wx),
+        cy: wy,
+        w,
+        h,
+        layer: 'SPAR_HOLE',
+      });
+    }
+    // Servo wire pass-through hole (10 mm round) midway between spars
+    const sparFracs = cfg.spars.filter((s) => s.enabled).map((s) => s.posPercent / 100).sort((a, b) => a - b);
+    const wireFx = sparFracs.length >= 2 ? (sparFracs[0] + sparFracs[1]) / 2 : 0.48;
+    const afW = getAirfoilMidAndHeightAt(foil, wireFx);
+    const [wxW, wyW] = airfoilPointToWorld(wireFx, afW.midZ, sideSt);
+    holes.push({
+      shape: 'round',
+      cx: dev.uAt(wxW),
+      cy: wyW,
+      w: 10,
+      h: 10,
+      layer: 'SERVO_WIRE_HOLE',
+    });
   }
 
   for (const s of slots) {

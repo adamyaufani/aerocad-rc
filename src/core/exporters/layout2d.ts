@@ -97,6 +97,8 @@ export function partCode(part: StructuralPart): string {
       return 'JOIN';
     case 'tail_stab':
       return 'STAB';
+    case 'wing_aileron':
+      return part.label.toUpperCase().startsWith('ELEVON') ? 'ELVN' : 'AIL';
     case 'tail_elevator':
       return 'ELEV';
     case 'tail_fin':
@@ -233,7 +235,7 @@ export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
     ['wing_rib'],
     ['firewall', 'former'],
     ['battery_tray', 'wing_joiner', 'hardpoint', 'wing_servo'],
-    ['tail_stab', 'tail_elevator', 'tail_fin', 'tail_rudder'],
+    ['wing_aileron', 'tail_stab', 'tail_elevator', 'tail_fin', 'tail_rudder'],
   ];
   let colX = margin;
   let maxY = 0;

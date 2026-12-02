@@ -22,6 +22,7 @@ export function buildStructuralParts(cfg: PlaneConfig, opts: PartBuildOptions = 
     ...buildFuselageParts(cfg, foil),
     ...buildHardpoints(cfg, foil),
     wing.joiner,
+    ...(wing.aileron ? [wing.aileron] : []),
     ...(getBuildStyle(cfg) === 'builtup' ? buildLatticeTail(cfg) : []),
   ];
   // Parts with mating slots (ribs, joiner, formers, side walls) already applied their override while

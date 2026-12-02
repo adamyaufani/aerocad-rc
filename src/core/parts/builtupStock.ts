@@ -1,4 +1,4 @@
-import type { PlaneConfig } from '../types';
+import type { MaterialId, PlaneConfig } from '../types';
 import { getBuildStyle } from '../buildStyle';
 import type { Vec2 } from './types';
 import { clipToBox } from './clipper';
@@ -12,16 +12,41 @@ const STRIP_SIZES = [3, 4, 5, 6, 8, 10];
 const snapStrip = (mm: number) => STRIP_SIZES.reduce((best, s) => (Math.abs(s - mm) < Math.abs(best - mm) ? s : best));
 
 export interface WingStock {
-  /** Square LE stock size; ribs start this far behind the nose. */
+  /** LE strip chordwise depth (mm) slotted into the full-airfoil rib nose. */
   leMm: number;
+  /** LE strip height (mm). Equals leMm for square balsa, or taller for a vertical 3mm ply strip. */
+  leHeightMm: number;
+  /** Material for the LE strip ('balsa_strip' or 'plywood_3mm'). */
+  leMaterial: MaterialId;
   /** Chordwise width of the triangular TE stock; ribs end this far ahead of the TE. */
   teWidthMm: number;
 }
 
 export function getWingStock(cfg: PlaneConfig): WingStock | null {
   if (getBuildStyle(cfg) !== 'builtup' || cfg.wingEdgeStock === false) return null;
+  const preset = cfg.wingLePreset ?? 'auto';
+  let leMm: number;
+  let leHeightMm: number;
+  let leMaterial: MaterialId;
+  if (preset === 'balsa_5x5') {
+    leMm = 5;
+    leHeightMm = 5;
+    leMaterial = 'balsa_strip';
+  } else if (preset === 'ply_3mm') {
+    leMm = 3;
+    leHeightMm = Math.max(5, Math.min(8, Math.round(cfg.rootChord * 0.032)));
+    leMaterial = 'plywood_3mm';
+  } else {
+    // Auto: snap to standard shop strip stock (3..6 mm) proportional to chord so scaling always stays buildable
+    const s = snapStrip(Math.min(6, Math.max(3, cfg.rootChord * 0.025)));
+    leMm = s;
+    leHeightMm = s;
+    leMaterial = 'balsa_strip';
+  }
   return {
-    leMm: snapStrip(Math.min(10, Math.max(4, cfg.rootChord * 0.035))),
+    leMm,
+    leHeightMm,
+    leMaterial,
     // One strip size for the whole span, so it must also suit the (possibly tiny) tip chord
     teWidthMm: Math.round(Math.min(30, Math.max(8, Math.min(cfg.rootChord * 0.11, cfg.tipChord * 0.2)))),
   };

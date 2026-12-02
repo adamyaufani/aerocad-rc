@@ -15,6 +15,7 @@ const KIND_LABELS: Record<string, string> = {
   fuse_side: 'Fuselage Side',
   battery_tray: 'Battery Tray',
   wing_joiner: 'Wing Joiner',
+  wing_aileron: 'Aileron / Elevon',
   tail_stab: 'H-Stab',
   tail_elevator: 'Elevator',
   tail_fin: 'Vertical Fin',

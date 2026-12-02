@@ -49,6 +49,7 @@ export type AirfoilId =
 export type WingMount = 'high' | 'mid' | 'low';
 export type FuseShape = 'box' | 'chamfered' | 'oval';
 export type FuseProfile = 'standard' | 'cessna_cabin';
+export type LeStockPreset = 'auto' | 'balsa_5x5' | 'ply_3mm';
 export type BatteryChemistry = 'lipo' | 'liion_18650' | 'liion_21700';
 export type PropulsionMode = 'single_tractor' | 'single_pusher' | 'twin_wing' | 'edf';
 export type ViewportDisplayMode = 'xray' | 'solid' | 'skeleton' | 'stress' | 'aero';
@@ -200,6 +201,8 @@ export interface PlaneConfig {
   wingStruts?: boolean;
   /** Built-up style: include LE/TE balsa strips (uncheck for folded foam/sheeted wings without LE sanding). Default true. */
   wingEdgeStock?: boolean;
+  /** Leading-edge strip stock size/material slotted into the full-airfoil rib nose. Default 'auto'. */
+  wingLePreset?: LeStockPreset;
   controlSurface: ControlSurfaceConfig;
 
   // Spars

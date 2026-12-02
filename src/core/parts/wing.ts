@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
-import { getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
+import { airfoilPointToWorld, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
 import type { WingStressResult } from '../structure/wingStress';
 import { clipU, getWingStock } from './builtupStock';
+import { subtractPolygon } from './clipper';
 import { NEG, X, Y, Z, frame, ribMatrix } from './frames';
 import { cleanLoop, holeInside, notchSurface, splitAtLE, vAt } from './polygon';
 import { resolvePartSpec } from './overrides';
@@ -112,7 +113,7 @@ export function buildWingParts(
   foil: ReturnType<typeof generateAirfoil>,
   stress: WingStressResult | null,
   applyFlex: boolean
-): { ribs: StructuralPart[]; joiner: StructuralPart; servo: StructuralPart[] } {
+): { ribs: StructuralPart[]; joiner: StructuralPart; aileron: StructuralPart | null; servo: StructuralPart[] } {
   const parts: StructuralPart[] = [];
   // ---- WING RIBS (+ joiner slot, spar notches, jig tabs) ----
   const halfRibs = Math.max(1, Math.floor((cfg.ribCount - 1) / 2));
@@ -134,10 +135,29 @@ export function buildWingParts(
     const st0 = ribStation(u);
     const chord = st0.chord;
     let outline = cleanLoop(foil.loop.map(([fx, fy]) => [fx * chord, fy * chord] as Vec2));
-    // Built-up: rib stops behind the LE stock and ahead of the TE stock
-    const ribU0 = stock ? stock.leMm : 0;
-    const ribU1 = stock ? chord - Math.min(stock.teWidthMm, chord * 0.3) : chord;
-    if (stock) outline = cleanLoop(clipU(outline, ribU0, ribU1));
+    // Built-up: keep the rib airfoil FULL to the nose (u = 0) and cut a precision slot for the LE strip;
+    // ribs inside the aileron/elevon span stop cleanly at the hinge spar so the control surface never overlaps them.
+    const cs = cfg.controlSurface;
+    const inAilZone = cs.enabled && u >= cs.spanStartPct / 100 - 0.005 && u <= cs.spanEndPct / 100 + 0.005;
+    const ribU0 = 0;
+    const defaultU1 = stock ? chord - Math.min(stock.teWidthMm, chord * 0.3) : chord;
+    const ribU1 = inAilZone ? Math.min(defaultU1, chord * (1 - cs.chordPct / 100) - 3) : defaultU1;
+    if (stock || inAilZone) {
+      outline = cleanLoop(clipU(outline, ribU0, ribU1));
+    }
+    if (stock) {
+      const vc = getAirfoilMidAndHeightAt(foil, Math.min(0.15, stock.leMm / 2 / chord)).midZ * chord;
+      const slotH = stock.leHeightMm + SLOT_CLEARANCE_MM;
+      const slotD = stock.leMm + SLOT_CLEARANCE_MM / 2;
+      const leNotch: Vec2[] = [
+        [-2, vc - slotH / 2],
+        [slotD, vc - slotH / 2],
+        [slotD, vc + slotH / 2],
+        [-2, vc + slotH / 2],
+      ];
+      const cut = subtractPolygon(outline, leNotch);
+      if (cut.outline.length >= 3) outline = cut.outline;
+    }
     const holes: PartHole[] = [];
     const lowerNotches: [number, number][] = [];
 
@@ -182,14 +202,107 @@ export function buildWingParts(
     }
 
     // Servo extension lead runs inboard through every rib from the root to the servo bay
-    const lead = getServoLeadHole(servoBay, i, chord, getAirfoilMidAndHeightAt(foil, servoBay?.chordFrac ?? 0.5).midZ * chord);
-    if (lead) {
-      for (const du of [0, 9, -9, 18, -18]) {
-        const h = { ...lead, cx: lead.cx + du };
-        const clear = holes.every((o) => Math.abs(o.cx - h.cx) > (o.w + h.w) / 2 + 2 || Math.abs(o.cy - h.cy) > (o.h + h.h) / 2 + 2);
-        if (clear && holeInside(h, outline)) {
-          holes.push(h);
+    // (Servo lead pass-through is now handled by the centered mid-bay lightening cutout below, with fallback.)
+
+    // Bounding ribs at both ends of the Aileron Hinge Spar get a vertical lock slot so the spar keys in solidly
+    if (cs.enabled && !inAilZone) {
+      const u0 = cs.spanStartPct / 100;
+      const u1 = cs.spanEndPct / 100;
+      const uStart = ribUs.reduce((best, ru) => (ru <= u0 + 0.005 ? ru : best), ribUs[0]);
+      const uEnd = ribUs.find((ru) => ru >= u1 - 0.005) ?? ribUs[ribUs.length - 1];
+      if (Math.abs(u - uStart) < 1e-6 || Math.abs(u - uEnd) < 1e-6) {
+        const fx = 1 - cs.chordPct / 100;
+        const afSub = getAirfoilMidAndHeightAt(foil, fx);
+        const slotH = Math.max(3.5, afSub.thickness * chord * 0.42);
+        const h: PartHole = {
+          shape: 'square',
+          cx: fx * chord - 1.5,
+          cy: afSub.midZ * chord,
+          w: 3 + SLOT_CLEARANCE_MM,
+          h: slotH + SLOT_CLEARANCE_MM,
+          layer: 'HINGE_SPAR_SLOT',
+        };
+        if (holeInside(h, outline)) holes.push(h);
+      }
+    }
+
+    // Lightening & servo-plug pass-through cutouts (rounded rectangles, centered cleanly between spars).
+    // Standard 3-pin JR/Futaba servo connector plug is ~8.5×3.2 mm, so minimum opening is 10×6 mm.
+    // Because the centered bay cutout already passes servo leads cleanly, we only fall back to the
+    // small round SERVO_LEAD hole if no centered lightening cutout fits on this rib.
+    const makeRoundedRect = (cx: number, cy: number, w: number, h: number, r: number): Vec2[] => {
+      const rr = Math.min(r, w / 2 - 0.3, h / 2 - 0.3);
+      const pts: Vec2[] = [];
+      const corners: [number, number, number][] = [
+        [cx + w / 2 - rr, cy + h / 2 - rr, 0],
+        [cx - w / 2 + rr, cy + h / 2 - rr, Math.PI / 2],
+        [cx - w / 2 + rr, cy - h / 2 + rr, Math.PI],
+        [cx + w / 2 - rr, cy - h / 2 + rr, (3 * Math.PI) / 2],
+      ];
+      for (const [ox, oy, a0] of corners) {
+        for (let k = 0; k <= 3; k++) {
+          const a = a0 + (k / 3) * (Math.PI / 2);
+          pts.push([ox + Math.cos(a) * rr, oy + Math.sin(a) * rr]);
+        }
+      }
+      return pts;
+    };
+
+    const sparFracs = enabledSpars.map((s) => s.posPercent / 100).sort((a, b) => a - b);
+    const midBayFx = sparFracs.length >= 2 ? (sparFracs[0] + sparFracs[1]) / 2 : 0.46;
+    const refThick = getAirfoilMidAndHeightAt(foil, midBayFx).thickness * chord;
+    const uniformH = Math.min(14, Math.max(6.5, refThick * 0.48));
+    let hasMidLighteningHole = false;
+
+    for (const [fx, wFrac, isMid] of [
+      [0.14, 0.08, false],
+      [midBayFx, 0.14, true],
+      [0.74, 0.095, false],
+    ] as const) {
+      const baseCx = fx * chord;
+      const offsets = isMid ? [0, 10, 18, -8] : [0];
+      for (const dx of offsets) {
+        const cx = baseCx + dx;
+        if (cx > ribU1 - 14 || cx < 16) continue;
+        const afL = getAirfoilMidAndHeightAt(foil, cx / chord);
+        const localThick = afL.thickness * chord;
+        const h = Math.min(uniformH, localThick * 0.54);
+        const w = Math.min(30, Math.max(10, chord * wFrac));
+        if (h < 6) continue;
+        const pts = makeRoundedRect(cx, afL.midZ * chord, w, h, Math.min(3, h * 0.35));
+        const hole: PartHole = {
+          shape: 'poly',
+          cx,
+          cy: afL.midZ * chord,
+          w,
+          h,
+          layer: 'LIGHTENING_HOLE',
+          points: pts,
+        };
+        const clear = holes.every(
+          (o) =>
+            Math.abs(o.cx - hole.cx) > (o.w + w) / 2 + 3.5 ||
+            Math.abs(o.cy - hole.cy) > (o.h + h) / 2 + 3.5
+        );
+        if (clear && holeInside(hole, outline)) {
+          holes.push(hole);
+          if (isMid) hasMidLighteningHole = true;
           break;
+        }
+      }
+    }
+
+    // Fallback: only add the small round servo-lead hole if the centered bay cutout didn't fit
+    if (!hasMidLighteningHole) {
+      const lead = getServoLeadHole(servoBay, i, chord, getAirfoilMidAndHeightAt(foil, servoBay?.chordFrac ?? 0.5).midZ * chord);
+      if (lead) {
+        for (const du of [0, 9, -9, 18, -18]) {
+          const h = { ...lead, cx: lead.cx + du };
+          const clear = holes.every((o) => Math.abs(o.cx - h.cx) > (o.w + h.w) / 2 + 2 || Math.abs(o.cy - h.cy) > (o.h + h.h) / 2 + 2);
+          if (clear && holeInside(h, outline)) {
+            holes.push(h);
+            break;
+          }
         }
       }
     }
@@ -236,5 +349,66 @@ export function buildWingParts(
     });
   }
 
-  return { ribs, joiner: parts[0], servo: buildWingServoParts(cfg, servoBay) };
+  // ---- AILERON / ELEVON (2× separate cuttable trapezoidal sheet panels) ----
+  let aileron: StructuralPart | null = null;
+  if (cfg.controlSurface.enabled) {
+    const u0 = cfg.controlSurface.spanStartPct / 100;
+    const u1 = cfg.controlSurface.spanEndPct / 100;
+    const cf = cfg.controlSurface.chordPct / 100;
+    const gap = 1.5; // hinge clearance (mm)
+    const stR0 = getWingStation3D(cfg, u0, 1, stress, applyFlex);
+    const stR1 = getWingStation3D(cfg, u1, 1, stress, applyFlex);
+    const afH = getAirfoilMidAndHeightAt(foil, 1 - cf);
+    const pR0 = new THREE.Vector3(...airfoilPointToWorld(1 - cf, afH.midZ, stR0));
+    const pR1 = new THREE.Vector3(...airfoilPointToWorld(1 - cf, afH.midZ, stR1));
+    const spanLen = Math.max(12, pR0.distanceTo(pR1));
+    const c0 = Math.max(10, stR0.chord * cf - gap);
+    const c1 = Math.max(10, stR1.chord * cf - gap);
+
+    // Local 2D trapezoid: u = along hinge span (0..spanLen), v = aft chord (0..c0/c1)
+    const outline: Vec2[] = [
+      [0, 0],
+      [spanLen, 0],
+      [spanLen, c1],
+      [0, c0],
+    ];
+
+    const makeInstance = (side: -1 | 1): THREE.Matrix4 => {
+      const s0 = getWingStation3D(cfg, u0, side, stress, applyFlex);
+      const s1 = getWingStation3D(cfg, u1, side, stress, applyFlex);
+      const h0 = new THREE.Vector3(...airfoilPointToWorld(1 - cf, afH.midZ, s0));
+      const h1 = new THREE.Vector3(...airfoilPointToWorld(1 - cf, afH.midZ, s1));
+      const te0 = new THREE.Vector3(...airfoilPointToWorld(1, 0, s0));
+      const uAxis = new THREE.Vector3().subVectors(h1, h0).normalize();
+      const vRaw = new THREE.Vector3().subVectors(te0, h0).normalize();
+      const wAxis = new THREE.Vector3().crossVectors(uAxis, vRaw).normalize();
+      const vAxis = new THREE.Vector3().crossVectors(wAxis, uAxis).normalize();
+      const origin = h0.clone().addScaledVector(vAxis, gap);
+      return frame(uAxis, vAxis, wAxis, origin);
+    };
+
+    const defMat = cfg.materials.tail;
+    const defThick = getMaterial(defMat).thicknessMm;
+    // CA hinge position marks along the aileron leading edge (2 for short, 3 for long ailerons)
+    const hingeFracs = spanLen > 220 ? [0.16, 0.5, 0.84] : [0.22, 0.78];
+    const hingeMarks: PartHole[] = hingeFracs.map((f) => ({
+      shape: 'square',
+      cx: spanLen * f,
+      cy: 3.5,
+      w: 14,
+      h: 1.2,
+      layer: 'HINGE_MARK',
+    }));
+    aileron = {
+      id: 'wing_aileron',
+      label: cfg.hasTail ? 'Aileron' : 'Elevon',
+      kind: 'wing_aileron',
+      ...resolvePartSpec(cfg, 'wing_aileron', defMat, defThick),
+      outline,
+      holes: hingeMarks,
+      instances: [makeInstance(-1), makeInstance(1)],
+    };
+  }
+
+  return { ribs, joiner: parts[0], aileron, servo: buildWingServoParts(cfg, servoBay) };
 }
