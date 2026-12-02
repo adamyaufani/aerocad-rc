@@ -47,6 +47,12 @@ export type AirfoilId =
   | 'kfm4';
 
 export type WingMount = 'high' | 'mid' | 'low';
+export type WingAttach = 'one_piece' | 'plug_in';
+
+/** Wing attachment: one-piece by default for high/low wings, plug-in halves for mid wings. */
+export function getWingAttach(cfg: Pick<PlaneConfig, 'wingMount' | 'wingAttach'>): WingAttach {
+  return cfg.wingAttach ?? (cfg.wingMount === 'mid' ? 'plug_in' : 'one_piece');
+}
 export type FuseShape = 'box' | 'chamfered' | 'oval';
 export type FuseProfile = 'standard' | 'cessna_cabin';
 export type LeStockPreset = 'auto' | 'balsa_5x5' | 'ply_3mm';
@@ -192,6 +198,8 @@ export interface PlaneConfig {
   sweepMm: number;
   washoutDeg: number;
   wingMount: WingMount;
+  /** How the wing joins the fuselage: one real piece on a saddle, or two plug-in halves. Default by mount (see getWingAttach). */
+  wingAttach?: WingAttach;
   wingOffsetX: number;
   hasWinglets: boolean;
   /** Wingtip finish. Rounded = sanded raked tip block outboard of the last rib. Default 'rounded'. */

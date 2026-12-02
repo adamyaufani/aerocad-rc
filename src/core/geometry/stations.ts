@@ -1,4 +1,5 @@
 import type { PlaneConfig } from '../types';
+import { getWingAttach } from '../types';
 import type { WingStressResult } from '../structure/wingStress';
 import { generateAirfoil } from '../airfoil/naca';
 import { getFuseDimsAtX, getFuselagePodLength, getWingBaseZ } from './fuselageShape';
@@ -113,6 +114,8 @@ export function getTipBlendStartU(cfg: PlaneConfig): number {
  */
 export function getWingRootU(cfg: PlaneConfig): number {
   const halfSpan = cfg.wingspan / 2;
+  // One-piece wing: single centre rib, the wing sits in a saddle regardless of how deep it is buried
+  if (getWingAttach(cfg) === 'one_piece') return 0;
   if (halfSpan <= 0 || cfg.fuseWidth <= 0 || cfg.fuseHeight <= 0) return 0;
   const foil = generateAirfoil(cfg.airfoil, 24);
   const minFy = Math.min(...foil.lower.map(([, fy]) => fy));

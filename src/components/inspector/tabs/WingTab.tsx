@@ -5,6 +5,7 @@ import { getBuildStyle } from '../../../core/buildStyle';
 import { getWingStock } from '../../../core/parts/builtupStock';
 import { AIRFOIL_META } from '../../../core/airfoil/naca';
 import type { MaterialId } from '../../../core/types';
+import { getWingAttach } from '../../../core/types';
 import { SliderControl, MiniAirfoilThumb, AirfoilMiniPreview } from '../controls';
 import type { WeightBalanceResult } from '../../../core/aero/weightAndBalance';
 import { usePlaneStore } from '../../../store/usePlaneStore';
@@ -104,6 +105,28 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
                 onClick={() => updateConfig({ wingMount: m })}
               >
                 {m.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="select-row">
+          <label title="Satu potong: sayap utuh duduk di saddle fuselage (rib tengah). Colok: dua sayap terpisah dengan joiner.">
+            Sambungan Sayap
+          </label>
+          <div className="pill-group" style={{ width: 170 }}>
+            {(
+              [
+                ['one_piece', 'Satu potong'],
+                ['plug_in', 'Colok'],
+              ] as const
+            ).map(([val, lbl]) => (
+              <button
+                key={val}
+                className={`pill-btn ${getWingAttach(cfg) === val ? 'active' : ''}`}
+                onClick={() => updateConfig({ wingAttach: val })}
+              >
+                {lbl}
               </button>
             ))}
           </div>
