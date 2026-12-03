@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import type { ThreeEvent } from '@react-three/fiber';
 import { Edges } from '@react-three/drei';
@@ -6,6 +6,8 @@ import { usePlaneStore } from '../../store/usePlaneStore';
 import { getMaterial } from '../../core/materials/materials';
 import type { PartMeshItem, StickMeshItem } from '../../core/geometry/aircraftGeometry';
 import { overrideKey } from '../../core/parts/structuralParts';
+import type { StructuralPart } from '../../core/parts/types';
+import { buildPartEdgesGeometry } from '../../core/parts/partGeometry';
 
 /**
  * Renders every flat structural part (ribs, formers, firewall, trays, joiner, built-up tail)
@@ -59,13 +61,27 @@ export const SelectableParts: React.FC<{ items: PartMeshItem[] }> = ({ items }) 
               emissiveIntensity={isSelected ? 0.35 : isHovered ? 0.18 : isOverridden ? 0.12 : 0}
               roughness={part.kind === 'firewall' ? 0.55 : 0.65}
             />
-            {(isSelected || isHovered) && (
-              <Edges threshold={25} color={isSelected ? '#fff7ed' : '#fb923c'} />
-            )}
+            {(isSelected || isHovered) &&
+              (part.warp ? (
+                <WarpedEdges part={part} color={isSelected ? '#fff7ed' : '#fb923c'} />
+              ) : (
+                <Edges threshold={25} color={isSelected ? '#fff7ed' : '#fb923c'} />
+              ))}
           </mesh>
         );
       })}
     </group>
+  );
+};
+
+/** Edge highlight of a bent part, built from its flat extrusion (see buildPartEdgesGeometry). */
+const WarpedEdges: React.FC<{ part: StructuralPart; color: string }> = ({ part, color }) => {
+  const geo = useMemo(() => buildPartEdgesGeometry(part), [part]);
+  useEffect(() => () => geo.dispose(), [geo]);
+  return (
+    <lineSegments geometry={geo} raycast={() => null}>
+      <lineBasicMaterial color={color} />
+    </lineSegments>
   );
 };
 

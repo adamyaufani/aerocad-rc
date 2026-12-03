@@ -105,3 +105,44 @@ export function buildPartsGeometry(parts: StructuralPart[]): THREE.BufferGeometr
   for (const g of pieces) g.dispose();
   return merged;
 }
+
+/**
+ * Feature-edge lines of a part, for the selection highlight. Warped (bent) parts take their edges from
+ * the flat extrusion and bend the lines afterwards: edges of the bent mesh itself pick up hairline
+ * "creases" along its long, thin triangles, whose normals get noisy once the sheet is bent.
+ */
+export function buildPartEdgesGeometry(part: StructuralPart, threshold = 25): THREE.BufferGeometry {
+  const base = new THREE.ExtrudeGeometry(partToShape(part), { depth: part.thicknessMm, bevelEnabled: false, curveSegments: 20 });
+  base.translate(0, 0, -part.thicknessMm / 2);
+  const edges = new THREE.EdgesGeometry(base, threshold);
+  base.dispose();
+  const src = edges.getAttribute('position');
+  const out: number[] = [];
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const p = new THREE.Vector3();
+  part.instances.forEach((inst, k) => {
+    for (let i = 0; i < src.count; i += 2) {
+      a.fromBufferAttribute(src, i);
+      b.fromBufferAttribute(src, i + 1);
+      if (!part.warp) {
+        const qa = a.clone().applyMatrix4(inst);
+        const qb = b.clone().applyMatrix4(inst);
+        out.push(qa.x, qa.y, qa.z, qb.x, qb.y, qb.z);
+        continue;
+      }
+      // Subdivide along u so the line follows the bend
+      const n = Math.max(1, Math.ceil(Math.abs(b.x - a.x) / WARP_STEP_MM));
+      let prev = part.warp(a.clone(), k);
+      for (let j = 1; j <= n; j++) {
+        const next = part.warp(p.lerpVectors(a, b, j / n).clone(), k);
+        out.push(prev.x, prev.y, prev.z, next.x, next.y, next.z);
+        prev = next;
+      }
+    }
+  });
+  edges.dispose();
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+  return g;
+}
