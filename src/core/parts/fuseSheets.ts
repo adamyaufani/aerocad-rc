@@ -21,7 +21,7 @@ import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from
 /** Default sheet thickness: 2 mm balsa (lighter than the 3 mm side walls; it only closes the box). */
 const SHEET_T_MM = 2;
 
-const sheetSpec = (cfg: PlaneConfig, id: 'fuse_top' | 'fuse_bottom') => resolvePartSpec(cfg, id, cfg.materials.fuselage, SHEET_T_MM);
+const sheetSpec = (cfg: PlaneConfig, id: string) => resolvePartSpec(cfg, id, cfg.materials.fuselage, SHEET_T_MM);
 
 export function getTailSheetPlan(cfg: PlaneConfig): { x0: number; x0Top: number; x0Bot: number; x1: number } | null {
   if (!getFuseSideThickness(cfg) || !cfg.hasTail || cfg.hasTwinBoom) return null;
@@ -45,17 +45,25 @@ export function getTailSheetTopY(cfg: PlaneConfig, x: number): number | null {
 export function buildTailSheets(cfg: PlaneConfig, finTabs: number[], tabLen: number, finT: number): StructuralPart[] {
   const sp = getTailSheetPlan(cfg);
   if (!sp) return [];
-  const { x1 } = sp;
   const sideT = getFuseSideThickness(cfg) ?? 3;
   const tF = getMaterial(cfg.materials.fuselage).thicknessMm;
   const out: StructuralPart[] = [];
-  for (const which of ['top', 'bot'] as const) {
-    const x0 = which === 'top' ? sp.x0Top : sp.x0Bot;
+  // A bottom sheet that runs under the cabin is cut in two on the former nearest the wing TE: a solid
+  // cabin piece and the lightened tail piece (shorter parts, and the joint lands on a former)
+  const segs: { which: 'top' | 'bot'; id: string; label: string; x0: number; x1: number }[] = [
+    { which: 'top', id: 'fuse_top', label: 'Tail Top Sheet', x0: sp.x0Top, x1: sp.x1 },
+  ];
+  const formerXs = getFormerStationsX(cfg);
+  const split = sp.x0Bot < sp.x0 - 30 ? formerXs.filter((f) => f > sp.x0Bot + 30 && f < sp.x1 - 30).sort((a, b) => Math.abs(a - sp.x0) - Math.abs(b - sp.x0))[0] : undefined;
+  if (split != null) {
+    segs.push({ which: 'bot', id: 'fuse_bottom_cabin', label: 'Cabin Bottom Sheet', x0: sp.x0Bot, x1: split });
+    segs.push({ which: 'bot', id: 'fuse_bottom', label: 'Tail Bottom Sheet', x0: split, x1: sp.x1 });
+  } else segs.push({ which: 'bot', id: 'fuse_bottom', label: 'Tail Bottom Sheet', x0: sp.x0Bot, x1: sp.x1 });
+  for (const { which, id, label, x0, x1 } of segs) {
     const xHoles = Math.max(x0, sp.x0);
     const n = Math.max(8, Math.ceil((x1 - x0) / 4));
     const xs = Array.from({ length: n + 1 }, (_, i) => x0 + ((x1 - x0) * i) / n);
     const sgn = which === 'top' ? 1 : -1;
-    const id = which === 'top' ? 'fuse_top' : 'fuse_bottom';
     const { material, thicknessMm: t } = sheetSpec(cfg, id);
     const yAt = (x: number) => {
       const d = getFuseDimsAtX(cfg, x);
@@ -84,7 +92,7 @@ export function buildTailSheets(cfg: PlaneConfig, finTabs: number[], tabLen: num
     const ribHalf = Math.max(5, finT / 2 + 4);
     const land = sideT + 4;
     const minW = 7;
-    const cuts = [xHoles, ...getFormerStationsX(cfg).filter((f) => f > xHoles + 1 && f < x1 - 1), x1];
+    const cuts = [xHoles, ...formerXs.filter((f) => f > xHoles + 1 && f < x1 - 1), x1];
     for (let i = 0; i + 1 < cuts.length; i++) {
       const a = cuts[i] + (i === 0 ? 6 : tF / 2 + 5);
       let b = cuts[i + 1] - (i + 2 === cuts.length ? 6 : tF / 2 + 5);
@@ -112,7 +120,7 @@ export function buildTailSheets(cfg: PlaneConfig, finTabs: number[], tabLen: num
     const y0 = ys[0];
     out.push({
       id,
-      label: which === 'top' ? 'Tail Top Sheet' : x0 < sp.x0 ? 'Bottom Sheet' : 'Tail Bottom Sheet',
+      label,
       kind: 'fuse_sheet',
       material,
       thicknessMm: t,

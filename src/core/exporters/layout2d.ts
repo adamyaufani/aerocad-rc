@@ -93,7 +93,7 @@ export function partCode(part: StructuralPart): string {
     case 'fuse_side':
       return 'SIDE';
     case 'fuse_sheet':
-      return part.id === 'fuse_top' ? 'TOP' : 'BOT';
+      return part.id === 'fuse_top' ? 'TOP' : part.id === 'fuse_bottom_cabin' ? 'BOTC' : 'BOT';
     case 'battery_tray':
       return 'TRAY';
     case 'wing_joiner':
@@ -261,12 +261,28 @@ export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
     maxY = Math.max(maxY, y);
     colX += colW + 28;
   }
-  // Long parts (fuselage side walls, tail sheets) go in a row under the columns so the sheet doesn't widen
-  for (const part of parts.filter((p) => p.kind === 'fuse_side' || p.kind === 'fuse_sheet')) {
-    const { w, h } = place(part, margin, maxY);
-    colX = Math.max(colX, margin + w + 28);
-    maxY += h + gap + 6;
+  // Long parts (fuselage side walls, tail sheets) go in rows under the columns so the sheet doesn't
+  // widen; shorter ones share a row when they fit within the sheet width
+  const longParts = parts.filter((p) => p.kind === 'fuse_side' || p.kind === 'fuse_sheet');
+  const spanU = (p: StructuralPart) => {
+    const us = (p.cutOutline ?? p.outline).map((q) => q[0]);
+    return Math.max(...us) - Math.min(...us) + 2;
+  };
+  const rowLimit = Math.max(colX, ...longParts.map((p) => margin + spanU(p) + 28));
+  let rowX = margin;
+  let rowH = 0;
+  for (const part of longParts) {
+    if (rowX > margin && rowX + spanU(part) > rowLimit) {
+      maxY += rowH + gap + 6;
+      rowX = margin;
+      rowH = 0;
+    }
+    const { w, h } = place(part, rowX, maxY);
+    rowX += w + 28;
+    rowH = Math.max(rowH, h);
+    colX = Math.max(colX, rowX);
   }
+  if (rowH > 0) maxY += rowH + gap + 6;
 
   // ---- Cut list: strip stock and spars, grouped by identical length ----
   const cutList: CutListItem[] = [];

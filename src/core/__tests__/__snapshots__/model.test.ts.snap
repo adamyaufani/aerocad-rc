@@ -91,7 +91,7 @@ exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`]
     "battery_tray": 1,
     "firewall": 6,
     "former": 8,
-    "fuse_sheet": 2,
+    "fuse_sheet": 3,
     "fuse_side": 2,
     "hardpoint": 2,
     "tail_elevator": 2,
@@ -104,7 +104,7 @@ exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`]
   },
   "sheet": [
     962,
-    1631,
+    1644,
   ],
   "sticks": [
     "le_stock:599/599",

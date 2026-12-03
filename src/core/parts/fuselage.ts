@@ -102,6 +102,25 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
         for (const [cu, cv] of getLongeronCentres(outline, fw, dims.h, cfg.fuseShape, longeron))
           holes.push({ shape: 'square', cx: cu, cy: cv, w: longeron + SLOT_CLEARANCE_MM, h: longeron + SLOT_CLEARANCE_MM, layer: 'LONGERON_SLOT' });
     }
+    // Cessna kit cowl formers (firewall to windshield base): rounded crown from the side-wall top to the
+    // deck, so the balsa sheeting over the nose wraps round like the full-size cowl
+    if (cessnaKit && cessna && sideT && x <= cessna.cowlEnd + 2) {
+      const yTop = Math.max(...outline.map((p) => p[1]));
+      const rise = yTop - wallTopV;
+      if (rise > 4) {
+        const hw = dims.w / 2;
+        const e = 2 / 2.6; // superellipse: fuller than an ellipse, rounded shoulders
+        const arc = Array.from({ length: 25 }, (_, k): Vec2 => {
+          const a = Math.PI * (1 - k / 24);
+          const c = Math.cos(a);
+          const sn = Math.sin(a);
+          return [hw * Math.sign(c) * Math.abs(c) ** e, wallTopV + rise * Math.abs(sn) ** e];
+        });
+        const above: Vec2[] = [[-hw - 5, wallTopV], ...arc, [hw + 5, wallTopV], [hw + 5, yTop + 5], [-hw - 5, yTop + 5]];
+        const res = subtractPolygon(outline, above);
+        if (res.outline.length >= 3) outline = res.outline;
+      }
+    }
     const isEdfStation = cfg.propulsion.mode === 'edf' && i >= 2;
     if (isFirewall && box) {
       // Motor box keys into the firewall: four tab slots and a lead hole into the fuselage
