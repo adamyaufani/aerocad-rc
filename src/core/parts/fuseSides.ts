@@ -216,7 +216,8 @@ export function buildFuseSides(
     });
   }
 
-  // Truss openings in every bay except the nose bay behind the firewall (motor loads): the sheet
+  // Truss openings in every bay except the nose bay behind the firewall (motor loads) and the tail bay
+  // at the tail post (stab, fin and the tail-surface hinges bear there, solid sheet is stiffer): the sheet
   // keeps a frame along the longerons and around each former, plus one diagonal per bay. Diagonals
   // alternate direction (Warren truss), so neighbouring bays' diagonals meet at the same former.
   // Solid where something bears on the wall: the wing root (R0 glues to it, and the joiner, spars,
@@ -277,7 +278,7 @@ export function buildFuseSides(
     }
   };
   const sorted = [...stations].sort((a, b) => a.x - b.x);
-  for (let i = 1; i + 1 < sorted.length; i++) {
+  for (let i = 1; i + 2 < sorted.length; i++) {
     const a = sorted[i];
     const b = sorted[i + 1];
     const x0 = dev.xAt(dev.uAt(a.x) + a.t / 2 + 7);

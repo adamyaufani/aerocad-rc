@@ -99,6 +99,8 @@ function baseFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; z
   const nose = Math.min(cfg.noseLength, L * 0.45);
   const wingEnd = Math.min(cfg.wingOffsetX + cfg.rootChord, L * 0.78);
   const tTaper = cfg.tailTaper;
+  // The taper reaches its tail values at the tail post, where the body ends (not at the elevator TE)
+  const xEnd = cfg.hasTail && !cfg.hasTwinBoom ? getTailPostX(cfg) : L;
 
   if (cfg.fuseProfile === 'cessna_cabin') {
     // Classic Cessna 172 Skyhawk side & planform profile:
@@ -139,8 +141,8 @@ function baseFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; z
       // Rear fuselage. Side view: the top drops behind the wing (rear window), then runs straight
       // to the tail post; the drop is a straight line too (crisp corners, like the full-size rear window frame).
       // Bottom and plan-view sides are straight from the cabin to the tail post.
-      const s = Math.min(1, Math.max(0, (x - cabinEnd) / Math.max(L - cabinEnd, 1)));
-      const tailSlope = (tailTop - spineTop) / Math.max(L - rearStepEnd, 1);
+      const s = Math.min(1, Math.max(0, (x - cabinEnd) / Math.max(xEnd - cabinEnd, 1)));
+      const tailSlope = (tailTop - spineTop) / Math.max(xEnd - rearStepEnd, 1);
       if (x <= rearStepEnd) {
         // Straight drop from the back of the cabin roof to the spine (simple to cut and sheet)
         const t = Math.min(1, Math.max(0, (x - cabinEnd) / Math.max(rearStepEnd - cabinEnd, 1)));
@@ -171,7 +173,7 @@ function baseFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; z
     zShift = -H * 0.06 * ((1 - n0) / 0.52) * (1 - smooth);
   } else if (x > wingEnd) {
     // Smoothstep tail cone: blends tangentially out of the wing section and into the tail post
-    const kl = Math.min(1, (x - wingEnd) / Math.max(L - wingEnd, 1));
+    const kl = Math.min(1, (x - wingEnd) / Math.max(xEnd - wingEnd, 1));
     const k = kl * kl * (3 - 2 * kl);
     wScale = 1 - (1 - tTaper) * k;
     hScale = 1 - (1 - Math.max(tTaper * 1.1, 0.26)) * k;
