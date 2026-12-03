@@ -81,23 +81,16 @@ export const Rod: React.FC<{ a: THREE.Vector3; b: THREE.Vector3; r: number; colo
   );
 };
 
-/** Streamlined Cessna-style wheel fairing (wheel pant) wrapping the upper half of a tire. */
-const WheelPant: React.FC<{ pos: [number, number, number]; r: number; ghost?: boolean }> = ({ pos, r }) => (
-  <group position={pos}>
-    {/* Tire peeking cleanly below the fairing */}
-    <mesh rotation={[Math.PI / 2, 0, 0]}>
-      <cylinderGeometry args={[r, r, r * 0.5, 28]} />
+/** Bare wheel: tire and hub on the axle (no wheel pant). */
+const Wheel: React.FC<{ pos: [number, number, number]; r: number }> = ({ pos, r }) => (
+  <group position={pos} rotation={[Math.PI / 2, 0, 0]}>
+    <mesh>
+      <cylinderGeometry args={[r, r, r * 0.55, 28]} />
       <meshStandardMaterial color="#1f2328" roughness={0.85} />
     </mesh>
-    {/* Elongated teardrop wheel pant */}
-    <mesh position={[r * 0.12, r * 0.28, 0]} scale={[2.35, 1.02, 0.72]}>
-      <sphereGeometry args={[r * 0.96, 20, 14]} />
-      <meshPhysicalMaterial color="#f1f5f9" roughness={0.32} metalness={0.05} clearcoat={0.7} />
-    </mesh>
-    {/* Accent stripe on wheel pant */}
-    <mesh position={[r * 0.14, r * 0.24, 0]} scale={[2.38, 0.22, 0.74]}>
-      <sphereGeometry args={[r * 0.96, 18, 8]} />
-      <meshStandardMaterial color="#e47e25" roughness={0.4} />
+    <mesh>
+      <cylinderGeometry args={[r * 0.42, r * 0.42, r * 0.6, 20]} />
+      <meshStandardMaterial color="#d1d5db" metalness={0.4} roughness={0.4} />
     </mesh>
   </group>
 );
@@ -125,7 +118,7 @@ export const LandingGear3D: React.FC<{ gear: NonNullable<ReturnType<typeof getLa
 
     return (
       <group>
-        {/* Main gear: spring-steel swept legs + wheel pants */}
+        {/* Main gear: spring-steel swept legs + wheels */}
         {([-1, 1] as const).map((s) => {
           const top = new THREE.Vector3(mainX - 10, mainBottomY, s * (mainDims.w * 0.36));
           const knee = new THREE.Vector3(mainX + 16, axleY, s * (gear.track / 2 - 4));
@@ -134,14 +127,14 @@ export const LandingGear3D: React.FC<{ gear: NonNullable<ReturnType<typeof getLa
             <group key={s}>
               <Rod a={top} b={knee} r={Math.max(2.6, gear.wireDia * 0.72)} color="#cbd5e1" />
               <Rod a={knee} b={axleEnd} r={gear.wireDia / 2} color="#9ca3af" />
-              <WheelPant pos={[mainX + 16, axleY, s * (gear.track / 2 + r * 0.16)]} r={r} />
+              <Wheel pos={[mainX + 16, axleY, s * (gear.track / 2 + r * 0.16)]} r={r} />
             </group>
           );
         })}
 
-        {/* Nose gear: oleo strut + steerable nose wheel with fairing */}
+        {/* Nose gear: oleo strut + steerable nose wheel */}
         <Rod a={noseTop} b={noseAxle} r={Math.max(2.4, gear.wireDia * 0.65)} color="#cbd5e1" />
-        <WheelPant pos={[noseX - 4, noseAxleY, 0]} r={rNose} />
+        <Wheel pos={[noseX - 4, noseAxleY, 0]} r={rNose} />
       </group>
     );
   }
@@ -156,14 +149,7 @@ export const LandingGear3D: React.FC<{ gear: NonNullable<ReturnType<typeof getLa
           <group key={s}>
             <Rod a={top} b={knee} r={gear.wireDia / 2} color="#9ca3af" />
             <Rod a={knee} b={axleEnd} r={gear.wireDia / 2} color="#9ca3af" />
-            <mesh position={[gear.x - 6, axleY, s * (gear.track / 2 + r * 0.2)]} rotation={[Math.PI / 2, 0, 0]}>
-              <cylinderGeometry args={[r, r, r * 0.55, 28]} />
-              <meshStandardMaterial color="#1f2328" roughness={0.85} />
-            </mesh>
-            <mesh position={[gear.x - 6, axleY, s * (gear.track / 2 + r * 0.2)]} rotation={[Math.PI / 2, 0, 0]}>
-              <cylinderGeometry args={[r * 0.42, r * 0.42, r * 0.6, 20]} />
-              <meshStandardMaterial color="#d1d5db" metalness={0.4} roughness={0.4} />
-            </mesh>
+            <Wheel pos={[gear.x - 6, axleY, s * (gear.track / 2 + r * 0.2)]} r={r} />
           </group>
         );
       })}

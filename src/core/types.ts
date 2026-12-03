@@ -235,7 +235,7 @@ export interface PlaneConfig {
   fuseShape: FuseShape;
   /** Longitudinal side profile. 'cessna_cabin' adds a stepped cowling, windshield ramp, and rear cabin drop. */
   fuseProfile?: FuseProfile;
-  /** Tricycle landing gear (nose wheel + swept main gear with wheel pants) instead of taildragger. */
+  /** Tricycle landing gear (nose wheel + swept main gear) instead of taildragger. */
   tricycleGear?: boolean;
 
   // Tail (Empennage)

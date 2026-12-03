@@ -71,7 +71,7 @@ export const FuselageTab: React.FC = () => {
             onChange={(e) => updateConfig({ tricycleGear: e.target.checked })}
             style={{ accentColor: '#e47e25' }}
           />
-          Tricycle Gear + Wheel Pants (Roda Hidung)
+          Tricycle Gear (Roda Hidung)
         </label>
       </div>
 
