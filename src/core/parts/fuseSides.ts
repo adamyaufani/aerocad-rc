@@ -9,6 +9,7 @@ import {
   getFuseDimsAtX,
   getFuselagePodLength,
   getFuselageStartX,
+  getMotorBoxLen,
   getSideWallTopY,
   isCessnaKit,
 } from '../geometry/fuselageShape';
@@ -58,10 +59,15 @@ export interface FormerSlot {
   layer?: string;
 }
 
+/** Side wall lip ahead of a motor-box firewall (mm). */
+const FIREWALL_LIP_MM = 5;
+
 /** Developed (unrolled) side: arc length u along the plan-view mid-surface ↔ station x. */
 function developSide(cfg: PlaneConfig, ts: number) {
   const podLen = getFuselagePodLength(cfg);
-  const x0 = getFuselageStartX(cfg);
+  // Ahead of a motor-box firewall the wall runs on by a short lip, so the slots for the firewall's
+  // tabs are closed (not open notches at the wall's front edge)
+  const x0 = getFuselageStartX(cfg) - (getMotorBoxLen(cfg) > 0 ? FIREWALL_LIP_MM : 0);
   const n = Math.max(24, Math.ceil((podLen - x0) / 4));
   const xs = Array.from({ length: n + 1 }, (_, i) => x0 + (i / n) * (podLen - x0));
   const zm = xs.map((x) => getFuseDimsAtX(cfg, x).w / 2 - ts / 2);
