@@ -265,7 +265,7 @@ export function buildFuseSides(
   };
   const diagW = Math.max(5, longeronMm + 2);
   // Cessna kit: scale door and rear windows under the wing instead of a truss, framed by solid sheet;
-  // the bay under the roofline drop behind the cabin stays solid.
+  // the bays under the windshield and under the roofline drop behind the cabin stay solid.
   const cs = isCessnaKit(cfg) ? getCessnaStations(cfg) : null;
   const sillAt = (x: number) => {
     const d = getFuseDimsAtX(cfg, x);
@@ -293,6 +293,7 @@ export function buildFuseSides(
     if (Math.min(...e.map((q) => q.top - q.bot)) < 15) continue;
     const mid = (a.x + b.x) / 2;
     if (cs && mid > cs.cabinEnd && mid < cs.rearStepEnd) continue; // solid behind the cabin
+    if (cs && b.x > cs.cowlEnd + 1 && a.x < cs.wingStart - 1) continue; // solid under the windshield (cabin front, highly loaded)
     if (cs && mid > cs.wingStart && mid < cs.cabinEnd) {
       // Door / rear cabin window: a plain rectangle from the sill up to a straight head under the wing
       // root, solid sheet all round it (the frame and the panel below the sill carry the cabin loads)
