@@ -9,14 +9,14 @@ import { getMotorSize } from '../hardware/componentSizes';
 import { getLongeronCentres, getLongeronSize, notchedBoxOutline } from './builtupStock';
 import { NEG, X, Y, Z, frame, stationFrame } from './frames';
 import { getServoTrayPlan } from './hardpoints';
-import { subtractPolygon, unionPolygons } from './clipper';
+import { offsetPolygonRobust, roundCorners, subtractPolygon, unionPolygons } from './clipper';
 import { resolvePartSpec } from './overrides';
 import { buildFuseSides, getFuseInnerWidth, getFuseSideThickness, type FormerSlot } from './fuseSides';
 import { buildFuseKeels, getKeelSpec, keelSlotsForFormer } from './fuseKeels';
 import { getTailMountPlan } from './tail';
 import { buildTailSheets } from './fuseSheets';
 import { getTailFrame, stabStation } from '../geometry/tailPlanform';
-import { cleanLoop, clipV, holeInside, vAt } from './polygon';
+import { cleanLoop, clipV, holeInside, polyAreaCentroid, polyHole, vAt } from './polygon';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
 /**
@@ -122,6 +122,13 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
       }
     }
     const isEdfStation = cfg.propulsion.mode === 'edf' && i >= 2;
+    // Cessna kit nose / cabin-front formers (F2, F3): a big lightening hole following the outline,
+    // leaving a 10 mm frame (the side walls and sheeting carry the loads)
+    const bigHole = cessnaKit && cessna && !isFirewall && i > 0 && x < cessna.wingStart + 2;
+    const frameHole = (pc: Vec2[]): PartHole | null => {
+      const inner = roundCorners(offsetPolygonRobust(pc, -FORMER_FRAME_MM), 5);
+      return inner.length >= 3 && polyAreaCentroid(inner).area > 400 ? polyHole(inner, 'LIGHTENING_HOLES') : null;
+    };
     if (isFirewall && box) {
       // Motor box keys into the firewall: four tab slots and a lead hole into the fuselage
       const dy = box.yc - dims.zc;
@@ -139,6 +146,9 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     } else if (isEdfStation) {
       const ductDia = Math.min(cfg.propulsion.edfDiaMm, fw - 10, dims.h - 10);
       if (ductDia > 16) holes.push({ shape: 'round', cx: 0, cy: 0, w: ductDia, h: ductDia, layer: 'EDF_DUCT' });
+    } else if (bigHole) {
+      const h = frameHole(outline);
+      if (h) holes.push(h);
     } else if (fw > 38 && dims.h > 38) {
       holes.push({ shape: 'square', cx: 0, cy: 0, w: fw * 0.55, h: dims.h * 0.55, layer: 'LIGHTENING_HOLES' });
     }
@@ -167,7 +177,10 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
         const pw = Math.max(...xs) - Math.min(...xs);
         if (ph < 12) continue;
         const kept = holes.filter((h) => h.layer !== 'LIGHTENING_HOLES' && holeInside(h, pc));
-        if (holes.some((h) => h.layer === 'LIGHTENING_HOLES') && pw > 38 && ph > 38) {
+        if (bigHole && holes.some((h) => h.layer === 'LIGHTENING_HOLES')) {
+          const h = frameHole(pc);
+          if (h) kept.push(h);
+        } else if (holes.some((h) => h.layer === 'LIGHTENING_HOLES') && pw > 38 && ph > 38) {
           const cy = (Math.max(...ys) + Math.min(...ys)) / 2;
           kept.push({ shape: 'square', cx: 0, cy, w: pw * 0.55, h: ph * 0.5, layer: 'LIGHTENING_HOLES' });
         }
@@ -324,6 +337,9 @@ export function getMotorBoxPlan(cfg: PlaneConfig) {
   if (S < 26 || len - t < 10) return null;
   return { len, S, t, tFw, yc, tabW: Math.round(S * 0.4), leadHole: Math.min(20, S - 2 * t - 6) };
 }
+
+/** Frame width left round the big lightening hole of the Cessna nose/cabin-front formers (mm). */
+const FORMER_FRAME_MM = 10;
 
 function buildMotorBox(cfg: PlaneConfig, box: NonNullable<ReturnType<typeof getMotorBoxPlan>>): StructuralPart[] {
   const { len, S, t, tFw, yc, tabW } = box;
