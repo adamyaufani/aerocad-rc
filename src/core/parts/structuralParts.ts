@@ -24,6 +24,7 @@ export function buildStructuralParts(cfg: PlaneConfig, opts: PartBuildOptions = 
     ...(wing.joiner ? [wing.joiner] : []),
     ...(wing.lockTab ? [wing.lockTab] : []),
     ...(wing.aileron ? [wing.aileron] : []),
+    ...(wing.flap ? [wing.flap] : []),
     ...(getBuildStyle(cfg) === 'builtup' ? buildLatticeTail(cfg) : []),
   ];
   // Parts with mating slots (ribs, joiner, formers, side walls) already applied their override while
@@ -43,5 +44,5 @@ export { buildStickParts, buildSticksGeometry, getWingStrutGeometry, stickPieceL
 export { getLandingGear, getSteeringServoPlan, getTailServoX, hasLandingGear } from './hardpoints';
 export { getBatteryCentreY, getBatteryShelfPlan } from './batteryHatch';
 export { getFirewallFormerIndex } from './fuselage';
-export { getWingServoBay, getWingServoCentres, type WingServoBay } from './wingServo';
+export { getFlapServoBay, getWingServoBay, getWingServoBays, getWingServoCentres, type WingServoBay } from './wingServo';
 export { getFuseInnerWidth, getFuseSideThickness, getSideWallU } from './fuseSides';

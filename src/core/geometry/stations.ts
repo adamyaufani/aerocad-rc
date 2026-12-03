@@ -142,10 +142,41 @@ export function getWingRibU(cfg: PlaneConfig, i: number, halfRibs: number): numb
  * span is snapped outward-inclusive to the nearest ribs. Single source for parts, servo bay, 3D and plans.
  */
 export function getControlSurfaceSpanU(cfg: PlaneConfig): { u0: number; u1: number } {
+  return snapSpanToRibs(cfg, cfg.controlSurface.spanStartPct, cfg.controlSurface.spanEndPct);
+}
+
+function wingRibUs(cfg: PlaneConfig): number[] {
   const halfRibs = Math.max(1, Math.floor((cfg.ribCount - 1) / 2));
-  const us = Array.from({ length: halfRibs + 1 }, (_, i) => getWingRibU(cfg, i, halfRibs));
-  const cs = cfg.controlSurface;
-  const u0 = us.reduce((best, u) => (u <= cs.spanStartPct / 100 + 0.005 ? u : best), us[0]);
-  const u1 = us.find((u) => u >= cs.spanEndPct / 100 - 0.005) ?? us[us.length - 1];
+  return Array.from({ length: halfRibs + 1 }, (_, i) => getWingRibU(cfg, i, halfRibs));
+}
+
+function snapSpanToRibs(cfg: PlaneConfig, startPct: number, endPct: number): { u0: number; u1: number } {
+  const us = wingRibUs(cfg);
+  const u0 = us.reduce((best, u) => (u <= startPct / 100 + 0.005 ? u : best), us[0]);
+  const u1 = us.find((u) => u >= endPct / 100 - 0.005) ?? us[us.length - 1];
   return { u0, u1 };
+}
+
+/**
+ * Span fractions of the flaps (rib to rib like the ailerons), ending no further out than the aileron's
+ * inboard rib. Null when disabled or when no full rib bay is left for them.
+ */
+export function getFlapSpanU(cfg: PlaneConfig): { u0: number; u1: number } | null {
+  const f = cfg.flaps;
+  if (!f?.enabled) return null;
+  const { u0 } = snapSpanToRibs(cfg, f.spanStartPct, f.spanEndPct);
+  let { u1 } = snapSpanToRibs(cfg, f.spanStartPct, f.spanEndPct);
+  if (cfg.controlSurface.enabled) u1 = Math.min(u1, getControlSurfaceSpanU(cfg).u0);
+  return u1 > u0 + 1e-6 ? { u0, u1 } : null;
+}
+
+export type WingSurfaceKind = 'aileron' | 'flap';
+
+/** Every hinged trailing-edge surface of the wing (ailerons / elevons, flaps), rib to rib. */
+export function getWingSurfaceZones(cfg: PlaneConfig): { kind: WingSurfaceKind; u0: number; u1: number; chordPct: number }[] {
+  const out: { kind: WingSurfaceKind; u0: number; u1: number; chordPct: number }[] = [];
+  const flap = getFlapSpanU(cfg);
+  if (flap && cfg.flaps) out.push({ kind: 'flap', ...flap, chordPct: cfg.flaps.chordPct });
+  if (cfg.controlSurface.enabled) out.push({ kind: 'aileron', ...getControlSurfaceSpanU(cfg), chordPct: cfg.controlSurface.chordPct });
+  return out;
 }

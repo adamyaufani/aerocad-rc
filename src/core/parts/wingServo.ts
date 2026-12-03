@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
-import { getControlSurfaceSpanU, getWingRibU, getWingStation3D } from '../geometry/stations';
+import { getControlSurfaceSpanU, getFlapSpanU, getWingRibU, getWingStation3D } from '../geometry/stations';
 import { getServoSize, type BoxSize } from '../hardware/componentSizes';
 import { getBuildStyle } from '../buildStyle';
 import { NEG, X, Y, Z, ribMatrix } from './frames';
@@ -30,6 +30,8 @@ const COVER_OVERLAP = 10; // from the ears to the bearer's outer edge (keeps bea
 const SPLINE_FROM_END = 5.5; // spline axis to the case end it sits near (typical mini/micro servo)
 
 export interface WingServoBay {
+  /** Which surface it drives: ids of its parts are prefixed 'flap_' for the flap servo */
+  kind: 'aileron' | 'flap';
   size: BoxSize;
   /** Rib indices bounding the bay (half-wing numbering) */
   ribIn: number;
@@ -54,24 +56,38 @@ function ribThick(cfg: PlaneConfig, i: number): number {
   return resolvePartSpec(cfg, `rib_${i}`, cfg.materials.wingRibs, cfg.ribThickness).thicknessMm;
 }
 
-/** The rib bay that holds the wing servo, with its seat height and fit checks (null when disabled). */
+/** The rib bay that holds the aileron servo, with its seat height and fit checks (null when disabled). */
 export function getWingServoBay(cfg: PlaneConfig): WingServoBay | null {
   const as = cfg.electronics.aileronServos;
   if (!as.enabled) return null;
-  const size = getServoSize(as.weightG);
+  return computeBay(cfg, 'aileron', as.spanPct / 100, as.chordPct / 100, cfg.controlSurface.enabled ? getControlSurfaceSpanU(cfg) : null);
+}
+
+/** Flap servo bay: same servo class and chord position as the aileron servo, mid-flap. */
+export function getFlapServoBay(cfg: PlaneConfig): WingServoBay | null {
+  const zone = getFlapSpanU(cfg);
+  if (!zone) return null;
+  return computeBay(cfg, 'flap', (zone.u0 + zone.u1) / 2, cfg.electronics.aileronServos.chordPct / 100, zone);
+}
+
+/** Every wing servo bay (aileron, flap). */
+export function getWingServoBays(cfg: PlaneConfig): WingServoBay[] {
+  return [getWingServoBay(cfg), getFlapServoBay(cfg)].filter((b): b is WingServoBay => b != null);
+}
+
+function computeBay(cfg: PlaneConfig, kind: WingServoBay['kind'], uReq: number, req: number, zone: { u0: number; u1: number } | null): WingServoBay {
+  const size = getServoSize(cfg.electronics.aileronServos.weightG);
   const half = cfg.wingspan / 2;
   const halfRibs = Math.max(1, Math.floor((cfg.ribCount - 1) / 2));
   const us = Array.from({ length: halfRibs + 1 }, (_, i) => getWingRibU(cfg, i, halfRibs));
-  const uReq = as.spanPct / 100;
   // Bay containing the requested span position (clamped to the bays that exist)
   let k = us.findIndex((u, i) => i < us.length - 1 && uReq >= u && uReq < us[i + 1]);
   if (k < 0) k = uReq < us[0] ? 0 : us.length - 2;
-  // The servo must sit in line with the control surface, so the pushrod runs straight aft to the
-  // horn: keep it in a bay inside the aileron's rib-to-rib span,
+  // The servo must sit in line with its surface, so the pushrod runs straight aft to the
+  // horn: keep it in a bay inside the surface's rib-to-rib span,
   // the one nearest the requested position.
-  const cs = cfg.controlSurface;
-  if (cs.enabled) {
-    const { u0: uStart, u1: uEnd } = getControlSurfaceSpanU(cfg);
+  if (zone) {
+    const { u0: uStart, u1: uEnd } = zone;
     const inZone = (i: number) => us[i] >= uStart - 1e-6 && us[i + 1] <= uEnd + 1e-6;
     if (!inZone(k)) {
       const bays = us.slice(0, -1).map((_, i) => i).filter(inZone);
@@ -116,7 +132,6 @@ export function getWingServoBay(cfg: PlaneConfig): WingServoBay | null {
         return bearerHit || caseHit;
       });
   };
-  const req = as.chordPct / 100;
   const tries = [0, ...Array.from({ length: 12 }, (_, k) => (k % 2 ? -1 : 1) * 0.015 * Math.ceil((k + 1) / 2))];
   const chordFrac = tries.map((d) => req + d).find((cf) => cf > 0.15 && cf < 0.75 && !clashes(cf)) ?? req;
   const vSeat = seatFor(chordFrac);
@@ -126,6 +141,7 @@ export function getWingServoBay(cfg: PlaneConfig): WingServoBay | null {
     headroomMm = Math.min(headroomMm, vAt(upper, u) - vSeat);
   }
   return {
+    kind,
     size,
     ribIn: k,
     ribOut: k + 1,
@@ -229,14 +245,16 @@ export function buildWingServoParts(cfg: PlaneConfig, bay: WingServoBay | null):
   const coverMat = 'plywood_1_5mm' as const;
   const tC = getMaterial(coverMat).thicknessMm;
   const { size } = bay;
+  const pre = bay.kind === 'flap' ? 'flap_' : '';
+  const what = bay.kind === 'flap' ? 'Flap ' : '';
   const sides = [1, -1] as const;
   const frames = sides.map((s) => bayFrame(cfg, bay, s));
 
   // Bearers: rib centre to rib centre along the hatch plane, plus half a rib each end (outer faces)
   const bearerLen = frames[0].length + (ribThick(cfg, bay.ribIn) + ribThick(cfg, bay.ribOut)) / 2;
   out.push({
-    id: 'servo_bearer',
-    label: 'Servo Hatch Bearer',
+    id: `${pre}servo_bearer`,
+    label: `${what}Servo Hatch Bearer`,
     kind: 'wing_servo',
     material: ply,
     thicknessMm: tB,
@@ -264,8 +282,8 @@ export function buildWingServoParts(cfg: PlaneConfig, bay: WingServoBay | null):
         holes.push({ shape: 'round', cx: su * (Wc / 2 - 6), cy: sv * (Lc / 2 - HATCH_BEARER_W / 2), w: 1.6, h: 1.6, layer: 'SCREW_PILOT' });
     holes.push({ shape: 'square', cx: splineSpan, cy: splineChord, w: 5, h: 16, layer: 'SERVO_ARM_SLOT' });
     out.push({
-      id: side === 1 ? 'servo_hatch_R' : 'servo_hatch_L',
-      label: `Servo Hatch Cover ${side === 1 ? 'R' : 'L'}`,
+      id: `${pre}servo_hatch_${side === 1 ? 'R' : 'L'}`,
+      label: `${what}Servo Hatch Cover ${side === 1 ? 'R' : 'L'}`,
       kind: 'wing_servo',
       material: coverMat,
       thicknessMm: tC,
@@ -286,8 +304,8 @@ export function buildWingServoParts(cfg: PlaneConfig, bay: WingServoBay | null):
   const blockAt = (f: (typeof frames)[number], x: number) =>
     f.at(0, x, 0).multiply(new THREE.Matrix4().makeBasis(X, Z, NEG(Y)));
   out.push({
-    id: 'servo_block',
-    label: `Servo Mount Block (${size.className})`,
+    id: `${pre}servo_block`,
+    label: `${what}Servo Mount Block (${size.className})`,
     kind: 'wing_servo',
     material: ply,
     thicknessMm: tB,

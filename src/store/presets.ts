@@ -152,6 +152,7 @@ export const PLANE_PRESETS: Record<PlaneType, PresetMeta> = {
       wingStruts: true,
       wingletHeight: 70,
       controlSurface: { enabled: true, spanStartPct: 48, spanEndPct: 92, chordPct: 24 },
+      flaps: { enabled: true, spanStartPct: 0, spanEndPct: 48, chordPct: 24 },
       spars: [
         { id: 'main', name: 'Main Spar', enabled: true, posPercent: 28, shape: 'round', sizeMm: 6, heightMm: 6, material: 'carbon_tube' },
         { id: 'rear', name: 'Rear Spar', enabled: true, posPercent: 64, shape: 'square', sizeMm: 5, heightMm: 5, material: 'balsa_3mm' },

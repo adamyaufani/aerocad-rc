@@ -3,7 +3,7 @@ import type { PlaneConfig } from '../types';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { getFormerStationsX, getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
-import { getControlSurfaceSpanU, getFormerPoly2D, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
+import { getFormerPoly2D, getWingRibU, getWingRootU, getWingStation3D, getWingSurfaceZones } from '../geometry/stations';
 import { getLongeronCentres, getLongeronSize, getWingStock } from './builtupStock';
 import { getFuseInnerWidth } from './fuseSides';
 import { getWingPin } from './wing';
@@ -81,22 +81,31 @@ export function buildStickParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): 
       us.map((u) => ring(getWingStation3D(cfg, u, side, stress, applyFlex)));
     const rootH = getAirfoilMidAndHeightAt(foil, 1 - teW / cfg.rootChord).thickness * cfg.rootChord;
 
-    // Aileron/elevon zone runs rib to rib: TE stock stops at the two bounding ribs, the hinge spar and
-    // the aileron stock fit between their inner faces (butt-glued, no slots).
-    const cs = cfg.controlSurface;
-    const ail = cs.enabled
-      ? (() => {
-          const { u0: uStart, u1: uEnd } = getControlSurfaceSpanU(cfg);
-          const d = cfg.ribThickness / 2 / Math.max(1, cfg.wingspan / 2);
-          const inner = [uStart + d, ...us.filter((u) => u > uStart + 1e-6 && u < uEnd - 1e-6), uEnd - d];
-          return { uStart, uEnd, inner };
-        })()
-      : null;
+    // Aileron/elevon and flap zones run rib to rib: TE stock stops at each zone's two bounding ribs, the
+    // hinge spar and the surface stock fit between their inner faces (butt-glued, no slots).
+    const dRib = cfg.ribThickness / 2 / Math.max(1, cfg.wingspan / 2);
+    const zones = getWingSurfaceZones(cfg).map((z) => ({
+      ...z,
+      inner: [z.u0 + dRib, ...us.filter((u) => u > z.u0 + 1e-6 && u < z.u1 - 1e-6), z.u1 - dRib],
+    }));
     const halfAt = (side: -1 | 1, uList: number[], ring: (st: ReturnType<typeof getWingStation3D>) => THREE.Vector3[]) =>
       uList.map((u) => ring(getWingStation3D(cfg, u, side, stress, applyFlex)));
-    const teSegments = ail
-      ? [us.filter((u) => u <= ail.uStart + 1e-6), us.filter((u) => u >= ail.uEnd - 1e-6)].filter((seg) => seg.length >= 2)
-      : [us];
+    // Plain trailing edge between the zones (ribs not strictly inside any zone, in runs)
+    const teSegments: number[][] = [];
+    {
+      let run: number[] = [];
+      for (let k = 0; k < us.length; k++) {
+        const u = us[k];
+        run.push(u);
+        const next = us[k + 1];
+        // A zone starting here ends the run (its stock takes over up to the next rib)
+        const breaks = next == null || zones.some((z) => u >= z.u0 - 1e-6 && next <= z.u1 + 1e-6);
+        if (breaks) {
+          if (run.length >= 2) teSegments.push(run);
+          run = [];
+        }
+      }
+    }
 
     sticks.push({
       id: 'le_stock',
@@ -119,8 +128,9 @@ export function buildStickParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): 
       pieces: ([-1, 1] as const).flatMap((side) => teSegments.map((seg) => halfAt(side, seg, teRing))),
     });
 
-    if (ail) {
-      const cf = cs.chordPct / 100;
+    for (const z of zones) {
+      const cf = z.chordPct / 100;
+      const isFlap = z.kind === 'flap';
       const fxH = 1 - cf;
       const subW = 3;
       const gap = 1.5; // hinge gap between spar and aileron
@@ -148,22 +158,22 @@ export function buildStickParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): 
       const hH = getAirfoilMidAndHeightAt(foil, fxH).thickness * cAvg;
       const aW = cAvg * cf - gap;
       sticks.push({
-        id: 'ail_hinge_spar',
-        label: 'Aileron Hinge Spar (Sub-TE)',
+        id: isFlap ? 'flap_hinge_spar' : 'ail_hinge_spar',
+        label: isFlap ? 'Flap Hinge Spar (Sub-TE)' : 'Aileron Hinge Spar (Sub-TE)',
         kind: 'te',
         material: 'balsa_strip',
         sectionLabel: `${subW}×${Math.max(4, Math.round(hH))}`,
         sectionArea: subW * Math.max(4, hH),
-        pieces: ([-1, 1] as const).map((side) => halfAt(side, ail.inner, hingeRing)),
+        pieces: ([-1, 1] as const).map((side) => halfAt(side, z.inner, hingeRing)),
       });
       sticks.push({
-        id: 'aileron_stock',
-        label: cfg.hasTail ? 'Aileron (balsa baji)' : 'Elevon (balsa baji)',
+        id: isFlap ? 'flap_stock' : 'aileron_stock',
+        label: isFlap ? 'Flap (balsa baji)' : cfg.hasTail ? 'Aileron (balsa baji)' : 'Elevon (balsa baji)',
         kind: 'aileron',
         material: 'balsa_strip',
         sectionLabel: `▲ ${Math.round(aW)}×${Math.max(3, Math.round(hH))}`,
         sectionArea: 0.5 * aW * Math.max(3, hH),
-        pieces: ([-1, 1] as const).map((side) => halfAt(side, ail.inner, aileronRing)),
+        pieces: ([-1, 1] as const).map((side) => halfAt(side, z.inner, aileronRing)),
       });
     }
   }

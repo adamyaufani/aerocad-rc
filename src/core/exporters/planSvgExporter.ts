@@ -1,7 +1,7 @@
 import type { PlaneConfig } from '../types';
 import { AIRFOIL_META } from '../airfoil/naca';
 import { getFuseDimsAtX, type WeightBalanceResult } from '../aero/weightAndBalance';
-import { getControlSurfaceSpanU } from '../geometry/stations';
+import { getWingSurfaceZones } from '../geometry/stations';
 
 /**
  * Generates a crisp Top-View Engineering Blueprint Plan SVG (WingForge PLAN-style)
@@ -90,10 +90,9 @@ export function generateTopViewPlanSVG(
     );
   }
 
-  // Control Surfaces (Aileron / Elevon cutlines!)
-  if (cfg.controlSurface.enabled) {
-    const { u0, u1 } = getControlSurfaceSpanU(cfg);
-    const cf = cfg.controlSurface.chordPct / 100;
+  // Control Surfaces (Aileron / Elevon and flap cutlines!)
+  for (const { u0, u1, chordPct } of getWingSurfaceZones(cfg)) {
+    const cf = chordPct / 100;
     const c0 = cfg.rootChord + (cfg.tipChord - cfg.rootChord) * u0;
     const c1 = cfg.rootChord + (cfg.tipChord - cfg.rootChord) * u1;
     const y0TE = rLE + cfg.sweepMm * u0 + c0;
@@ -246,10 +245,9 @@ export async function generatePlanOverviewPDF(
     page.drawLine({ start: { x: toX(0), y: toY(xR) }, end: { x: toX(hs), y: toY(xT) }, color: amber, thickness: 1.4 });
   }
 
-  // Control Surfaces
-  if (cfg.controlSurface.enabled) {
-    const { u0, u1 } = getControlSurfaceSpanU(cfg);
-    const cf = cfg.controlSurface.chordPct / 100;
+  // Control Surfaces (ailerons / elevons, flaps)
+  for (const { u0, u1, chordPct } of getWingSurfaceZones(cfg)) {
+    const cf = chordPct / 100;
     const c0 = cfg.rootChord + (cfg.tipChord - cfg.rootChord) * u0;
     const c1 = cfg.rootChord + (cfg.tipChord - cfg.rootChord) * u1;
     const x0H = rLE + cfg.sweepMm * u0 + c0 * (1 - cf);

@@ -107,7 +107,7 @@ export function partCode(part: StructuralPart): string {
     case 'fuse_keel':
       return part.id.includes('bot') ? 'KEEL B' : part.id.includes('fwd') ? 'KEEL TF' : part.id.includes('aft') ? 'KEEL TA' : 'KEEL T';
     case 'wing_aileron':
-      return part.label.toUpperCase().startsWith('ELEVON') ? 'ELVN' : 'AIL';
+      return part.id === 'wing_flap' ? 'FLAP' : part.label.toUpperCase().startsWith('ELEVON') ? 'ELVN' : 'AIL';
     case 'tail_elevator':
       return 'ELEV';
     case 'tail_fin':
@@ -115,7 +115,10 @@ export function partCode(part: StructuralPart): string {
     case 'tail_rudder':
       return `RUD${side}`;
     case 'wing_servo':
-      return part.id === 'servo_bearer' ? 'BRG' : part.id === 'servo_block' ? 'SBLK' : part.id.endsWith('_L') ? 'HATCH L' : 'HATCH R';
+    {
+      const f = part.id.startsWith('flap_') ? 'F' : '';
+      return f + (part.id.endsWith('servo_bearer') ? 'BRG' : part.id.endsWith('servo_block') ? 'SBLK' : part.id.endsWith('_L') ? 'HATCH L' : 'HATCH R');
+    }
     case 'hardpoint':
       return part.id === 'hp_servo_tray' ? 'SERVO' : part.id === 'hp_steer_tray' ? 'STEER' : part.id === 'battery_hatch_keeper' ? 'BMAG' : part.id === 'rear_window_keeper' ? 'RMAG' : 'GEAR';
   }

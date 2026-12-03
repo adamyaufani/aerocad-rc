@@ -4,7 +4,7 @@ import { Edges } from '@react-three/drei';
 import { usePlaneStore } from '../../store/usePlaneStore';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../../core/airfoil/naca';
 import { airfoilPointToWorld, getWingStation3D } from '../../core/geometry/aircraftGeometry';
-import { getControlSurfaceSpanU } from '../../core/geometry/stations';
+import { getWingSurfaceZones } from '../../core/geometry/stations';
 import { getTailFrame, getTailHinges } from '../../core/geometry/tailPlanform';
 import type { WingStressResult } from '../../core/structure/wingStress';
 
@@ -69,10 +69,10 @@ export const ControlSurfaces3D: React.FC<{ stress: WingStressResult; applyFlex: 
 
   const anyActive = Math.abs(roll) > 0.01 || Math.abs(pitch) > 0.01 || Math.abs(yaw) > 0.01;
   // Only render the 3D flap geometry when deflected (or always show subtle flaps when any control is moved)
+  // Ailerons / elevons and flaps (flaps have no Sim input yet: they stay neutral)
   const ailerons = useMemo(() => {
-    if (!cfg.controlSurface.enabled) return [];
-    const { u0, u1 } = getControlSurfaceSpanU(cfg);
-    const cf = cfg.controlSurface.chordPct / 100;
+    return getWingSurfaceZones(cfg).flatMap(({ kind, u0, u1, chordPct }) => {
+    const cf = chordPct / 100;
     const af = getAirfoilMidAndHeightAt(foil, 1 - cf);
 
     return ([-1, 1] as const).map((side) => {
@@ -86,10 +86,10 @@ export const ControlSurfaces3D: React.FC<{ stress: WingStressResult; applyFlex: 
       const avgChord = ((st0.chord + st1.chord) / 2) * cf;
       const thick = Math.max(3, Math.min(8, af.thickness * ((st0.chord + st1.chord) / 2) * 0.65));
       // Tailless aircraft use elevon mixing (pitch + roll); tailed aircraft use differential ailerons
-      const deg = cfg.hasTail
-        ? side * roll * 25
-        : Math.max(-28, Math.min(28, (-pitch + side * roll) * 24));
-      return { side, h0, h1, chordMm: avgChord, thickMm: thick, deg };
+      const deg =
+        kind === 'flap' ? 0 : cfg.hasTail ? side * roll * 25 : Math.max(-28, Math.min(28, (-pitch + side * roll) * 24));
+      return { key: `${kind}_${side}`, side, h0, h1, chordMm: avgChord, thickMm: thick, deg };
+    });
     });
   }, [cfg, foil, stress, applyFlex, roll, pitch]);
 
@@ -133,7 +133,7 @@ export const ControlSurfaces3D: React.FC<{ stress: WingStressResult; applyFlex: 
     };
 
     const aft = new THREE.Vector3(1, 0, 0);
-    for (const a of ailerons) addHingesAlong(`hinge_ail_${a.side}`, a.h0, a.h1, aft);
+    for (const a of ailerons) addHingesAlong(`hinge_${a.key}`, a.h0, a.h1, aft);
     if (tail.hasStab) {
       elevSpans.forEach(([z0, z1], k) =>
         addHingesAlong(`hinge_elev_${k}`, new THREE.Vector3(elevHingeX, tail.hY, z0), new THREE.Vector3(elevHingeX, tail.hY, z1), aft)
@@ -166,7 +166,7 @@ export const ControlSurfaces3D: React.FC<{ stress: WingStressResult; applyFlex: 
       {anyActive &&
         ailerons.map((a) => (
           <HingedFlap
-            key={`ail_${a.side}`}
+            key={a.key}
             h0={a.h0}
             h1={a.h1}
             aftDir={new THREE.Vector3(1, 0, 0)}

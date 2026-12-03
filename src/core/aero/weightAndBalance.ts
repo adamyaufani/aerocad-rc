@@ -3,12 +3,14 @@ import { getMaterial } from '../materials/materials';
 import { computeBatteryMetrics, type BatteryMetrics } from './battery';
 import { generateAirfoil } from '../airfoil/naca';
 import { getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
+import { getFlapSpanU } from '../geometry/stations';
 import { getMotorSize } from '../hardware/componentSizes';
 import { computeModel } from '../model';
 import {
   TAIL_KINDS,
   getLandingGear,
   getSteeringServoPlan,
+  getFlapServoBay,
   getTailServoX,
   getWingServoBay,
   getWingServoCentres,
@@ -128,7 +130,7 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   }
   const stickItems: MassItem[] = [
     ...(ctrlMassG > 0
-      ? [{ id: 'control_surfaces', name: cfg.hasTail ? 'Aileron ×2' : 'Elevon ×2', massG: ctrlMassG, xMm: ctrlX, category: 'structure' as const }]
+      ? [{ id: 'control_surfaces', name: (cfg.hasTail ? 'Aileron' : 'Elevon') + (getFlapSpanU(cfg) ? ' + Flap' : '') + ' ×2', massG: ctrlMassG, xMm: ctrlX, category: 'structure' as const }]
       : []),
     ...(hatch.massG > 0
       ? [{ id: 'servo_hatch', name: 'Servo Hatch Sayap (bearer, tutup, blok)', massG: hatch.massG, xMm: hatch.xMm, category: 'structure' as const }]
@@ -300,6 +302,10 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
 
   if (ailServoMassG > 0) {
     items.push({ id: 'ail_servos', name: 'Servo Aileron/Elevon (×2)', massG: ailServoMassG, xMm: ailServoX, category: 'avionics' });
+  }
+  const flapBay = getFlapServoBay(cfg);
+  if (flapBay) {
+    items.push({ id: 'flap_servos', name: 'Servo Flap (×2)', massG: 2 * elec.aileronServos.weightG, xMm: getWingServoCentres(cfg, flapBay)[0].x, category: 'avionics' });
   }
   const steer = getSteeringServoPlan(cfg);
   if (steer) items.push({ id: 'steer_servo', name: `Servo Steering Roda Hidung (${steer.sv.className})`, massG: elec.tailServos.weightG, xMm: steer.xc, category: 'avionics' });

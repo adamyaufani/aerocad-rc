@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
-import { airfoilPointToWorld, getControlSurfaceSpanU, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
+import { airfoilPointToWorld, getWingRibU, getWingRootU, getWingStation3D, getWingSurfaceZones } from '../geometry/stations';
 import type { WingStressResult } from '../structure/wingStress';
 import { clipU, getWingStock } from './builtupStock';
 import { NEG, X, Y, Z, frame, ribMatrix } from './frames';
@@ -10,7 +10,7 @@ import { cleanLoop, holeInside, notchSurface, splitAtLE, vAt } from './polygon';
 import { resolvePartSpec } from './overrides';
 import { getFuseInnerWidth, getFuseSideThickness } from './fuseSides';
 import { getSparJoin } from './sparJoin';
-import { HATCH_BEARER_W, buildWingServoParts, getHatchNotches, getServoLeadHole, getWingServoBay } from './wingServo';
+import { HATCH_BEARER_W, buildWingServoParts, getHatchNotches, getServoLeadHole, getWingServoBays } from './wingServo';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
 /** Wing ribs (joiner slot, spar holes/notches, LE/TE stock cut-back, jig tabs) and the dihedral joiner. */
@@ -84,8 +84,8 @@ export function getWingPin(cfg: PlaneConfig, foil: ReturnType<typeof generateAir
   // Preferred: between the rear spar and the TE stock (R1 may already be cut back at the aileron
   // hinge). Fallback: between the LE stock and the front spar.
   let maxRear = Math.min(0.9, 1 - ((getWingStock(cfg)?.teWidthMm ?? 0) + dia / 2 + 3) / chordR1);
-  const cs = cfg.controlSurface;
-  if (cs.enabled && getControlSurfaceSpanU(cfg).u0 <= uR1 + 0.01) maxRear = Math.min(maxRear, 1 - cs.chordPct / 100 - (3 + dia / 2 + 2) / chordR1);
+  for (const z of getWingSurfaceZones(cfg))
+    if (z.u0 <= uR1 + 0.01) maxRear = Math.min(maxRear, 1 - z.chordPct / 100 - (3 + dia / 2 + 2) / chordR1);
   const last = spars[spars.length - 1];
   const first = spars[0];
   const bands: [number, number][] = [
@@ -236,7 +236,7 @@ export function buildWingParts(
   foil: ReturnType<typeof generateAirfoil>,
   stress: WingStressResult | null,
   applyFlex: boolean
-): { ribs: StructuralPart[]; joiner: StructuralPart | null; lockTab: StructuralPart | null; aileron: StructuralPart | null; servo: StructuralPart[] } {
+): { ribs: StructuralPart[]; joiner: StructuralPart | null; lockTab: StructuralPart | null; aileron: StructuralPart | null; flap: StructuralPart | null; servo: StructuralPart[] } {
   const parts: StructuralPart[] = [];
   // ---- WING RIBS (+ joiner slot, spar notches, jig tabs) ----
   const halfRibs = Math.max(1, Math.floor((cfg.ribCount - 1) / 2));
@@ -250,15 +250,10 @@ export function buildWingParts(
   const enabledSpars = cfg.spars.filter((sp) => sp.enabled);
   const stock = getWingStock(cfg);
   const jigBoardY = jigBoardLevel(cfg, foil, ribUs, throughFuse);
-  const servoBay = getWingServoBay(cfg);
+  const servoBays = getWingServoBays(cfg);
   const pin = getWingPin(cfg, foil);
   const lock = getWingLockTab(cfg, foil);
-  const ailZone = cfg.controlSurface.enabled
-    ? {
-        uStart: getControlSurfaceSpanU(cfg).u0,
-        uEnd: getControlSurfaceSpanU(cfg).u1,
-      }
-    : null;
+  const zones = getWingSurfaceZones(cfg);
 
   for (let i = 0; i <= halfRibs; i++) {
     const u = ribUs[i];
@@ -269,14 +264,13 @@ export function buildWingParts(
     const chord = st0.chord;
     let outline = cleanLoop(foil.loop.map(([fx, fy]) => [fx * chord, fy * chord] as Vec2));
     // Built-up: the rib nose is cut flat behind the full-height LE stock (glued on, sanded to the
-    // airfoil); ribs inside the aileron/elevon span stop at the hinge spar.
-    const cs = cfg.controlSurface;
-    // Aileron zone runs rib to rib (same bounding ribs as the hinge spar / aileron stock in sticks.ts)
-    const inAilZone = ailZone !== null && u > ailZone.uStart + 1e-6 && u < ailZone.uEnd - 1e-6;
+    // airfoil); ribs inside an aileron/elevon or flap span stop at its hinge spar.
+    // Each zone runs rib to rib (same bounding ribs as the hinge spar / surface stock in sticks.ts)
+    const zone = zones.find((z) => u > z.u0 + 1e-6 && u < z.u1 - 1e-6);
     const ribU0 = stock ? stock.leMm : 0;
     const defaultU1 = stock ? chord - Math.min(stock.teWidthMm, chord * 0.3) : chord;
-    const ribU1 = inAilZone ? Math.min(defaultU1, chord * (1 - cs.chordPct / 100) - 3) : defaultU1;
-    if (stock || inAilZone) {
+    const ribU1 = zone ? Math.min(defaultU1, chord * (1 - zone.chordPct / 100) - 3) : defaultU1;
+    if (stock || zone) {
       outline = cleanLoop(clipU(outline, ribU0, ribU1));
     }
     const holes: PartHole[] = [];
@@ -299,7 +293,7 @@ export function buildWingParts(
     }
 
     // Servo hatch bearers sit in open notches in the bottom of the two bay ribs
-    for (const n of getHatchNotches(cfg, servoBay, i)) {
+    for (const n of servoBays.flatMap((b) => getHatchNotches(cfg, b, i))) {
       const a = n.u - HATCH_BEARER_W / 2 - SLOT_CLEARANCE_MM / 2;
       const b = n.u + HATCH_BEARER_W / 2 + SLOT_CLEARANCE_MM / 2;
       const { lower } = splitAtLE(outline);
@@ -405,8 +399,9 @@ export function buildWingParts(
 
     // Fallback: only add the small round servo-lead hole if the centered bay cutout didn't fit
     if (!hasMidLighteningHole) {
-      const lead = getServoLeadHole(servoBay, i, chord, getAirfoilMidAndHeightAt(foil, servoBay?.chordFrac ?? 0.5).midZ * chord);
-      if (lead) {
+      for (const bay of servoBays) {
+        const lead = getServoLeadHole(bay, i, chord, getAirfoilMidAndHeightAt(foil, bay.chordFrac).midZ * chord);
+        if (!lead) continue;
         for (const du of [0, 9, -9, 18, -18]) {
           const h = { ...lead, cx: lead.cx + du };
           const clear = holes.every((o) => Math.abs(o.cx - h.cx) > (o.w + h.w) / 2 + 2 || Math.abs(o.cy - h.cy) > (o.h + h.h) / 2 + 2);
@@ -481,13 +476,13 @@ export function buildWingParts(
     });
   }
 
-  // ---- AILERON / ELEVON (2× separate cuttable trapezoidal sheet panels) ----
-  let aileron: StructuralPart | null = null;
-  // Built-up kits use tapered aileron stock (cut list, sticks.ts); the flat sheet panel is for the
+  // ---- AILERON / ELEVON and FLAP (2× separate cuttable trapezoidal sheet panels each) ----
+  // Built-up kits use tapered surface stock (cut list, sticks.ts); the flat sheet panel is for the
   // other styles, where the control surface is cut from the wing panel material.
-  if (cfg.controlSurface.enabled && !stock) {
-    const { u0, u1 } = getControlSurfaceSpanU(cfg);
-    const cf = cfg.controlSurface.chordPct / 100;
+  const surfacePanel = (z: (typeof zones)[number]): StructuralPart | null => {
+    if (stock) return null;
+    const { u0, u1 } = z;
+    const cf = z.chordPct / 100;
     const gap = 1.5; // hinge clearance (mm)
     const stR0 = getWingStation3D(cfg, u0, 1, stress, applyFlex);
     const stR1 = getWingStation3D(cfg, u1, 1, stress, applyFlex);
@@ -532,16 +527,21 @@ export function buildWingParts(
       h: 1.2,
       layer: 'HINGE_MARK',
     }));
-    aileron = {
-      id: 'wing_aileron',
-      label: cfg.hasTail ? 'Aileron' : 'Elevon',
+    const id = z.kind === 'flap' ? 'wing_flap' : 'wing_aileron';
+    return {
+      id,
+      label: z.kind === 'flap' ? 'Flap' : cfg.hasTail ? 'Aileron' : 'Elevon',
       kind: 'wing_aileron',
-      ...resolvePartSpec(cfg, 'wing_aileron', defMat, defThick),
+      ...resolvePartSpec(cfg, id, defMat, defThick),
       outline,
       holes: hingeMarks,
       instances: [makeInstance(-1), makeInstance(1)],
     };
-  }
+  };
+  const ailZone = zones.find((z) => z.kind === 'aileron');
+  const flapZone = zones.find((z) => z.kind === 'flap');
+  const aileron = ailZone ? surfacePanel(ailZone) : null;
+  const flap = flapZone ? surfacePanel(flapZone) : null;
 
-  return { ribs, joiner: sparJoin ? null : parts[0], lockTab: lock ? parts[sparJoin ? 0 : 1] : null, aileron, servo: buildWingServoParts(cfg, servoBay) };
+  return { ribs, joiner: sparJoin ? null : parts[0], lockTab: lock ? parts[sparJoin ? 0 : 1] : null, aileron, flap, servo: servoBays.flatMap((b) => buildWingServoParts(cfg, b)) };
 }
