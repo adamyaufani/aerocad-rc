@@ -137,18 +137,14 @@ function baseFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; z
       wScale = 1.0;
     } else {
       // Rear fuselage. Side view: the top drops behind the wing (rear window), then runs straight
-      // to the tail post; the drop eases into the straight line's slope so there is no kink.
+      // to the tail post; the drop is a straight line too (crisp corners, like the full-size rear window frame).
       // Bottom and plan-view sides are straight from the cabin to the tail post.
       const s = Math.min(1, Math.max(0, (x - cabinEnd) / Math.max(L - cabinEnd, 1)));
       const tailSlope = (tailTop - spineTop) / Math.max(L - rearStepEnd, 1);
       if (x <= rearStepEnd) {
-        // Cubic Hermite: slope 0 at the cabin roof, the tail line's slope at the end of the drop
-        const len = Math.max(rearStepEnd - cabinEnd, 1);
-        const t = Math.min(1, Math.max(0, (x - cabinEnd) / len));
-        const h00 = 2 * t ** 3 - 3 * t ** 2 + 1;
-        const h01 = -2 * t ** 3 + 3 * t ** 2;
-        const h11 = t ** 3 - t ** 2;
-        yTop = h00 * cabinTop + h01 * spineTop + h11 * len * tailSlope;
+        // Straight drop from the back of the cabin roof to the spine (simple to cut and sheet)
+        const t = Math.min(1, Math.max(0, (x - cabinEnd) / Math.max(rearStepEnd - cabinEnd, 1)));
+        yTop = cabinTop + (spineTop - cabinTop) * t;
       } else {
         yTop = spineTop + tailSlope * (x - rearStepEnd);
       }

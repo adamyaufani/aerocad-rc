@@ -261,8 +261,8 @@ export function buildFuseSides(
     return { top: getSideWallTopY(cfg, x) - frameV, bot: d.zc - d.h / 2 + frameV };
   };
   const diagW = Math.max(5, longeronMm + 2);
-  // Cessna kit: scale side windows instead of a truss in the cabin: door and rear windows under the
-  // wing and a rear quarter triangle under the dropping roofline, with solid sheet framing them.
+  // Cessna kit: scale door and rear windows under the wing instead of a truss, framed by solid sheet;
+  // the bay under the roofline drop behind the cabin stays solid.
   const cs = isCessnaKit(cfg) ? getCessnaStations(cfg) : null;
   const sillAt = (x: number) => {
     const d = getFuseDimsAtX(cfg, x);
@@ -276,30 +276,6 @@ export function buildFuseSides(
       if (w.length >= 3 && polyAreaCentroid(w).area > 250) holes.push(polyHole(w, 'LIGHTENING_HOLES'));
     }
   };
-  if (cs) {
-    // Rear quarter window: a plain three-sided triangle behind the cabin. Vertical front edge just aft
-    // of the cabin-end former, straight head line kept a frame width under the dropping roofline and
-    // clear of the wing root, apex just ahead of the next former, straight foot back down to the sill.
-    const tAt = (x: number) => stations.reduce((b, st) => (Math.abs(st.x - x) < Math.abs(b.x - x) ? st : b), stations[0]).t;
-    const uA = dev.uAt(cs.cabinEnd) + tAt(cs.cabinEnd) / 2 + 7;
-    const uB = dev.uAt(cs.rearStepEnd) - tAt(cs.rearStepEnd) / 2 - 7;
-    if (uB - uA > 30) {
-      const headAt = (u: number) => getSideWallTopY(cfg, dev.xAt(u)) - frameV;
-      const [yA, yB] = [headAt(uA), headAt(uB)];
-      const line = (u: number) => yA + ((u - uA) / (uB - uA)) * (yB - yA);
-      // Lower the straight head until it clears the roofline and the wing-root keep zone everywhere
-      let drop = 0;
-      for (let k = 0; k <= 24; k++) {
-        const u = uA + ((uB - uA) * k) / 24;
-        drop = Math.max(drop, line(u) - headAt(u));
-      }
-      for (const [u, v] of rootKeep) if (u >= uA - 1 && u <= uB + 1) drop = Math.max(drop, line(u) - (v - 2));
-      const sill = sillAt(dev.xAt(uA));
-      const apex: Vec2 = [uB, line(uB) - drop];
-      const head: Vec2 = [uA, yA - drop];
-      if (head[1] - sill > 20 && apex[1] > sill) addWindow([[uA, sill], apex, head]);
-    }
-  }
   const sorted = [...stations].sort((a, b) => a.x - b.x);
   for (let i = 1; i + 1 < sorted.length; i++) {
     const a = sorted[i];
@@ -313,7 +289,7 @@ export function buildFuseSides(
     const e = xs.map(edgeAt);
     if (Math.min(...e.map((q) => q.top - q.bot)) < 15) continue;
     const mid = (a.x + b.x) / 2;
-    if (cs && mid > cs.cabinEnd && mid < cs.rearStepEnd) continue; // rear quarter window (above)
+    if (cs && mid > cs.cabinEnd && mid < cs.rearStepEnd) continue; // solid behind the cabin
     if (cs && mid > cs.wingStart && mid < cs.cabinEnd) {
       // Door / rear cabin window: a plain rectangle from the sill up to a straight head under the wing
       // root, solid sheet all round it (the frame and the panel below the sill carry the cabin loads)
