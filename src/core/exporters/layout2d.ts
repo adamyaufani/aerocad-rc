@@ -91,7 +91,8 @@ export function partCode(part: StructuralPart): string {
       return m ? `F${Number(m[1]) + 1}${m[2] ? 'T' : ''}` : `F${n + 1}`;
     }
     case 'fuse_side':
-      return 'SIDE';
+      if (part.id === 'battery_door') return 'DOOR';
+      return part.id === 'fuse_side_r' ? 'SIDE R' : part.instances.length === 1 ? 'SIDE L' : 'SIDE';
     case 'fuse_sheet':
       if (part.id.startsWith('battery_hatch_rib')) return `BHR${Number(part.id.slice(-1)) + 1}`;
       if (part.id === 'battery_hatch') return 'BHATCH';
@@ -121,7 +122,7 @@ export function partCode(part: StructuralPart): string {
       return f + (part.id.endsWith('servo_bearer') ? 'BRG' : part.id.endsWith('servo_block') ? 'SBLK' : part.id.endsWith('_L') ? 'HATCH L' : 'HATCH R');
     }
     case 'hardpoint':
-      return part.id === 'hp_servo_tray' ? 'SERVO' : part.id === 'hp_steer_tray' ? 'STEER' : part.id === 'battery_hatch_keeper' ? 'BMAG' : part.id === 'rear_window_keeper' ? 'RMAG' : 'GEAR';
+      return part.id === 'hp_servo_tray' ? 'SERVO' : part.id === 'hp_steer_tray' ? 'STEER' : part.id === 'battery_hatch_keeper' ? 'BMAG' : part.id === 'rear_window_keeper' ? 'RMAG' : part.id === 'battery_door_keeper' ? 'DMAG' : 'GEAR';
   }
 }
 

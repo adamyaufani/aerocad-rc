@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { computeBatteryMetrics } from '../aero/battery';
-import { getCessnaDeckY, getFormerStationsX, getFuseDimsAtX, getFuselageStartX, getSideWallTopY, isCessnaKit } from '../geometry/fuselageShape';
+import { getCessnaDeckY, getCessnaStations, getFormerStationsX, getFuseDimsAtX, getFuselageStartX, getSideWallTopY, isCessnaKit } from '../geometry/fuselageShape';
 import { getMaterial } from '../materials/materials';
 import { getFuseInnerWidth, getFuseSideThickness, type FormerSlot } from './fuseSides';
 import { getSteeringServoPlan } from './hardpoints';
@@ -55,6 +55,29 @@ export function getBatteryHatchPlan(cfg: PlaneConfig) {
   return { xFw, tFw, xF2, xa, xb, deckY, ts, lid, keeper, rib, keepers, len: xb - xa };
 }
 
+/** Gap (mm) between a cabin former's face and the battery door's edge: room for the door's magnet block. */
+export const DOOR_EDGE_MM = 9;
+
+/**
+ * Cessna 172 v2: the battery door in the right side wall spans the cabin bay (x range, world), so the
+ * pack can slide back on its shelf into the opening and come out sideways. Null for other kits.
+ */
+export function getBatteryDoorSpanX(cfg: PlaneConfig): { x0: number; x1: number } | null {
+  if (cfg.planeType !== 'cessna172_v2' || !isCessnaKit(cfg) || !getFuseSideThickness(cfg)) return null;
+  const cs = getCessnaStations(cfg);
+  const fx = getFormerStationsX(cfg);
+  const tF = getMaterial(cfg.materials.fuselage).thicknessMm;
+  for (let i = 0; i + 1 < fx.length; i++) {
+    const mid = (fx[i] + fx[i + 1]) / 2;
+    if (mid > cs.wingStart && mid < cs.cabinEnd) {
+      const x0 = fx[i] + tF / 2 + DOOR_EDGE_MM;
+      const x1 = fx[i + 1] - tF / 2 - DOOR_EDGE_MM;
+      return x1 - x0 > 60 ? { x0, x1 } : null;
+    }
+  }
+  return null;
+}
+
 /**
  * Battery shelf under the hatch: ply plate from the hatch opening to behind the pack's CG position,
  * above the steering servo (the ESC lies under it on the floor, beside the servo), passing through the frame
@@ -67,7 +90,11 @@ export function getBatteryShelfPlan(cfg: PlaneConfig) {
   const { thicknessMm: t, material } = resolvePartSpec(cfg, 'battery_tray', cfg.materials.batteryTray, getMaterial(cfg.materials.batteryTray).thicknessMm);
   // From the middle of the hatch opening (the pack goes in tail first) to behind its CG position
   const x0 = Math.max(hp.xa + 6, hp.xb - bat.lengthMm * 0.6);
-  const x1 = Math.max(cfg.battery.posX + bat.lengthMm / 2 + 8, hp.xb + 20);
+  let x1 = Math.max(cfg.battery.posX + bat.lengthMm / 2 + 8, hp.xb + 20);
+  // With a side door the pack slides back until it is clear of the cabin former, then lifts out: the
+  // shelf carries it there
+  const door = getBatteryDoorSpanX(cfg);
+  if (door) x1 = Math.max(x1, Math.min(door.x1 - 2, door.x0 + 3 + bat.lengthMm + 8));
   const d0 = getFuseDimsAtX(cfg, hp.xb);
   const floor = d0.zc - d0.h / 2;
   const steer = getSteeringServoPlan(cfg);

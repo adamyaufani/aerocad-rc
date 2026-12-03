@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { PlaneConfig } from '../types';
+import type { MaterialId, PlaneConfig } from '../types';
 import type { generateAirfoil } from '../airfoil/naca';
 import { getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getBuildStyle } from '../buildStyle';
@@ -15,6 +15,7 @@ import {
 import { airfoilPointToWorld, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
 import { getWingLockTab, getWingPin, planJoiner } from './wing';
 import { getSparJoin } from './sparJoin';
+import { getBatteryDoorSpanX, getBatteryShelfPlan } from './batteryHatch';
 import { offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll } from './clipper';
 import { X, Y, Z, frame } from './frames';
 import { cleanLoop, holeInside, polyAreaCentroid, polyHole, vAt } from './polygon';
@@ -96,9 +97,9 @@ export function buildFuseSides(
   slots: FormerSlot[],
   stations: { x: number; t: number }[],
   longeronMm: number
-): StructuralPart | null {
+): StructuralPart[] {
   const ts = getFuseSideThickness(cfg);
-  if (!ts) return null;
+  if (!ts) return [];
   const dev = developSide(cfg, ts);
 
   // Developed outline: top edge nose → tail, bottom edge tail → nose (v = world Y)
@@ -229,274 +230,398 @@ export function buildFuseSides(
     });
   }
 
-  // Truss openings in every bay except the nose bay behind the firewall (motor loads) and the tail bay
-  // at the tail post (stab, fin and the tail-surface hinges bear there, solid sheet is stiffer): the sheet
-  // keeps a frame along the longerons and around each former, plus one diagonal per bay. Diagonals
-  // alternate direction (Warren truss), so neighbouring bays' diagonals meet at the same former.
-  // Solid where something bears on the wall: the wing root (R0 glues to it, and the joiner, spars,
-  // pin and lock tab pass through) and around every tab slot (formers, servo tray).
-  const keep: Vec2[][] = [];
-  let rootKeep: Vec2[] = [];
-  {
-    const upper = [...(foil.upper as Vec2[])].sort((a, b) => a[0] - b[0]);
-    const lower = [...(foil.lower as Vec2[])].sort((a, b) => b[0] - a[0]);
-    const root = cleanLoop(
-      [...upper, ...lower].map(([fx, fy]): Vec2 => {
-        const [wx, wy] = airfoilPointToWorld(fx, fy, sideSt);
-        return [dev.uAt(wx), wy];
-      })
-    );
-    if (root.length >= 3) rootKeep = offsetPolygonRobust(root, 6);
-    if (rootKeep.length >= 3) keep.push(rootKeep);
-  }
-  for (const sl of slots) {
-    const cu = dev.uAt(sl.x);
-    const m = 5;
-    keep.push([
-      [cu - sl.t / 2 - m, sl.yc - sl.h / 2 - m],
-      [cu + sl.t / 2 + m, sl.yc - sl.h / 2 - m],
-      [cu + sl.t / 2 + m, sl.yc + sl.h / 2 + m],
-      [cu - sl.t / 2 - m, sl.yc + sl.h / 2 + m],
-    ]);
-  }
-  const frameV = longeronMm + 5;
-  // Nothing above the frame line under the wall's top edge. Each sample takes the lowest of its
-  // neighbours, so the line never rises above the true edge between samples, even where the low
-  // Cessna wall steps up at the wing.
-  const wallTops = dev.xs.map((x) => getSideWallTopY(cfg, x) - frameV);
-  const topKeep: Vec2[] = [
-    ...dev.us.map((u, k): Vec2 => [u, Math.min(...wallTops.slice(Math.max(0, k - 1), k + 2))]),
-    [dev.us[dev.us.length - 1], 1e4],
-    [dev.us[0], 1e4],
-  ];
-  keep.push(topKeep);
-  const edgeAt = (x: number) => {
-    const d = getFuseDimsAtX(cfg, x);
-    return { top: getSideWallTopY(cfg, x) - frameV, bot: d.zc - d.h / 2 + frameV };
-  };
-  const diagW = Math.max(5, longeronMm + 2);
-  // Cessna kit: scale door and rear windows under the wing instead of a truss, framed by solid sheet;
-  // the bays under the windshield and under the roofline drop behind the cabin stay solid.
-  const cs = isCessnaKit(cfg) ? getCessnaStations(cfg) : null;
-  const sillAt = (x: number) => {
-    const d = getFuseDimsAtX(cfg, x);
-    return d.zc - d.h * 0.08;
-  };
-  const addWindow = (win: Vec2[]) => {
-    let pieces = [win];
-    for (const kz of keep) pieces = pieces.flatMap((pc) => (pc.length >= 3 ? subtractPolygonAll(pc, kz) : []));
-    for (const pc of pieces) {
-      const w = roundCorners(pc, 3);
-      if (w.length >= 3 && polyAreaCentroid(w).area > 250) holes.push(polyHole(w, 'LIGHTENING_HOLES'));
+  // The openings differ per side only where the v2 battery door replaces the right cabin windows, so
+  // they are cut by one function run per wall.
+  type DoorCut = { du0: number; du1: number; dv0: number; dv1: number; sill: number };
+  const rectUV = (u0: number, u1: number, v0: number, v1: number): Vec2[] => [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+  const shelfPlan = getBatteryShelfPlan(cfg);
+  const cutOpenings = (holes: PartHole[], doorSpan: { x0: number; x1: number } | null): DoorCut | null => {
+    const shelfTop = shelfPlan ? shelfPlan.yTop : null;
+    let door: DoorCut | null = null;
+    // Truss openings in every bay except the nose bay behind the firewall (motor loads) and the tail bay
+    // at the tail post (stab, fin and the tail-surface hinges bear there, solid sheet is stiffer): the sheet
+    // keeps a frame along the longerons and around each former, plus one diagonal per bay. Diagonals
+    // alternate direction (Warren truss), so neighbouring bays' diagonals meet at the same former.
+    // Solid where something bears on the wall: the wing root (R0 glues to it, and the joiner, spars,
+    // pin and lock tab pass through) and around every tab slot (formers, servo tray).
+    const keep: Vec2[][] = [];
+    let rootKeep: Vec2[] = [];
+    {
+      const upper = [...(foil.upper as Vec2[])].sort((a, b) => a[0] - b[0]);
+      const lower = [...(foil.lower as Vec2[])].sort((a, b) => b[0] - a[0]);
+      const root = cleanLoop(
+        [...upper, ...lower].map(([fx, fy]): Vec2 => {
+          const [wx, wy] = airfoilPointToWorld(fx, fy, sideSt);
+          return [dev.uAt(wx), wy];
+        })
+      );
+      if (root.length >= 3) rootKeep = offsetPolygonRobust(root, 6);
+      if (rootKeep.length >= 3) keep.push(rootKeep);
     }
-  };
-  // Cessna 172 v2 (experimental copy): a lighter wall. The bay behind the cabin gets a truss like the
-  // rear bays, and the solid panels (nose bay, under the windshield, below the window sills) get
-  // rounded-rectangle lightening windows, as on a ply cabin side.
-  const v2 = cfg.planeType === 'cessna172_v2';
-  const panelRegions: [number, number, number, number][] = [];
-  const sorted = [...stations].sort((a, b) => a.x - b.x);
-  if (v2 && cs && sorted.length > 2) {
-    // Nose bay: keep a 25 mm solid band behind the firewall (motor and nose-gear loads), holes behind it
-    const [fw, f1] = sorted;
-    const xa = dev.xAt(dev.uAt(fw.x) + fw.t / 2 + 25);
-    const xb = dev.xAt(dev.uAt(f1.x) - f1.t / 2 - 7);
-    if (xb - xa > 15) {
-      const e = Array.from({ length: 5 }, (_, j) => edgeAt(xa + ((xb - xa) * j) / 4));
-      panelRegions.push([dev.uAt(xa), dev.uAt(xb), Math.max(...e.map((q) => q.bot)), Math.min(...e.map((q) => q.top))]);
+    for (const sl of slots) {
+      const cu = dev.uAt(sl.x);
+      const m = 5;
+      keep.push([
+        [cu - sl.t / 2 - m, sl.yc - sl.h / 2 - m],
+        [cu + sl.t / 2 + m, sl.yc - sl.h / 2 - m],
+        [cu + sl.t / 2 + m, sl.yc + sl.h / 2 + m],
+        [cu - sl.t / 2 - m, sl.yc + sl.h / 2 + m],
+      ]);
     }
-  }
-  for (let i = 1; i + 2 < sorted.length; i++) {
-    const a = sorted[i];
-    const b = sorted[i + 1];
-    const x0 = dev.xAt(dev.uAt(a.x) + a.t / 2 + 7);
-    const x1 = dev.xAt(dev.uAt(b.x) - b.t / 2 - 7);
-    if (x1 - x0 < 15) continue;
-    // Follow the (tapering) top and bottom edges with a few intermediate points
-    const k = 4;
-    const xs = Array.from({ length: k + 1 }, (_, j) => x0 + ((x1 - x0) * j) / k);
-    const e = xs.map(edgeAt);
-    if (Math.min(...e.map((q) => q.top - q.bot)) < 15) continue;
-    const mid = (a.x + b.x) / 2;
-    if (cs && !v2 && mid > cs.cabinEnd && mid < cs.rearStepEnd) continue; // solid behind the cabin
-    if (cs && b.x > cs.cowlEnd + 1 && a.x < cs.wingStart - 1) {
-      // Solid under the windshield (cabin front, highly loaded); v2 only cuts lightening windows in it
-      if (v2) panelRegions.push([dev.uAt(x0), dev.uAt(x1), Math.max(...e.map((q) => q.bot)), Math.min(...e.map((q) => q.top))]);
-      continue;
-    }
-    if (cs && mid > cs.wingStart && mid < cs.cabinEnd) {
-      // Door / rear cabin window: a plain rectangle from the sill up to a straight head under the wing
-      // root, solid sheet all round it (the frame and the panel below the sill carry the cabin loads)
-      const u0 = dev.uAt(x0);
-      const u1 = dev.uAt(x1);
-      const sill = Math.max(...xs.map((x, j) => Math.max(e[j].bot, sillAt(x))));
-      const underWing = rootKeep.filter(([u]) => u >= u0 - 2 && u <= u1 + 2).map(([, v]) => v);
-      const head = Math.min(...e.map((q) => q.top), ...(underWing.length ? [Math.min(...underWing) - 4] : []));
-      if (head - sill > 15) {
-        // A long bay is split into the door window and the rear window by a solid post
-        const post = Math.max(12, frameV * 1.5);
-        const split = u1 - u0 > 2 * (head - sill) + post;
-        const um = (u0 + u1) / 2;
-        const spans: [number, number][] = split ? [[u0, um - post / 2], [um + post / 2, u1]] : [[u0, u1]];
-        for (const [a0, a1] of spans) addWindow([[a0, sill], [a1, sill], [a1, head], [a0, head]]);
-        // The panel below the sill
-        if (v2) panelRegions.push([u0, u1, Math.max(...e.map((q) => q.bot)), sill - 5]);
+    const frameV = longeronMm + 5;
+    // Nothing above the frame line under the wall's top edge. Each sample takes the lowest of its
+    // neighbours, so the line never rises above the true edge between samples, even where the low
+    // Cessna wall steps up at the wing.
+    const wallTops = dev.xs.map((x) => getSideWallTopY(cfg, x) - frameV);
+    const topKeep: Vec2[] = [
+      ...dev.us.map((u, k): Vec2 => [u, Math.min(...wallTops.slice(Math.max(0, k - 1), k + 2))]),
+      [dev.us[dev.us.length - 1], 1e4],
+      [dev.us[0], 1e4],
+    ];
+    keep.push(topKeep);
+    const edgeAt = (x: number) => {
+      const d = getFuseDimsAtX(cfg, x);
+      return { top: getSideWallTopY(cfg, x) - frameV, bot: d.zc - d.h / 2 + frameV };
+    };
+    const diagW = Math.max(5, longeronMm + 2);
+    // Cessna kit: scale door and rear windows under the wing instead of a truss, framed by solid sheet;
+    // the bays under the windshield and under the roofline drop behind the cabin stay solid.
+    const cs = isCessnaKit(cfg) ? getCessnaStations(cfg) : null;
+    const sillAt = (x: number) => {
+      const d = getFuseDimsAtX(cfg, x);
+      return d.zc - d.h * 0.08;
+    };
+    const addWindow = (win: Vec2[]) => {
+      let pieces = [win];
+      for (const kz of keep) pieces = pieces.flatMap((pc) => (pc.length >= 3 ? subtractPolygonAll(pc, kz) : []));
+      for (const pc of pieces) {
+        const w = roundCorners(pc, 3);
+        if (w.length >= 3 && polyAreaCentroid(w).area > 250) holes.push(polyHole(w, 'LIGHTENING_HOLES'));
       }
-      continue;
+    };
+    // Cessna 172 v2 (experimental copy): a lighter wall. The bay behind the cabin gets a truss like the
+    // rear bays, and the solid panels (nose bay, under the windshield, below the window sills) get
+    // rounded-rectangle lightening windows, as on a ply cabin side.
+    const v2 = cfg.planeType === 'cessna172_v2';
+    const panelRegions: [number, number, number, number][] = [];
+    const sorted = [...stations].sort((a, b) => a.x - b.x);
+    if (v2 && cs && sorted.length > 2) {
+      // Nose bay: keep a 25 mm solid band behind the firewall (motor and nose-gear loads), holes behind it
+      const [fw, f1] = sorted;
+      const xa = dev.xAt(dev.uAt(fw.x) + fw.t / 2 + 25);
+      const xb = dev.xAt(dev.uAt(f1.x) - f1.t / 2 - 7);
+      if (xb - xa > 15) {
+        const e = Array.from({ length: 5 }, (_, j) => edgeAt(xa + ((xb - xa) * j) / 4));
+        panelRegions.push([dev.uAt(xa), dev.uAt(xb), Math.max(...e.map((q) => q.bot)), Math.min(...e.map((q) => q.top))]);
+      }
     }
-    const pts: Vec2[] = [
-      ...xs.map((x, j): Vec2 => [dev.uAt(x), e[j].bot]),
-      ...xs.map((x, j): Vec2 => [dev.uAt(x), e[j].top]).reverse(),
-    ];
-    // Diagonal strut: a band of width diagW through opposite corners of the opening
-    const up = i % 2 === 0;
-    const pa: Vec2 = [pts[0][0], up ? e[0].bot : e[0].top];
-    const pb: Vec2 = [pts[k][0], up ? e[k].top : e[k].bot];
-    const len = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]);
-    const [dx, dy] = [(pb[0] - pa[0]) / len, (pb[1] - pa[1]) / len];
-    const [nx, ny] = [-dy * (diagW / 2), dx * (diagW / 2)];
-    const ext = 20;
-    const strut: Vec2[] = [
-      [pa[0] - dx * ext + nx, pa[1] - dy * ext + ny],
-      [pb[0] + dx * ext + nx, pb[1] + dy * ext + ny],
-      [pb[0] + dx * ext - nx, pb[1] + dy * ext - ny],
-      [pa[0] - dx * ext - nx, pa[1] - dy * ext - ny],
-    ];
-    let pieces = subtractPolygonAll(pts, strut);
-    for (const kz of keep) pieces = pieces.flatMap((pc) => (pc.length >= 3 ? subtractPolygonAll(pc, kz) : []));
-    for (const pc of pieces) {
-      // Skip slivers: a real opening needs some area and some width
-      const ys = pc.map((q) => q[1]);
-      const us = pc.map((q) => q[0]);
-      if (pc.length >= 3 && polyAreaCentroid(pc).area > 250 && Math.max(...ys) - Math.min(...ys) > 10 && Math.max(...us) - Math.min(...us) > 10)
-        holes.push(polyHole(pc, 'LIGHTENING_HOLES'));
-    }
-  }
-
-  // Lightening windows: rounded rectangles like the cabin windows. Each panel is rasterised on a 2 mm
-  // grid of free cells (clear of every solid zone — wing root, slot surrounds, top frame — and 5 mm
-  // from the outline and every other opening); then the largest free rectangle is cut, its
-  // surroundings blocked, and so on while big enough ones remain. Only boundary segments near the
-  // panel are checked.
-  const WEB = 5;
-  const CELL = 2;
-  const MIN_SIDE = 14;
-  const MIN_AREA = 500;
-  const MAX_LEN = 60;
-  const POST = 8;
-  type Seg = [number, number, number, number];
-  /** Where a horizontal line at y crosses the polygon's edges (an inside test is then a count). */
-  const crossingsAt = (poly: Vec2[], y: number) => {
-    const xs: number[] = [];
-    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-      const [xi, yi] = poly[i];
-      const [xj, yj] = poly[j];
-      if (yi > y !== yj > y) xs.push(((xj - xi) * (y - yi)) / (yj - yi) + xi);
-    }
-    return xs;
-  };
-  const insideBy = (xs: number[], x: number) => xs.filter((c) => c > x).length % 2 === 1;
-  const nearSegs = (segs: Seg[], x: number, y: number, r: number) =>
-    segs.some(([ax, ay, bx, by]) => {
-      const dx = bx - ax;
-      const dy = by - ay;
-      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
-      return Math.hypot(x - ax - t * dx, y - ay - t * dy) < r;
-    });
-  /** Largest all-true rectangle in a boolean grid (row-wise histogram method). */
-  const largestRect = (free: boolean[][], nu: number, nv: number) => {
-    const hgt = new Array<number>(nu).fill(0);
-    let best = { area: 0, i0: 0, i1: -1, j0: 0, j1: -1 };
-    for (let j = 0; j < nv; j++) {
-      for (let i = 0; i < nu; i++) hgt[i] = free[j][i] ? hgt[i] + 1 : 0;
-      const stack: number[] = [];
-      for (let i = 0; i <= nu; i++) {
-        const h = i < nu ? hgt[i] : 0;
-        while (stack.length && hgt[stack[stack.length - 1]] >= h) {
-          const top = stack.pop()!;
-          const left = stack.length ? stack[stack.length - 1] + 1 : 0;
-          const area = hgt[top] * (i - left);
-          if (area > best.area) best = { area, i0: left, i1: i - 1, j0: j - hgt[top] + 1, j1: j };
+    for (let i = 1; i + 2 < sorted.length; i++) {
+      const a = sorted[i];
+      const b = sorted[i + 1];
+      const x0 = dev.xAt(dev.uAt(a.x) + a.t / 2 + 7);
+      const x1 = dev.xAt(dev.uAt(b.x) - b.t / 2 - 7);
+      if (x1 - x0 < 15) continue;
+      // Follow the (tapering) top and bottom edges with a few intermediate points
+      const k = 4;
+      const xs = Array.from({ length: k + 1 }, (_, j) => x0 + ((x1 - x0) * j) / k);
+      const e = xs.map(edgeAt);
+      if (Math.min(...e.map((q) => q.top - q.bot)) < 15) continue;
+      const mid = (a.x + b.x) / 2;
+      if (cs && !v2 && mid > cs.cabinEnd && mid < cs.rearStepEnd) continue; // solid behind the cabin
+      if (cs && b.x > cs.cowlEnd + 1 && a.x < cs.wingStart - 1) {
+        // Solid under the windshield (cabin front, highly loaded); v2 only cuts lightening windows in it
+        if (v2) panelRegions.push([dev.uAt(x0), dev.uAt(x1), Math.max(...e.map((q) => q.bot)), Math.min(...e.map((q) => q.top))]);
+        continue;
+      }
+      if (cs && mid > cs.wingStart && mid < cs.cabinEnd) {
+        // Door / rear cabin window: a plain rectangle from the sill up to a straight head under the wing
+        // root, solid sheet all round it (the frame and the panel below the sill carry the cabin loads)
+        const u0 = dev.uAt(x0);
+        const u1 = dev.uAt(x1);
+        const sill = Math.max(...xs.map((x, j) => Math.max(e[j].bot, sillAt(x))));
+        const underWing = rootKeep.filter(([u]) => u >= u0 - 2 && u <= u1 + 2).map(([, v]) => v);
+        const head = Math.min(...e.map((q) => q.top), ...(underWing.length ? [Math.min(...underWing) - 4] : []));
+        // Battery door (right wall of v2): the whole bay side opens instead of the two windows
+        if (doorSpan && shelfTop !== null) {
+          const du0 = dev.uAt(doorSpan.x0);
+          const du1 = dev.uAt(doorSpan.x1);
+          // Bottom edge 6 mm above the shelf, so the shelf's tab slots stay in the fixed wall
+          const dv0 = shelfTop + 6;
+          if (head - dv0 > 30 && du1 - du0 > 60) {
+            holes.push(polyHole(roundCorners(rectUV(du0, du1, dv0, head), 3), 'DOOR'));
+            door = { du0, du1, dv0, dv1: head, sill };
+            // The strip below stays solid: with the door open it is all that carries this cabin side
+            continue;
+          }
         }
-        stack.push(i);
+        if (head - sill > 15) {
+          // A long bay is split into the door window and the rear window by a solid post
+          const post = Math.max(12, frameV * 1.5);
+          const split = u1 - u0 > 2 * (head - sill) + post;
+          const um = (u0 + u1) / 2;
+          const spans: [number, number][] = split ? [[u0, um - post / 2], [um + post / 2, u1]] : [[u0, u1]];
+          for (const [a0, a1] of spans) addWindow([[a0, sill], [a1, sill], [a1, head], [a0, head]]);
+          // The panel below the sill
+          if (v2) panelRegions.push([u0, u1, Math.max(...e.map((q) => q.bot)), sill - 5]);
+        }
+        continue;
+      }
+      const pts: Vec2[] = [
+        ...xs.map((x, j): Vec2 => [dev.uAt(x), e[j].bot]),
+        ...xs.map((x, j): Vec2 => [dev.uAt(x), e[j].top]).reverse(),
+      ];
+      // Diagonal strut: a band of width diagW through opposite corners of the opening
+      const up = i % 2 === 0;
+      const pa: Vec2 = [pts[0][0], up ? e[0].bot : e[0].top];
+      const pb: Vec2 = [pts[k][0], up ? e[k].top : e[k].bot];
+      const len = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]);
+      const [dx, dy] = [(pb[0] - pa[0]) / len, (pb[1] - pa[1]) / len];
+      const [nx, ny] = [-dy * (diagW / 2), dx * (diagW / 2)];
+      const ext = 20;
+      const strut: Vec2[] = [
+        [pa[0] - dx * ext + nx, pa[1] - dy * ext + ny],
+        [pb[0] + dx * ext + nx, pb[1] + dy * ext + ny],
+        [pb[0] + dx * ext - nx, pb[1] + dy * ext - ny],
+        [pa[0] - dx * ext - nx, pa[1] - dy * ext - ny],
+      ];
+      let pieces = subtractPolygonAll(pts, strut);
+      for (const kz of keep) pieces = pieces.flatMap((pc) => (pc.length >= 3 ? subtractPolygonAll(pc, kz) : []));
+      for (const pc of pieces) {
+        // Skip slivers: a real opening needs some area and some width
+        const ys = pc.map((q) => q[1]);
+        const us = pc.map((q) => q[0]);
+        if (pc.length >= 3 && polyAreaCentroid(pc).area > 250 && Math.max(...ys) - Math.min(...ys) > 10 && Math.max(...us) - Math.min(...us) > 10)
+          holes.push(polyHole(pc, 'LIGHTENING_HOLES'));
       }
     }
-    return best;
-  };
-  for (const [u0, u1, v0, v1] of panelRegions) {
-    const nu = Math.floor((u1 - u0) / CELL);
-    const nv = Math.floor((v1 - v0) / CELL);
-    if (nu * CELL < MIN_SIDE || nv * CELL < MIN_SIDE) continue;
-    const m = WEB + CELL;
-    const near = ([ax, ay, bx, by]: Seg) =>
-      Math.max(ax, bx) >= u0 - m && Math.min(ax, bx) <= u1 + m && Math.max(ay, by) >= v0 - m && Math.min(ay, by) <= v1 + m;
-    const segsOf = (poly: Vec2[]) => poly.map((q, i): Seg => [...poly[(i + poly.length - 1) % poly.length], ...q] as Seg).filter(near);
-    const keepSegs = keep.flatMap(segsOf);
-    const outSegs = segsOf(outline);
-    const local = holes.filter((h) => h.cx + h.w / 2 >= u0 - m && h.cx - h.w / 2 <= u1 + m && h.cy + h.h / 2 >= v0 - m && h.cy - h.h / 2 <= v1 + m);
-    // A cell is free when its centre is a half-cell diagonal (plus the web) clear of everything, so
-    // the cell's whole square is
-    const half = CELL * Math.SQRT1_2;
-    const localKeep = keep.filter((kz) => kz.some(([x]) => x >= u0 - m) && kz.some(([x]) => x <= u1 + m));
-    const free = Array.from({ length: nv }, (_, j) => {
-      const y = v0 + CELL * (j + 0.5);
-      const outX = crossingsAt(outline, y);
-      const keepX = localKeep.map((kz) => crossingsAt(kz, y));
-      return Array.from({ length: nu }, (_, i) => {
-        const x = u0 + CELL * (i + 0.5);
-        return (
-          local.every((h) =>
-            h.shape === 'round'
-              ? Math.hypot(h.cx - x, h.cy - y) >= h.w / 2 + WEB + half
-              : Math.hypot(Math.max(0, Math.abs(h.cx - x) - h.w / 2), Math.max(0, Math.abs(h.cy - y) - h.h / 2)) >= WEB + half,
-          ) &&
-          !nearSegs(keepSegs, x, y, half) &&
-          !nearSegs(outSegs, x, y, WEB + half) &&
-          insideBy(outX, x) &&
-          !keepX.some((xs) => insideBy(xs, x))
-        );
+
+    // Lightening windows: rounded rectangles like the cabin windows. Each panel is rasterised on a 2 mm
+    // grid of free cells (clear of every solid zone — wing root, slot surrounds, top frame — and 5 mm
+    // from the outline and every other opening); then the largest free rectangle is cut, its
+    // surroundings blocked, and so on while big enough ones remain. Only boundary segments near the
+    // panel are checked.
+    const WEB = 5;
+    const CELL = 2;
+    const MIN_SIDE = 14;
+    const MIN_AREA = 500;
+    const MAX_LEN = 60;
+    const POST = 8;
+    type Seg = [number, number, number, number];
+    /** Where a horizontal line at y crosses the polygon's edges (an inside test is then a count). */
+    const crossingsAt = (poly: Vec2[], y: number) => {
+      const xs: number[] = [];
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [xi, yi] = poly[i];
+        const [xj, yj] = poly[j];
+        if (yi > y !== yj > y) xs.push(((xj - xi) * (y - yi)) / (yj - yi) + xi);
+      }
+      return xs;
+    };
+    const insideBy = (xs: number[], x: number) => xs.filter((c) => c > x).length % 2 === 1;
+    const nearSegs = (segs: Seg[], x: number, y: number, r: number) =>
+      segs.some(([ax, ay, bx, by]) => {
+        const dx = bx - ax;
+        const dy = by - ay;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+        return Math.hypot(x - ax - t * dx, y - ay - t * dy) < r;
       });
-    });
-    for (let n = 0; n < 4; n++) {
-      const r = largestRect(free, nu, nv);
-      const w = (r.i1 - r.i0 + 1) * CELL;
-      const h = (r.j1 - r.j0 + 1) * CELL;
-      if (Math.min(w, h) < MIN_SIDE || w * h < MIN_AREA) break;
-      const ra = u0 + r.i0 * CELL;
-      const rb = v0 + r.j0 * CELL;
-      // A long opening is split by posts so the panel keeps vertical webs
-      const k = Math.max(1, Math.ceil((w + POST) / (MAX_LEN + POST)));
-      const wk = (w - (k - 1) * POST) / k;
-      for (let q = 0; q < k; q++) {
-        const a0 = ra + q * (wk + POST);
-        const rect: Vec2[] = [[a0, rb], [a0 + wk, rb], [a0 + wk, rb + h], [a0, rb + h]];
-        holes.push(polyHole(roundCorners(rect, Math.min(4, Math.min(wk, h) / 4)), 'LIGHTENING_HOLES'));
+    /** Largest all-true rectangle in a boolean grid (row-wise histogram method). */
+    const largestRect = (free: boolean[][], nu: number, nv: number) => {
+      const hgt = new Array<number>(nu).fill(0);
+      let best = { area: 0, i0: 0, i1: -1, j0: 0, j1: -1 };
+      for (let j = 0; j < nv; j++) {
+        for (let i = 0; i < nu; i++) hgt[i] = free[j][i] ? hgt[i] + 1 : 0;
+        const stack: number[] = [];
+        for (let i = 0; i <= nu; i++) {
+          const h = i < nu ? hgt[i] : 0;
+          while (stack.length && hgt[stack[stack.length - 1]] >= h) {
+            const top = stack.pop()!;
+            const left = stack.length ? stack[stack.length - 1] + 1 : 0;
+            const area = hgt[top] * (i - left);
+            if (area > best.area) best = { area, i0: left, i1: i - 1, j0: j - hgt[top] + 1, j1: j };
+          }
+          stack.push(i);
+        }
       }
-      // Block the opening and a web around it
-      const pad = Math.ceil(WEB / CELL);
-      for (let j = Math.max(0, r.j0 - pad); j <= Math.min(nv - 1, r.j1 + pad); j++)
-        for (let i = Math.max(0, r.i0 - pad); i <= Math.min(nu - 1, r.i1 + pad); i++) free[j][i] = false;
+      return best;
+    };
+    for (const [u0, u1, v0, v1] of panelRegions) {
+      const nu = Math.floor((u1 - u0) / CELL);
+      const nv = Math.floor((v1 - v0) / CELL);
+      if (nu * CELL < MIN_SIDE || nv * CELL < MIN_SIDE) continue;
+      const m = WEB + CELL;
+      const near = ([ax, ay, bx, by]: Seg) =>
+        Math.max(ax, bx) >= u0 - m && Math.min(ax, bx) <= u1 + m && Math.max(ay, by) >= v0 - m && Math.min(ay, by) <= v1 + m;
+      const segsOf = (poly: Vec2[]) => poly.map((q, i): Seg => [...poly[(i + poly.length - 1) % poly.length], ...q] as Seg).filter(near);
+      const keepSegs = keep.flatMap(segsOf);
+      const outSegs = segsOf(outline);
+      const local = holes.filter((h) => h.cx + h.w / 2 >= u0 - m && h.cx - h.w / 2 <= u1 + m && h.cy + h.h / 2 >= v0 - m && h.cy - h.h / 2 <= v1 + m);
+      // A cell is free when its centre is a half-cell diagonal (plus the web) clear of everything, so
+      // the cell's whole square is
+      const half = CELL * Math.SQRT1_2;
+      const localKeep = keep.filter((kz) => kz.some(([x]) => x >= u0 - m) && kz.some(([x]) => x <= u1 + m));
+      const free = Array.from({ length: nv }, (_, j) => {
+        const y = v0 + CELL * (j + 0.5);
+        const outX = crossingsAt(outline, y);
+        const keepX = localKeep.map((kz) => crossingsAt(kz, y));
+        return Array.from({ length: nu }, (_, i) => {
+          const x = u0 + CELL * (i + 0.5);
+          return (
+            local.every((h) =>
+              h.shape === 'round'
+                ? Math.hypot(h.cx - x, h.cy - y) >= h.w / 2 + WEB + half
+                : Math.hypot(Math.max(0, Math.abs(h.cx - x) - h.w / 2), Math.max(0, Math.abs(h.cy - y) - h.h / 2)) >= WEB + half,
+            ) &&
+            !nearSegs(keepSegs, x, y, half) &&
+            !nearSegs(outSegs, x, y, WEB + half) &&
+            insideBy(outX, x) &&
+            !keepX.some((xs) => insideBy(xs, x))
+          );
+        });
+      });
+      for (let n = 0; n < 4; n++) {
+        const r = largestRect(free, nu, nv);
+        const w = (r.i1 - r.i0 + 1) * CELL;
+        const h = (r.j1 - r.j0 + 1) * CELL;
+        if (Math.min(w, h) < MIN_SIDE || w * h < MIN_AREA) break;
+        const ra = u0 + r.i0 * CELL;
+        const rb = v0 + r.j0 * CELL;
+        // A long opening is split by posts so the panel keeps vertical webs
+        const k = Math.max(1, Math.ceil((w + POST) / (MAX_LEN + POST)));
+        const wk = (w - (k - 1) * POST) / k;
+        for (let q = 0; q < k; q++) {
+          const a0 = ra + q * (wk + POST);
+          const rect: Vec2[] = [[a0, rb], [a0 + wk, rb], [a0 + wk, rb + h], [a0, rb + h]];
+          holes.push(polyHole(roundCorners(rect, Math.min(4, Math.min(wk, h) / 4)), 'LIGHTENING_HOLES'));
+        }
+        // Block the opening and a web around it
+        const pad = Math.ceil(WEB / CELL);
+        for (let j = Math.max(0, r.j0 - pad); j <= Math.min(nv - 1, r.j1 + pad); j++)
+          for (let i = Math.max(0, r.i0 - pad); i <= Math.min(nu - 1, r.i1 + pad); i++) free[j][i] = false;
+      }
     }
-  }
+    return door;
+  };
 
   const cabinZ = dev.zAt(Math.min(cfg.wingOffsetX + cfg.rootChord / 2, dev.xs[dev.xs.length - 1]));
-  return {
-    id: 'fuse_side',
-    label: 'Side Wall Fuselage',
+  const material = fuseSideSpec(cfg).material;
+  const left = frame(X, Y, Z, new THREE.Vector3(0, 0, cabinZ));
+  const right = frame(X, Y, Z, new THREE.Vector3(0, 0, -cabinZ));
+  /** Wall-local (u, v, w) → world for the left (+Z) or right (−Z) wall. */
+  const wallWarp = (p: THREE.Vector3, side: 1 | -1) => {
+    const x = dev.xAt(p.x);
+    const dz = side * dev.slope(x);
+    const len = Math.hypot(1, dz);
+    // w runs along the plan-view normal (+Z-ish on both sides keeps the frame right-handed)
+    return new THREE.Vector3(x - (p.z * dz) / len, p.y, side * dev.zAt(x) + p.z / len);
+  };
+  const wall = (id: string, label: string, wallHoles: PartHole[], instances: THREE.Matrix4[], sides: (1 | -1)[]): StructuralPart => ({
+    id,
+    label,
     kind: 'fuse_side',
-    material: fuseSideSpec(cfg).material,
+    material,
     thicknessMm: ts,
     outline,
-    holes,
+    holes: wallHoles,
     // Nominal flat placement (qty and orientation); the real, bent placement is `warp`.
-    instances: [frame(X, Y, Z, new THREE.Vector3(0, 0, cabinZ)), frame(X, Y, Z, new THREE.Vector3(0, 0, -cabinZ))],
-    warp: (p, k) => {
-      const side = k === 0 ? 1 : -1;
-      const x = dev.xAt(p.x);
-      const dz = side * dev.slope(x);
-      const len = Math.hypot(1, dz);
-      // w runs along the plan-view normal (+Z-ish on both sides keeps the frame right-handed)
-      return new THREE.Vector3(x - (p.z * dz) / len, p.y, side * dev.zAt(x) + p.z / len);
-    },
+    instances,
+    warp: (p, k) => wallWarp(p, sides[k]),
+  });
+
+  const doorSpan = getBatteryDoorSpanX(cfg);
+  if (!doorSpan) {
+    cutOpenings(holes, null);
+    return [wall('fuse_side', 'Side Wall Fuselage', holes, [left, right], [1, -1])];
+  }
+  // Right is −Z (the pilot faces −X with +Y up)
+  const leftHoles = [...holes];
+  cutOpenings(leftHoles, null);
+  const rightHoles = [...holes];
+  const door = cutOpenings(rightHoles, doorSpan);
+  const out = [
+    wall('fuse_side', 'Side Wall Fuselage Kiri', leftHoles, [left], [1]),
+    wall('fuse_side_r', door ? 'Side Wall Fuselage Kanan (pintu baterai)' : 'Side Wall Fuselage Kanan', rightHoles, [right], [-1]),
+  ];
+  if (door) out.push(...buildBatteryDoor(cfg, door, ts, material, right, (p) => wallWarp(p, -1)));
+  return out;
+}
+
+const DOOR_GAP_MM = 0.4;
+const DOOR_FRAME_MM = 8;
+const DOOR_MAGNET_DIA_MM = 6;
+/** Magnet block: this much on the fixed wall (between the former and the door), the rest behind the door. */
+const DOOR_BLOCK_ON_WALL_MM = 8;
+const DOOR_BLOCK_L_MM = 24;
+const DOOR_BLOCK_H_MM = 14;
+
+/**
+ * Battery door of the Cessna 172 v2: the right wall's cabin bay side, cut out of the wall and hinged
+ * along its top edge under the wing (covering film / CA hinges), so it swings up. Two ply blocks glued
+ * inside the fixed wall at the door's lower corners overlap the door's inner face: they are its stops,
+ * and a disc magnet in each block meets one in the door. The door keeps the cabin windows, framed.
+ */
+function buildBatteryDoor(
+  cfg: PlaneConfig,
+  d: { du0: number; du1: number; dv0: number; dv1: number; sill: number },
+  ts: number,
+  material: MaterialId,
+  instance: THREE.Matrix4,
+  warp: (p: THREE.Vector3) => THREE.Vector3,
+): StructuralPart[] {
+  const g = DOOR_GAP_MM;
+  const md = DOOR_MAGNET_DIA_MM + 0.2;
+  // Magnet centre from the door edge (it sits in the block's overlap behind the door)
+  const magU = DOOR_BLOCK_L_MM - DOOR_BLOCK_ON_WALL_MM - DOOR_MAGNET_DIA_MM;
+  const magV = DOOR_BLOCK_H_MM / 2;
+  const holes: PartHole[] = [
+    { shape: 'round', cx: d.du0 + magU, cy: d.dv0 + magV, w: md, h: md, layer: 'MAGNET' },
+    { shape: 'round', cx: d.du1 - magU, cy: d.dv0 + magV, w: md, h: md, layer: 'MAGNET' },
+  ];
+  // Windows: framed all round, above the blocks
+  const w0 = d.du0 + DOOR_FRAME_MM;
+  const w1 = d.du1 - DOOR_FRAME_MM;
+  const wb = Math.max(d.sill, d.dv0 + DOOR_BLOCK_H_MM + 4);
+  const wt = d.dv1 - DOOR_FRAME_MM;
+  if (wt - wb > 15 && w1 - w0 > 20) {
+    const post = 10;
+    const split = w1 - w0 > 2 * (wt - wb) + post;
+    const wm = (w0 + w1) / 2;
+    const spans: [number, number][] = split ? [[w0, wm - post / 2], [wm + post / 2, w1]] : [[w0, w1]];
+    for (const [a0, a1] of spans) {
+      const win: Vec2[] = [[a0, wb], [a1, wb], [a1, wt], [a0, wt]];
+      holes.push(polyHole(roundCorners(win, 3), 'WINDOW'));
+    }
+  }
+  const panelOutline: Vec2[] = [[d.du0 + g, d.dv0 + g], [d.du1 - g, d.dv0 + g], [d.du1 - g, d.dv1 - g], [d.du0 + g, d.dv1 - g]];
+  const panel: StructuralPart = {
+    id: 'battery_door',
+    label: 'Pintu Baterai Kanan (engsel atas: CA hinge/film, 2 magnet Ø6)',
+    kind: 'fuse_side',
+    material,
+    thicknessMm: ts,
+    outline: roundCorners(panelOutline, 3 - g),
+    holes,
+    // In the right wall's plane, closed
+    instances: [instance],
+    warp: (p) => warp(p),
   };
+  // Blocks: u along the wall away from the near former, v up, w inward; the rear one is turned 180°
+  // about v (u and w flipped) so both stay right-handed
+  const block = resolvePartSpec(cfg, 'battery_door_keeper', cfg.materials.batteryTray, getMaterial(cfg.materials.batteryTray).thicknessMm);
+  const w0Block = ts / 2 + block.thicknessMm / 2;
+  const keepers: StructuralPart = {
+    id: 'battery_door_keeper',
+    label: 'Pintu Baterai: Blok Magnet ×2 (lem ke wall + former)',
+    kind: 'hardpoint',
+    material: block.material,
+    thicknessMm: block.thicknessMm,
+    outline: [[0, 0], [DOOR_BLOCK_L_MM, 0], [DOOR_BLOCK_L_MM, DOOR_BLOCK_H_MM], [0, DOOR_BLOCK_H_MM]],
+    holes: [{ shape: 'round', cx: DOOR_BLOCK_ON_WALL_MM + magU, cy: magV, w: md, h: md, layer: 'MAGNET' }],
+    instances: [instance, instance],
+    warp: (p, k) =>
+      k === 0
+        ? warp(new THREE.Vector3(d.du0 - DOOR_BLOCK_ON_WALL_MM + p.x, d.dv0 + p.y, w0Block + p.z))
+        : warp(new THREE.Vector3(d.du1 + DOOR_BLOCK_ON_WALL_MM - p.x, d.dv0 + p.y, w0Block - p.z)),
+  };
+  return [panel, keepers];
 }

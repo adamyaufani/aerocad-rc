@@ -300,8 +300,8 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   // Spar box plates key into both side walls
   sideSlots.push(...sparBoxSlots(cfg));
   const sides = buildFuseSides(cfg, foil, sideSlots, stations, longeron ?? 0);
-  if (sides) parts.push(sides);
-  if (sides) parts.push(...buildTailSheets(cfg, tailMount?.finTabs ?? [], tailMount?.tabLen ?? 0, tailMount?.tS ?? 0));
+  parts.push(...sides);
+  if (sides.length) parts.push(...buildTailSheets(cfg, tailMount?.finTabs ?? [], tailMount?.tabLen ?? 0, tailMount?.tS ?? 0));
   if (box) parts.push(...buildMotorBox(cfg, box));
   parts.push(...buildSparBox(cfg));
   parts.push(...buildFuseKeels(cfg, stations));
