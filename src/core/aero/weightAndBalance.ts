@@ -183,7 +183,7 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   const podLen = getFuselagePodLength(cfg);
   const avgFusePerim = 2 * (cfg.fuseWidth + cfg.fuseHeight) * 0.82;
   const fuseSkinMassG = avgFusePerim * podLen * fuseSkinMat.thicknessMm * (fuseSkinMat.densityKgM3 * 1e-6);
-  const formers = partsMass([...ofKind('former'), ...ofKind('fuse_side'), ...ofKind('fuse_keel')]);
+  const formers = partsMass([...ofKind('former'), ...ofKind('fuse_side'), ...ofKind('fuse_sheet'), ...ofKind('fuse_keel')]);
   const fuseMassG = fuseSkinMassG + formers.massG;
   const fuseCentroidX =
     fuseMassG > 0 ? (fuseSkinMassG * podLen * 0.44 + formers.massG * formers.xMm) / fuseMassG : podLen * 0.44;

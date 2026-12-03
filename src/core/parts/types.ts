@@ -19,6 +19,7 @@ export type PartKind =
   | 'former'
   | 'firewall'
   | 'fuse_side'
+  | 'fuse_sheet'
   | 'fuse_keel'
   | 'battery_tray'
   | 'wing_joiner'

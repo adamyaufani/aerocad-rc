@@ -34,6 +34,8 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
   fuselage.ts               former (mount motor, takikan longeron, wing saddle, dowel, tab side wall) + battery tray
   fuseSides.ts              side wall fuselage box Built-up (dibentang/ditekuk via `warp`, slot tab former,
                             saddle sayap, bukaan truss Warren di bay belakang); getFuseInnerWidth()
+  fuseSheets.ts             top/bottom sheet ekor Built-up (balsa 2 mm solid, sayap TE → tail post, ditekuk via `warp`,
+                            slot tab fin di sheet atas; getTailSheetTopY dipakai topAt fin)
   hardpoints.ts             servo tray (tab ke slot side wall; getServoTrayPlan), landing gear plate
   wingServo.ts              bay servo sayap: snap ke tengah bay rib, geser chord agar bebas spar, bearer hatch
                             (takikan bawah rib, mengikuti dihedral), tutup hatch ply 1,5 mm L/R, blok dudukan,

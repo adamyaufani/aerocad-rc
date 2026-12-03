@@ -1,0 +1,91 @@
+import * as THREE from 'three';
+import type { PlaneConfig } from '../types';
+import { getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
+import { getFuseSideThickness } from './fuseSides';
+import { NEG, X, Y, Z, frame } from './frames';
+import { resolvePartSpec } from './overrides';
+import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
+
+/**
+ * Top and bottom sheets of the built-up tail (box fuselage with side walls): solid balsa from just
+ * behind the wing to the tail post, glued over the side walls' edges and the formers, bent along the
+ * body's top / bottom line. The fin sits on the top sheet and its tabs pass through it.
+ */
+/** Default sheet thickness: 2 mm balsa (lighter than the 3 mm side walls; it only closes the box). */
+const SHEET_T_MM = 2;
+
+const sheetSpec = (cfg: PlaneConfig, id: 'fuse_top' | 'fuse_bottom') => resolvePartSpec(cfg, id, cfg.materials.fuselage, SHEET_T_MM);
+
+export function getTailSheetPlan(cfg: PlaneConfig): { x0: number; x1: number } | null {
+  if (!getFuseSideThickness(cfg) || !cfg.hasTail || cfg.hasTwinBoom) return null;
+  const x0 = cfg.wingOffsetX + cfg.rootChord + 3;
+  const x1 = getFuselagePodLength(cfg);
+  return x1 - x0 > 30 ? { x0, x1 } : null;
+}
+
+/** Outer surface of the tail sheet at x (world Y), or null outside it. */
+export function getTailSheetTopY(cfg: PlaneConfig, x: number): number | null {
+  const sp = getTailSheetPlan(cfg);
+  if (!sp || x < sp.x0 || x > sp.x1) return null;
+  const d = getFuseDimsAtX(cfg, x);
+  return d.zc + d.h / 2 + sheetSpec(cfg, 'fuse_top').thicknessMm;
+}
+
+export function buildTailSheets(cfg: PlaneConfig, finTabs: number[], tabLen: number, finT: number): StructuralPart[] {
+  const sp = getTailSheetPlan(cfg);
+  if (!sp) return [];
+  const { x0, x1 } = sp;
+  const n = Math.max(8, Math.ceil((x1 - x0) / 4));
+  const xs = Array.from({ length: n + 1 }, (_, i) => x0 + ((x1 - x0) * i) / n);
+  const out: StructuralPart[] = [];
+  for (const which of ['top', 'bot'] as const) {
+    const sgn = which === 'top' ? 1 : -1;
+    const id = which === 'top' ? 'fuse_top' : 'fuse_bottom';
+    const { material, thicknessMm: t } = sheetSpec(cfg, id);
+    const yAt = (x: number) => {
+      const d = getFuseDimsAtX(cfg, x);
+      return d.zc + (sgn * d.h) / 2;
+    };
+    // Developed length along the side-view line
+    const ys = xs.map(yAt);
+    const us = [0];
+    for (let i = 1; i <= n; i++) us.push(us[i - 1] + Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]));
+    const interp = (from: number[], to: number[], q: number) => {
+      const k = Math.min(n, Math.max(1, from.findIndex((f) => f >= q)));
+      const s = (q - from[k - 1]) / (from[k] - from[k - 1] || 1);
+      return to[k - 1] + s * (to[k] - to[k - 1]);
+    };
+    const uAt = (x: number) => interp(xs, us, x);
+    const xAt = (u: number) => interp(us, xs, u);
+    const half = xs.map((x) => getFuseDimsAtX(cfg, x).w / 2);
+    const outline: Vec2[] = [...us.map((u, i): Vec2 => [u, -half[i]]), ...us.map((u, i): Vec2 => [u, half[i]]).reverse()];
+    const holes: PartHole[] =
+      which === 'top'
+        ? finTabs.map((x) => ({ shape: 'square', cx: uAt(x), cy: 0, w: tabLen + SLOT_CLEARANCE_MM, h: finT + SLOT_CLEARANCE_MM, layer: 'FIN_TAB_SLOT' }))
+        : [];
+    const y0 = ys[0];
+    out.push({
+      id,
+      label: which === 'top' ? 'Tail Top Sheet' : 'Tail Bottom Sheet',
+      kind: 'fuse_sheet',
+      material,
+      thicknessMm: t,
+      outline,
+      holes,
+      // Nominal flat placement; the real, bent placement is `warp`.
+      instances: [which === 'top' ? frame(X, NEG(Z), Y, new THREE.Vector3(x0, y0, 0)) : frame(X, Z, NEG(Y), new THREE.Vector3(x0, y0, 0))],
+      warp: (p) => {
+        // u along the line, v across (−z on top, +z below), w outward from the body
+        const x = xAt(p.x);
+        const e = 0.5;
+        const slope = (yAt(x + e) - yAt(x - e)) / (2 * e);
+        const len = Math.hypot(1, slope);
+        const nx = (-slope / len) * sgn;
+        const ny = (1 / len) * sgn;
+        const off = t / 2 + p.z;
+        return new THREE.Vector3(x + nx * off, yAt(x) + ny * off, sgn * -p.y);
+      },
+    });
+  }
+  return out;
+}

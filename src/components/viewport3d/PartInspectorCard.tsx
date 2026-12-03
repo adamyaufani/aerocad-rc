@@ -13,6 +13,7 @@ const KIND_LABELS: Record<string, string> = {
   former: 'Fuselage Former',
   firewall: 'Firewall',
   fuse_side: 'Fuselage Side',
+  fuse_sheet: 'Tail Sheet',
   battery_tray: 'Battery Tray',
   wing_joiner: 'Wing Joiner',
   wing_aileron: 'Aileron / Elevon',

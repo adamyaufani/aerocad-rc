@@ -14,6 +14,7 @@ import { resolvePartSpec } from './overrides';
 import { buildFuseSides, getFuseInnerWidth, getFuseSideThickness, type FormerSlot } from './fuseSides';
 import { buildFuseKeels, getKeelSpec, keelSlotsForFormer } from './fuseKeels';
 import { getTailMountPlan } from './tail';
+import { buildTailSheets } from './fuseSheets';
 import { getTailFrame, stabStation } from '../geometry/tailPlanform';
 import { cleanLoop, clipV, holeInside, vAt } from './polygon';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
@@ -221,6 +222,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   }
   const sides = buildFuseSides(cfg, foil, sideSlots, stations, longeron ?? 0);
   if (sides) parts.push(sides);
+  if (sides) parts.push(...buildTailSheets(cfg, tailMount?.finTabs ?? [], tailMount?.tabLen ?? 0, tailMount?.tS ?? 0));
   if (box) parts.push(...buildMotorBox(cfg, box));
   parts.push(...buildFuseKeels(cfg, stations));
 

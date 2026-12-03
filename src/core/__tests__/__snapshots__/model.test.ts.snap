@@ -73,8 +73,8 @@ exports[`preset aerobatic > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 729,
-  "cgPctMac": 25,
+  "auwG": 747,
+  "cgPctMac": 29.8,
   "cutList": [
     "2x600 Leading Edge",
     "2x258 Trailing Edge (segitiga)",
@@ -91,6 +91,7 @@ exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`]
     "battery_tray": 1,
     "firewall": 6,
     "former": 8,
+    "fuse_sheet": 2,
     "fuse_side": 2,
     "hardpoint": 2,
     "tail_elevator": 2,
@@ -103,7 +104,7 @@ exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`]
   },
   "sheet": [
     961,
-    1400,
+    1636,
   ],
   "sticks": [
     "le_stock:599/599",
@@ -491,8 +492,8 @@ exports[`preset plank > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 695,
-  "cgPctMac": 36.7,
+  "auwG": 710,
+  "cgPctMac": 39.8,
   "cutList": [
     "2x560 Leading Edge",
     "2x240 Trailing Edge (segitiga)",
@@ -509,6 +510,7 @@ exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] =
     "battery_tray": 1,
     "firewall": 1,
     "former": 7,
+    "fuse_sheet": 2,
     "fuse_side": 2,
     "hardpoint": 2,
     "tail_elevator": 2,
@@ -521,7 +523,7 @@ exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] =
   },
   "sheet": [
     890,
-    1363,
+    1580,
   ],
   "sticks": [
     "le_stock:560/560",

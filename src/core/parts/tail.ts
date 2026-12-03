@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getTailSheetTopY } from './fuseSheets';
 import type { PlaneConfig } from '../types';
 import { getMaterial } from '../materials/materials';
 import {
@@ -76,8 +77,12 @@ export function getTailMountPlan(cfg: PlaneConfig) {
   const xPost = hg.xElev;
   const xStabEnd = xPost - tF - 1;
   const zCut = getFuseDimsAtX(cfg, xPost).w / 2 + 1;
+  // Fuselage top the fin sits on: the tail top sheet where there is one
   const topAt = (x: number) => {
-    const d = getFuseDimsAtX(cfg, Math.min(x, xPost));
+    const xc = Math.min(x, xPost);
+    const onSheet = getTailSheetTopY(cfg, xc);
+    if (onSheet != null) return onSheet;
+    const d = getFuseDimsAtX(cfg, xc);
     return d.zc + d.h / 2;
   };
   // Fin tabs: over the stab, between formers

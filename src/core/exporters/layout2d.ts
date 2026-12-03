@@ -92,6 +92,8 @@ export function partCode(part: StructuralPart): string {
     }
     case 'fuse_side':
       return 'SIDE';
+    case 'fuse_sheet':
+      return part.id === 'fuse_top' ? 'TOP' : 'BOT';
     case 'battery_tray':
       return 'TRAY';
     case 'wing_joiner':
@@ -259,8 +261,8 @@ export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
     maxY = Math.max(maxY, y);
     colX += colW + 28;
   }
-  // Long parts (fuselage side walls) go in a row under the columns so the sheet doesn't widen
-  for (const part of parts.filter((p) => p.kind === 'fuse_side')) {
+  // Long parts (fuselage side walls, tail sheets) go in a row under the columns so the sheet doesn't widen
+  for (const part of parts.filter((p) => p.kind === 'fuse_side' || p.kind === 'fuse_sheet')) {
     const { w, h } = place(part, margin, maxY);
     colX = Math.max(colX, margin + w + 28);
     maxY += h + gap + 6;
