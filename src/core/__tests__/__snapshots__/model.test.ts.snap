@@ -73,8 +73,8 @@ exports[`preset aerobatic > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 747,
-  "cgPctMac": 29.8,
+  "auwG": 738,
+  "cgPctMac": 27.8,
   "cutList": [
     "2x600 Leading Edge",
     "2x258 Trailing Edge (segitiga)",
@@ -104,7 +104,7 @@ exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`]
   },
   "sheet": [
     961,
-    1636,
+    1627,
   ],
   "sticks": [
     "le_stock:599/599",
@@ -492,8 +492,8 @@ exports[`preset plank > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 710,
-  "cgPctMac": 39.8,
+  "auwG": 704,
+  "cgPctMac": 38.7,
   "cutList": [
     "2x560 Leading Edge",
     "2x240 Trailing Edge (segitiga)",

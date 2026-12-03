@@ -1,32 +1,38 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
-import { getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
+import { getCessnaStations, getFormerStationsX, getFuseDimsAtX, getFuselagePodLength, isCessnaKit } from '../geometry/fuselageShape';
+import { roundCorners } from './clipper';
+import { polyHole } from './polygon';
 import { getFuseSideThickness } from './fuseSides';
 import { NEG, X, Y, Z, frame } from './frames';
 import { resolvePartSpec } from './overrides';
+import { getMaterial } from '../materials/materials';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
 /**
- * Top and bottom sheets of the built-up tail (box fuselage with side walls): solid balsa from just
- * behind the wing to the tail post, glued over the side walls' edges and the formers, bent along the
- * body's top / bottom line. The fin sits on the top sheet and its tabs pass through it.
+ * Top and bottom sheets of the built-up tail (box fuselage with side walls): balsa from just behind the
+ * wing to the tail post, glued over the side walls' edges and the formers, bent along the body's
+ * top / bottom line. On the Cessna the top sheet starts where the rear-window slope ends (the slope is
+ * glazed with clear plastic). Each bay between formers is lightened with holes either side of a centre
+ * rib, which carries the fin; the fin sits on the top sheet and its tabs pass through it.
  */
 /** Default sheet thickness: 2 mm balsa (lighter than the 3 mm side walls; it only closes the box). */
 const SHEET_T_MM = 2;
 
 const sheetSpec = (cfg: PlaneConfig, id: 'fuse_top' | 'fuse_bottom') => resolvePartSpec(cfg, id, cfg.materials.fuselage, SHEET_T_MM);
 
-export function getTailSheetPlan(cfg: PlaneConfig): { x0: number; x1: number } | null {
+export function getTailSheetPlan(cfg: PlaneConfig): { x0: number; x0Top: number; x1: number } | null {
   if (!getFuseSideThickness(cfg) || !cfg.hasTail || cfg.hasTwinBoom) return null;
   const x0 = cfg.wingOffsetX + cfg.rootChord + 3;
+  const x0Top = isCessnaKit(cfg) ? Math.max(x0, getCessnaStations(cfg).rearStepEnd) : x0;
   const x1 = getFuselagePodLength(cfg);
-  return x1 - x0 > 30 ? { x0, x1 } : null;
+  return x1 - x0Top > 30 ? { x0, x0Top, x1 } : null;
 }
 
 /** Outer surface of the tail sheet at x (world Y), or null outside it. */
 export function getTailSheetTopY(cfg: PlaneConfig, x: number): number | null {
   const sp = getTailSheetPlan(cfg);
-  if (!sp || x < sp.x0 || x > sp.x1) return null;
+  if (!sp || x < sp.x0Top || x > sp.x1) return null;
   const d = getFuseDimsAtX(cfg, x);
   return d.zc + d.h / 2 + sheetSpec(cfg, 'fuse_top').thicknessMm;
 }
@@ -34,11 +40,14 @@ export function getTailSheetTopY(cfg: PlaneConfig, x: number): number | null {
 export function buildTailSheets(cfg: PlaneConfig, finTabs: number[], tabLen: number, finT: number): StructuralPart[] {
   const sp = getTailSheetPlan(cfg);
   if (!sp) return [];
-  const { x0, x1 } = sp;
-  const n = Math.max(8, Math.ceil((x1 - x0) / 4));
-  const xs = Array.from({ length: n + 1 }, (_, i) => x0 + ((x1 - x0) * i) / n);
+  const { x1 } = sp;
+  const sideT = getFuseSideThickness(cfg) ?? 3;
+  const tF = getMaterial(cfg.materials.fuselage).thicknessMm;
   const out: StructuralPart[] = [];
   for (const which of ['top', 'bot'] as const) {
+    const x0 = which === 'top' ? sp.x0Top : sp.x0;
+    const n = Math.max(8, Math.ceil((x1 - x0) / 4));
+    const xs = Array.from({ length: n + 1 }, (_, i) => x0 + ((x1 - x0) * i) / n);
     const sgn = which === 'top' ? 1 : -1;
     const id = which === 'top' ? 'fuse_top' : 'fuse_bottom';
     const { material, thicknessMm: t } = sheetSpec(cfg, id);
@@ -63,6 +72,37 @@ export function buildTailSheets(cfg: PlaneConfig, finTabs: number[], tabLen: num
       which === 'top'
         ? finTabs.map((x) => ({ shape: 'square', cx: uAt(x), cy: 0, w: tabLen + SLOT_CLEARANCE_MM, h: finT + SLOT_CLEARANCE_MM, layer: 'FIN_TAB_SLOT' }))
         : [];
+    // Lightening holes: per bay between formers, either side of the centre rib, clear of the
+    // side-wall glue land, the formers and each other
+    const halfAt = (x: number) => getFuseDimsAtX(cfg, x).w / 2;
+    const ribHalf = Math.max(5, finT / 2 + 4);
+    const land = sideT + 4;
+    const minW = 7;
+    const cuts = [x0, ...getFormerStationsX(cfg).filter((f) => f > x0 + 1 && f < x1 - 1), x1];
+    for (let i = 0; i + 1 < cuts.length; i++) {
+      const a = cuts[i] + (i === 0 ? 6 : tF / 2 + 5);
+      let b = cuts[i + 1] - (i + 2 === cuts.length ? 6 : tF / 2 + 5);
+      while (b > a && halfAt(b) - land - ribHalf < minW) b -= 2;
+      if (b - a < 15) continue;
+      // Cross ribs keep each hole no longer than ~1.6× its width
+      const wMid = halfAt((a + b) / 2) - land - ribHalf;
+      const k = Math.max(1, Math.round((b - a) / Math.max(30, wMid * 1.6)));
+      const step = (b - a + 5) / k;
+      for (let j = 0; j < k; j++) {
+        const ha = a + j * step;
+        const hb = ha + step - 5;
+        const m = 6;
+        const top = Array.from({ length: m + 1 }, (_, q): Vec2 => {
+          const x = ha + ((hb - ha) * q) / m;
+          return [uAt(x), halfAt(x) - land];
+        });
+        for (const side of [1, -1]) {
+          const loop: Vec2[] = [[uAt(ha), ribHalf], ...top, [uAt(hb), ribHalf]];
+          const pts = roundCorners(side > 0 ? loop : loop.map(([u, v]): Vec2 => [u, -v]).reverse(), 4);
+          if (pts.length >= 3) holes.push(polyHole(pts, 'LIGHTENING_HOLES'));
+        }
+      }
+    }
     const y0 = ys[0];
     out.push({
       id,
