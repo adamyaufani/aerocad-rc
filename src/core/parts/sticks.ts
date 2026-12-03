@@ -169,7 +169,7 @@ export function buildStickParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): 
       sticks.push({
         id: isFlap ? 'flap_stock' : 'aileron_stock',
         label: isFlap ? 'Flap (balsa baji)' : cfg.hasTail ? 'Aileron (balsa baji)' : 'Elevon (balsa baji)',
-        kind: 'aileron',
+        kind: isFlap ? 'flap' : 'aileron',
         material: 'balsa_strip',
         sectionLabel: `▲ ${Math.round(aW)}×${Math.max(3, Math.round(hH))}`,
         sectionArea: 0.5 * aW * Math.max(3, hH),

@@ -1,4 +1,5 @@
 import type { PlaneConfig } from '../types';
+import { getFlapSpanU } from '../geometry/stations';
 import { AIRFOIL_META } from '../airfoil/naca';
 import type { WeightBalanceResult } from './weightAndBalance';
 
@@ -21,6 +22,8 @@ export interface AeroSimResult {
   liftForceN: number;
   dragForceN: number;
   stallSpeedKmh: number;
+  /** Stall speed with full flap (null without flaps) */
+  stallSpeedFlapKmh: number | null;
   cruiseSpeedKmh: number;
   minSinkRateMs: number;
   tipStallRisk: 'LOW' | 'MODERATE' | 'HIGH';
@@ -35,6 +38,9 @@ const AIR_NU = 1.48e-5; // kinematic viscosity m^2/s
  * Real-time Schrenk / Prandtl Lifting-Line approximation for RC wings.
  * Computes spanwise lift distribution, stall speed, glide ratio, and tip-stall tendency.
  */
+/** Full flap deflection used by the Sim slider and the flapped stall speed (deg). */
+export const FLAP_MAX_DEG = 40;
+
 export function solveAerodynamics(cfg: PlaneConfig, wb: WeightBalanceResult): AeroSimResult {
   const foil = AIRFOIL_META[cfg.airfoil];
   const AR = Math.max(1.5, wb.aspectRatio);
@@ -91,6 +97,16 @@ export function solveAerodynamics(cfg: PlaneConfig, wb: WeightBalanceResult): Ae
   const weightN = (wb.totalMassG / 1000) * 9.81;
   const vStallMs = Math.sqrt((2 * weightN) / Math.max(AIR_RHO * sM2 * clMaxWing, 0.01));
   const stallSpeedKmh = vStallMs * 3.6;
+  // Plain flap at full deflection: ΔCLmax ≈ 0.9 · (flapped area / wing area) · cos(hinge sweep) (Raymer)
+  const flapZone = getFlapSpanU(cfg);
+  let stallSpeedFlapKmh: number | null = null;
+  if (flapZone) {
+    const cAt = (u: number) => cfg.rootChord + (cfg.tipChord - cfg.rootChord) * u;
+    const flappedMm2 = cfg.wingspan * (flapZone.u1 - flapZone.u0) * (cAt(flapZone.u0) + cAt(flapZone.u1)) / 2;
+    const ratio = Math.min(1, flappedMm2 / Math.max(wb.wingAreaDm2 * 1e4, 1));
+    const dCl = 0.9 * ratio * cosSweep * Math.min(1, (cfg.flaps?.chordPct ?? 25) / 25);
+    stallSpeedFlapKmh = Math.sqrt((2 * weightN) / Math.max(AIR_RHO * sM2 * (clMaxWing + dCl), 0.01)) * 3.6;
+  }
 
   // Optimal cruise speed at best L/D (CL_best = sqrt(Cd0 * pi * AR * e))
   const clBestLD = Math.min(clMaxWing * 0.72, Math.sqrt(cdParasitic * Math.PI * AR * eOswald));
@@ -158,6 +174,7 @@ export function solveAerodynamics(cfg: PlaneConfig, wb: WeightBalanceResult): Ae
     liftForceN,
     dragForceN,
     stallSpeedKmh,
+    stallSpeedFlapKmh,
     cruiseSpeedKmh,
     minSinkRateMs,
     tipStallRisk,

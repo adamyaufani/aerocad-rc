@@ -531,7 +531,7 @@ export function buildWingParts(
     return {
       id,
       label: z.kind === 'flap' ? 'Flap' : cfg.hasTail ? 'Aileron' : 'Elevon',
-      kind: 'wing_aileron',
+      kind: z.kind === 'flap' ? 'wing_flap' : 'wing_aileron',
       ...resolvePartSpec(cfg, id, defMat, defThick),
       outline,
       holes: hingeMarks,

@@ -1,4 +1,6 @@
 import React from 'react';
+import { FLAP_MAX_DEG } from '../../../core/aero/aerodynamics';
+import { getFlapSpanU } from '../../../core/geometry/stations';
 import { Wind } from 'lucide-react';
 import { SliderControl } from '../controls';
 import type { WeightBalanceResult } from '../../../core/aero/weightAndBalance';
@@ -55,6 +57,17 @@ export const SimTab: React.FC<{ wb: WeightBalanceResult; stress: WingStressResul
             step={1}
             unit="°"
             onChange={(v) => setControlInput({ yaw: v / 28 })}
+          />
+        )}
+        {getFlapSpanU(cfg) && (
+          <SliderControl
+            label="Flap (turun)"
+            value={Math.round(controlInput.flap * FLAP_MAX_DEG)}
+            min={0}
+            max={FLAP_MAX_DEG}
+            step={5}
+            unit="°"
+            onChange={(v) => setControlInput({ flap: v / FLAP_MAX_DEG })}
           />
         )}
       </div>
@@ -186,6 +199,12 @@ export const SimTab: React.FC<{ wb: WeightBalanceResult; stress: WingStressResul
             <span className="metric-k">Stall Speed (Vstall)</span>
             <span className="metric-v">{aero.stallSpeedKmh.toFixed(1)} km/h</span>
           </div>
+          {aero.stallSpeedFlapKmh != null && (
+            <div className="metric-cell">
+              <span className="metric-k">Vstall Flap Penuh ({FLAP_MAX_DEG}°)</span>
+              <span className="metric-v">{aero.stallSpeedFlapKmh.toFixed(1)} km/h</span>
+            </div>
+          )}
           <div className="metric-cell">
             <span className="metric-k">Optimal Cruise</span>
             <span className="metric-v">{aero.cruiseSpeedKmh.toFixed(1)} km/h</span>

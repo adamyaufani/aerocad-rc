@@ -3,7 +3,6 @@ import { getMaterial } from '../materials/materials';
 import { computeBatteryMetrics, type BatteryMetrics } from './battery';
 import { generateAirfoil } from '../airfoil/naca';
 import { getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
-import { getFlapSpanU } from '../geometry/stations';
 import { getMotorSize } from '../hardware/componentSizes';
 import { computeModel } from '../model';
 import {
@@ -120,6 +119,10 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   const ailSheet = partsMass(ofKind('wing_aileron'));
   const ctrlMassG = ailStock.massG + ailSheet.massG;
   const ctrlX = ctrlMassG > 0 ? (ailStock.massG * ailStock.xMm + ailSheet.massG * ailSheet.xMm) / ctrlMassG : 0;
+  const flapStock = sticksMass(sticks.filter((s) => s.kind === 'flap'));
+  const flapSheet = partsMass(ofKind('wing_flap'));
+  const flapMassG = flapStock.massG + flapSheet.massG;
+  const flapX = flapMassG > 0 ? (flapStock.massG * flapStock.xMm + flapSheet.massG * flapSheet.xMm) / flapMassG : 0;
   const hatch = partsMass(ofKind('wing_servo'));
   const gear = getLandingGear(cfg);
   let gearMassG = 0;
@@ -130,8 +133,9 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   }
   const stickItems: MassItem[] = [
     ...(ctrlMassG > 0
-      ? [{ id: 'control_surfaces', name: (cfg.hasTail ? 'Aileron' : 'Elevon') + (getFlapSpanU(cfg) ? ' + Flap' : '') + ' ×2', massG: ctrlMassG, xMm: ctrlX, category: 'structure' as const }]
+      ? [{ id: 'control_surfaces', name: cfg.hasTail ? 'Aileron ×2' : 'Elevon ×2', massG: ctrlMassG, xMm: ctrlX, category: 'structure' as const }]
       : []),
+    ...(flapMassG > 0 ? [{ id: 'flaps', name: 'Flap ×2', massG: flapMassG, xMm: flapX, category: 'structure' as const }] : []),
     ...(hatch.massG > 0
       ? [{ id: 'servo_hatch', name: 'Servo Hatch Sayap (bearer, tutup, blok)', massG: hatch.massG, xMm: hatch.xMm, category: 'structure' as const }]
       : []),

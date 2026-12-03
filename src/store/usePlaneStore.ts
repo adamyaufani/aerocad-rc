@@ -38,7 +38,7 @@ interface PlaneStore {
   /** Currently clicked element in the 3D viewport: StructuralPart.id, 'spar:<id>', or 'battery'. */
   selectedPartId: string | null;
   /** Live 3D control surface deflection (-1..+1 for roll, pitch, yaw). */
-  controlInput: { roll: number; pitch: number; yaw: number };
+  controlInput: { roll: number; pitch: number; yaw: number; flap: number };
   cameraCommand: { view: CameraView; seq: number; dir?: [number, number, number] };
 
   setWorkspaceTab: (tab: WorkspaceTab) => void;
@@ -52,7 +52,7 @@ interface PlaneStore {
   setShowBattery: (v: boolean) => void;
   setShowElectronics: (v: boolean) => void;
   setSelectedPartId: (id: string | null) => void;
-  setControlInput: (patch: Partial<{ roll: number; pitch: number; yaw: number }>) => void;
+  setControlInput: (patch: Partial<{ roll: number; pitch: number; yaw: number; flap: number }>) => void;
   resetControlInput: () => void;
   setPartOverride: (partId: string, patch: Partial<PartOverride>) => void;
   clearPartOverride: (partId: string) => void;
@@ -203,7 +203,7 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
   showBattery: true,
   showElectronics: true,
   selectedPartId: null,
-  controlInput: { roll: 0, pitch: 0, yaw: 0 },
+  controlInput: { roll: 0, pitch: 0, yaw: 0, flap: 0 },
   cameraCommand: { view: 'iso', seq: 0 },
 
   setWorkspaceTab: (workspaceTab) => set({ workspaceTab }),
@@ -218,7 +218,7 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
   setShowElectronics: (showElectronics) => set({ showElectronics }),
   setSelectedPartId: (selectedPartId) => set({ selectedPartId }),
   setControlInput: (patch) => set((s) => ({ controlInput: { ...s.controlInput, ...patch } })),
-  resetControlInput: () => set({ controlInput: { roll: 0, pitch: 0, yaw: 0 } }),
+  resetControlInput: () => set({ controlInput: { roll: 0, pitch: 0, yaw: 0, flap: 0 } }),
   setPartOverride: (rawId, patch) =>
     set((s) => {
       const partId = overrideKey(rawId);

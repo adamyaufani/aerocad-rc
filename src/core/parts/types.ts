@@ -24,6 +24,7 @@ export type PartKind =
   | 'battery_tray'
   | 'wing_joiner'
   | 'wing_aileron'
+  | 'wing_flap'
   | 'tail_stab'
   | 'tail_elevator'
   | 'tail_fin'
@@ -75,7 +76,7 @@ export const RIB_FOIL_POINTS = 40;
 /** Extra width/height given to every slot over the mating sheet's nominal size (mm). */
 export const SLOT_CLEARANCE_MM = 0.2;
 
-export type StickKind = 'le' | 'te' | 'longeron' | 'strut' | 'aileron' | 'pin' | 'elev_joiner' | 'steer_pushrod';
+export type StickKind = 'le' | 'te' | 'longeron' | 'strut' | 'aileron' | 'flap' | 'pin' | 'elev_joiner' | 'steer_pushrod';
 
 export interface StickPart {
   id: string;
