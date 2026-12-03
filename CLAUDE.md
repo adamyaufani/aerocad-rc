@@ -35,7 +35,8 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
   fuseSides.ts              side wall fuselage box Built-up (dibentang/ditekuk via `warp`, slot tab former,
                             saddle sayap, bukaan truss Warren di bay belakang); getFuseInnerWidth()
   fuseSheets.ts             top/bottom sheet ekor Built-up (balsa 2 mm, lubang peringan per bay + rib tengah; atas mulai
-                            setelah slope jendela belakang Cessna (mika), bawah dari TE sayap; ditekuk via `warp`,
+                            setelah slope jendela belakang Cessna (mika), bawah dari TE sayap (Cessna: dari cowl, solid
+                            di bawah kabin); ditekuk via `warp`,
                             slot tab fin di sheet atas; getTailSheetTopY dipakai topAt fin)
   hardpoints.ts             servo tray (tab ke slot side wall; getServoTrayPlan), landing gear plate
   wingServo.ts              bay servo sayap: snap ke tengah bay rib, geser chord agar bebas spar, bearer hatch

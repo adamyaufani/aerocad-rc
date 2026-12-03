@@ -13,20 +13,25 @@ import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from
  * Top and bottom sheets of the built-up tail (box fuselage with side walls): balsa from just behind the
  * wing to the tail post, glued over the side walls' edges and the formers, bent along the body's
  * top / bottom line. On the Cessna the top sheet starts where the rear-window slope ends (the slope is
- * glazed with clear plastic). Each bay between formers is lightened with holes either side of a centre
- * rib, which carries the fin; the fin sits on the top sheet and its tabs pass through it.
+ * glazed with clear plastic) and the bottom sheet runs forward under the whole cabin to the cowl, solid
+ * there (it carries the gear and strut loads). Behind the wing each bay between formers is lightened with
+ * holes either side of a centre rib, which carries the fin; the fin sits on the top sheet and its tabs
+ * pass through it.
  */
 /** Default sheet thickness: 2 mm balsa (lighter than the 3 mm side walls; it only closes the box). */
 const SHEET_T_MM = 2;
 
 const sheetSpec = (cfg: PlaneConfig, id: 'fuse_top' | 'fuse_bottom') => resolvePartSpec(cfg, id, cfg.materials.fuselage, SHEET_T_MM);
 
-export function getTailSheetPlan(cfg: PlaneConfig): { x0: number; x0Top: number; x1: number } | null {
+export function getTailSheetPlan(cfg: PlaneConfig): { x0: number; x0Top: number; x0Bot: number; x1: number } | null {
   if (!getFuseSideThickness(cfg) || !cfg.hasTail || cfg.hasTwinBoom) return null;
+  /** Lightening starts here (just behind the wing) */
   const x0 = cfg.wingOffsetX + cfg.rootChord + 3;
-  const x0Top = isCessnaKit(cfg) ? Math.max(x0, getCessnaStations(cfg).rearStepEnd) : x0;
+  const cs = isCessnaKit(cfg) ? getCessnaStations(cfg) : null;
+  const x0Top = cs ? Math.max(x0, cs.rearStepEnd) : x0;
+  const x0Bot = cs ? Math.min(x0, cs.cowlEnd) : x0;
   const x1 = getFuselagePodLength(cfg);
-  return x1 - x0Top > 30 ? { x0, x0Top, x1 } : null;
+  return x1 - x0Top > 30 ? { x0, x0Top, x0Bot, x1 } : null;
 }
 
 /** Outer surface of the tail sheet at x (world Y), or null outside it. */
@@ -45,7 +50,8 @@ export function buildTailSheets(cfg: PlaneConfig, finTabs: number[], tabLen: num
   const tF = getMaterial(cfg.materials.fuselage).thicknessMm;
   const out: StructuralPart[] = [];
   for (const which of ['top', 'bot'] as const) {
-    const x0 = which === 'top' ? sp.x0Top : sp.x0;
+    const x0 = which === 'top' ? sp.x0Top : sp.x0Bot;
+    const xHoles = Math.max(x0, sp.x0);
     const n = Math.max(8, Math.ceil((x1 - x0) / 4));
     const xs = Array.from({ length: n + 1 }, (_, i) => x0 + ((x1 - x0) * i) / n);
     const sgn = which === 'top' ? 1 : -1;
@@ -78,7 +84,7 @@ export function buildTailSheets(cfg: PlaneConfig, finTabs: number[], tabLen: num
     const ribHalf = Math.max(5, finT / 2 + 4);
     const land = sideT + 4;
     const minW = 7;
-    const cuts = [x0, ...getFormerStationsX(cfg).filter((f) => f > x0 + 1 && f < x1 - 1), x1];
+    const cuts = [xHoles, ...getFormerStationsX(cfg).filter((f) => f > xHoles + 1 && f < x1 - 1), x1];
     for (let i = 0; i + 1 < cuts.length; i++) {
       const a = cuts[i] + (i === 0 ? 6 : tF / 2 + 5);
       let b = cuts[i + 1] - (i + 2 === cuts.length ? 6 : tF / 2 + 5);
@@ -106,7 +112,7 @@ export function buildTailSheets(cfg: PlaneConfig, finTabs: number[], tabLen: num
     const y0 = ys[0];
     out.push({
       id,
-      label: which === 'top' ? 'Tail Top Sheet' : 'Tail Bottom Sheet',
+      label: which === 'top' ? 'Tail Top Sheet' : x0 < sp.x0 ? 'Bottom Sheet' : 'Tail Bottom Sheet',
       kind: 'fuse_sheet',
       material,
       thicknessMm: t,

@@ -109,12 +109,12 @@ export const LandingGear3D: React.FC<{ gear: NonNullable<ReturnType<typeof getLa
 
   if (cfg.tricycleGear) {
     // Tricycle landing gear (Cessna 172 style): swept-back main gear behind CG + steerable nose gear
-    const mainX = Math.max(gear.x + 35, cfg.wingOffsetX + cfg.rootChord * 0.42);
+    const mainX = gear.x + 10; // legs mount on the gear plate (centred at gear.x)
     const mainDims = getFuseDimsAtX(cfg, mainX);
     const mainBottomY = mainDims.zc - mainDims.h / 2 + 2;
 
     // Nose leg mounts on the body, behind the firewall when a motor box sits ahead of it
-    const noseX = Math.max(26, getFuselageStartX(cfg) + 15, Math.min(cfg.noseLength * 0.32, gear.x - 40));
+    const noseX = Math.max(26, getFuselageStartX(cfg) + 15, Math.min(cfg.noseLength * 0.32, cfg.wingOffsetX - 45));
     const noseDims = getFuseDimsAtX(cfg, noseX);
     const noseBottomY = noseDims.zc - noseDims.h / 2 + 2;
     const rNose = r * 0.78;

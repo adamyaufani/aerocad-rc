@@ -20,7 +20,10 @@ export function hasLandingGear(cfg: PlaneConfig): boolean {
 /** Main landing gear geometry shared by the gear plate, the 3D legs/wheels and W&B. */
 export function getLandingGear(cfg: PlaneConfig) {
   if (!hasLandingGear(cfg)) return null;
-  const x = cfg.wingOffsetX - 5; // main wheels just ahead of the wing LE (ahead of the CG)
+  // Where the main legs mount (gear plate centre). Taildragger: just ahead of the wing LE (wheels ahead
+  // of the CG). Tricycle: the swept legs mount well behind the LE so the wheels end up behind the CG.
+  const xTaildragger = cfg.wingOffsetX - 5;
+  const x = cfg.tricycleGear ? Math.max(xTaildragger + 35, cfg.wingOffsetX + cfg.rootChord * 0.42) - 10 : xTaildragger;
   const dims = getFuseDimsAtX(cfg, x);
   const bottomY = dims.zc - dims.h / 2;
   const wheelDia = Math.round(Math.min(76, Math.max(40, cfg.fuseHeight * 0.55)));
