@@ -3,7 +3,7 @@ import { RotateCcw, X } from 'lucide-react';
 import { usePlaneStore } from '../../store/usePlaneStore';
 import { computeModel } from '../../core/model';
 import { SHEET_MATERIALS, SPAR_MATERIALS, getMaterial } from '../../core/materials/materials';
-import { partAreaCentroid, stickPieceLength } from '../../core/parts/structuralParts';
+import { getSparCut, partAreaCentroid, stickPieceLength } from '../../core/parts/structuralParts';
 import type { MaterialId } from '../../core/types';
 import type { WeightBalanceResult } from '../../core/aero/weightAndBalance';
 import { overrideKey } from '../../core/parts/structuralParts';
@@ -112,12 +112,16 @@ export const PartInspectorCard: React.FC<{ wb: WeightBalanceResult }> = ({ wb })
     const sparId = selectedPartId.slice(5);
     const sp = cfg.spars.find((s) => s.id === sparId);
     if (!sp) return null;
+    const cut = getSparCut(cfg, sp);
+    const lenMm = Math.round(cut.lengthMm);
     return (
       <div className="part-inspector-card" onClick={(e) => e.stopPropagation()}>
         <div className="part-inspector-head">
           <div>
             <div className="part-inspector-title">{sp.name}</div>
-            <div className="part-inspector-sub">Wing Spar • {sp.shape === 'round' ? `Ø${sp.sizeMm}mm` : `${sp.sizeMm}×${sp.heightMm}mm`}</div>
+            <div className="part-inspector-sub">
+              Wing Spar • {sp.shape === 'round' ? `Ø${sp.sizeMm}mm` : `${sp.sizeMm}×${sp.heightMm}mm`} • {cut.qty > 1 ? `2× ${lenMm}` : lenMm} mm
+            </div>
           </div>
           <button className="btn btn-sm btn-icon-only" onClick={() => setSelectedPartId(null)} title="Tutup">
             <X size={13} />
@@ -169,6 +173,13 @@ export const PartInspectorCard: React.FC<{ wb: WeightBalanceResult }> = ({ wb })
               onChange={(e) => updateSpar(sp.id, { sizeMm: parseInt(e.target.value, 10) })}
             />
           </label>
+
+          <div className="pi-field">
+            <div className="pi-row">
+              <span>{cut.perHalf ? 'Panjang (per belahan)' : 'Panjang Spar'}</span>
+              <span className="mono">{cut.perHalf ? `2 × ${lenMm} mm` : `${lenMm} mm`}</span>
+            </div>
+          </div>
         </div>
       </div>
     );

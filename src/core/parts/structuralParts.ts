@@ -46,3 +46,4 @@ export { getBatteryCentreY, getBatteryShelfPlan } from './batteryHatch';
 export { getFirewallFormerIndex } from './fuselage';
 export { getFlapServoBay, getWingServoBay, getWingServoBays, getWingServoCentres, type WingServoBay } from './wingServo';
 export { getFuseInnerWidth, getFuseSideThickness, getSideWallU } from './fuseSides';
+export { getSparCut } from './sparJoin';

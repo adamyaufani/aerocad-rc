@@ -1,5 +1,5 @@
 import type { MaterialId, PlaneConfig } from '../types';
-import { getSparJoin } from '../parts/sparJoin';
+import { getSparCut } from '../parts/sparJoin';
 import { AIRFOIL_META } from '../airfoil/naca';
 import { getMaterial, PROCESS_LABEL } from '../materials/materials';
 import { computeBatteryMetrics } from '../aero/battery';
@@ -10,7 +10,6 @@ import {
   type StructuralPart,
   type Vec2,
 } from '../parts/structuralParts';
-import { getTipBlendStartU } from '../geometry/stations';
 import { strokeText, strokeTextWidth } from './strokeFont';
 import { offsetPolygonRobust } from '../parts/clipper';
 
@@ -304,15 +303,14 @@ export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
   for (const st of sticks) {
     for (const piece of st.pieces) addCut(st.label, getMaterial(st.material).shortName, st.sectionLabel, stickPieceLength(piece));
   }
-  const sparSpan = 2 * (cfg.wingspan / 2) * Math.min(0.98, getTipBlendStartU(cfg));
   for (const sp of cfg.spars.filter((x) => x.enabled)) {
     const mount = sp.mount ?? 'through';
     const where = mount === 'top' ? ' (cap atas)' : mount === 'bottom' ? ' (cap bawah)' : '';
     const section = sp.shape === 'round' ? `Ø${sp.sizeMm}` : `${sp.sizeMm}×${sp.heightMm}`;
     // Spar-joined plug-in wing: the main spar is cut per half, tip to the fuselage centreline
-    if (sp.id === 'main' && getSparJoin(cfg)) {
-      for (let k = 0; k < 2; k++) addCut(`${sp.name} (per belahan, ujung masuk spar box)`, getMaterial(sp.material).shortName, section, sparSpan / 2 - 0.5);
-    } else addCut(`${sp.name}${where}`, getMaterial(sp.material).shortName, section, sparSpan);
+    const cut = getSparCut(cfg, sp);
+    const label = cut.perHalf ? `${sp.name} (per belahan, ujung masuk spar box)` : `${sp.name}${where}`;
+    for (let k = 0; k < cut.qty; k++) addCut(label, getMaterial(sp.material).shortName, section, cut.lengthMm);
   }
 
   const cutListY = maxY + 4;
