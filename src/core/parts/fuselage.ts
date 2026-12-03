@@ -158,8 +158,8 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
       pieces.push({ outline, holes, top: false });
     }
     // Side-wall tabs: one per side on each inner former piece, clear of the longeron notches and
-    // of the wing (checked across the former's thickness). End formers sit flush with the sheet ends,
-    // except a motor-box firewall: the walls run on past it (a lip), so it keys in like the others.
+    // of the wing (checked across the former's thickness). End formers sit flush with the sheet ends;
+    // a motor-box firewall still keys in, its tabs sitting in open notches at the walls' front edge.
     if (sideT && (i > 0 || (isFirewall && box)) && i < n - 1) {
       let wLow = Infinity;
       let wHigh = -Infinity;
@@ -287,7 +287,7 @@ function motorMountHoles(cfg: PlaneConfig): PartHole[] {
 /**
  * Ply motor box of the built-up Cessna: a square tube from the motor mount plate (face at x = 0, so
  * motor and prop stay where they were) back to the firewall. Each wall keys into the firewall and through
- * the (slightly larger) mount plate with one tab at each end.
+ * the mount plate (open notches in its edges) with one tab at each end.
  * A custom cowl goes over it. Null when there is no box or it doesn't fit the firewall.
  */
 export function getMotorBoxPlan(cfg: PlaneConfig) {
@@ -306,9 +306,6 @@ export function getMotorBoxPlan(cfg: PlaneConfig) {
   return { len, S, t, tFw, yc, tabW: Math.round(S * 0.4), leadHole: Math.min(20, S - 2 * t - 6) };
 }
 
-/** Mount plate overhang beyond the motor box walls (mm). */
-const MOUNT_PLATE_LIP_MM = 4;
-
 function buildMotorBox(cfg: PlaneConfig, box: NonNullable<ReturnType<typeof getMotorBoxPlan>>): StructuralPart[] {
   const { len, S, t, tFw, yc, tabW } = box;
   const material = cfg.materials.firewall;
@@ -324,7 +321,19 @@ function buildMotorBox(cfg: PlaneConfig, box: NonNullable<ReturnType<typeof getM
     unionPolygons(rect(0, L, -halfV, halfV), [rect(L - 0.05, L + tFw, -tabW / 2, tabW / 2), rect(-t, 0.05, -tabW / 2, tabW / 2)]);
   const half = S / 2 - t / 2;
   const c = SLOT_CLEARANCE_MM;
-  const P = S / 2 + MOUNT_PLATE_LIP_MM; // the plate overhangs the walls so the wall-tab slots sit inside it
+  // Mount plate: the walls' front tabs sit in open notches in its edges
+  let plate: Vec2[] = rect(-S / 2, S / 2, -S / 2, S / 2);
+  const e = S / 2 + 2;
+  const inner = S / 2 - t - c / 2;
+  for (const cut of [
+    rect(-(tabW + c) / 2, (tabW + c) / 2, inner, e),
+    rect(-(tabW + c) / 2, (tabW + c) / 2, -e, -inner),
+    rect(inner, e, -(tabW + c) / 2, (tabW + c) / 2),
+    rect(-e, -inner, -(tabW + c) / 2, (tabW + c) / 2),
+  ]) {
+    const res = subtractPolygon(plate, cut);
+    if (res.outline.length >= 3) plate = res.outline;
+  }
   return [
     {
       id: 'motor_box_plate',
@@ -332,14 +341,8 @@ function buildMotorBox(cfg: PlaneConfig, box: NonNullable<ReturnType<typeof getM
       kind: 'firewall',
       material,
       thicknessMm: t,
-      outline: rect(-P, P, -P, P),
-      holes: [
-        ...motorMountHoles(cfg),
-        { shape: 'square', cx: 0, cy: half, w: tabW + c, h: t + c, layer: 'MOTOR_BOX_SLOT' },
-        { shape: 'square', cx: 0, cy: -half, w: tabW + c, h: t + c, layer: 'MOTOR_BOX_SLOT' },
-        { shape: 'square', cx: half, cy: 0, w: t + c, h: tabW + c, layer: 'MOTOR_BOX_SLOT' },
-        { shape: 'square', cx: -half, cy: 0, w: t + c, h: tabW + c, layer: 'MOTOR_BOX_SLOT' },
-      ],
+      outline: plate,
+      holes: motorMountHoles(cfg),
       // u = +Z, v = +Y, w = −X; occupies x = 0…t
       instances: [frame(Z, Y, NEG(X), new THREE.Vector3(t / 2, yc, 0))],
     },
