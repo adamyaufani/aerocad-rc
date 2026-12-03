@@ -21,7 +21,7 @@ import {
   stressToRGB,
   type AircraftMeshes,
 } from '../../core/geometry/aircraftGeometry';
-import { RIB_FOIL_POINTS, getLandingGear, getWingServoBay, getWingServoCentres } from '../../core/parts/structuralParts';
+import { RIB_FOIL_POINTS, getLandingGear, getSteeringServoPlan, getWingServoBay, getWingServoCentres } from '../../core/parts/structuralParts';
 import { getBuildStyle } from '../../core/buildStyle';
 import { getLiIonCellLayout } from '../../core/aero/battery';
 import {
@@ -240,6 +240,7 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
   const ailServo = servoBay?.size ?? getServoSize(cfg.electronics.aileronServos.weightG);
   const servoFits = !servoBay || (servoBay.fitsSpan && servoBay.fitsHeight);
   const tailServo = getServoSize(cfg.electronics.tailServos.weightG);
+  const steerServo = useMemo(() => getSteeringServoPlan(cfg), [cfg]);
   const escSize = getEscSize(cfg.electronics.esc.weightG);
   const vtxSize = getVtxSize(cfg.electronics.vtx.weightG);
   const cellLayout = getLiIonCellLayout(cfg.battery);
@@ -524,6 +525,15 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
                 </mesh>
               )}
             </group>
+          )}
+
+          {/* Nose-wheel steering servo (Blue) on its tray behind the nose leg */}
+          {steerServo && (
+            <mesh position={[steerServo.xc, getFuseDimsAtX(cfg, steerServo.xc).zc, 0]}>
+              <boxGeometry args={[steerServo.sv.lengthMm, steerServo.sv.heightMm, steerServo.sv.thickMm]} />
+              <meshStandardMaterial color="#0284c7" roughness={0.35} />
+              <Edges color="#bae6fd" />
+            </mesh>
           )}
 
           {/* ESC Block (Teal) */}

@@ -113,7 +113,7 @@ export function partCode(part: StructuralPart): string {
     case 'wing_servo':
       return part.id === 'servo_bearer' ? 'BRG' : part.id === 'servo_block' ? 'SBLK' : part.id.endsWith('_L') ? 'HATCH L' : 'HATCH R';
     case 'hardpoint':
-      return part.id === 'hp_servo_tray' ? 'SERVO' : 'GEAR';
+      return part.id === 'hp_servo_tray' ? 'SERVO' : part.id === 'hp_steer_tray' ? 'STEER' : 'GEAR';
   }
 }
 

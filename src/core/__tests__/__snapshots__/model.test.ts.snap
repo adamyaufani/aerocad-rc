@@ -73,8 +73,8 @@ exports[`preset aerobatic > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 765,
-  "cgPctMac": 29.5,
+  "auwG": 782,
+  "cgPctMac": 28.3,
   "cutList": [
     "2x600 Leading Edge",
     "2x258 Trailing Edge (segitiga)",
@@ -84,6 +84,7 @@ exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`]
     "2x379 Wing Strut",
     "2x98 Pin Anti-putar Sayap",
     "1x153 Kawat U Joiner Elevator (lurus 126 mm, kaki 14 mm)",
+    "1x132 Pushrod Steering Roda Hidung (incl. Z-bend)",
     "1x1302 Main Spar",
     "1x1302 Rear Spar",
   ],
@@ -93,7 +94,7 @@ exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`]
     "former": 8,
     "fuse_sheet": 4,
     "fuse_side": 2,
-    "hardpoint": 2,
+    "hardpoint": 3,
     "tail_elevator": 2,
     "tail_fin": 1,
     "tail_rudder": 1,
@@ -104,7 +105,7 @@ exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`]
   },
   "sheet": [
     962,
-    1644,
+    1649,
   ],
   "sticks": [
     "le_stock:599/599",
@@ -114,18 +115,20 @@ exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`]
     "wing_strut:376/378/376/378",
     "wing_pin:98/98",
     "elev_joiner:153",
+    "steer_pushrod:132",
   ],
 }
 `;
 
 exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 668,
-  "cgPctMac": 25.3,
+  "auwG": 685,
+  "cgPctMac": 24,
   "cutList": [
     "2x376 Wing Strut",
     "2x379 Wing Strut",
     "2x97 Pin Anti-putar Sayap",
+    "1x133 Pushrod Steering Roda Hidung (incl. Z-bend)",
     "1x1302 Main Spar",
     "1x1302 Rear Spar",
   ],
@@ -133,18 +136,19 @@ exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] 
     "battery_tray": 1,
     "firewall": 1,
     "former": 8,
-    "hardpoint": 2,
+    "hardpoint": 3,
     "wing_aileron": 2,
     "wing_joiner": 1,
     "wing_rib": 16,
   },
   "sheet": [
     1058,
-    971,
+    976,
   ],
   "sticks": [
     "wing_strut:376/378/376/378",
     "wing_pin:97/97",
+    "steer_pushrod:133",
   ],
 }
 `;

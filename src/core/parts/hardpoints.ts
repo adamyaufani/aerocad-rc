@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { getMaterial } from '../materials/materials';
-import { getFuseDimsAtX, getFuselageStartX } from '../geometry/fuselageShape';
+import { getFormerStationsX, getFuseDimsAtX, getFuselageStartX } from '../geometry/fuselageShape';
 import { getFuseInnerWidth, getFuseSideThickness } from './fuseSides';
 import { unionPolygons } from './clipper';
 import { getServoSize } from '../hardware/componentSizes';
@@ -50,7 +50,13 @@ export function getLandingGear(cfg: PlaneConfig) {
 export function getServoTrayPlan(cfg: PlaneConfig) {
   const ts = cfg.electronics.tailServos;
   if (!cfg.hasTail || !ts.enabled) return null;
-  const sv = getServoSize(ts.weightG);
+  return trayPlanAt(cfg, getServoSize(ts.weightG), ts.count, ts.posX);
+}
+
+type TrayPlan = ReturnType<typeof trayPlanAt>;
+
+function trayPlanAt(cfg: PlaneConfig, sv: ReturnType<typeof getServoSize>, count: number, posX: number) {
+  const ts = { count, posX };
   const dims = getFuseDimsAtX(cfg, ts.posX);
   const t = getMaterial(cfg.materials.batteryTray).thicknessMm;
   const L = sv.lengthMm + 16;
@@ -75,6 +81,32 @@ export function getServoTrayPlan(cfg: PlaneConfig) {
   };
 }
 
+/**
+ * Tricycle nose-wheel steering servo (its own servo, same class as the tail servos) on a tray like the
+ * tail servo's, in the first bay behind the nose leg that is clear of the formers and the ESC. A music
+ * wire pushrod runs forward from its arm (through the formers' lightening holes) to the steering arm
+ * on the nose leg. Null without tricycle gear or when no bay fits.
+ */
+export function getSteeringServoPlan(cfg: PlaneConfig) {
+  const lg = getLandingGear(cfg);
+  if (!lg || !cfg.tricycleGear) return null;
+  const sv = getServoSize(cfg.electronics.tailServos.weightG);
+  const L = sv.lengthMm + 16;
+  const legX = lg.noseX + 6;
+  const tF = getMaterial(cfg.materials.fuselage).thicknessMm;
+  const formers = getFormerStationsX(cfg);
+  const escX = cfg.electronics.esc.posX;
+  const clear = (xc: number) =>
+    formers.every((f) => Math.abs(f - xc) > L / 2 + tF / 2 + 3) && Math.abs(escX - xc) > L / 2 + 25 && xc - L / 2 > legX + 12;
+  for (let xc = legX + 12 + L / 2; xc < cfg.wingOffsetX + cfg.rootChord * 0.3; xc += 1) {
+    if (!clear(xc)) continue;
+    const plan = trayPlanAt(cfg, sv, 1, xc);
+    const armY = plan.yMid + plan.t / 2 + sv.heightMm * 0.27 + 4; // top of the servo, arm just above it
+    return { ...plan, xc, legX, armY };
+  }
+  return null;
+}
+
 export function buildHardpoints(cfg: PlaneConfig): StructuralPart[] {
   const out: StructuralPart[] = [];
   const ply = cfg.materials.batteryTray;
@@ -83,8 +115,12 @@ export function buildHardpoints(cfg: PlaneConfig): StructuralPart[] {
 
   // Servo tray: servos stand through rectangular cutouts, screwed down through their ears.
   // On a side-walled box fuselage it spans wall to wall and keys into both walls with two tabs.
-  const tp = getServoTrayPlan(cfg);
-  if (tp) {
+  const trays: [string, string, TrayPlan | null][] = [
+    ['hp_servo_tray', 'Servo Tray', getServoTrayPlan(cfg)],
+    ['hp_steer_tray', 'Steering Servo Tray', getSteeringServoPlan(cfg)],
+  ];
+  for (const [trayId, trayLabel, tp] of trays) {
+    if (!tp) continue;
     const { sv, L, W, tabLen, tabDepth } = tp;
     const holes: PartHole[] = [];
     for (const z of tp.zOffs) {
@@ -109,8 +145,8 @@ export function buildHardpoints(cfg: PlaneConfig): StructuralPart[] {
         ])
       );
     out.push({
-      id: 'hp_servo_tray',
-      label: `Servo Tray (${sv.className})`,
+      id: trayId,
+      label: `${trayLabel} (${sv.className})`,
       kind: 'hardpoint',
       material: ply,
       thicknessMm: t,

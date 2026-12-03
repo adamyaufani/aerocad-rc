@@ -8,7 +8,7 @@ import { getFormerPoly2D, getWingStation3D } from '../geometry/stations';
 import { getMotorSize } from '../hardware/componentSizes';
 import { getLongeronCentres, getLongeronSize, notchedBoxOutline } from './builtupStock';
 import { NEG, X, Y, Z, frame, stationFrame } from './frames';
-import { getServoTrayPlan } from './hardpoints';
+import { getServoTrayPlan, getSteeringServoPlan } from './hardpoints';
 import { offsetPolygonRobust, roundCorners, subtractPolygon, unionPolygons } from './clipper';
 import { resolvePartSpec } from './overrides';
 import { buildFuseSides, getFuseInnerWidth, getFuseSideThickness, type FormerSlot } from './fuseSides';
@@ -250,10 +250,10 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     }
   }
 
-  // Tail servo tray keys into both side walls (the wall stays solid around its slots)
-  const tray = getServoTrayPlan(cfg);
-  if (tray && tray.tabDepth > 0) {
-    for (const u of tray.tabU) sideSlots.push({ x: tray.x0 + u, t: tray.tabLen, yc: tray.yMid, h: tray.t });
+  // Tail and steering servo trays key into both side walls (the wall stays solid around its slots)
+  for (const tray of [getServoTrayPlan(cfg), getSteeringServoPlan(cfg)]) {
+    if (tray && tray.tabDepth > 0)
+      for (const u of tray.tabU) sideSlots.push({ x: tray.x0 + u, t: tray.tabLen, yc: tray.yMid, h: tray.t });
   }
   // The stab slides through a slot in each side wall (from its leading edge at the wall to the cut-back)
   if (tailMount && sideT) {

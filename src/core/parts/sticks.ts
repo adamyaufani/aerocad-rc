@@ -8,6 +8,7 @@ import { getLongeronCentres, getLongeronSize, getWingStock } from './builtupStoc
 import { getFuseInnerWidth } from './fuseSides';
 import { getWingPin } from './wing';
 import { getTailMountPlan } from './tail';
+import { getSteeringServoPlan } from './hardpoints';
 import { getTailFrame } from '../geometry/tailPlanform';
 import { ribMatrix, stationFrame } from './frames';
 import { vAt } from './polygon';
@@ -201,7 +202,34 @@ export function buildStickParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): 
   if (pin) sticks.push(pin);
   const joiner = elevatorJoinerStick(cfg);
   if (joiner) sticks.push(joiner);
+  const steer = steeringPushrodStick(cfg);
+  if (steer) sticks.push(steer);
   return sticks;
+}
+
+/** Nose-wheel steering pushrod (music wire): steering servo arm forward to the arm on the nose leg. */
+function steeringPushrodStick(cfg: PlaneConfig): StickPart | null {
+  const sp = getSteeringServoPlan(cfg);
+  if (!sp) return null;
+  const d = 1.5;
+  const r = d / 2;
+  // Cut length includes ~10 mm at each end for the Z-bends
+  const x0 = sp.xc - sp.sv.lengthMm * 0.25 + 10;
+  const x1 = sp.legX + 8 - 10;
+  const ring = (x: number) =>
+    Array.from({ length: 8 }, (_, k) => {
+      const th = (k / 8) * Math.PI * 2;
+      return new THREE.Vector3(x, sp.armY + r * Math.cos(th), 6 + r * Math.sin(th));
+    });
+  return {
+    id: 'steer_pushrod',
+    label: 'Pushrod Steering Roda Hidung (incl. Z-bend)',
+    kind: 'steer_pushrod',
+    material: 'music_wire',
+    sectionLabel: `Ø${d}`,
+    sectionArea: Math.PI * r * r,
+    pieces: [[ring(x1), ring(x0)]],
+  };
 }
 
 /**
