@@ -73,7 +73,7 @@ exports[`preset aerobatic > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 780,
+  "auwG": 782,
   "cgPctMac": 27.6,
   "cutList": [
     "2x600 Leading Edge",
@@ -85,7 +85,7 @@ exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`]
     "2x98 Pin Anti-putar Sayap",
     "1x153 Kawat U Joiner Elevator (lurus 126 mm, kaki 14 mm)",
     "1x36 Pushrod Steering Roda Hidung (incl. Z-bend)",
-    "1x1302 Main Spar",
+    "2x651 Main Spar (per belahan, ujung masuk spar box)",
     "1x1302 Rear Spar",
   ],
   "partCopies": {
@@ -99,7 +99,7 @@ exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`]
     "tail_fin": 1,
     "tail_rudder": 1,
     "tail_stab": 1,
-    "wing_joiner": 3,
+    "wing_joiner": 8,
     "wing_rib": 16,
     "wing_servo": 14,
   },
@@ -496,7 +496,7 @@ exports[`preset plank > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 704,
+  "auwG": 705,
   "cgPctMac": 38.7,
   "cutList": [
     "2x560 Leading Edge",
@@ -507,7 +507,7 @@ exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] =
     "2x355 Wing Strut",
     "2x92 Pin Anti-putar Sayap",
     "1x153 Kawat U Joiner Elevator (lurus 126 mm, kaki 14 mm)",
-    "1x1209 Main Spar",
+    "2x604 Main Spar (per belahan, ujung masuk spar box)",
     "1x1209 Rear Spar",
   ],
   "partCopies": {
@@ -521,7 +521,7 @@ exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] =
     "tail_fin": 1,
     "tail_rudder": 1,
     "tail_stab": 1,
-    "wing_joiner": 3,
+    "wing_joiner": 8,
     "wing_rib": 16,
     "wing_servo": 14,
   },

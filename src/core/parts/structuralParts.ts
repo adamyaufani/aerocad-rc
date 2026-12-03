@@ -21,7 +21,7 @@ export function buildStructuralParts(cfg: PlaneConfig, opts: PartBuildOptions = 
     ...wing.servo,
     ...buildFuselageParts(cfg, foil),
     ...buildHardpoints(cfg),
-    wing.joiner,
+    ...(wing.joiner ? [wing.joiner] : []),
     ...(wing.lockTab ? [wing.lockTab] : []),
     ...(wing.aileron ? [wing.aileron] : []),
     ...(getBuildStyle(cfg) === 'builtup' ? buildLatticeTail(cfg) : []),

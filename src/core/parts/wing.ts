@@ -9,6 +9,7 @@ import { NEG, X, Y, Z, frame, ribMatrix } from './frames';
 import { cleanLoop, holeInside, notchSurface, splitAtLE, vAt } from './polygon';
 import { resolvePartSpec } from './overrides';
 import { getFuseInnerWidth, getFuseSideThickness } from './fuseSides';
+import { getSparJoin } from './sparJoin';
 import { HATCH_BEARER_W, buildWingServoParts, getHatchNotches, getServoLeadHole, getWingServoBay } from './wingServo';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
@@ -235,7 +236,7 @@ export function buildWingParts(
   foil: ReturnType<typeof generateAirfoil>,
   stress: WingStressResult | null,
   applyFlex: boolean
-): { ribs: StructuralPart[]; joiner: StructuralPart; lockTab: StructuralPart | null; aileron: StructuralPart | null; servo: StructuralPart[] } {
+): { ribs: StructuralPart[]; joiner: StructuralPart | null; lockTab: StructuralPart | null; aileron: StructuralPart | null; servo: StructuralPart[] } {
   const parts: StructuralPart[] = [];
   // ---- WING RIBS (+ joiner slot, spar notches, jig tabs) ----
   const halfRibs = Math.max(1, Math.floor((cfg.ribCount - 1) / 2));
@@ -244,6 +245,8 @@ export function buildWingParts(
   // Stress-free stations define cut geometry (slots/tabs); flexed stations only move the 3D copies.
   const ribStation = (u: number) => getWingStation3D(cfg, u, 1, null, false);
   const joiner = planJoiner(cfg, foil, ribUs.map((u) => ribStation(u).z));
+  // Strutted plug-in high wing: the carbon main spar stubs and the spar box replace the ply joiner
+  const sparJoin = getSparJoin(cfg) != null;
   const enabledSpars = cfg.spars.filter((sp) => sp.enabled);
   const stock = getWingStock(cfg);
   const jigBoardY = jigBoardLevel(cfg, foil, ribUs, throughFuse);
@@ -317,7 +320,7 @@ export function buildWingParts(
       holes.push({ shape: 'square', cx: c.x, cy: c.y, w: lock.thickness + SLOT_CLEARANCE_MM, h: lock.height + SLOT_CLEARANCE_MM, layer: 'LOCK_TAB_SLOT' });
     }
 
-    if (Math.abs(st0.z) <= joiner.halfL + 0.5) {
+    if (!sparJoin && Math.abs(st0.z) <= joiner.halfL + 0.5) {
       // Joiner slot: the joiner's centre point expressed in this rib's local frame
       const toLocal = ribMatrix(st0).invert();
       const c = new THREE.Vector3(joiner.x, joiner.yAt(st0.z), st0.z).applyMatrix4(toLocal);
@@ -433,7 +436,7 @@ export function buildWingParts(
 
   const ribs = parts.splice(0);
   // ---- WING DIHEDRAL JOINER (vertical plate just aft of the main spar; ends flush at a rib) ----
-  {
+  if (!sparJoin) {
     const { material } = resolvePartSpec(cfg, 'wing_joiner', cfg.materials.wingJoiner, joiner.thickness);
     const { halfL, height: joinH, x } = joiner;
     const dy = halfL * Math.tan((cfg.dihedralDeg * Math.PI) / 180);
@@ -540,5 +543,5 @@ export function buildWingParts(
     };
   }
 
-  return { ribs, joiner: parts[0], lockTab: lock ? parts[1] : null, aileron, servo: buildWingServoParts(cfg, servoBay) };
+  return { ribs, joiner: sparJoin ? null : parts[0], lockTab: lock ? parts[sparJoin ? 0 : 1] : null, aileron, servo: buildWingServoParts(cfg, servoBay) };
 }

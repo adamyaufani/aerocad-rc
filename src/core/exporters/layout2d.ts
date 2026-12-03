@@ -1,4 +1,5 @@
 import type { MaterialId, PlaneConfig } from '../types';
+import { getSparJoin } from '../parts/sparJoin';
 import { AIRFOIL_META } from '../airfoil/naca';
 import { getMaterial, PROCESS_LABEL } from '../materials/materials';
 import { computeBatteryMetrics } from '../aero/battery';
@@ -97,7 +98,7 @@ export function partCode(part: StructuralPart): string {
     case 'battery_tray':
       return 'TRAY';
     case 'wing_joiner':
-      return part.id === 'wing_lock_tab' ? 'LOCK' : 'JOIN';
+      return part.id === 'wing_lock_tab' ? 'LOCK' : part.id === 'spar_box_plate' ? 'SBOX' : part.id === 'spar_box_cap' ? 'SCAP' : 'JOIN';
     case 'tail_stab':
       return 'STAB';
     case 'fuse_keel':
@@ -300,7 +301,10 @@ export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
     const mount = sp.mount ?? 'through';
     const where = mount === 'top' ? ' (cap atas)' : mount === 'bottom' ? ' (cap bawah)' : '';
     const section = sp.shape === 'round' ? `Ø${sp.sizeMm}` : `${sp.sizeMm}×${sp.heightMm}`;
-    addCut(`${sp.name}${where}`, getMaterial(sp.material).shortName, section, sparSpan);
+    // Spar-joined plug-in wing: the main spar is cut per half, tip to the fuselage centreline
+    if (sp.id === 'main' && getSparJoin(cfg)) {
+      for (let k = 0; k < 2; k++) addCut(`${sp.name} (per belahan, ujung masuk spar box)`, getMaterial(sp.material).shortName, section, sparSpan / 2 - 0.5);
+    } else addCut(`${sp.name}${where}`, getMaterial(sp.material).shortName, section, sparSpan);
   }
 
   const cutListY = maxY + 4;

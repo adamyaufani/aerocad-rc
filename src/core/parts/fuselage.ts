@@ -15,6 +15,7 @@ import { buildFuseSides, getFuseInnerWidth, getFuseSideThickness, type FormerSlo
 import { buildFuseKeels, getKeelSpec, keelSlotsForFormer } from './fuseKeels';
 import { getTailMountPlan } from './tail';
 import { buildTailSheets } from './fuseSheets';
+import { buildSparBox, sparBoxSlots } from './sparJoin';
 import { getTailFrame, stabStation } from '../geometry/tailPlanform';
 import { cleanLoop, clipV, holeInside, polyAreaCentroid, polyHole, vAt } from './polygon';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
@@ -294,10 +295,13 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     const xb = sb.x1 + 1;
     if (xb - xa > 5) sideSlots.push({ x: (xa + xb) / 2, t: xb - xa - SLOT_CLEARANCE_MM, yc: sb.y, h: tailMount.tS, layer: 'STAB_SLOT' });
   }
+  // Spar box plates key into both side walls
+  sideSlots.push(...sparBoxSlots(cfg));
   const sides = buildFuseSides(cfg, foil, sideSlots, stations, longeron ?? 0);
   if (sides) parts.push(sides);
   if (sides) parts.push(...buildTailSheets(cfg, tailMount?.finTabs ?? [], tailMount?.tabLen ?? 0, tailMount?.tS ?? 0));
   if (box) parts.push(...buildMotorBox(cfg, box));
+  parts.push(...buildSparBox(cfg));
   parts.push(...buildFuseKeels(cfg, stations));
 
   // ---- BATTERY TRAY (horizontal plate directly under the pack) ----

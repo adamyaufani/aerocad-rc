@@ -31,6 +31,9 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
   wing.ts                   rib (slot joiner, lubang/takikan spar, potong LE/TE, jig tab) + joiner;
                             getWingPin: pin anti-putar sayap colok (R0, R1, side wall);
                             getWingLockTab: tab pengunci ply + baut M3 (R0, R1, side wall; hanya bila ada side wall)
+  sparJoin.ts               sambungan sayap colok ber-strut (Built-up, side wall, main spar tube carbon): spar tiap belahan
+                            masuk sampai garis tengah, ditahan spar box ply (plat depan/belakang + cap, terowongan V
+                            mengikuti dihedral, tab ke side wall); menggantikan joiner ply (getSparJoin)
   fuselage.ts               former (mount motor, takikan longeron, wing saddle, dowel, tab side wall) + battery tray
   fuseSides.ts              side wall fuselage box Built-up (dibentang/ditekuk via `warp`, slot tab former,
                             saddle sayap, bukaan truss Warren di bay belakang); getFuseInnerWidth()
@@ -75,7 +78,7 @@ components/                 inspector/tabs/* (satu file per tab), viewport3d/* (
 - Strip/tube yang dibeli (LE, TE, longeron, spar) masuk **cut list**, bukan part laser.
 - Part yang menembus part lain (joiner/spar ↔ side wall, keel ↔ former) harus dipotong di **kedua** sisi; `subtractPolygon` mengubah potongan yang kena tepi jadi takikan terbuka.
 - Part/strip baru wajib masuk W&B (`weightAndBalance.ts` menjumlah per kind).
-- **Sayap selalu dua potong (colok)** bila ada fuselage: R0 di tiap sisi fuselage, joiner menembus side wall, pin anti-putar. Pada high/low wing, `getFuseDimsAtX` menaikkan atas (high) / menurunkan bawah (low) badan mengikuti airfoil akar supaya side wall menopang seluruh R0.
+- **Sayap selalu dua potong (colok)** bila ada fuselage: R0 di tiap sisi fuselage, joiner menembus side wall (atau spar box carbon bila sayap ber-strut, lihat sparJoin.ts), pin anti-putar. Pada high/low wing, `getFuseDimsAtX` menaikkan atas (high) / menurunkan bawah (low) badan mengikuti airfoil akar supaya side wall menopang seluruh R0.
 - Default CG preset harus SAFE: `balanceBattery()` dijalankan saat load preset / ganti gaya.
 
 ## Test

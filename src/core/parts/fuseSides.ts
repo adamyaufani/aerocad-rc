@@ -14,6 +14,7 @@ import {
 } from '../geometry/fuselageShape';
 import { airfoilPointToWorld, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
 import { getWingLockTab, getWingPin, planJoiner } from './wing';
+import { getSparJoin } from './sparJoin';
 import { offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll } from './clipper';
 import { X, Y, Z, frame } from './frames';
 import { cleanLoop, holeInside, polyAreaCentroid, polyHole, vAt } from './polygon';
@@ -174,7 +175,7 @@ export function buildFuseSides(
     const joiner = planJoiner(cfg, foil, ribZs);
     const jd = getFuseDimsAtX(cfg, joiner.x);
     const zWall = jd.w / 2 - ts / 2;
-    if (joiner.halfL > zWall) {
+    if (joiner.halfL > zWall && !getSparJoin(cfg)) {
       cuts.push(ring(dev.uAt(joiner.x), joiner.yAt(zWall), joiner.thickness + SLOT_CLEARANCE_MM, joiner.height + SLOT_CLEARANCE_MM, false));
     }
     // Wing-lock tab slot (the tab runs inboard through the wall to its M3 bolt)

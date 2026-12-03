@@ -133,12 +133,30 @@ describe('per-part overrides keep mating slots matched', () => {
   });
 
   it('joiner thickness override resizes every rib joiner slot', () => {
-    const cfg = { ...base, partOverrides: { wing_joiner: { thicknessMm: 6 } } };
+    // Without struts the plug-in wing keeps the ply dihedral joiner
+    const cfg = { ...base, wingStruts: false, partOverrides: { wing_joiner: { thicknessMm: 6 } } };
     const parts = buildStructuralParts(cfg);
     expect(parts.find((p) => p.kind === 'wing_joiner')!.thicknessMm).toBe(6);
     const ribSlots = parts.flatMap((p) => p.holes.filter((h) => h.layer === 'JOINER_SLOT'));
     expect(ribSlots.length).toBeGreaterThan(0);
     for (const h of ribSlots) expect(h.w).toBeCloseTo(6 + SLOT_CLEARANCE_MM, 6);
+  });
+});
+
+describe('strutted plug-in wing joins at the carbon spar', () => {
+  it('trainer built-up: spar box instead of the ply joiner, keyed into both side walls', () => {
+    const cfg = applyBuildStyle(clone(PRESET_LIST.find((p) => p.type === 'trainer')!.config), 'builtup');
+    const parts = buildStructuralParts(cfg);
+    expect(parts.find((p) => p.id === 'wing_joiner')).toBeUndefined();
+    expect(parts.flatMap((p) => p.holes).filter((h) => h.layer === 'JOINER_SLOT')).toHaveLength(0);
+    const plate = parts.find((p) => p.id === 'spar_box_plate')!;
+    const cap = parts.find((p) => p.id === 'spar_box_cap')!;
+    expect(plate.instances).toHaveLength(2);
+    expect(cap.instances).toHaveLength(4);
+    const side = parts.find((p) => p.kind === 'fuse_side')!;
+    const slots = side.holes.filter((h) => h.layer === 'SPAR_BOX_SLOT');
+    expect(slots.length).toBeGreaterThanOrEqual(2);
+    for (const s of slots) expect(s.w).toBeCloseTo(plate.thicknessMm + SLOT_CLEARANCE_MM, 6);
   });
 });
 
