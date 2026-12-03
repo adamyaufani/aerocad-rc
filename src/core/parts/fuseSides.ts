@@ -291,10 +291,10 @@ export function buildFuseSides(
     }
   };
   // Cessna 172 v2 (experimental copy): a lighter wall. The bay behind the cabin gets a truss like the
-  // rear bays, and the solid panels in the cabin (under the windshield, below the window sills) get
-  // rows of round lightening holes, as on a ply cabin side.
+  // rear bays, and the solid panels (nose bay, under the windshield, below the window sills) get
+  // rounded-rectangle lightening windows, as on a ply cabin side.
   const v2 = cfg.planeType === 'cessna172_v2';
-  const roundRegions: [number, number, number, number][] = [];
+  const panelRegions: [number, number, number, number][] = [];
   const sorted = [...stations].sort((a, b) => a.x - b.x);
   if (v2 && cs && sorted.length > 2) {
     // Nose bay: keep a 25 mm solid band behind the firewall (motor and nose-gear loads), holes behind it
@@ -303,7 +303,7 @@ export function buildFuseSides(
     const xb = dev.xAt(dev.uAt(f1.x) - f1.t / 2 - 7);
     if (xb - xa > 15) {
       const e = Array.from({ length: 5 }, (_, j) => edgeAt(xa + ((xb - xa) * j) / 4));
-      roundRegions.push([dev.uAt(xa), dev.uAt(xb), Math.max(...e.map((q) => q.bot)), Math.min(...e.map((q) => q.top))]);
+      panelRegions.push([dev.uAt(xa), dev.uAt(xb), Math.max(...e.map((q) => q.bot)), Math.min(...e.map((q) => q.top))]);
     }
   }
   for (let i = 1; i + 2 < sorted.length; i++) {
@@ -320,8 +320,8 @@ export function buildFuseSides(
     const mid = (a.x + b.x) / 2;
     if (cs && !v2 && mid > cs.cabinEnd && mid < cs.rearStepEnd) continue; // solid behind the cabin
     if (cs && b.x > cs.cowlEnd + 1 && a.x < cs.wingStart - 1) {
-      // Solid under the windshield (cabin front, highly loaded); v2 only drills round holes in it
-      if (v2) roundRegions.push([dev.uAt(x0), dev.uAt(x1), Math.max(...e.map((q) => q.bot)), Math.min(...e.map((q) => q.top))]);
+      // Solid under the windshield (cabin front, highly loaded); v2 only cuts lightening windows in it
+      if (v2) panelRegions.push([dev.uAt(x0), dev.uAt(x1), Math.max(...e.map((q) => q.bot)), Math.min(...e.map((q) => q.top))]);
       continue;
     }
     if (cs && mid > cs.wingStart && mid < cs.cabinEnd) {
@@ -340,7 +340,7 @@ export function buildFuseSides(
         const spans: [number, number][] = split ? [[u0, um - post / 2], [um + post / 2, u1]] : [[u0, u1]];
         for (const [a0, a1] of spans) addWindow([[a0, sill], [a1, sill], [a1, head], [a0, head]]);
         // The panel below the sill
-        if (v2) roundRegions.push([u0, u1, Math.max(...e.map((q) => q.bot)), sill - 5]);
+        if (v2) panelRegions.push([u0, u1, Math.max(...e.map((q) => q.bot)), sill - 5]);
       }
       continue;
     }
@@ -373,22 +373,29 @@ export function buildFuseSides(
     }
   }
 
-  // Round lightening holes, packed greedily per region: largest circles first on a 2 mm lattice, then
-  // smaller ones in what is left. A circle must stay clear of every solid zone (wing root, slot
-  // surrounds, top frame) and keep a 5 mm web to the outline and to every other opening. Only the
-  // boundary segments near the region are checked, and inside tests run once per lattice point.
+  // Lightening windows: rounded rectangles like the cabin windows. Each panel is rasterised on a 2 mm
+  // grid of free cells (clear of every solid zone — wing root, slot surrounds, top frame — and 5 mm
+  // from the outline and every other opening); then the largest free rectangle is cut, its
+  // surroundings blocked, and so on while big enough ones remain. Only boundary segments near the
+  // panel are checked.
   const WEB = 5;
-  const SIZES = [24, 17, 12];
+  const CELL = 2;
+  const MIN_SIDE = 14;
+  const MIN_AREA = 500;
+  const MAX_LEN = 60;
+  const POST = 8;
   type Seg = [number, number, number, number];
-  const insidePoly = (poly: Vec2[], x: number, y: number) => {
-    let inside = false;
+  /** Where a horizontal line at y crosses the polygon's edges (an inside test is then a count). */
+  const crossingsAt = (poly: Vec2[], y: number) => {
+    const xs: number[] = [];
     for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
       const [xi, yi] = poly[i];
       const [xj, yj] = poly[j];
-      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+      if (yi > y !== yj > y) xs.push(((xj - xi) * (y - yi)) / (yj - yi) + xi);
     }
-    return inside;
+    return xs;
   };
+  const insideBy = (xs: number[], x: number) => xs.filter((c) => c > x).length % 2 === 1;
   const nearSegs = (segs: Seg[], x: number, y: number, r: number) =>
     segs.some(([ax, ay, bx, by]) => {
       const dx = bx - ax;
@@ -396,41 +403,79 @@ export function buildFuseSides(
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
       return Math.hypot(x - ax - t * dx, y - ay - t * dy) < r;
     });
-  for (const [u0, u1, v0, v1] of roundRegions) {
-    const m = SIZES[0] / 2 + WEB;
+  /** Largest all-true rectangle in a boolean grid (row-wise histogram method). */
+  const largestRect = (free: boolean[][], nu: number, nv: number) => {
+    const hgt = new Array<number>(nu).fill(0);
+    let best = { area: 0, i0: 0, i1: -1, j0: 0, j1: -1 };
+    for (let j = 0; j < nv; j++) {
+      for (let i = 0; i < nu; i++) hgt[i] = free[j][i] ? hgt[i] + 1 : 0;
+      const stack: number[] = [];
+      for (let i = 0; i <= nu; i++) {
+        const h = i < nu ? hgt[i] : 0;
+        while (stack.length && hgt[stack[stack.length - 1]] >= h) {
+          const top = stack.pop()!;
+          const left = stack.length ? stack[stack.length - 1] + 1 : 0;
+          const area = hgt[top] * (i - left);
+          if (area > best.area) best = { area, i0: left, i1: i - 1, j0: j - hgt[top] + 1, j1: j };
+        }
+        stack.push(i);
+      }
+    }
+    return best;
+  };
+  for (const [u0, u1, v0, v1] of panelRegions) {
+    const nu = Math.floor((u1 - u0) / CELL);
+    const nv = Math.floor((v1 - v0) / CELL);
+    if (nu * CELL < MIN_SIDE || nv * CELL < MIN_SIDE) continue;
+    const m = WEB + CELL;
     const near = ([ax, ay, bx, by]: Seg) =>
       Math.max(ax, bx) >= u0 - m && Math.min(ax, bx) <= u1 + m && Math.max(ay, by) >= v0 - m && Math.min(ay, by) <= v1 + m;
     const segsOf = (poly: Vec2[]) => poly.map((q, i): Seg => [...poly[(i + poly.length - 1) % poly.length], ...q] as Seg).filter(near);
     const keepSegs = keep.flatMap(segsOf);
     const outSegs = segsOf(outline);
     const local = holes.filter((h) => h.cx + h.w / 2 >= u0 - m && h.cx - h.w / 2 <= u1 + m && h.cy + h.h / 2 >= v0 - m && h.cy - h.h / 2 <= v1 + m);
-    const openAt = new Map<number, boolean>();
-    const isOpen = (i: number, j: number, x: number, y: number) => {
-      const k = i * 100000 + j;
-      let o = openAt.get(k);
-      if (o === undefined) {
-        o = insidePoly(outline, x, y) && !keep.some((kz) => insidePoly(kz, x, y));
-        openAt.set(k, o);
-      }
-      return o;
-    };
-    for (const d of SIZES) {
-      const r = d / 2;
-      for (let j = Math.ceil(r / 2); v1 - 2 * j >= v0 + r; j++) {
-        const cy = v1 - 2 * j;
-        for (let i = Math.ceil(r / 2); u0 + 2 * i <= u1 - r; i++) {
-          const cx = u0 + 2 * i;
-          const clear = local.every((h) =>
+    // A cell is free when its centre is a half-cell diagonal (plus the web) clear of everything, so
+    // the cell's whole square is
+    const half = CELL * Math.SQRT1_2;
+    const localKeep = keep.filter((kz) => kz.some(([x]) => x >= u0 - m) && kz.some(([x]) => x <= u1 + m));
+    const free = Array.from({ length: nv }, (_, j) => {
+      const y = v0 + CELL * (j + 0.5);
+      const outX = crossingsAt(outline, y);
+      const keepX = localKeep.map((kz) => crossingsAt(kz, y));
+      return Array.from({ length: nu }, (_, i) => {
+        const x = u0 + CELL * (i + 0.5);
+        return (
+          local.every((h) =>
             h.shape === 'round'
-              ? Math.hypot(h.cx - cx, h.cy - cy) >= r + h.w / 2 + WEB
-              : Math.hypot(Math.max(0, Math.abs(h.cx - cx) - h.w / 2), Math.max(0, Math.abs(h.cy - cy) - h.h / 2)) >= r + WEB,
-          );
-          if (!clear || nearSegs(keepSegs, cx, cy, r) || nearSegs(outSegs, cx, cy, r + WEB) || !isOpen(i, j, cx, cy)) continue;
-          const hole: PartHole = { shape: 'round', cx, cy, w: d, h: d, layer: 'LIGHTENING_HOLES' };
-          holes.push(hole);
-          local.push(hole);
-        }
+              ? Math.hypot(h.cx - x, h.cy - y) >= h.w / 2 + WEB + half
+              : Math.hypot(Math.max(0, Math.abs(h.cx - x) - h.w / 2), Math.max(0, Math.abs(h.cy - y) - h.h / 2)) >= WEB + half,
+          ) &&
+          !nearSegs(keepSegs, x, y, half) &&
+          !nearSegs(outSegs, x, y, WEB + half) &&
+          insideBy(outX, x) &&
+          !keepX.some((xs) => insideBy(xs, x))
+        );
+      });
+    });
+    for (let n = 0; n < 4; n++) {
+      const r = largestRect(free, nu, nv);
+      const w = (r.i1 - r.i0 + 1) * CELL;
+      const h = (r.j1 - r.j0 + 1) * CELL;
+      if (Math.min(w, h) < MIN_SIDE || w * h < MIN_AREA) break;
+      const ra = u0 + r.i0 * CELL;
+      const rb = v0 + r.j0 * CELL;
+      // A long opening is split by posts so the panel keeps vertical webs
+      const k = Math.max(1, Math.ceil((w + POST) / (MAX_LEN + POST)));
+      const wk = (w - (k - 1) * POST) / k;
+      for (let q = 0; q < k; q++) {
+        const a0 = ra + q * (wk + POST);
+        const rect: Vec2[] = [[a0, rb], [a0 + wk, rb], [a0 + wk, rb + h], [a0, rb + h]];
+        holes.push(polyHole(roundCorners(rect, Math.min(4, Math.min(wk, h) / 4)), 'LIGHTENING_HOLES'));
       }
+      // Block the opening and a web around it
+      const pad = Math.ceil(WEB / CELL);
+      for (let j = Math.max(0, r.j0 - pad); j <= Math.min(nv - 1, r.j1 + pad); j++)
+        for (let i = Math.max(0, r.i0 - pad); i <= Math.min(nu - 1, r.i1 + pad); i++) free[j][i] = false;
     }
   }
 

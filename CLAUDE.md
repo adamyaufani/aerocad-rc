@@ -37,7 +37,7 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
   fuselage.ts               former (mount motor, takikan longeron, wing saddle, dowel, tab side wall) + battery tray
   fuseSides.ts              side wall fuselage box Built-up (dibentang/ditekuk via `warp`, slot tab former,
                             saddle sayap, bukaan truss Warren di bay belakang; Cessna v2: bay belakang kabin juga truss +
-                            lubang bulat peringan di panel hidung/bawah jendela); getFuseInnerWidth()
+                            jendela peringan persegi sudut bulat di panel hidung/bawah jendela); getFuseInnerWidth()
   fuseSheets.ts             top/bottom sheet ekor Built-up (balsa 2 mm, lubang peringan per bay + rib tengah; atas mulai
                             setelah slope jendela belakang Cessna (mika), bawah dari TE sayap (Cessna: + potongan kabin solid dari cowl,
                             sambungan di former dekat TE); ditekuk via `warp`,
