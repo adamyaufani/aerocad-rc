@@ -58,7 +58,8 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
   builtupStock.ts           ukuran strip & posisi longeron; clipU
   clipper.ts / polygon.ts   operasi poligon (Clipper untuk offset & potong)
   frames.ts                 matriks penempatan lokal→dunia
-  measure.ts, partGeometry  luas/massa part; extrude part → BufferGeometry
+  measure.ts, partGeometry  luas/massa part; extrude part → BufferGeometry (cache LRU per bentuk part: extrude +
+                            irisan tekuk dipakai ulang, matriks/warp diterapkan ulang tiap build)
 core/geometry/              bentuk luar: fuselageShape, stations (stasiun sayap; getWingSurfaceZones = aileron + flap, rib ke rib), tailPlanform,
                             aircraftGeometry (mesh 3D: kulit + skeleton dari parts)
 core/aero/                  weightAndBalance (pakai computeModel), aerodynamics, battery
@@ -100,6 +101,6 @@ components/                 inspector/tabs/* (satu file per tab), viewport3d/* (
 
 - Built-up: sheeting D-box, shear web, cap strip (+ slot di rib); doubler ply depan & sheeting atas/bawah fuselage; side wall untuk bentuk chamfered/oval; lubang pushrod di former; slot pemasangan stab/sirip; saddle mengikuti dihedral; servo tray untuk fuselage tanpa side wall (masih hanya menempel).
 - Nesting part ke ukuran lembar balsa/ply standar.
-- Performa saat detail bertambah: rebuild per sub-rakitan, mode ringan saat slider digeser, Web Worker bila perlu (sekarang mesh ~55 ms, layout ~46 ms per perubahan).
+- Performa saat detail bertambah: mode ringan saat slider digeser, Web Worker bila perlu. Mesh sudah di-cache per bentuk part; sisa biaya Trainer/Cessna ~45–85 ms per perubahan (side wall/sheet yang ditekuk), ~140 ms bila bentuk badan berubah; layout ~20–30 ms. WASM belum perlu.
 - `schemaVersion` + migrasi untuk desain tersimpan; i18n teks UI; toggle landing gear di panel; override pola mount motor.
 - Gaya Foam murni (panel foam lipat, tanpa rib).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Vector3, type BufferGeometry } from 'three';
+import { Matrix4, Vector3, type BufferGeometry } from 'three';
 import { PRESET_LIST } from '../../store/presets';
 import { applyBuildStyle } from '../buildStyle';
 import type { BuildStyle, PlaneConfig } from '../types';
@@ -7,6 +7,8 @@ import { SLOT_CLEARANCE_MM, buildStickParts, buildStructuralParts, getFuseInnerW
 import { computeWeightAndBalance } from '../aero/weightAndBalance';
 import { build2DCuttingLayout, offsetPolygon } from '../exporters/layout2d';
 import { buildAircraftMeshes } from '../geometry/aircraftGeometry';
+import { buildPartsGeometry, partGeometryCacheSize } from '../parts/partGeometry';
+import { computeModel } from '../model';
 import { clipU, getWingStock, notchedBoxOutline } from '../parts/builtupStock';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
@@ -403,4 +405,27 @@ describe('plug-in wing halves', () => {
       }
     }
   );
+});
+
+describe('part mesh cache', () => {
+  const posOf = (g: BufferGeometry) => Array.from(g.getAttribute('position').array as Float32Array);
+  it('reuses the flat geometry but applies the current matrices and bend', () => {
+    const cfg = configFor(PRESET_LIST.find((p) => p.type === 'cessna172')!.config, 'builtup');
+    const side = computeModel(cfg).parts.find((p) => p.id === 'fuse_side')!;
+    const rib = computeModel(cfg).parts.find((p) => p.id === 'rib_1')!;
+    const first = [buildPartsGeometry([side]), buildPartsGeometry([rib])].map(posOf);
+    const size = partGeometryCacheSize();
+    // Same shape again: a cache hit, identical result
+    expect([buildPartsGeometry([side]), buildPartsGeometry([rib])].map(posOf)).toEqual(first);
+    expect(partGeometryCacheSize()).toBe(size);
+    // Same shape, different placement: the cached flat shape is placed anew
+    const shift = new Matrix4().makeTranslation(10, 0, 0);
+    const movedRib = posOf(buildPartsGeometry([{ ...rib, instances: rib.instances.map((m) => m.clone().premultiply(shift)) }]));
+    expect(movedRib[0]).toBeCloseTo(first[1][0] + 10, 3);
+    const movedSide = posOf(buildPartsGeometry([{ ...side, warp: (p, k) => side.warp!(p, k).add(new Vector3(0, 5, 0)) }]));
+    expect(movedSide[1]).toBeCloseTo(first[0][1] + 5, 3);
+    // A changed outline is a new entry
+    buildPartsGeometry([{ ...rib, thicknessMm: rib.thicknessMm + 1 }]);
+    expect(partGeometryCacheSize()).toBe(size + 1);
+  });
 });

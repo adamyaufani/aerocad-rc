@@ -65,36 +65,117 @@ function splitAlongU(geo: THREE.BufferGeometry, step: number): number[] {
   return out;
 }
 
+// ---------------------------------------------------------------------------
+// Flat-geometry cache: most edits leave most parts unchanged, and the expensive work (triangulating
+// an outline with dozens of holes, then slicing it for the bend) depends only on the part's shape.
+// Instance matrices and warps are applied fresh on every build, so they never need to match.
+// ---------------------------------------------------------------------------
+
+interface FlatGeometry {
+  /** Extruded part, centred on w = 0. Never handed out: callers get clones. */
+  base: THREE.BufferGeometry;
+  /**
+   * `base` sliced along u for bending (built on first use by a warped part), as unique vertices plus
+   * a triangle index: each vertex is shared by several triangles, so the bend runs once per vertex.
+   */
+  split?: { verts: Float64Array; index: Uint32Array };
+}
+
+/** Indexes a non-indexed triangle soup, merging bit-identical positions. */
+function indexPositions(flat: number[]): { verts: Float64Array; index: Uint32Array } {
+  const ids = new Map<string, number>();
+  const verts: number[] = [];
+  const index = new Uint32Array(flat.length / 3);
+  for (let i = 0; i < flat.length; i += 3) {
+    const key = `${flat[i]},${flat[i + 1]},${flat[i + 2]}`;
+    let id = ids.get(key);
+    if (id === undefined) {
+      id = verts.length / 3;
+      ids.set(key, id);
+      verts.push(flat[i], flat[i + 1], flat[i + 2]);
+    }
+    index[i / 3] = id;
+  }
+  return { verts: Float64Array.from(verts), index };
+}
+
+const FLAT_CACHE = new Map<string, FlatGeometry>();
+const FLAT_CACHE_MAX = 500;
+const keyNum = (x: number) => Math.round(x * 1e4);
+
+/** Everything the flat extrusion depends on: thickness, outline and holes. */
+export function partShapeKey(part: StructuralPart): string {
+  const pts = (ps: readonly (readonly [number, number])[]) => ps.map(([u, v]) => `${keyNum(u)},${keyNum(v)}`).join(' ');
+  const holes = part.holes.map((h) =>
+    h.shape === 'poly' && h.points ? `p${pts(h.points)}` : `${h.shape[0]}${keyNum(h.cx)},${keyNum(h.cy)},${keyNum(h.w)},${keyNum(h.h)}`,
+  );
+  return `${keyNum(part.thicknessMm)}|${pts(part.outline)}|${holes.join(';')}`;
+}
+
+function flatGeometry(part: StructuralPart): FlatGeometry {
+  const key = partShapeKey(part);
+  const hit = FLAT_CACHE.get(key);
+  if (hit) {
+    // Re-insert so the map's order stays least-recently-used first
+    FLAT_CACHE.delete(key);
+    FLAT_CACHE.set(key, hit);
+    return hit;
+  }
+  const base = new THREE.ExtrudeGeometry(partToShape(part), {
+    depth: part.thicknessMm,
+    bevelEnabled: false,
+    curveSegments: 20,
+  });
+  base.translate(0, 0, -part.thicknessMm / 2);
+  base.deleteAttribute('uv');
+  const entry: FlatGeometry = { base };
+  FLAT_CACHE.set(key, entry);
+  if (FLAT_CACHE.size > FLAT_CACHE_MAX) {
+    const [oldKey, old] = FLAT_CACHE.entries().next().value!;
+    FLAT_CACHE.delete(oldKey);
+    old.base.dispose();
+  }
+  return entry;
+}
+
+/** Number of cached flat part geometries (for tests). */
+export function partGeometryCacheSize(): number {
+  return FLAT_CACHE.size;
+}
+
 /** One merged, non-indexed BufferGeometry with every copy of every given part, extruded to thickness. */
 export function buildPartsGeometry(parts: StructuralPart[]): THREE.BufferGeometry {
   const pieces: THREE.BufferGeometry[] = [];
   for (const part of parts) {
     if (part.outline.length < 3 || part.instances.length === 0) continue;
-    const base = new THREE.ExtrudeGeometry(partToShape(part), {
-      depth: part.thicknessMm,
-      bevelEnabled: false,
-      curveSegments: 20,
-    });
-    base.translate(0, 0, -part.thicknessMm / 2);
-    base.deleteAttribute('uv');
+    const flatGeo = flatGeometry(part);
     part.instances.forEach((inst, k) => {
       if (part.warp) {
         const warp = part.warp;
-        const flat = splitAlongU(base, WARP_STEP_MM);
+        flatGeo.split ??= indexPositions(splitAlongU(flatGeo.base, WARP_STEP_MM));
+        const { verts, index } = flatGeo.split;
+        const bent = new Float64Array(verts.length);
         const p = new THREE.Vector3();
-        for (let i = 0; i < flat.length; i += 3) {
-          const q = warp(p.set(flat[i], flat[i + 1], flat[i + 2]), k);
-          flat[i] = q.x;
-          flat[i + 1] = q.y;
-          flat[i + 2] = q.z;
+        for (let i = 0; i < verts.length; i += 3) {
+          const q = warp(p.set(verts[i], verts[i + 1], verts[i + 2]), k);
+          bent[i] = q.x;
+          bent[i + 1] = q.y;
+          bent[i + 2] = q.z;
+        }
+        // Back to a non-indexed soup so the normals stay per face, as before
+        const flat = new Float32Array(index.length * 3);
+        for (let j = 0; j < index.length; j++) {
+          const v = index[j] * 3;
+          flat[j * 3] = bent[v];
+          flat[j * 3 + 1] = bent[v + 1];
+          flat[j * 3 + 2] = bent[v + 2];
         }
         const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.Float32BufferAttribute(flat, 3));
+        g.setAttribute('position', new THREE.BufferAttribute(flat, 3));
         g.computeVertexNormals();
         pieces.push(g);
-      } else pieces.push(base.clone().applyMatrix4(inst));
+      } else pieces.push(flatGeo.base.clone().applyMatrix4(inst));
     });
-    base.dispose();
   }
   if (pieces.length === 0) {
     const empty = new THREE.BufferGeometry();
@@ -112,10 +193,7 @@ export function buildPartsGeometry(parts: StructuralPart[]): THREE.BufferGeometr
  * "creases" along its long, thin triangles, whose normals get noisy once the sheet is bent.
  */
 export function buildPartEdgesGeometry(part: StructuralPart, threshold = 25): THREE.BufferGeometry {
-  const base = new THREE.ExtrudeGeometry(partToShape(part), { depth: part.thicknessMm, bevelEnabled: false, curveSegments: 20 });
-  base.translate(0, 0, -part.thicknessMm / 2);
-  const edges = new THREE.EdgesGeometry(base, threshold);
-  base.dispose();
+  const edges = new THREE.EdgesGeometry(flatGeometry(part).base, threshold);
   const src = edges.getAttribute('position');
   const out: number[] = [];
   const a = new THREE.Vector3();
