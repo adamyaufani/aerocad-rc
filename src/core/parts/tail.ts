@@ -100,8 +100,8 @@ export function getTailMountPlan(cfg: PlaneConfig) {
     }
   // Elevator joiner wire
   const d = cfg.hStabSpan > 600 ? 2 : 1.5;
-  const nh = hg.notchHalf;
   const front = xPost + hg.gap;
+  const nh = hg.notchAt(front);
   const run = Math.min(60, Math.max(25, (tf.hHalf - nh) * 0.3));
   const st = stabStation(tf, Math.min(1, nh / Math.max(tf.hHalf, 1)));
   const leg = Math.max(6, Math.min(15, (st.xLE + st.chord - front) * 0.5));
@@ -177,13 +177,21 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     const nh = hg.notchHalf;
     if (mp && nh > 0) {
       // Two halves (one outline, mirrored copy) either side of the rudder gap, joined by the U-wire:
-      // groove along the leading edge for its long leg, slot aft for its bent end
-      const zR = [nh, ...ze.filter((z) => z > nh + 0.5)];
+      // groove along the leading edge for its long leg, slot aft for its bent end. The inner edge is
+      // slanted along the rudder's sweep (narrow gap at the hinge, wider at the trailing edge).
+      const zR = [0, ...ze.filter((z) => z > 0.5)];
       if (zR.length > 2) {
         let outline = cleanLoop([...zR.map((z) => [front(), z] as Vec2), ...zR.slice().reverse().map((z) => [te(z), z] as Vec2)]);
         const w = mp.wire;
         const uF = front();
-        for (const c of [rect(uF - 1, uF + w.groove, nh - 1, w.zRun), rect(uF - 1, uF + w.leg, w.zRun - w.groove, w.zRun)]) {
+        const uFar = uF + tf.c0 + 50;
+        const zAt = (u: number) => hg.notchAt(u + tf.hX);
+        const nhF = zAt(uF);
+        for (const c of [
+          [[uF - 5, -1], [uF - 5, zAt(uF) - 0.01], [uFar, zAt(uFar)], [uFar, -1]] as Vec2[],
+          rect(uF - 1, uF + w.groove, nhF - 1, w.zRun),
+          rect(uF - 1, uF + w.leg, w.zRun - w.groove, w.zRun),
+        ]) {
           const r = subtractPolygon(outline, c);
           if (r.outline.length >= 3) outline = r.outline;
         }
@@ -195,7 +203,7 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
           material,
           thicknessMm: t,
           outline,
-          holes: latticeOpenings(w.zRun, zR[zR.length - 1], front, te, ribZ, efw, (u, z) => [u, z]),
+          holes: latticeOpenings(Math.max(w.zRun, nh), zR[zR.length - 1], front, te, ribZ, efw, (u, z) => [u, z]),
           instances: [stabFrame, frame(X, NEG(Z), Y, pos)],
         });
       }

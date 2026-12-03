@@ -103,8 +103,13 @@ export function getTailHinges(cfg: PlaneConfig) {
     xElev,
     xRud,
     single,
-    /** Half-width of the gap between the elevator halves (rudder swings ±25° inside it); 0 = one piece */
+    /** Half-width of the gap between the elevator halves at the root TE (rudder swings ±25°); 0 = one piece */
     notchHalf: single ? t / 2 + (tf.L - xRud) * sin + 1.5 : 0,
+    /**
+     * The halves' inner edges are slanted along the rudder's sweep: half-gap at station x (aft of the
+     * hinge) is notchAt(x) — narrow at the hinge, widening to the trailing edge.
+     */
+    notchAt: (x: number) => (single ? t / 2 + 1.5 + Math.max(0, x - xRud) * Math.tan((25 * Math.PI) / 180) : 0),
     /** Rudder lower edge relative to the fin root (tail post bottom on a single-fin tail) */
     rudBottom: single ? post.zc - post.h / 2 - tf.hZ : 0,
   };
