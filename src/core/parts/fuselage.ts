@@ -130,7 +130,8 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
       return inner.length >= 3 && polyAreaCentroid(inner).area > 400 ? polyHole(inner, 'LIGHTENING_HOLES') : null;
     };
     if (isFirewall && box) {
-      // Motor box keys into the firewall: four tab slots and a lead hole into the fuselage
+      // Motor box keys into the firewall: four tab slots, and inside the box a big opening for the motor
+      // leads that is also the cooling-air inlet to the ESC (air enters the box through its side vents)
       const dy = box.yc - dims.zc;
       const half = box.S / 2 - box.t / 2;
       const c = SLOT_CLEARANCE_MM;
@@ -139,8 +140,18 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
         { shape: 'square', cx: 0, cy: dy - half, w: box.tabW + c, h: box.t + c, layer: 'MOTOR_BOX_SLOT' },
         { shape: 'square', cx: half, cy: dy, w: box.t + c, h: box.tabW + c, layer: 'MOTOR_BOX_SLOT' },
         { shape: 'square', cx: -half, cy: dy, w: box.t + c, h: box.tabW + c, layer: 'MOTOR_BOX_SLOT' },
-        { shape: 'round', cx: 0, cy: dy, w: box.leadHole, h: box.leadHole, layer: 'MOTOR_LEADS' }
       );
+      const a = box.inlet / 2;
+      const inlet = roundCorners(
+        [
+          [-a, dy - a],
+          [a, dy - a],
+          [a, dy + a],
+          [-a, dy + a],
+        ],
+        4
+      );
+      holes.push(inlet.length >= 3 ? polyHole(inlet, 'MOTOR_LEADS') : { shape: 'round', cx: 0, cy: dy, w: box.inlet, h: box.inlet, layer: 'MOTOR_LEADS' });
     } else if (isFirewall) {
       holes.push(...motorMountHoles(cfg));
     } else if (isEdfStation) {
@@ -335,7 +346,8 @@ export function getMotorBoxPlan(cfg: PlaneConfig) {
   const maxS = Math.min(getFuseInnerWidth(cfg, xFw), d.h - 2 * Math.abs(yc - d.zc)) - 8;
   const S = Math.min(maxS, Math.max(motor.diaMm + 6, motor.mount.spacingB + motor.mount.holeMm + 12));
   if (S < 26 || len - t < 10) return null;
-  return { len, S, t, tFw, yc, tabW: Math.round(S * 0.4), leadHole: Math.min(20, S - 2 * t - 6) };
+  // Inlet in the firewall: the box interior less a margin clear of the wall-tab slots
+  return { len, S, t, tFw, yc, tabW: Math.round(S * 0.4), inlet: S - 2 * t - 2 * SLOT_CLEARANCE_MM - 4 };
 }
 
 /** Frame width left round the big lightening hole of the Cessna nose/cabin-front formers (mm). */
@@ -356,6 +368,12 @@ function buildMotorBox(cfg: PlaneConfig, box: NonNullable<ReturnType<typeof getM
     unionPolygons(rect(0, L, -halfV, halfV), [rect(L - 0.05, L + tFw, -tabW / 2, tabW / 2), rect(-t, 0.05, -tabW / 2, tabW / 2)]);
   const half = S / 2 - t / 2;
   const c = SLOT_CLEARANCE_MM;
+  const ventHoles = (len: number, halfV: number): PartHole[] => {
+    const d = Math.min(halfV * 2 - 8, 16);
+    if (d < 6 || len < d + 8) return [];
+    const k = Math.max(1, Math.floor((len - 6) / (d + 4)));
+    return Array.from({ length: k }, (_, j) => ({ shape: 'round' as const, cx: (len * (j + 1)) / (k + 1), cy: 0, w: d, h: d, layer: 'COOLING_VENT' }));
+  };
   // Mount plate: the walls' front tabs sit in open notches in its edges
   let plate: Vec2[] = rect(-S / 2, S / 2, -S / 2, S / 2);
   const e = S / 2 + 2;
@@ -398,7 +416,8 @@ function buildMotorBox(cfg: PlaneConfig, box: NonNullable<ReturnType<typeof getM
       material,
       thicknessMm: t,
       outline: wall(S / 2 - t),
-      holes: [],
+      // Cooling-air vents: air from the cowl through the box and the firewall inlet past the ESC
+      holes: ventHoles(L, S / 2 - t),
       instances: [frame(X, Y, Z, new THREE.Vector3(t, yc, half)), frame(X, Y, Z, new THREE.Vector3(t, yc, -half))],
     },
   ];
