@@ -102,7 +102,14 @@ export const ControlSurfaces3D: React.FC<{ stress: WingStressResult; applyFlex: 
 
   const rudHingeX = hinges.xRud;
   const rudChord = Math.max(8, tail.L - rudHingeX);
-  const rudY0 = tail.hZ + Math.max(6, hinges.rudBottom);
+  // Rudder runs down to the tail post bottom on a single-fin tail; hinges only along the fin
+  const rudY0 = tail.hZ + (hinges.single ? hinges.rudBottom : 6);
+  const rudHingeY0 = tail.hZ + 6;
+  // Elevator halves either side of the rudder gap (one span when there is no gap)
+  const elevSpans = useMemo<[number, number][]>(
+    () => (hinges.notchHalf > 0 ? [[-elevHalf, -hinges.notchHalf], [hinges.notchHalf, elevHalf]] : [[-elevHalf, elevHalf]]),
+    [hinges.notchHalf, elevHalf]
+  );
   const finZs = useMemo(
     () => (cfg.hasTwinBoom ? [-cfg.hStabSpan * 0.44, cfg.hStabSpan * 0.44] : [0]),
     [cfg.hasTwinBoom, cfg.hStabSpan]
@@ -128,25 +135,22 @@ export const ControlSurfaces3D: React.FC<{ stress: WingStressResult; applyFlex: 
     const aft = new THREE.Vector3(1, 0, 0);
     for (const a of ailerons) addHingesAlong(`hinge_ail_${a.side}`, a.h0, a.h1, aft);
     if (tail.hasStab) {
-      addHingesAlong(
-        'hinge_elev',
-        new THREE.Vector3(elevHingeX, tail.hY, -elevHalf),
-        new THREE.Vector3(elevHingeX, tail.hY, elevHalf),
-        aft
+      elevSpans.forEach(([z0, z1], k) =>
+        addHingesAlong(`hinge_elev_${k}`, new THREE.Vector3(elevHingeX, tail.hY, z0), new THREE.Vector3(elevHingeX, tail.hY, z1), aft)
       );
     }
     if (cfg.vStabHeight > 20) {
       finZs.forEach((zOff, idx) => {
         addHingesAlong(
           `hinge_rud_${idx}`,
-          new THREE.Vector3(rudHingeX, rudY0, zOff),
+          new THREE.Vector3(rudHingeX, rudHingeY0, zOff),
           new THREE.Vector3(rudHingeX, tail.hZ + cfg.vStabHeight - 4, zOff),
           aft
         );
       });
     }
     return items;
-  }, [ailerons, tail, cfg.vStabHeight, elevHingeX, elevHalf, rudHingeX, rudY0, finZs]);
+  }, [ailerons, tail, cfg.vStabHeight, elevHingeX, elevSpans, rudHingeX, rudHingeY0, finZs]);
 
   return (
     <group>
@@ -174,17 +178,20 @@ export const ControlSurfaces3D: React.FC<{ stress: WingStressResult; applyFlex: 
         ))}
 
       {/* Elevator (H-Stab) */}
-      {anyActive && tail.hasStab && (
-        <HingedFlap
-          h0={new THREE.Vector3(elevHingeX, tail.hY, -elevHalf)}
-          h1={new THREE.Vector3(elevHingeX, tail.hY, elevHalf)}
-          aftDir={new THREE.Vector3(1, 0, 0)}
-          chordMm={elevChord}
-          thickMm={4.5}
-          angleDeg={-pitch * 25}
-          active={Math.abs(pitch) > 0.01}
-        />
-      )}
+      {anyActive &&
+        tail.hasStab &&
+        elevSpans.map(([z0, z1]) => (
+          <HingedFlap
+            key={`elev_${z0}`}
+            h0={new THREE.Vector3(elevHingeX, tail.hY, z0)}
+            h1={new THREE.Vector3(elevHingeX, tail.hY, z1)}
+            aftDir={new THREE.Vector3(1, 0, 0)}
+            chordMm={elevChord}
+            thickMm={4.5}
+            angleDeg={-pitch * 25}
+            active={Math.abs(pitch) > 0.01}
+          />
+        ))}
 
       {/* Rudder(s) (V-Stab) */}
       {anyActive &&

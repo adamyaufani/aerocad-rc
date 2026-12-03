@@ -39,7 +39,9 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             (takikan bawah rib, mengikuti dihedral), tutup hatch ply 1,5 mm L/R, blok dudukan,
                             lubang kabel rib root→bay; getWingServoBay()/getWingServoCentres() dipakai 3D & W&B
   fuseKeels.ts              keel atas/bawah (chamfered/oval) + slot half-lap pasangannya di former (getKeelSpec)
-  tail.ts                   ekor rangka built-up (stab/elevator, fin/rudder)
+  tail.ts                   ekor rangka built-up (stab/elevator, fin/rudder); getTailMountPlan: stab tembus slot
+                            side wall (TE dipotong mundur dari former ekor), fin duduk di atas body + tab ke stab,
+                            elevator 2 belahan + kawat U (music wire, cut list); body berakhir di tail post (getTailPostX)
   sticks.ts                 strip yang dibeli jadi: LE/TE stock (TE berhenti di rib batas aileron), hinge spar
                             & aileron stock baji (Built-up), longeron, wing strut V (cut list, bukan laser)
   builtupStock.ts           ukuran strip & posisi longeron; clipU

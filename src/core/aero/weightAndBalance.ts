@@ -108,6 +108,7 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   const wingStock = sticksMass(sticks.filter((s) => s.kind === 'le' || s.kind === 'te'));
   const struts = sticksMass(sticks.filter((s) => s.kind === 'strut'));
   const wingPins = sticksMass(sticks.filter((s) => s.kind === 'pin'));
+  const elevJoiner = sticksMass(sticks.filter((s) => s.kind === 'elev_joiner'));
   const longerons = sticksMass(sticks.filter((s) => s.kind === 'longeron'));
   const hardpoints = partsMass(ofKind('hardpoint'));
   // Control surfaces: tapered aileron stock (built-up) or the flat sheet panel (other styles)
@@ -139,6 +140,9 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
       : []),
     ...(wingPins.massG > 0
       ? [{ id: 'wing_pins', name: 'Pin Anti-putar Sayap ×2 (carbon)', massG: wingPins.massG, xMm: wingPins.xMm, category: 'structure' as const }]
+      : []),
+    ...(elevJoiner.massG > 0
+      ? [{ id: 'elev_joiner', name: 'Kawat U Joiner Elevator (music wire)', massG: elevJoiner.massG, xMm: elevJoiner.xMm, category: 'structure' as const }]
       : []),
     ...(struts.massG > 0
       ? [{ id: 'wing_struts', name: 'Wing Strut ×4 (Balsa Strip)', massG: struts.massG, xMm: struts.xMm, category: 'structure' as const }]

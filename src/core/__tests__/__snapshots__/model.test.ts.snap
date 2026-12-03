@@ -2,14 +2,15 @@
 
 exports[`preset aerobatic > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 793,
-  "cgPctMac": 29.7,
+  "auwG": 796,
+  "cgPctMac": 31.1,
   "cutList": [
     "2x466 Leading Edge",
     "2x462 Aileron Hinge Spar (Sub-TE)",
     "2x462 Aileron (balsa baji)",
     "4x886 Longeron Fuselage",
     "2x102 Pin Anti-putar Sayap",
+    "1x176 Kawat U Joiner Elevator (lurus 148 mm, kaki 14 mm)",
     "1x1023 Main Spar",
     "1x1023 Rear Spar",
   ],
@@ -19,7 +20,7 @@ exports[`preset aerobatic > style builtup > matches the key-numbers snapshot 1`]
     "former": 7,
     "fuse_keel": 2,
     "hardpoint": 2,
-    "tail_elevator": 1,
+    "tail_elevator": 2,
     "tail_fin": 1,
     "tail_rudder": 1,
     "tail_stab": 1,
@@ -28,8 +29,8 @@ exports[`preset aerobatic > style builtup > matches the key-numbers snapshot 1`]
     "wing_servo": 14,
   },
   "sheet": [
-    1676,
-    1355,
+    1636,
+    1173,
   ],
   "sticks": [
     "le_stock:466/466",
@@ -37,6 +38,7 @@ exports[`preset aerobatic > style builtup > matches the key-numbers snapshot 1`]
     "aileron_stock:461/461",
     "longeron:885/885/886/886",
     "wing_pin:102/102",
+    "elev_joiner:176",
   ],
 }
 `;
@@ -71,8 +73,8 @@ exports[`preset aerobatic > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 726,
-  "cgPctMac": 23.5,
+  "auwG": 730,
+  "cgPctMac": 25.2,
   "cutList": [
     "2x600 Leading Edge",
     "2x258 Trailing Edge (segitiga)",
@@ -81,6 +83,7 @@ exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`]
     "2x376 Wing Strut",
     "2x379 Wing Strut",
     "2x98 Pin Anti-putar Sayap",
+    "1x182 Kawat U Joiner Elevator (lurus 155 mm, kaki 14 mm)",
     "1x1302 Main Spar",
     "1x1302 Rear Spar",
   ],
@@ -90,7 +93,7 @@ exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`]
     "former": 8,
     "fuse_side": 2,
     "hardpoint": 2,
-    "tail_elevator": 1,
+    "tail_elevator": 2,
     "tail_fin": 1,
     "tail_rudder": 1,
     "tail_stab": 1,
@@ -100,7 +103,7 @@ exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`]
   },
   "sheet": [
     961,
-    1591,
+    1388,
   ],
   "sticks": [
     "le_stock:599/599",
@@ -109,6 +112,7 @@ exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`]
     "aileron_stock:340/340",
     "wing_strut:376/378/376/378",
     "wing_pin:98/98",
+    "elev_joiner:182",
   ],
 }
 `;
@@ -278,8 +282,8 @@ exports[`preset flying_wing > style hybrid > matches the key-numbers snapshot 1`
 
 exports[`preset glider > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 673,
-  "cgPctMac": 28.4,
+  "auwG": 676,
+  "cgPctMac": 30.7,
   "cutList": [
     "2x805 Leading Edge",
     "2x358 Trailing Edge (segitiga)",
@@ -288,6 +292,7 @@ exports[`preset glider > style builtup > matches the key-numbers snapshot 1`] = 
     "2x1014 Longeron Fuselage",
     "2x1013 Longeron Fuselage",
     "2x99 Pin Anti-putar Sayap",
+    "1x172 Kawat U Joiner Elevator (lurus 148 mm, kaki 12 mm)",
     "1x1685 Main Spar",
     "1x1685 Rear Spar",
   ],
@@ -297,7 +302,7 @@ exports[`preset glider > style builtup > matches the key-numbers snapshot 1`] = 
     "former": 7,
     "fuse_keel": 3,
     "hardpoint": 1,
-    "tail_elevator": 1,
+    "tail_elevator": 2,
     "tail_fin": 1,
     "tail_rudder": 1,
     "tail_stab": 1,
@@ -306,8 +311,8 @@ exports[`preset glider > style builtup > matches the key-numbers snapshot 1`] = 
     "wing_servo": 14,
   },
   "sheet": [
-    1706,
-    1441,
+    1686,
+    1229,
   ],
   "sticks": [
     "le_stock:804/804",
@@ -316,6 +321,7 @@ exports[`preset glider > style builtup > matches the key-numbers snapshot 1`] = 
     "aileron_stock:444/444",
     "longeron:1014/1014/1013/1013",
     "wing_pin:98/98",
+    "elev_joiner:172",
   ],
 }
 `;
@@ -350,14 +356,15 @@ exports[`preset glider > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset jet_edf > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 895,
-  "cgPctMac": 33.5,
+  "auwG": 899,
+  "cgPctMac": 34.4,
   "cutList": [
     "2x412 Leading Edge",
     "2x390 Aileron Hinge Spar (Sub-TE)",
     "2x390 Aileron (balsa baji)",
     "4x928 Longeron Fuselage",
     "2x88 Pin Anti-putar Sayap",
+    "1x168 Kawat U Joiner Elevator (lurus 140 mm, kaki 14 mm)",
     "1x893 Main Spar",
     "1x893 Rear Spar",
   ],
@@ -366,7 +373,7 @@ exports[`preset jet_edf > style builtup > matches the key-numbers snapshot 1`] =
     "former": 10,
     "fuse_keel": 2,
     "hardpoint": 1,
-    "tail_elevator": 1,
+    "tail_elevator": 2,
     "tail_fin": 1,
     "tail_rudder": 1,
     "tail_stab": 1,
@@ -375,8 +382,8 @@ exports[`preset jet_edf > style builtup > matches the key-numbers snapshot 1`] =
     "wing_servo": 14,
   },
   "sheet": [
-    1794,
-    1315,
+    1724,
+    1176,
   ],
   "sticks": [
     "le_stock:412/412",
@@ -384,6 +391,7 @@ exports[`preset jet_edf > style builtup > matches the key-numbers snapshot 1`] =
     "aileron_stock:389/389",
     "longeron:928/928/927/927",
     "wing_pin:88/88",
+    "elev_joiner:167",
   ],
 }
 `;
@@ -483,8 +491,8 @@ exports[`preset plank > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 692,
-  "cgPctMac": 35.5,
+  "auwG": 696,
+  "cgPctMac": 36.9,
   "cutList": [
     "2x560 Leading Edge",
     "2x240 Trailing Edge (segitiga)",
@@ -493,6 +501,7 @@ exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] =
     "2x351 Wing Strut",
     "2x355 Wing Strut",
     "2x92 Pin Anti-putar Sayap",
+    "1x184 Kawat U Joiner Elevator (lurus 156 mm, kaki 14 mm)",
     "1x1209 Main Spar",
     "1x1209 Rear Spar",
   ],
@@ -502,7 +511,7 @@ exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] =
     "former": 7,
     "fuse_side": 2,
     "hardpoint": 2,
-    "tail_elevator": 1,
+    "tail_elevator": 2,
     "tail_fin": 1,
     "tail_rudder": 1,
     "tail_stab": 1,
@@ -512,7 +521,7 @@ exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] =
   },
   "sheet": [
     890,
-    1554,
+    1351,
   ],
   "sticks": [
     "le_stock:560/560",
@@ -521,6 +530,7 @@ exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] =
     "aileron_stock:317/317",
     "wing_strut:350/355/350/355",
     "wing_pin:92/92",
+    "elev_joiner:183",
   ],
 }
 `;
@@ -630,8 +640,8 @@ exports[`preset twin_boom > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset twin_motor > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 901,
-  "cgPctMac": 34.9,
+  "auwG": 905,
+  "cgPctMac": 36.3,
   "cutList": [
     "2x599 Leading Edge",
     "2x258 Trailing Edge (segitiga)",
@@ -640,6 +650,7 @@ exports[`preset twin_motor > style builtup > matches the key-numbers snapshot 1`
     "2x949 Longeron Fuselage",
     "2x948 Longeron Fuselage",
     "2x95 Pin Anti-putar Sayap",
+    "1x184 Kawat U Joiner Elevator (lurus 156 mm, kaki 14 mm)",
     "1x1302 Main Spar",
     "1x1302 Rear Spar",
   ],
@@ -648,7 +659,7 @@ exports[`preset twin_motor > style builtup > matches the key-numbers snapshot 1`
     "former": 8,
     "fuse_keel": 3,
     "hardpoint": 1,
-    "tail_elevator": 1,
+    "tail_elevator": 2,
     "tail_fin": 1,
     "tail_rudder": 1,
     "tail_stab": 1,
@@ -657,8 +668,8 @@ exports[`preset twin_motor > style builtup > matches the key-numbers snapshot 1`
     "wing_servo": 14,
   },
   "sheet": [
-    1727,
-    1525,
+    1685,
+    1316,
   ],
   "sticks": [
     "le_stock:599/599",
@@ -667,6 +678,7 @@ exports[`preset twin_motor > style builtup > matches the key-numbers snapshot 1`
     "aileron_stock:339/339",
     "longeron:949/949/948/948",
     "wing_pin:95/95",
+    "elev_joiner:183",
   ],
 }
 `;

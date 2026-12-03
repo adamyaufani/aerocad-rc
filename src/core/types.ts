@@ -16,6 +16,7 @@ export type MaterialId =
   | 'plywood_3mm'
   | 'balsa_3mm'
   | 'carbon_tube'
+  | 'music_wire'
   | 'pine_strip'
   | 'foamboard_5mm'
   | 'lw_pla'

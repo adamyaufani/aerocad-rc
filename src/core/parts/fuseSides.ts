@@ -54,6 +54,8 @@ export interface FormerSlot {
   t: number;
   yc: number;
   h: number;
+  /** DXF layer of the slot (default FORMER_SLOT) */
+  layer?: string;
 }
 
 /** Developed (unrolled) side: arc length u along the plan-view mid-surface ↔ station x. */
@@ -212,7 +214,7 @@ export function buildFuseSides(
       cy: s.yc,
       w: s.t + SLOT_CLEARANCE_MM,
       h: s.h + SLOT_CLEARANCE_MM,
-      layer: 'FORMER_SLOT',
+      layer: s.layer ?? 'FORMER_SLOT',
     });
   }
 

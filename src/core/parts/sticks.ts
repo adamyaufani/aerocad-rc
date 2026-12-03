@@ -7,6 +7,8 @@ import { getControlSurfaceSpanU, getFormerPoly2D, getWingRibU, getWingRootU, get
 import { getLongeronCentres, getLongeronSize, getWingStock } from './builtupStock';
 import { getFuseInnerWidth } from './fuseSides';
 import { getWingPin } from './wing';
+import { getTailMountPlan } from './tail';
+import { getTailFrame } from '../geometry/tailPlanform';
 import { ribMatrix, stationFrame } from './frames';
 import { vAt } from './polygon';
 import { RIB_FOIL_POINTS, type PartBuildOptions, type StickPart, type Vec2 } from './types';
@@ -197,7 +199,46 @@ export function buildStickParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): 
   if (strut) sticks.push(strut);
   const pin = wingPinStick(cfg);
   if (pin) sticks.push(pin);
+  const joiner = elevatorJoinerStick(cfg);
+  if (joiner) sticks.push(joiner);
   return sticks;
+}
+
+/**
+ * Elevator joiner: one music wire bent into a flat U. The long leg runs along the elevator hinge line
+ * (in the leading-edge groove of both halves, across the rudder gap); the bent ends go aft into the
+ * slot in each half, so both halves always move together.
+ */
+function elevatorJoinerStick(cfg: PlaneConfig): StickPart | null {
+  const mp = getTailMountPlan(cfg);
+  if (!mp) return null;
+  const tf = getTailFrame(cfg);
+  const w = mp.wire;
+  const r = w.d / 2;
+  const x = w.front + w.groove / 2;
+  const z = w.zRun - w.groove / 2;
+  const xb = w.front + w.leg - 0.5;
+  const path = [new THREE.Vector3(xb, tf.hY, -z), new THREE.Vector3(x, tf.hY, -z), new THREE.Vector3(x, tf.hY, z), new THREE.Vector3(xb, tf.hY, z)];
+  const rings = path.map((c, i) => {
+    const prev = path[Math.max(0, i - 1)];
+    const next = path[Math.min(path.length - 1, i + 1)];
+    const dir = next.clone().sub(prev).normalize();
+    const n1 = new THREE.Vector3(0, 1, 0);
+    const n2 = new THREE.Vector3().crossVectors(dir, n1).normalize();
+    return Array.from({ length: 8 }, (_, k) => {
+      const th = (k / 8) * Math.PI * 2;
+      return c.clone().addScaledVector(n1, r * Math.cos(th)).addScaledVector(n2, r * Math.sin(th));
+    });
+  });
+  return {
+    id: 'elev_joiner',
+    label: `Kawat U Joiner Elevator (lurus ${Math.round(2 * z)} mm, kaki ${Math.round(xb - x)} mm)`,
+    kind: 'elev_joiner',
+    material: 'music_wire',
+    sectionLabel: `Ø${w.d}`,
+    sectionArea: Math.PI * r * r,
+    pieces: [rings],
+  };
 }
 
 /**

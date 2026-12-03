@@ -13,6 +13,8 @@ import { subtractPolygon, unionPolygons } from './clipper';
 import { resolvePartSpec } from './overrides';
 import { buildFuseSides, getFuseInnerWidth, getFuseSideThickness, type FormerSlot } from './fuseSides';
 import { buildFuseKeels, getKeelSpec, keelSlotsForFormer } from './fuseKeels';
+import { getTailMountPlan } from './tail';
+import { getTailFrame, stabStation } from '../geometry/tailPlanform';
 import { cleanLoop, clipV, holeInside, vAt } from './polygon';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
@@ -40,6 +42,14 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
       low: rootSt.yBase + vAt(foil.lower as Vec2[], fx) * rootSt.chord,
       high: rootSt.yBase + vAt(foil.upper as Vec2[], fx) * rootSt.chord,
     };
+  };
+  // The built-up tail's stab passes through the fuselage: formers it crosses are split like at the wing
+  const tailMount = getTailMountPlan(cfg);
+  const bandAt = (x: number): { low: number; high: number } | null => {
+    const w = wingBandAt(x);
+    if (w || !tailMount) return w;
+    const sb = tailMount.stab;
+    return x >= sb.x0 - 1 && x <= sb.x1 + 1 ? { low: sb.y - sb.half, high: sb.y + sb.half } : null;
   };
   const fwIdx = getFirewallFormerIndex(cfg);
   const longeron = getLongeronSize(cfg);
@@ -119,7 +129,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
 
     // Wing saddle: a former inside the wing chord is cut where the wing passes, leaving a lower
     // piece (and an upper "turtle deck" piece when the wing goes through the fuselage).
-    const band = isFirewall ? null : wingBandAt(x);
+    const band = isFirewall ? null : bandAt(x);
     const pieces: { outline: Vec2[]; holes: PartHole[]; top: boolean }[] = [];
     const top = Math.max(...outline.map((p) => p[1]));
     const bot = Math.min(...outline.map((p) => p[1]));
@@ -152,7 +162,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
       let wLow = Infinity;
       let wHigh = -Infinity;
       for (const dx of [-t / 2 - 1, 0, t / 2 + 1]) {
-        const b = wingBandAt(x + dx);
+        const b = bandAt(x + dx);
         if (b) {
           wLow = Math.min(wLow, b.low - dims.zc);
           wHigh = Math.max(wHigh, b.high - dims.zc);
@@ -199,6 +209,15 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   const tray = getServoTrayPlan(cfg);
   if (tray && tray.tabDepth > 0) {
     for (const u of tray.tabU) sideSlots.push({ x: tray.x0 + u, t: tray.tabLen, yc: tray.yMid, h: tray.t });
+  }
+  // The stab slides through a slot in each side wall (from its leading edge at the wall to the cut-back)
+  if (tailMount && sideT) {
+    const sb = tailMount.stab;
+    const zw = getFuseDimsAtX(cfg, sb.x0).w / 2;
+    const st = stabStation(getTailFrame(cfg), Math.min(1, zw / Math.max(cfg.hStabSpan / 2, 1)));
+    const xa = st.xLE - 1;
+    const xb = sb.x1 + 1;
+    if (xb - xa > 5) sideSlots.push({ x: (xa + xb) / 2, t: xb - xa - SLOT_CLEARANCE_MM, yc: sb.y, h: tailMount.tS, layer: 'STAB_SLOT' });
   }
   const sides = buildFuseSides(cfg, foil, sideSlots, stations, longeron ?? 0);
   if (sides) parts.push(sides);

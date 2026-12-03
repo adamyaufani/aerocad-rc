@@ -86,9 +86,8 @@ export function finStation(cfg: PlaneConfig, tf: TailFrame, t: number): { xLE: n
 /**
  * Hinge layout of the elevator and rudder, shared by the lattice parts and the 3D control surfaces.
  * Single-fin tail (Cessna style): the fuselage ends at the tail post on the elevator hinge line and
- * the rudder hinges on the same post. The elevator stays one piece, its halves joined by a strip just
- * behind the hinge, with a notch behind that strip in which the rudder swings; the rudder's lower
- * edge clears the strip at full up elevator.
+ * the rudder hinges on the same post. The elevator is two halves joined by a U-shaped music wire,
+ * with a gap between them in which the rudder swings; the rudder runs down to the bottom of the post.
  */
 export function getTailHinges(cfg: PlaneConfig) {
   const tf = getTailFrame(cfg);
@@ -98,16 +97,15 @@ export function getTailHinges(cfg: PlaneConfig) {
   const single = tf.hasStab && tf.hasFin && tf.finZ.length === 1;
   const xRud = single ? xElev : tf.L - cfg.vStabRoot * 0.35;
   const sin = Math.sin((25 * Math.PI) / 180);
-  const bridge = single ? Math.max(6, (tf.L - xElev) * 0.25) : 0;
+  const post = getFuseDimsAtX(cfg, Math.min(xElev, getFuselagePodLength(cfg)));
   return {
     gap,
     xElev,
     xRud,
-    /** Joining strip depth behind the elevator hinge (0 = no centre notch) */
-    bridge,
-    /** Half-width of the elevator's centre notch (rudder swings ±25° inside it) */
+    single,
+    /** Half-width of the gap between the elevator halves (rudder swings ±25° inside it); 0 = one piece */
     notchHalf: single ? t / 2 + (tf.L - xRud) * sin + 1.5 : 0,
-    /** Rudder lower edge above the stab mid-plane */
-    rudBottom: single ? t + (gap + bridge) * sin + 1.5 : 0,
+    /** Rudder lower edge relative to the fin root (tail post bottom on a single-fin tail) */
+    rudBottom: single ? post.zc - post.h / 2 - tf.hZ : 0,
   };
 }
