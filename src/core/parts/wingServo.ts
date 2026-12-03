@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
-import { getWingRibU, getWingStation3D } from '../geometry/stations';
+import { getControlSurfaceSpanU, getWingRibU, getWingStation3D } from '../geometry/stations';
 import { getServoSize, type BoxSize } from '../hardware/componentSizes';
 import { getBuildStyle } from '../buildStyle';
 import { NEG, X, Y, Z, ribMatrix } from './frames';
@@ -66,6 +66,18 @@ export function getWingServoBay(cfg: PlaneConfig): WingServoBay | null {
   // Bay containing the requested span position (clamped to the bays that exist)
   let k = us.findIndex((u, i) => i < us.length - 1 && uReq >= u && uReq < us[i + 1]);
   if (k < 0) k = uReq < us[0] ? 0 : us.length - 2;
+  // The servo must sit in line with the control surface, so the pushrod runs straight aft to the
+  // horn: keep it in a bay inside the aileron's rib-to-rib span,
+  // the one nearest the requested position.
+  const cs = cfg.controlSurface;
+  if (cs.enabled) {
+    const { u0: uStart, u1: uEnd } = getControlSurfaceSpanU(cfg);
+    const inZone = (i: number) => us[i] >= uStart - 1e-6 && us[i + 1] <= uEnd + 1e-6;
+    if (!inZone(k)) {
+      const bays = us.slice(0, -1).map((_, i) => i).filter(inZone);
+      if (bays.length) k = bays.reduce((a, b) => (Math.abs((us[b] + us[b + 1]) / 2 - uReq) < Math.abs((us[a] + us[a + 1]) / 2 - uReq) ? b : a));
+    }
+  }
   const uc = (us[k] + us[k + 1]) / 2;
   const bayWidthMm = (us[k + 1] - us[k]) * half - (ribThick(cfg, k) + ribThick(cfg, k + 1)) / 2;
 

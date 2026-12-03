@@ -2,14 +2,15 @@
 
 exports[`preset aerobatic > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 795,
-  "cgPctMac": 30.5,
+  "auwG": 796,
+  "cgPctMac": 31.1,
   "cutList": [
     "2x466 Leading Edge",
     "2x462 Aileron Hinge Spar (Sub-TE)",
     "2x462 Aileron (balsa baji)",
-    "4x925 Longeron Fuselage",
+    "4x886 Longeron Fuselage",
     "2x102 Pin Anti-putar Sayap",
+    "1x153 Kawat U Joiner Elevator (lurus 126 mm, kaki 14 mm)",
     "1x1023 Main Spar",
     "1x1023 Rear Spar",
   ],
@@ -19,7 +20,7 @@ exports[`preset aerobatic > style builtup > matches the key-numbers snapshot 1`]
     "former": 7,
     "fuse_keel": 2,
     "hardpoint": 2,
-    "tail_elevator": 1,
+    "tail_elevator": 2,
     "tail_fin": 1,
     "tail_rudder": 1,
     "tail_stab": 1,
@@ -28,23 +29,24 @@ exports[`preset aerobatic > style builtup > matches the key-numbers snapshot 1`]
     "wing_servo": 14,
   },
   "sheet": [
-    1702,
-    1359,
+    1636,
+    1186,
   ],
   "sticks": [
     "le_stock:466/466",
     "ail_hinge_spar:461/461",
     "aileron_stock:461/461",
-    "longeron:924/924/924/924",
+    "longeron:885/885/886/886",
     "wing_pin:102/102",
+    "elev_joiner:153",
   ],
 }
 `;
 
 exports[`preset aerobatic > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 744,
-  "cgPctMac": 24.8,
+  "auwG": 743,
+  "cgPctMac": 23.9,
   "cutList": [
     "2x104 Pin Anti-putar Sayap",
     "1x1023 Main Spar",
@@ -60,8 +62,8 @@ exports[`preset aerobatic > style hybrid > matches the key-numbers snapshot 1`] 
     "wing_rib": 12,
   },
   "sheet": [
-    1171,
-    801,
+    1205,
+    803,
   ],
   "sticks": [
     "wing_pin:104/104",
@@ -71,59 +73,62 @@ exports[`preset aerobatic > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 698,
-  "cgPctMac": 27,
+  "auwG": 782,
+  "cgPctMac": 27.6,
   "cutList": [
     "2x600 Leading Edge",
     "2x258 Trailing Edge (segitiga)",
     "2x340 Aileron Hinge Spar (Sub-TE)",
     "2x340 Aileron (balsa baji)",
-    "2x1001 Longeron Fuselage",
-    "2x985 Longeron Fuselage",
     "2x376 Wing Strut",
     "2x379 Wing Strut",
-    "2x95 Pin Anti-putar Sayap",
-    "1x1302 Main Spar",
+    "2x98 Pin Anti-putar Sayap",
+    "1x153 Kawat U Joiner Elevator (lurus 126 mm, kaki 14 mm)",
+    "1x36 Pushrod Steering Roda Hidung (incl. Z-bend)",
+    "2x651 Main Spar (per belahan, ujung masuk spar box)",
     "1x1302 Rear Spar",
   ],
   "partCopies": {
     "battery_tray": 1,
-    "firewall": 1,
+    "firewall": 6,
     "former": 8,
-    "fuse_keel": 3,
-    "hardpoint": 2,
-    "tail_elevator": 1,
+    "fuse_sheet": 4,
+    "fuse_side": 2,
+    "hardpoint": 3,
+    "tail_elevator": 2,
     "tail_fin": 1,
     "tail_rudder": 1,
     "tail_stab": 1,
-    "wing_joiner": 1,
+    "wing_joiner": 8,
     "wing_rib": 16,
     "wing_servo": 14,
   },
   "sheet": [
-    1754,
-    1436,
+    962,
+    1649,
   ],
   "sticks": [
     "le_stock:599/599",
     "te_stock:257/257",
     "ail_hinge_spar:340/340",
     "aileron_stock:340/340",
-    "longeron:1000/1000/985/985",
     "wing_strut:376/378/376/378",
-    "wing_pin:95/95",
+    "wing_pin:98/98",
+    "elev_joiner:153",
+    "steer_pushrod:36",
   ],
 }
 `;
 
 exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 667,
-  "cgPctMac": 21.5,
+  "auwG": 683,
+  "cgPctMac": 23,
   "cutList": [
     "2x376 Wing Strut",
     "2x379 Wing Strut",
     "2x97 Pin Anti-putar Sayap",
+    "1x36 Pushrod Steering Roda Hidung (incl. Z-bend)",
     "1x1302 Main Spar",
     "1x1302 Rear Spar",
   ],
@@ -131,18 +136,19 @@ exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] 
     "battery_tray": 1,
     "firewall": 1,
     "former": 8,
-    "hardpoint": 2,
+    "hardpoint": 3,
     "wing_aileron": 2,
     "wing_joiner": 1,
     "wing_rib": 16,
   },
   "sheet": [
-    1024,
-    939,
+    1058,
+    976,
   ],
   "sticks": [
     "wing_strut:376/378/376/378",
     "wing_pin:97/97",
+    "steer_pushrod:36",
   ],
 }
 `;
@@ -188,8 +194,8 @@ exports[`preset delta > style builtup > matches the key-numbers snapshot 1`] = `
 
 exports[`preset delta > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 610,
-  "cgPctMac": 21.6,
+  "auwG": 611,
+  "cgPctMac": 21.8,
   "cutList": [
     "2x88 Pin Anti-putar Sayap",
     "1x837 Main Spar",
@@ -204,7 +210,7 @@ exports[`preset delta > style hybrid > matches the key-numbers snapshot 1`] = `
     "wing_rib": 12,
   },
   "sheet": [
-    1174,
+    1226,
     538,
   ],
   "sticks": [
@@ -270,7 +276,7 @@ exports[`preset flying_wing > style hybrid > matches the key-numbers snapshot 1`
     "wing_rib": 14,
   },
   "sheet": [
-    1200,
+    1243,
     515,
   ],
   "sticks": [
@@ -281,16 +287,17 @@ exports[`preset flying_wing > style hybrid > matches the key-numbers snapshot 1`
 
 exports[`preset glider > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 674,
-  "cgPctMac": 29.4,
+  "auwG": 676,
+  "cgPctMac": 30.5,
   "cutList": [
     "2x805 Leading Edge",
     "2x358 Trailing Edge (segitiga)",
     "2x444 Aileron Hinge Spar (Sub-TE)",
     "2x445 Aileron (balsa baji)",
-    "2x1043 Longeron Fuselage",
-    "2x1042 Longeron Fuselage",
+    "2x1014 Longeron Fuselage",
+    "2x1013 Longeron Fuselage",
     "2x99 Pin Anti-putar Sayap",
+    "1x150 Kawat U Joiner Elevator (lurus 126 mm, kaki 12 mm)",
     "1x1685 Main Spar",
     "1x1685 Rear Spar",
   ],
@@ -300,7 +307,7 @@ exports[`preset glider > style builtup > matches the key-numbers snapshot 1`] = 
     "former": 7,
     "fuse_keel": 3,
     "hardpoint": 1,
-    "tail_elevator": 1,
+    "tail_elevator": 2,
     "tail_fin": 1,
     "tail_rudder": 1,
     "tail_stab": 1,
@@ -309,24 +316,25 @@ exports[`preset glider > style builtup > matches the key-numbers snapshot 1`] = 
     "wing_servo": 14,
   },
   "sheet": [
-    1722,
-    1445,
+    1686,
+    1237,
   ],
   "sticks": [
     "le_stock:804/804",
     "te_stock:358/358",
     "ail_hinge_spar:444/444",
     "aileron_stock:444/444",
-    "longeron:1042/1042/1041/1041",
+    "longeron:1014/1014/1013/1013",
     "wing_pin:98/98",
+    "elev_joiner:150",
   ],
 }
 `;
 
 exports[`preset glider > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 674,
-  "cgPctMac": 26.6,
+  "auwG": 673,
+  "cgPctMac": 25.6,
   "cutList": [
     "2x99 Pin Anti-putar Sayap",
     "1x1685 Main Spar",
@@ -342,8 +350,8 @@ exports[`preset glider > style hybrid > matches the key-numbers snapshot 1`] = `
     "wing_rib": 20,
   },
   "sheet": [
-    1091,
-    725,
+    1112,
+    727,
   ],
   "sticks": [
     "wing_pin:98/98",
@@ -353,15 +361,15 @@ exports[`preset glider > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset jet_edf > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 898,
-  "cgPctMac": 34.1,
+  "auwG": 899,
+  "cgPctMac": 34.4,
   "cutList": [
     "2x412 Leading Edge",
     "2x390 Aileron Hinge Spar (Sub-TE)",
     "2x390 Aileron (balsa baji)",
-    "2x963 Longeron Fuselage",
-    "2x962 Longeron Fuselage",
+    "4x928 Longeron Fuselage",
     "2x88 Pin Anti-putar Sayap",
+    "1x148 Kawat U Joiner Elevator (lurus 120 mm, kaki 14 mm)",
     "1x893 Main Spar",
     "1x893 Rear Spar",
   ],
@@ -370,7 +378,7 @@ exports[`preset jet_edf > style builtup > matches the key-numbers snapshot 1`] =
     "former": 10,
     "fuse_keel": 2,
     "hardpoint": 1,
-    "tail_elevator": 1,
+    "tail_elevator": 2,
     "tail_fin": 1,
     "tail_rudder": 1,
     "tail_stab": 1,
@@ -379,23 +387,24 @@ exports[`preset jet_edf > style builtup > matches the key-numbers snapshot 1`] =
     "wing_servo": 14,
   },
   "sheet": [
-    1799,
-    1319,
+    1724,
+    1187,
   ],
   "sticks": [
     "le_stock:412/412",
     "ail_hinge_spar:390/390",
     "aileron_stock:389/389",
-    "longeron:962/962/962/962",
+    "longeron:928/928/927/927",
     "wing_pin:88/88",
+    "elev_joiner:148",
   ],
 }
 `;
 
 exports[`preset jet_edf > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 869,
-  "cgPctMac": 29.9,
+  "auwG": 868,
+  "cgPctMac": 29.4,
   "cutList": [
     "2x90 Pin Anti-putar Sayap",
     "1x893 Main Spar",
@@ -410,8 +419,8 @@ exports[`preset jet_edf > style hybrid > matches the key-numbers snapshot 1`] = 
     "wing_rib": 12,
   },
   "sheet": [
-    1086,
-    1009,
+    1161,
+    1005,
   ],
   "sticks": [
     "wing_pin:89/89",
@@ -460,8 +469,8 @@ exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
 
 exports[`preset plank > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 426,
-  "cgPctMac": 17.9,
+  "auwG": 428,
+  "cgPctMac": 18.2,
   "cutList": [
     "2x103 Pin Anti-putar Sayap",
     "1x980 Main Spar",
@@ -476,7 +485,7 @@ exports[`preset plank > style hybrid > matches the key-numbers snapshot 1`] = `
     "wing_rib": 12,
   },
   "sheet": [
-    1090,
+    1184,
     513,
   ],
   "sticks": [
@@ -487,8 +496,8 @@ exports[`preset plank > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 714,
-  "cgPctMac": 37.2,
+  "auwG": 705,
+  "cgPctMac": 38.7,
   "cutList": [
     "2x560 Leading Edge",
     "2x240 Trailing Edge (segitiga)",
@@ -497,26 +506,28 @@ exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] =
     "2x351 Wing Strut",
     "2x355 Wing Strut",
     "2x92 Pin Anti-putar Sayap",
-    "1x1209 Main Spar",
+    "1x153 Kawat U Joiner Elevator (lurus 126 mm, kaki 14 mm)",
+    "2x604 Main Spar (per belahan, ujung masuk spar box)",
     "1x1209 Rear Spar",
   ],
   "partCopies": {
     "battery_tray": 1,
     "firewall": 1,
     "former": 7,
+    "fuse_sheet": 2,
     "fuse_side": 2,
     "hardpoint": 2,
-    "tail_elevator": 1,
+    "tail_elevator": 2,
     "tail_fin": 1,
     "tail_rudder": 1,
     "tail_stab": 1,
-    "wing_joiner": 1,
+    "wing_joiner": 8,
     "wing_rib": 16,
     "wing_servo": 14,
   },
   "sheet": [
-    928,
-    1559,
+    890,
+    1580,
   ],
   "sticks": [
     "le_stock:560/560",
@@ -525,14 +536,15 @@ exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] =
     "aileron_stock:317/317",
     "wing_strut:350/355/350/355",
     "wing_pin:92/92",
+    "elev_joiner:153",
   ],
 }
 `;
 
 exports[`preset trainer > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 639,
-  "cgPctMac": 33.1,
+  "auwG": 637,
+  "cgPctMac": 32.1,
   "cutList": [
     "2x351 Wing Strut",
     "2x355 Wing Strut",
@@ -550,8 +562,8 @@ exports[`preset trainer > style hybrid > matches the key-numbers snapshot 1`] = 
     "wing_rib": 16,
   },
   "sheet": [
-    990,
-    970,
+    1009,
+    969,
   ],
   "sticks": [
     "wing_strut:350/355/350/355",
@@ -623,7 +635,7 @@ exports[`preset twin_boom > style hybrid > matches the key-numbers snapshot 1`] 
     "wing_rib": 16,
   },
   "sheet": [
-    1096,
+    1118,
     770,
   ],
   "sticks": [
@@ -634,16 +646,17 @@ exports[`preset twin_boom > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset twin_motor > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 903,
-  "cgPctMac": 35.8,
+  "auwG": 904,
+  "cgPctMac": 36.1,
   "cutList": [
     "2x599 Leading Edge",
     "2x258 Trailing Edge (segitiga)",
     "2x340 Aileron Hinge Spar (Sub-TE)",
     "2x340 Aileron (balsa baji)",
-    "2x987 Longeron Fuselage",
-    "2x985 Longeron Fuselage",
+    "2x949 Longeron Fuselage",
+    "2x948 Longeron Fuselage",
     "2x95 Pin Anti-putar Sayap",
+    "1x153 Kawat U Joiner Elevator (lurus 126 mm, kaki 14 mm)",
     "1x1302 Main Spar",
     "1x1302 Rear Spar",
   ],
@@ -652,7 +665,7 @@ exports[`preset twin_motor > style builtup > matches the key-numbers snapshot 1`
     "former": 8,
     "fuse_keel": 3,
     "hardpoint": 1,
-    "tail_elevator": 1,
+    "tail_elevator": 2,
     "tail_fin": 1,
     "tail_rudder": 1,
     "tail_stab": 1,
@@ -661,24 +674,25 @@ exports[`preset twin_motor > style builtup > matches the key-numbers snapshot 1`
     "wing_servo": 14,
   },
   "sheet": [
-    1750,
-    1528,
+    1685,
+    1328,
   ],
   "sticks": [
     "le_stock:599/599",
     "te_stock:257/257",
     "ail_hinge_spar:339/339",
     "aileron_stock:339/339",
-    "longeron:986/986/985/985",
+    "longeron:949/949/948/948",
     "wing_pin:95/95",
+    "elev_joiner:153",
   ],
 }
 `;
 
 exports[`preset twin_motor > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 849,
-  "cgPctMac": 30.9,
+  "auwG": 846,
+  "cgPctMac": 29.9,
   "cutList": [
     "2x97 Pin Anti-putar Sayap",
     "1x1302 Main Spar",
@@ -693,8 +707,8 @@ exports[`preset twin_motor > style hybrid > matches the key-numbers snapshot 1`]
     "wing_rib": 16,
   },
   "sheet": [
-    1090,
-    950,
+    1081,
+    955,
   ],
   "sticks": [
     "wing_pin:96/96",

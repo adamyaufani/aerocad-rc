@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getTailSheetTopY } from './fuseSheets';
 import type { PlaneConfig } from '../types';
 import { getMaterial } from '../materials/materials';
 import {
@@ -7,12 +8,16 @@ import {
   STAB_TIP_ROUND_U,
   finStation,
   getTailFrame,
+  getTailHinges,
   spanStations,
   stabStation,
 } from '../geometry/tailPlanform';
 import { NEG, X, Y, Z, frame } from './frames';
 import { cleanLoop, polyHole } from './polygon';
-import type { PartHole, StructuralPart, Vec2 } from './types';
+import { subtractPolygon, unionPolygons } from './clipper';
+import { getBuildStyle } from '../buildStyle';
+import { getFormerStationsX, getFuseDimsAtX } from '../geometry/fuselageShape';
+import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
 // ---------------------------------------------------------------------------
 // BUILT-UP TAIL: flat laser-cut balsa lattice (frame + ribs), stab/elevator and fin/rudder
@@ -52,27 +57,113 @@ function latticeOpenings(
   return holes;
 }
 
+/**
+ * How the built-up tail is fixed to a single-fin fuselage (null otherwise):
+ * - the one-piece stab slides sideways through a slot in each side wall (sets incidence and level);
+ *   between the walls its trailing edge is cut back to clear the tail-post former, and any other
+ *   former it crosses is split above/below it;
+ * - the fin sits on the fuselage top and keys down through it with two tabs into slots in the stab,
+ *   which holds the stab down and stands the fin square;
+ * - the elevator halves are joined by a U-shaped music wire: the long leg lies in a groove along each
+ *   half's leading edge, the bent ends go aft into a slot in each half.
+ */
+export function getTailMountPlan(cfg: PlaneConfig) {
+  if (getBuildStyle(cfg) !== 'builtup') return null;
+  const hg = getTailHinges(cfg);
+  if (!hg.single) return null;
+  const tf = getTailFrame(cfg);
+  const tS = getMaterial(cfg.materials.tail).thicknessMm;
+  const tF = getMaterial(cfg.materials.fuselage).thicknessMm;
+  const xPost = hg.xElev;
+  const xStabEnd = xPost - tF - 1;
+  const zCut = getFuseDimsAtX(cfg, xPost).w / 2 + 1;
+  // Fuselage top the fin sits on: the tail top sheet where there is one
+  const topAt = (x: number) => {
+    const xc = Math.min(x, xPost);
+    const onSheet = getTailSheetTopY(cfg, xc);
+    if (onSheet != null) return onSheet;
+    const d = getFuseDimsAtX(cfg, xc);
+    return d.zc + d.h / 2;
+  };
+  // Fin tabs: over the stab, between formers
+  const a = Math.max(finStation(cfg, tf, 0).xLE, tf.hX) + 6;
+  const b = xStabEnd - 6;
+  const tabLen = Math.min(12, Math.max(6, (b - a) * 0.2));
+  const formerXs = getFormerStationsX(cfg);
+  const clear = (x: number) => x - tabLen / 2 >= a && x + tabLen / 2 <= b && formerXs.every((f) => Math.abs(f - x) > tF / 2 + tabLen / 2 + 1);
+  const finTabs: number[] = [];
+  if (b - a > tabLen)
+    for (const f of [0.25, 0.75]) {
+      const x0 = a + (b - a) * f;
+      for (let k = 0; k < 200; k++) {
+        const x = x0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2);
+        if (clear(x) && finTabs.every((q) => Math.abs(q - x) > tabLen + 4)) {
+          finTabs.push(x);
+          break;
+        }
+      }
+    }
+  // Elevator joiner wire
+  const d = cfg.hStabSpan > 600 ? 2 : 1.5;
+  const front = xPost + hg.gap;
+  const nh = hg.notchAt(front);
+  const run = Math.min(60, Math.max(25, (tf.hHalf - nh) * 0.3));
+  const st = stabStation(tf, Math.min(1, nh / Math.max(tf.hHalf, 1)));
+  const leg = Math.max(6, Math.min(15, (st.xLE + st.chord - front) * 0.5));
+  return {
+    tS,
+    tF,
+    xPost,
+    xStabEnd,
+    zCut,
+    topAt,
+    /** Stab band through the side walls / formers: world Y centre and half thickness incl. clearance */
+    stab: { y: tf.hY, half: (tS + SLOT_CLEARANCE_MM) / 2, x0: tf.hX, x1: xStabEnd },
+    finTabs,
+    tabLen,
+    wire: { d, groove: d + 0.3, zRun: nh + run, front, leg },
+  };
+}
+
+const rect = (u0: number, u1: number, v0: number, v1: number): Vec2[] => [
+  [u0, v0],
+  [u1, v0],
+  [u1, v1],
+  [u0, v1],
+];
+
 export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
   const out: StructuralPart[] = [];
   const tf = getTailFrame(cfg);
   const material = cfg.materials.tail;
   const t = getMaterial(material).thicknessMm;
-  const hingeGap = 1.5;
+  const hg = getTailHinges(cfg);
+  const hingeGap = hg.gap;
+  const mp = getTailMountPlan(cfg);
 
   if (tf.hasStab) {
-    // Local u = x − hX (aft), v = z (span). Hinge line straight at 70% root chord.
+    // Local u = x − hX (aft), v = z (span). Straight hinge line.
     const fw = Math.min(8, Math.max(5, tf.c0 * 0.06));
-    const xh = tf.c0 * 0.7;
+    const xh = hg.xElev - tf.hX;
     const us = spanStations(10, STAB_TIP_ROUND_U, 10);
     const zs = [...us.slice(1).reverse().map((u) => -u), ...us].map((u) => u * tf.hHalf);
     const st = (z: number) => stabStation(tf, Math.min(1, Math.abs(z) / Math.max(tf.hHalf, 1)));
     const le = (z: number) => st(z).xLE - tf.hX;
     const te = (z: number) => st(z).xLE + st(z).chord - tf.hX;
-    const stabBack = (z: number) => Math.max(le(z) + 1, Math.min(te(z), xh));
+    const stabBack0 = (z: number) => Math.max(le(z) + 1, Math.min(te(z), xh));
+    // Between the side walls the trailing edge stops short of the tail-post former
+    const stabBack = (z: number) => (mp && Math.abs(z) < mp.zCut ? Math.min(stabBack0(z), mp.xStabEnd - tf.hX) : stabBack0(z));
     const ribZ: number[] = [];
     const n = Math.max(2, Math.round(tf.hHalf / 55));
     for (let k = -n; k <= n; k++) ribZ.push((k / n) * tf.hHalf * STAB_TIP_ROUND_U);
-    const stabOutline: Vec2[] = [...zs.map((z) => [le(z), z] as Vec2), ...zs.slice().reverse().map((z) => [stabBack(z), z] as Vec2)];
+    let stabOutline = cleanLoop([...zs.map((z) => [le(z), z] as Vec2), ...zs.slice().reverse().map((z) => [stabBack0(z), z] as Vec2)]);
+    const stabHoles = latticeOpenings(-tf.hHalf, tf.hHalf, le, stabBack, ribZ, fw, (u, z) => [u, z]);
+    if (mp) {
+      const cut = subtractPolygon(stabOutline, rect(mp.xStabEnd - tf.hX, xh + 50, -mp.zCut, mp.zCut));
+      if (cut.outline.length >= 3) stabOutline = cut.outline;
+      for (const x of mp.finTabs)
+        stabHoles.push({ shape: 'square', cx: x - tf.hX, cy: 0, w: mp.tabLen + SLOT_CLEARANCE_MM, h: t + SLOT_CLEARANCE_MM, layer: 'FIN_TAB_SLOT' });
+    }
     const stabFrame = frame(X, Z, NEG(Y), new THREE.Vector3(tf.hX, tf.hY, 0));
     out.push({
       id: 'tail_stab',
@@ -80,15 +171,49 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
       kind: 'tail_stab',
       material,
       thicknessMm: t,
-      outline: cleanLoop(stabOutline),
-      holes: latticeOpenings(-tf.hHalf, tf.hHalf, le, stabBack, ribZ, fw, (u, z) => [u, z]),
+      outline: stabOutline,
+      holes: stabHoles,
       instances: [stabFrame],
     });
     // Elevator: from the hinge (plus gap) to the TE, where it is deep enough to exist
+    const front = () => xh + hingeGap;
+    const efw = Math.max(4, fw * 0.8);
     const ze = zs.filter((z) => te(z) - (xh + hingeGap) > 6);
-    if (ze.length > 2) {
-      const front: (z: number) => number = () => xh + hingeGap;
-      const elevOutline: Vec2[] = [...ze.map((z) => [front(z), z] as Vec2), ...ze.slice().reverse().map((z) => [te(z), z] as Vec2)];
+    const nh = hg.notchHalf;
+    if (mp && nh > 0) {
+      // Two halves (one outline, mirrored copy) either side of the rudder gap, joined by the U-wire:
+      // groove along the leading edge for its long leg, slot aft for its bent end. The inner edge is
+      // slanted along the rudder's sweep (narrow gap at the hinge, wider at the trailing edge).
+      const zR = [0, ...ze.filter((z) => z > 0.5)];
+      if (zR.length > 2) {
+        let outline = cleanLoop([...zR.map((z) => [front(), z] as Vec2), ...zR.slice().reverse().map((z) => [te(z), z] as Vec2)]);
+        const w = mp.wire;
+        const uF = front();
+        const uFar = uF + tf.c0 + 50;
+        const zAt = (u: number) => hg.notchAt(u + tf.hX);
+        const nhF = zAt(uF);
+        for (const c of [
+          [[uF - 5, -1], [uF - 5, zAt(uF) - 0.01], [uFar, zAt(uFar)], [uFar, -1]] as Vec2[],
+          rect(uF - 1, uF + w.groove, nhF - 1, w.zRun),
+          rect(uF - 1, uF + w.leg, w.zRun - w.groove, w.zRun),
+        ]) {
+          const r = subtractPolygon(outline, c);
+          if (r.outline.length >= 3) outline = r.outline;
+        }
+        const pos = new THREE.Vector3(tf.hX, tf.hY, 0);
+        out.push({
+          id: 'tail_elevator',
+          label: 'Elevator',
+          kind: 'tail_elevator',
+          material,
+          thicknessMm: t,
+          outline,
+          holes: latticeOpenings(Math.max(w.zRun, nh), zR[zR.length - 1], front, te, ribZ, efw, (u, z) => [u, z]),
+          instances: [stabFrame, frame(X, NEG(Z), Y, pos)],
+        });
+      }
+    } else if (ze.length > 2) {
+      const elevOutline: Vec2[] = [...ze.map((z) => [front(), z] as Vec2), ...ze.slice().reverse().map((z) => [te(z), z] as Vec2)];
       out.push({
         id: 'tail_elevator',
         label: 'Elevator',
@@ -96,29 +221,60 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
         material,
         thicknessMm: t,
         outline: cleanLoop(elevOutline),
-        holes: latticeOpenings(ze[0], ze[ze.length - 1], front, te, ribZ, Math.max(4, fw * 0.8), (u, z) => [u, z]),
+        holes: latticeOpenings(ze[0], ze[ze.length - 1], front, te, ribZ, efw, (u, z) => [u, z]),
         instances: [stabFrame],
       });
     }
   }
 
   if (tf.hasFin) {
-    // Local u = x − L (≤ 0), v = y − hZ (up). Rudder hinge at 35% of the base root chord.
+    // Local u = x − L (≤ 0), v = y − hZ (up).
     const fw = Math.min(8, Math.max(5, cfg.vStabRoot * 0.05));
     const H = cfg.vStabHeight;
-    const xr = -cfg.vStabRoot * 0.35;
+    const xr = hg.xRud - tf.L;
     const ts = [0, 0.05, 0.1, 0.15, 0.2, 0.25, ...spanStations(10, FIN_TOP_ROUND_T, 10).filter((x) => x >= FIN_DORSAL_T)];
     const le = (y: number) => finStation(cfg, tf, Math.min(1, Math.max(0, y / H))).xLE - tf.L;
     const finBack = (y: number) => Math.max(le(y) + 1, xr);
     const ys = ts.map((x) => x * H).filter((y) => le(y) < xr - 2);
     const yTopFin = ys[ys.length - 1];
+    let finOutline = cleanLoop([...ys.map((y) => [le(y), y] as Vec2), [xr, yTopFin], [xr, 0]]);
+    let finFloor = 0;
+    if (mp) {
+      // The fin sits on the fuselage top (its root follows the top line), keyed by tabs into the stab
+      const rootV = (u: number) => mp.topAt(u + tf.L) - tf.hZ;
+      const u0 = le(0) - 5;
+      const u1 = xr + 5;
+      const k = 24;
+      const line = Array.from({ length: k + 1 }, (_, j): Vec2 => {
+        const u = u0 + ((u1 - u0) * j) / k;
+        return [u, rootV(u)];
+      });
+      finFloor = Math.max(...line.filter(([u]) => u >= le(0) && u <= xr).map(([, v]) => v), 0);
+      const r = subtractPolygon(finOutline, [...line, [u1, -1e3], [u0, -1e3]]);
+      if (r.outline.length >= 3) finOutline = r.outline;
+      const vBot = tf.hY - tf.hZ - mp.tS / 2;
+      finOutline = unionPolygons(
+        finOutline,
+        mp.finTabs.map((x) => rect(x - tf.L - mp.tabLen / 2, x - tf.L + mp.tabLen / 2, vBot, rootV(x - tf.L) + 1))
+      );
+    }
     const ribY: number[] = [];
     const n = Math.max(1, Math.round(H / 45));
-    for (let k = 1; k <= n; k++) ribY.push((k / (n + 1)) * yTopFin);
-    const finOutline: Vec2[] = [...ys.map((y) => [le(y), y] as Vec2), [xr, yTopFin], [xr, 0]];
+    for (let k = 1; k <= n; k++) ribY.push(finFloor + (k / (n + 1)) * (yTopFin - finFloor));
     const rudFront = (y: number) => Math.max(xr + hingeGap, le(y));
-    const yr = ts.map((x) => x * H).filter((y) => -rudFront(y) > 4);
-    const rudOutline: Vec2[] = [...yr.map((y) => [rudFront(y), y] as Vec2), ...yr.slice().reverse().map((y) => [0, y] as Vec2)];
+    // Single-fin tail: down to the bottom of the tail post, notched where the elevator wire crosses
+    const yr = [...new Set([hg.rudBottom, hg.rudBottom / 2, ...ts.map((x) => x * H)])]
+      .filter((y) => y >= hg.rudBottom && -rudFront(y) > 4)
+      .sort((a, b) => a - b);
+    let rudOutline = cleanLoop([...yr.map((y) => [rudFront(y), y] as Vec2), ...yr.slice().reverse().map((y) => [0, y] as Vec2)]);
+    let rudFloor = yr[0];
+    if (mp) {
+      const vw = tf.hY - tf.hZ;
+      const hh = mp.wire.d / 2 + 2.5;
+      const r = subtractPolygon(rudOutline, rect(xr - 1, xr + hingeGap + mp.wire.d + 3, vw - hh, vw + hh));
+      if (r.outline.length >= 3) rudOutline = r.outline;
+      rudFloor = Math.max(rudFloor, vw + hh);
+    }
     tf.finZ.forEach((zOff, fi) => {
       const fFrame = frame(X, Y, Z, new THREE.Vector3(tf.L, tf.hZ, zOff));
       const suffix = tf.finZ.length > 1 ? (fi === 0 ? ' L' : ' R') : '';
@@ -128,8 +284,8 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
         kind: 'tail_fin',
         material,
         thicknessMm: t,
-        outline: cleanLoop(finOutline),
-        holes: latticeOpenings(0, yTopFin, le, finBack, ribY, fw, (u, y) => [u, y]),
+        outline: finOutline,
+        holes: latticeOpenings(finFloor, yTopFin, le, finBack, ribY, fw, (u, y) => [u, y]),
         instances: [fFrame],
       });
       if (yr.length > 2)
@@ -139,8 +295,8 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
           kind: 'tail_rudder',
           material,
           thicknessMm: t,
-          outline: cleanLoop(rudOutline),
-          holes: latticeOpenings(yr[0], yr[yr.length - 1], rudFront, () => 0, ribY, Math.max(4, fw * 0.8), (u, y) => [u, y]),
+          outline: rudOutline,
+          holes: latticeOpenings(rudFloor, yr[yr.length - 1], rudFront, () => 0, ribY, Math.max(4, fw * 0.8), (u, y) => [u, y]),
           instances: [fFrame],
         });
     });

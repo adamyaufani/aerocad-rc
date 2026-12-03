@@ -12,6 +12,7 @@ import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { balanceBattery } from '../balance';
 import { getFuseDimsAtX } from '../geometry/fuselageShape';
+import { getWingRibU } from '../geometry/stations';
 
 /**
  * Regression net for the geometry core: every preset in every build style must produce valid,
@@ -132,7 +133,8 @@ describe('per-part overrides keep mating slots matched', () => {
   });
 
   it('joiner thickness override resizes every rib joiner slot', () => {
-    const cfg = { ...base, partOverrides: { wing_joiner: { thicknessMm: 6 } } };
+    // Without struts the plug-in wing keeps the ply dihedral joiner
+    const cfg = { ...base, wingStruts: false, partOverrides: { wing_joiner: { thicknessMm: 6 } } };
     const parts = buildStructuralParts(cfg);
     expect(parts.find((p) => p.kind === 'wing_joiner')!.thicknessMm).toBe(6);
     const ribSlots = parts.flatMap((p) => p.holes.filter((h) => h.layer === 'JOINER_SLOT'));
@@ -141,7 +143,39 @@ describe('per-part overrides keep mating slots matched', () => {
   });
 });
 
+describe('strutted plug-in wing joins at the carbon spar', () => {
+  it('trainer built-up: spar box instead of the ply joiner, keyed into both side walls', () => {
+    const cfg = applyBuildStyle(clone(PRESET_LIST.find((p) => p.type === 'trainer')!.config), 'builtup');
+    const parts = buildStructuralParts(cfg);
+    expect(parts.find((p) => p.id === 'wing_joiner')).toBeUndefined();
+    expect(parts.flatMap((p) => p.holes).filter((h) => h.layer === 'JOINER_SLOT')).toHaveLength(0);
+    const plate = parts.find((p) => p.id === 'spar_box_plate')!;
+    const cap = parts.find((p) => p.id === 'spar_box_cap')!;
+    expect(plate.instances).toHaveLength(2);
+    expect(cap.instances).toHaveLength(4);
+    const side = parts.find((p) => p.kind === 'fuse_side')!;
+    const slots = side.holes.filter((h) => h.layer === 'SPAR_BOX_SLOT');
+    expect(slots.length).toBeGreaterThanOrEqual(2);
+    for (const s of slots) expect(s.w).toBeCloseTo(plate.thicknessMm + SLOT_CLEARANCE_MM, 6);
+  });
+});
+
 describe('servo installation matches real-world mounting', () => {
+  it.each(PRESET_LIST.map((p) => [p.type, p.config] as const))('%s: wing servo bay lies within the aileron span', (_t, base) => {
+    for (const style of STYLES) {
+      const cfg = configFor(base, style);
+      const bay = getWingServoBay(cfg);
+      if (!bay || !cfg.controlSurface.enabled) continue;
+      const halfRibs = Math.max(1, Math.floor((cfg.ribCount - 1) / 2));
+      const uIn = getWingRibU(cfg, bay.ribIn, halfRibs);
+      const uOut = getWingRibU(cfg, bay.ribOut, halfRibs);
+      // Inside the aileron's span, allowing for the ailerons being trimmed to the nearest ribs
+      const tol = (getWingRibU(cfg, 1, halfRibs) - getWingRibU(cfg, 0, halfRibs)) / 2;
+      expect(uIn).toBeGreaterThanOrEqual(cfg.controlSurface.spanStartPct / 100 - tol);
+      expect(uOut).toBeLessThanOrEqual(cfg.controlSurface.spanEndPct / 100 + tol);
+    }
+  });
+
   it.each(PRESET_LIST.map((p) => [p.type, p.config] as const))('%s: wing servo sits inside a rib bay, hatch parts present', (_t, base) => {
     const cfg = applyBuildStyle(clone(base), 'builtup');
     const bay = getWingServoBay(cfg);
@@ -302,6 +336,38 @@ describe('plug-in wing halves', () => {
       const pin = buildStickParts(cfg).find((s) => s.kind === 'pin');
       expect(pin?.pieces).toHaveLength(2);
       expect(computeWeightAndBalance(cfg).items.some((i) => i.id === 'wing_pins')).toBe(true);
+    }
+  );
+
+  it.each(PRESET_LIST.map((p) => [p.type, p.config] as const))(
+    '%s (box side walls): wing-lock tab keyed through R0, R1 and the wall, bolt just inside the wall',
+    (_t, base) => {
+      const cfg = applyBuildStyle(clone(base), 'builtup');
+      cfg.fuseShape = 'box';
+      const parts = buildStructuralParts(cfg);
+      const tab = parts.find((p) => p.id === 'wing_lock_tab')!;
+      expect(tab).toBeDefined();
+      expect(tab.instances).toHaveLength(2);
+      for (const id of ['rib_0', 'rib_1']) {
+        const rib = parts.find((p) => p.id === id)!;
+        const slot = rib.holes.find((h) => h.layer === 'LOCK_TAB_SLOT')!;
+        expect(slot).toBeDefined();
+        // Clear of every other hole in the rib
+        for (const h of rib.holes)
+          if (h !== slot) expect(Math.abs(h.cx - slot.cx) >= (h.w + slot.w) / 2 || Math.abs(h.cy - slot.cy) >= (h.h + slot.h) / 2).toBe(true);
+      }
+      // The wall is cut where the tab passes (a closed slot or an open notch both change the sheet)
+      const withLock = parts.find((p) => p.id === 'fuse_side')!;
+      const x = new Vector3().setFromMatrixPosition(tab.instances[0]).x;
+      const bolt = tab.holes.find((h) => h.layer === 'WING_BOLT')!;
+      const inner = getFuseInnerWidth(cfg, x) / 2;
+      expect(bolt.cx + bolt.w / 2).toBeLessThanOrEqual(inner);
+      expect(bolt.cx + bolt.w / 2).toBeGreaterThan(inner - 1);
+      expect(Math.max(...tab.outline.map((q) => q[0]))).toBeGreaterThan(inner + 20);
+      const u = getSideWallU(cfg, x)!;
+      const y = tab.outline.reduce((a, q) => a + q[1], 0) / tab.outline.length;
+      const inSlot = withLock.holes.some((h) => Math.abs(h.cx - u) < h.w / 2 && Math.abs(h.cy - y) < h.h / 2) || !pointInPoly([u, y], withLock.outline);
+      expect(inSlot).toBe(true);
     }
   );
 

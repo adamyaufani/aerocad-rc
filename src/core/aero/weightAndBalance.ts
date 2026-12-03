@@ -8,6 +8,7 @@ import { computeModel } from '../model';
 import {
   TAIL_KINDS,
   getLandingGear,
+  getSteeringServoPlan,
   getWingServoBay,
   getWingServoCentres,
   partAreaCentroid,
@@ -108,6 +109,7 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   const wingStock = sticksMass(sticks.filter((s) => s.kind === 'le' || s.kind === 'te'));
   const struts = sticksMass(sticks.filter((s) => s.kind === 'strut'));
   const wingPins = sticksMass(sticks.filter((s) => s.kind === 'pin'));
+  const elevJoiner = sticksMass(sticks.filter((s) => s.kind === 'elev_joiner' || s.kind === 'steer_pushrod'));
   const longerons = sticksMass(sticks.filter((s) => s.kind === 'longeron'));
   const hardpoints = partsMass(ofKind('hardpoint'));
   // Control surfaces: tapered aileron stock (built-up) or the flat sheet panel (other styles)
@@ -139,6 +141,9 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
       : []),
     ...(wingPins.massG > 0
       ? [{ id: 'wing_pins', name: 'Pin Anti-putar Sayap ×2 (carbon)', massG: wingPins.massG, xMm: wingPins.xMm, category: 'structure' as const }]
+      : []),
+    ...(elevJoiner.massG > 0
+      ? [{ id: 'elev_joiner', name: 'Music Wire (joiner elevator / pushrod steering)', massG: elevJoiner.massG, xMm: elevJoiner.xMm, category: 'structure' as const }]
       : []),
     ...(struts.massG > 0
       ? [{ id: 'wing_struts', name: 'Wing Strut ×4 (Balsa Strip)', massG: struts.massG, xMm: struts.xMm, category: 'structure' as const }]
@@ -179,7 +184,7 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   const podLen = getFuselagePodLength(cfg);
   const avgFusePerim = 2 * (cfg.fuseWidth + cfg.fuseHeight) * 0.82;
   const fuseSkinMassG = avgFusePerim * podLen * fuseSkinMat.thicknessMm * (fuseSkinMat.densityKgM3 * 1e-6);
-  const formers = partsMass([...ofKind('former'), ...ofKind('fuse_side'), ...ofKind('fuse_keel')]);
+  const formers = partsMass([...ofKind('former'), ...ofKind('fuse_side'), ...ofKind('fuse_sheet'), ...ofKind('fuse_keel')]);
   const fuseMassG = fuseSkinMassG + formers.massG;
   const fuseCentroidX =
     fuseMassG > 0 ? (fuseSkinMassG * podLen * 0.44 + formers.massG * formers.xMm) / fuseMassG : podLen * 0.44;
@@ -272,7 +277,7 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
     ...stickItems,
     { id: 'fuselage', name: fuseSkinMat.id === fuseMat.id ? `Fuselage (${fuseMat.shortName})` : `Fuselage (${fuseSkinMat.shortName} + formers${ofKind('fuse_side').length ? ' & side wall' : ''} ${fuseMat.shortName})`, massG: fuseMassG, xMm: fuseCentroidX, category: 'structure' },
     ...(firewallMassG > 0
-      ? [{ id: 'firewall', name: `Firewall (${fwMat.shortName})`, massG: firewallMassG, xMm: firewallX, category: 'structure' as const }]
+      ? [{ id: 'firewall', name: `Firewall${ofKind('firewall').some((p) => p.id.startsWith('motor_box')) ? ' + Motor Box' : ''} (${fwMat.shortName})`, massG: firewallMassG, xMm: firewallX, category: 'structure' as const }]
       : []),
     { id: 'bat_tray', name: `Battery Tray (${trayMat.shortName})`, massG: batteryTrayMassG, xMm: batteryTrayX, category: 'structure' },
     { id: 'tail', name: cfg.hasTail ? `Empennage (${tailMat.shortName})` : `Fins / Winglets (${tailMat.shortName})`, massG: tailMassG, xMm: tailX, category: 'structure' },
@@ -295,6 +300,8 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   if (ailServoMassG > 0) {
     items.push({ id: 'ail_servos', name: 'Servo Aileron/Elevon (×2)', massG: ailServoMassG, xMm: ailServoX, category: 'avionics' });
   }
+  const steer = getSteeringServoPlan(cfg);
+  if (steer) items.push({ id: 'steer_servo', name: `Servo Steering Roda Hidung (${steer.sv.className})`, massG: elec.tailServos.weightG, xMm: steer.xc, category: 'avionics' });
   if (tailServoMassG > 0) {
     items.push({ id: 'tail_servos', name: `Servo Tail (×${elec.tailServos.count})`, massG: tailServoMassG, xMm: elec.tailServos.posX, category: 'avionics' });
   }

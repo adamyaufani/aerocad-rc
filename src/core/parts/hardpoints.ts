@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { getMaterial } from '../materials/materials';
-import { getFuseDimsAtX } from '../geometry/fuselageShape';
+import { getFormerStationsX, getFuseDimsAtX, getFuselageStartX } from '../geometry/fuselageShape';
 import { getFuseInnerWidth, getFuseSideThickness } from './fuseSides';
 import { unionPolygons } from './clipper';
 import { getServoSize } from '../hardware/componentSizes';
@@ -20,7 +20,10 @@ export function hasLandingGear(cfg: PlaneConfig): boolean {
 /** Main landing gear geometry shared by the gear plate, the 3D legs/wheels and W&B. */
 export function getLandingGear(cfg: PlaneConfig) {
   if (!hasLandingGear(cfg)) return null;
-  const x = cfg.wingOffsetX - 5; // main wheels just ahead of the wing LE (ahead of the CG)
+  // Where the main legs mount (gear plate centre). Taildragger: just ahead of the wing LE (wheels ahead
+  // of the CG). Tricycle: the swept legs mount well behind the LE so the wheels end up behind the CG.
+  const xTaildragger = cfg.wingOffsetX - 5;
+  const x = cfg.tricycleGear ? Math.max(xTaildragger + 35, cfg.wingOffsetX + cfg.rootChord * 0.42) - 10 : xTaildragger;
   const dims = getFuseDimsAtX(cfg, x);
   const bottomY = dims.zc - dims.h / 2;
   const wheelDia = Math.round(Math.min(76, Math.max(40, cfg.fuseHeight * 0.55)));
@@ -29,6 +32,8 @@ export function getLandingGear(cfg: PlaneConfig) {
   const groundY = Math.min(bottomY - wheelDia * 0.9, noseY - cfg.propulsion.propDiaMm / 2 - 20);
   return {
     x,
+    /** Tricycle nose leg station (behind the firewall when a motor box sits ahead of it) */
+    noseX: Math.max(26, getFuselageStartX(cfg) + 15, Math.min(cfg.noseLength * 0.32, cfg.wingOffsetX - 45)),
     bottomY,
     plateW: Math.max(20, getFuseInnerWidth(cfg, x) - 4),
     wheelDia,
@@ -45,7 +50,13 @@ export function getLandingGear(cfg: PlaneConfig) {
 export function getServoTrayPlan(cfg: PlaneConfig) {
   const ts = cfg.electronics.tailServos;
   if (!cfg.hasTail || !ts.enabled) return null;
-  const sv = getServoSize(ts.weightG);
+  return trayPlanAt(cfg, getServoSize(ts.weightG), ts.count, ts.posX);
+}
+
+type TrayPlan = ReturnType<typeof trayPlanAt>;
+
+function trayPlanAt(cfg: PlaneConfig, sv: ReturnType<typeof getServoSize>, count: number, posX: number, servoCentreY?: number) {
+  const ts = { count, posX };
   const dims = getFuseDimsAtX(cfg, ts.posX);
   const t = getMaterial(cfg.materials.batteryTray).thicknessMm;
   const L = sv.lengthMm + 16;
@@ -54,7 +65,7 @@ export function getServoTrayPlan(cfg: PlaneConfig) {
   const W = Math.max(sv.thickMm * ts.count + 14, inner);
   const sideT = getFuseSideThickness(cfg) ?? 0;
   const earDrop = sv.heightMm * 0.27;
-  const yTop = dims.zc + sv.heightMm / 2 - earDrop;
+  const yTop = (servoCentreY ?? dims.zc) + sv.heightMm / 2 - earDrop;
   const tabLen = Math.min(12, L * 0.3);
   return {
     sv,
@@ -70,6 +81,33 @@ export function getServoTrayPlan(cfg: PlaneConfig) {
   };
 }
 
+/**
+ * Tricycle nose-wheel steering servo (its own servo, same class as the tail servos) on a tray like the
+ * tail servo's, mounted low (just above the floor) right behind the nose leg, clear of the formers; the
+ * ESC rides above it. A short music-wire pushrod runs forward from its arm to the steering arm on the
+ * nose leg. Null without tricycle gear or when no place fits.
+ */
+export function getSteeringServoPlan(cfg: PlaneConfig) {
+  const lg = getLandingGear(cfg);
+  if (!lg || !cfg.tricycleGear) return null;
+  const sv = getServoSize(cfg.electronics.tailServos.weightG);
+  const L = sv.lengthMm + 16;
+  const legX = lg.noseX + 6;
+  const tF = getMaterial(cfg.materials.fuselage).thicknessMm;
+  const formers = getFormerStationsX(cfg);
+  const clear = (xc: number) => formers.every((f) => Math.abs(f - xc) > L / 2 + tF / 2 + 3);
+  for (let xc = legX + 10 + L / 2; xc < cfg.wingOffsetX + cfg.rootChord * 0.3; xc += 1) {
+    if (!clear(xc)) continue;
+    // Servo body just above the floor (inside of the bottom sheet / longerons)
+    const d = getFuseDimsAtX(cfg, xc);
+    const floor = d.zc - d.h / 2 + (getLongeronSize(cfg) ?? 0) + 3;
+    const plan = trayPlanAt(cfg, sv, 1, xc, floor + sv.heightMm / 2);
+    const armY = plan.yMid + plan.t / 2 + sv.heightMm * 0.27 + 4; // top of the servo, arm just above it
+    return { ...plan, xc, legX, armY, servoY: floor + sv.heightMm / 2 };
+  }
+  return null;
+}
+
 export function buildHardpoints(cfg: PlaneConfig): StructuralPart[] {
   const out: StructuralPart[] = [];
   const ply = cfg.materials.batteryTray;
@@ -78,8 +116,12 @@ export function buildHardpoints(cfg: PlaneConfig): StructuralPart[] {
 
   // Servo tray: servos stand through rectangular cutouts, screwed down through their ears.
   // On a side-walled box fuselage it spans wall to wall and keys into both walls with two tabs.
-  const tp = getServoTrayPlan(cfg);
-  if (tp) {
+  const trays: [string, string, TrayPlan | null][] = [
+    ['hp_servo_tray', 'Servo Tray', getServoTrayPlan(cfg)],
+    ['hp_steer_tray', 'Steering Servo Tray', getSteeringServoPlan(cfg)],
+  ];
+  for (const [trayId, trayLabel, tp] of trays) {
+    if (!tp) continue;
     const { sv, L, W, tabLen, tabDepth } = tp;
     const holes: PartHole[] = [];
     for (const z of tp.zOffs) {
@@ -104,8 +146,8 @@ export function buildHardpoints(cfg: PlaneConfig): StructuralPart[] {
         ])
       );
     out.push({
-      id: 'hp_servo_tray',
-      label: `Servo Tray (${sv.className})`,
+      id: trayId,
+      label: `${trayLabel} (${sv.className})`,
       kind: 'hardpoint',
       material: ply,
       thicknessMm: t,

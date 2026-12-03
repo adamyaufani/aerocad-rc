@@ -164,7 +164,8 @@ export const PLANE_PRESETS: Record<PlaneType, PresetMeta> = {
       tailTaper: 0.22,
       tailUpsweep: 0.65,
       formerCount: 9,
-      fuseShape: 'chamfered',
+      // Box sides: the built-up kit uses a low side wall ahead of the wing and full-height formers
+      fuseShape: 'box',
       fuseProfile: 'cessna_cabin',
       tricycleGear: true,
       hasTail: true,

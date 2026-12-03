@@ -15,6 +15,7 @@ import {
 export {
   TWIN_BOOM_RADIUS,
   airfoilPointToWorld,
+  getControlSurfaceSpanU,
   getFormerPoly2D,
   getTipBlendStartU,
   getTwinBoomZ,

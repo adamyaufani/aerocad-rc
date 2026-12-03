@@ -1,5 +1,6 @@
 import type { PlaneConfig } from '../types';
-import { getFuseDimsAtX, getFuselagePodLength } from './fuselageShape';
+import { getMaterial } from '../materials/materials';
+import { ELEVATOR_HINGE_FRAC, getFuseDimsAtX, getFuselagePodLength } from './fuselageShape';
 import { getTwinBoomZ } from './stations';
 
 /**
@@ -80,4 +81,36 @@ export function finStation(cfg: PlaneConfig, tf: TailFrame, t: number): { xLE: n
   const fillet = t < FIN_DORSAL_T ? cfg.vStabRoot * 0.5 * (1 - t / FIN_DORSAL_T) ** 2 : 0;
   const chord = thickRef + fillet;
   return { xLE: tf.L - chord, chord, thickRef };
+}
+
+/**
+ * Hinge layout of the elevator and rudder, shared by the lattice parts and the 3D control surfaces.
+ * Single-fin tail (Cessna style): the fuselage ends at the tail post on the elevator hinge line and
+ * the rudder hinges on the same post. The elevator is two halves joined by a U-shaped music wire,
+ * with a gap between them in which the rudder swings; the rudder runs down to the bottom of the post.
+ */
+export function getTailHinges(cfg: PlaneConfig) {
+  const tf = getTailFrame(cfg);
+  const t = getMaterial(cfg.materials.tail).thicknessMm;
+  const gap = 1.5;
+  const xElev = tf.hX + tf.c0 * ELEVATOR_HINGE_FRAC;
+  const single = tf.hasStab && tf.hasFin && tf.finZ.length === 1;
+  const xRud = single ? xElev : tf.L - cfg.vStabRoot * 0.35;
+  const sin = Math.sin((25 * Math.PI) / 180);
+  const post = getFuseDimsAtX(cfg, Math.min(xElev, getFuselagePodLength(cfg)));
+  return {
+    gap,
+    xElev,
+    xRud,
+    single,
+    /** Half-width of the gap between the elevator halves at the root TE (rudder swings ±25°); 0 = one piece */
+    notchHalf: single ? t / 2 + (tf.L - xRud) * sin + 1.5 : 0,
+    /**
+     * The halves' inner edges are slanted along the rudder's sweep: half-gap at station x (aft of the
+     * hinge) is notchAt(x) — narrow at the hinge, widening to the trailing edge.
+     */
+    notchAt: (x: number) => (single ? t / 2 + 1.5 + Math.max(0, x - xRud) * Math.tan((25 * Math.PI) / 180) : 0),
+    /** Rudder lower edge relative to the fin root (tail post bottom on a single-fin tail) */
+    rudBottom: single ? post.zc - post.h / 2 - tf.hZ : 0,
+  };
 }

@@ -4,6 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import { Environment, Lightformer } from '@react-three/drei';
 import { usePlaneStore } from '../../store/usePlaneStore';
 import { getFuseDimsAtX } from '../../core/aero/weightAndBalance';
+import { getCessnaStations } from '../../core/geometry/fuselageShape';
 import { getLandingGear } from '../../core/parts/structuralParts';
 import type { MotorSize } from '../../core/hardware/componentSizes';
 import { buildCanopyGeometry, buildPropellerGeometry, buildSpinnerGeometry } from './partsGeometry';
@@ -108,11 +109,12 @@ export const LandingGear3D: React.FC<{ gear: NonNullable<ReturnType<typeof getLa
 
   if (cfg.tricycleGear) {
     // Tricycle landing gear (Cessna 172 style): swept-back main gear behind CG + steerable nose gear
-    const mainX = Math.max(gear.x + 35, cfg.wingOffsetX + cfg.rootChord * 0.42);
+    const mainX = gear.x + 10; // legs mount on the gear plate (centred at gear.x)
     const mainDims = getFuseDimsAtX(cfg, mainX);
     const mainBottomY = mainDims.zc - mainDims.h / 2 + 2;
 
-    const noseX = Math.max(26, Math.min(cfg.noseLength * 0.32, gear.x - 40));
+    // Nose leg mounts on the body, behind the firewall when a motor box sits ahead of it
+    const noseX = gear.noseX;
     const noseDims = getFuseDimsAtX(cfg, noseX);
     const noseBottomY = noseDims.zc - noseDims.h / 2 + 2;
     const rNose = r * 0.78;
@@ -185,9 +187,7 @@ export const Canopy3D: React.FC<{ ghost: boolean }> = ({ ghost }) => {
 
     if (isCessna) {
       // Flush wrap-around Cessna 172 front windshield sitting on the stepped cowl-to-roof ramp
-      const nose = Math.min(cfg.noseLength, L * 0.45);
-      const wingStart = Math.max(nose * 0.65, Math.min(cfg.wingOffsetX, L * 0.42));
-      const cowlEnd = Math.max(24, Math.min(nose * 0.78, wingStart - 42));
+      const { wingStart, cowlEnd } = getCessnaStations(cfg);
       const xStart = cowlEnd - 4;
       const xEnd = wingStart + 10;
       const len = Math.max(24, xEnd - xStart);
@@ -230,11 +230,7 @@ export const Canopy3D: React.FC<{ ghost: boolean }> = ({ ghost }) => {
   // Rear Omni-Vision window for Cessna 172 cabin profile
   const rearWinGeo = useMemo(() => {
     if (!isCessna || cfg.hasTwinBoom) return null;
-    const L = cfg.fuseLength;
-    const nose = Math.min(cfg.noseLength, L * 0.45);
-    const wingStart = Math.max(nose * 0.65, Math.min(cfg.wingOffsetX, L * 0.42));
-    const cabinEnd = Math.max(wingStart + 40, Math.min(wingStart + cfg.rootChord * 0.88, L * 0.62));
-    const rearStepEnd = Math.max(cabinEnd + 45, Math.min(cabinEnd + Math.max(68, cfg.rootChord * 0.44), L * 0.78));
+    const { cabinEnd, rearStepEnd } = getCessnaStations(cfg);
     const xStart = cabinEnd - 6;
     const len = Math.max(24, rearStepEnd - xStart - 4);
     return buildCanopyGeometry((t) => {
@@ -251,10 +247,7 @@ export const Canopy3D: React.FC<{ ghost: boolean }> = ({ ghost }) => {
   if (!geo) return null;
 
   // Side cabin window dimensions (Cessna 172)
-  const L = cfg.fuseLength;
-  const nose = Math.min(cfg.noseLength, L * 0.45);
-  const wingStart = Math.max(nose * 0.65, Math.min(cfg.wingOffsetX, L * 0.42));
-  const cabinEnd = Math.max(wingStart + 40, Math.min(wingStart + cfg.rootChord * 0.88, L * 0.62));
+  const { wingStart, cabinEnd } = getCessnaStations(cfg);
   const sideWinLen = Math.max(36, (cabinEnd - wingStart) * 0.82);
   const sideWinX = (wingStart + cabinEnd) / 2;
   const sideWinH = cfg.fuseHeight * 0.34;

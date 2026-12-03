@@ -135,3 +135,17 @@ export function getWingRibU(cfg: PlaneConfig, i: number, halfRibs: number): numb
   const uEnd = getTipBlendStartU(cfg);
   return uRoot + (uEnd - uRoot) * (i / Math.max(1, halfRibs));
 }
+
+/**
+ * Span fractions where the aileron / elevon actually starts and ends. The control surface runs rib to
+ * rib (the TE stock, hinge spar and aileron stock butt against the two bounding ribs), so the requested
+ * span is snapped outward-inclusive to the nearest ribs. Single source for parts, servo bay, 3D and plans.
+ */
+export function getControlSurfaceSpanU(cfg: PlaneConfig): { u0: number; u1: number } {
+  const halfRibs = Math.max(1, Math.floor((cfg.ribCount - 1) / 2));
+  const us = Array.from({ length: halfRibs + 1 }, (_, i) => getWingRibU(cfg, i, halfRibs));
+  const cs = cfg.controlSurface;
+  const u0 = us.reduce((best, u) => (u <= cs.spanStartPct / 100 + 0.005 ? u : best), us[0]);
+  const u1 = us.find((u) => u >= cs.spanEndPct / 100 - 0.005) ?? us[us.length - 1];
+  return { u0, u1 };
+}

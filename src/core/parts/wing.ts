@@ -2,12 +2,14 @@ import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
-import { airfoilPointToWorld, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
+import { airfoilPointToWorld, getControlSurfaceSpanU, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
 import type { WingStressResult } from '../structure/wingStress';
 import { clipU, getWingStock } from './builtupStock';
 import { NEG, X, Y, Z, frame, ribMatrix } from './frames';
 import { cleanLoop, holeInside, notchSurface, splitAtLE, vAt } from './polygon';
 import { resolvePartSpec } from './overrides';
+import { getFuseInnerWidth, getFuseSideThickness } from './fuseSides';
+import { getSparJoin } from './sparJoin';
 import { HATCH_BEARER_W, buildWingServoParts, getHatchNotches, getServoLeadHole, getWingServoBay } from './wingServo';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
@@ -83,7 +85,7 @@ export function getWingPin(cfg: PlaneConfig, foil: ReturnType<typeof generateAir
   // hinge). Fallback: between the LE stock and the front spar.
   let maxRear = Math.min(0.9, 1 - ((getWingStock(cfg)?.teWidthMm ?? 0) + dia / 2 + 3) / chordR1);
   const cs = cfg.controlSurface;
-  if (cs.enabled && cs.spanStartPct / 100 <= uR1 + 0.01) maxRear = Math.min(maxRear, 1 - cs.chordPct / 100 - (3 + dia / 2 + 2) / chordR1);
+  if (cs.enabled && getControlSurfaceSpanU(cfg).u0 <= uR1 + 0.01) maxRear = Math.min(maxRear, 1 - cs.chordPct / 100 - (3 + dia / 2 + 2) / chordR1);
   const last = spars[spars.length - 1];
   const first = spars[0];
   const bands: [number, number][] = [
@@ -107,6 +109,83 @@ export function getWingPin(cfg: PlaneConfig, foil: ReturnType<typeof generateAir
   /** World point of the pin axis at span station u */
   const at = (u: number, side: -1 | 1) => new THREE.Vector3(...airfoilPointToWorld(fx, midZ, getWingStation3D(cfg, u, side, null, false)));
   return { dia, fx, fy: midZ, uR0, uR1, at };
+}
+
+/**
+ * Wing retention ("wing lock") of a plug-in half: a ply tab glued through slots in R0 and R1 runs
+ * inboard through a slot in the fuselage side wall. An M3 bolt through the tab's hole, just inside the
+ * wall, bears on the wall's inner face so the half can't slide off the joiner. Built where the
+ * fuselage has side walls to bear on (null otherwise). Placed ahead of the front spar when it fits,
+ * clear of the spars, joiner, anti-rotation pin and the wall's servo-lead hole.
+ */
+export function getWingLockTab(cfg: PlaneConfig, foil: ReturnType<typeof generateAirfoil>) {
+  if (getWingRootU(cfg) <= 0 || !getFuseSideThickness(cfg)) return null;
+  const halfRibs = Math.max(1, Math.floor((cfg.ribCount - 1) / 2));
+  const ribZs = Array.from({ length: halfRibs + 1 }, (_, i) => getWingStation3D(cfg, getWingRibU(cfg, i, halfRibs), 1, null, false).z);
+  const st0 = getWingStation3D(cfg, getWingRibU(cfg, 0, halfRibs), 1, null, false);
+  const st1 = getWingStation3D(cfg, getWingRibU(cfg, 1, halfRibs), 1, null, false);
+  const { material, thicknessMm: t } = resolvePartSpec(cfg, 'wing_lock_tab', cfg.materials.wingJoiner, getMaterial(cfg.materials.wingJoiner).thicknessMm);
+  const boltDia = 3.2; // M3
+  const tanD = Math.tan((cfg.dihedralDeg * Math.PI) / 180);
+  const joiner = planJoiner(cfg, foil, ribZs);
+  const pin = getWingPin(cfg, foil);
+  const stock = getWingStock(cfg);
+  // World X of everything else crossing R0 / the wall, with the half-width it occupies
+  const xAt = (fx: number) => airfoilPointToWorld(fx, 0, st0)[0];
+  const spars = cfg.spars.filter((sp) => sp.enabled).sort((a, b) => a.posPercent - b.posPercent);
+  const blocked: [number, number][] = [
+    ...spars.map((sp): [number, number] => [xAt(sp.posPercent / 100), sp.sizeMm / 2]),
+    [joiner.x, joiner.thickness / 2],
+    ...(pin ? [[xAt(pin.fx), pin.dia / 2] as [number, number]] : []),
+  ];
+  if (spars.length >= 2) blocked.push([xAt((spars[0].posPercent + spars[1].posPercent) / 200), 5]); // wall servo-lead hole
+  const ribWall = 2.5;
+  /** Slot centre Y (world) and the height that fits R0 and R1 at world X = x, or null */
+  const fit = (x: number) => {
+    let yc = 0;
+    let hMax = Infinity;
+    for (const [k, st] of [st0, st1].entries()) {
+      const fx = (x - st.xLE) / st.chord;
+      if (fx <= 0 || fx >= 1) return null;
+      const { midZ, thickness } = getAirfoilMidAndHeightAt(foil, fx);
+      const yMid = st.yBase + midZ * st.chord;
+      if (k === 0) yc = yMid;
+      const yTab = yc + (Math.abs(st.z) - Math.abs(st0.z)) * tanD;
+      hMax = Math.min(hMax, 2 * (thickness * st.chord / 2 - ribWall - Math.abs(yTab - yMid)));
+    }
+    const h = Math.min(14, hMax - SLOT_CLEARANCE_MM);
+    return h >= 8 ? { yc, h } : null;
+  };
+  const x0 = st0.xLE + (stock?.leMm ?? 0) + t / 2 + 3;
+  const x1 = st0.xLE + st0.chord * 0.85;
+  const front = spars.length ? xAt(spars[0].posPercent / 100) : x1;
+  let best: { x: number; yc: number; h: number; front: boolean } | null = null;
+  for (let x = x0; x <= x1; x += 1) {
+    if (blocked.some(([bx, hw]) => Math.abs(x - bx) < hw + t / 2 + 3)) continue;
+    const f = fit(x);
+    if (!f) continue;
+    const isFront = x < front;
+    // Ahead of the front spar wins (thick, nothing else there); then the tallest slot
+    if (!best || (isFront && !best.front) || (isFront === best.front && f.h > best.h + 0.5)) best = { x, ...f, front: isFront };
+  }
+  if (!best) return null;
+  const { x, yc, h } = best;
+  const z0 = Math.abs(st0.z);
+  const yAt = (z: number) => yc + (Math.abs(z) - z0) * tanD;
+  const zWallIn = getFuseInnerWidth(cfg, x) / 2;
+  const zHole = zWallIn - 0.2 - boltDia / 2;
+  return {
+    x,
+    height: h,
+    thickness: t,
+    material,
+    boltDia,
+    yAt,
+    /** Span (|z|) of the tab: inner end, bolt hole, outer end (R1's outer face) */
+    zIn: zHole - boltDia / 2 - 6,
+    zHole,
+    zOut: Math.abs(st1.z) + cfg.ribThickness / 2,
+  };
 }
 
 /** Common board level for one wing half: JIG_TAB_MIN below the lowest rib point. */
@@ -157,7 +236,7 @@ export function buildWingParts(
   foil: ReturnType<typeof generateAirfoil>,
   stress: WingStressResult | null,
   applyFlex: boolean
-): { ribs: StructuralPart[]; joiner: StructuralPart; aileron: StructuralPart | null; servo: StructuralPart[] } {
+): { ribs: StructuralPart[]; joiner: StructuralPart | null; lockTab: StructuralPart | null; aileron: StructuralPart | null; servo: StructuralPart[] } {
   const parts: StructuralPart[] = [];
   // ---- WING RIBS (+ joiner slot, spar notches, jig tabs) ----
   const halfRibs = Math.max(1, Math.floor((cfg.ribCount - 1) / 2));
@@ -166,15 +245,18 @@ export function buildWingParts(
   // Stress-free stations define cut geometry (slots/tabs); flexed stations only move the 3D copies.
   const ribStation = (u: number) => getWingStation3D(cfg, u, 1, null, false);
   const joiner = planJoiner(cfg, foil, ribUs.map((u) => ribStation(u).z));
+  // Strutted plug-in high wing: the carbon main spar stubs and the spar box replace the ply joiner
+  const sparJoin = getSparJoin(cfg) != null;
   const enabledSpars = cfg.spars.filter((sp) => sp.enabled);
   const stock = getWingStock(cfg);
   const jigBoardY = jigBoardLevel(cfg, foil, ribUs, throughFuse);
   const servoBay = getWingServoBay(cfg);
   const pin = getWingPin(cfg, foil);
+  const lock = getWingLockTab(cfg, foil);
   const ailZone = cfg.controlSurface.enabled
     ? {
-        uStart: ribUs.reduce((best, ru) => (ru <= cfg.controlSurface.spanStartPct / 100 + 0.005 ? ru : best), ribUs[0]),
-        uEnd: ribUs.find((ru) => ru >= cfg.controlSurface.spanEndPct / 100 - 0.005) ?? ribUs[ribUs.length - 1],
+        uStart: getControlSurfaceSpanU(cfg).u0,
+        uEnd: getControlSurfaceSpanU(cfg).u1,
       }
     : null;
 
@@ -232,7 +314,13 @@ export function buildWingParts(
       if (holeInside(ph, outline)) holes.push(ph);
     }
 
-    if (Math.abs(st0.z) <= joiner.halfL + 0.5) {
+    // Plug-in wing: the wing-lock tab is glued through R0 and R1
+    if (lock && i <= 1) {
+      const c = new THREE.Vector3(lock.x, lock.yAt(st0.z), st0.z).applyMatrix4(ribMatrix(st0).invert());
+      holes.push({ shape: 'square', cx: c.x, cy: c.y, w: lock.thickness + SLOT_CLEARANCE_MM, h: lock.height + SLOT_CLEARANCE_MM, layer: 'LOCK_TAB_SLOT' });
+    }
+
+    if (!sparJoin && Math.abs(st0.z) <= joiner.halfL + 0.5) {
       // Joiner slot: the joiner's centre point expressed in this rib's local frame
       const toLocal = ribMatrix(st0).invert();
       const c = new THREE.Vector3(joiner.x, joiner.yAt(st0.z), st0.z).applyMatrix4(toLocal);
@@ -348,7 +436,7 @@ export function buildWingParts(
 
   const ribs = parts.splice(0);
   // ---- WING DIHEDRAL JOINER (vertical plate just aft of the main spar; ends flush at a rib) ----
-  {
+  if (!sparJoin) {
     const { material } = resolvePartSpec(cfg, 'wing_joiner', cfg.materials.wingJoiner, joiner.thickness);
     const { halfL, height: joinH, x } = joiner;
     const dy = halfL * Math.tan((cfg.dihedralDeg * Math.PI) / 180);
@@ -372,13 +460,33 @@ export function buildWingParts(
     });
   }
 
+  // ---- WING LOCK TABS (one per half; same outline, the left copy mirrored) ----
+  if (lock) {
+    const { zIn, zOut, zHole, height: h } = lock;
+    parts.push({
+      id: 'wing_lock_tab',
+      label: 'Wing Lock Tab (baut M3)',
+      kind: 'wing_joiner',
+      material: lock.material,
+      thicknessMm: lock.thickness,
+      outline: [
+        [zIn, lock.yAt(zIn) - h / 2],
+        [zOut, lock.yAt(zOut) - h / 2],
+        [zOut, lock.yAt(zOut) + h / 2],
+        [zIn, lock.yAt(zIn) + h / 2],
+      ],
+      holes: [{ shape: 'round', cx: zHole, cy: lock.yAt(zHole), w: lock.boltDia, h: lock.boltDia, layer: 'WING_BOLT' }],
+      // Right: u = +Z, v = +Y, w = −X. Left: u = −Z, v = +Y, w = +X (mirror, still right-handed)
+      instances: [frame(Z, Y, NEG(X), new THREE.Vector3(lock.x, 0, 0)), frame(NEG(Z), Y, X, new THREE.Vector3(lock.x, 0, 0))],
+    });
+  }
+
   // ---- AILERON / ELEVON (2× separate cuttable trapezoidal sheet panels) ----
   let aileron: StructuralPart | null = null;
   // Built-up kits use tapered aileron stock (cut list, sticks.ts); the flat sheet panel is for the
   // other styles, where the control surface is cut from the wing panel material.
   if (cfg.controlSurface.enabled && !stock) {
-    const u0 = cfg.controlSurface.spanStartPct / 100;
-    const u1 = cfg.controlSurface.spanEndPct / 100;
+    const { u0, u1 } = getControlSurfaceSpanU(cfg);
     const cf = cfg.controlSurface.chordPct / 100;
     const gap = 1.5; // hinge clearance (mm)
     const stR0 = getWingStation3D(cfg, u0, 1, stress, applyFlex);
@@ -435,5 +543,5 @@ export function buildWingParts(
     };
   }
 
-  return { ribs, joiner: parts[0], aileron, servo: buildWingServoParts(cfg, servoBay) };
+  return { ribs, joiner: sparJoin ? null : parts[0], lockTab: lock ? parts[sparJoin ? 0 : 1] : null, aileron, servo: buildWingServoParts(cfg, servoBay) };
 }

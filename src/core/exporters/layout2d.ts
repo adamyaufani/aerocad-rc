@@ -1,4 +1,5 @@
 import type { MaterialId, PlaneConfig } from '../types';
+import { getSparJoin } from '../parts/sparJoin';
 import { AIRFOIL_META } from '../airfoil/naca';
 import { getMaterial, PROCESS_LABEL } from '../materials/materials';
 import { computeBatteryMetrics } from '../aero/battery';
@@ -86,15 +87,18 @@ export function partCode(part: StructuralPart): string {
       return `R${n}`;
     case 'former':
     case 'firewall': {
+      if (part.id.startsWith('motor_box')) return part.id === 'motor_box_plate' ? 'MB' : part.id === 'motor_box_tb' ? 'MBT' : 'MBS';
       const m = part.id.match(/former_(\d+)(_top)?/);
       return m ? `F${Number(m[1]) + 1}${m[2] ? 'T' : ''}` : `F${n + 1}`;
     }
     case 'fuse_side':
       return 'SIDE';
+    case 'fuse_sheet':
+      return part.id === 'fuse_top' ? 'TOP' : part.id === 'fuse_bottom_cabin' ? 'BOTC' : part.id === 'fuse_bottom_nose' ? 'BOTN' : 'BOT';
     case 'battery_tray':
       return 'TRAY';
     case 'wing_joiner':
-      return 'JOIN';
+      return part.id === 'wing_lock_tab' ? 'LOCK' : part.id === 'spar_box_plate' ? 'SBOX' : part.id === 'spar_box_cap' ? 'SCAP' : 'JOIN';
     case 'tail_stab':
       return 'STAB';
     case 'fuse_keel':
@@ -110,7 +114,7 @@ export function partCode(part: StructuralPart): string {
     case 'wing_servo':
       return part.id === 'servo_bearer' ? 'BRG' : part.id === 'servo_block' ? 'SBLK' : part.id.endsWith('_L') ? 'HATCH L' : 'HATCH R';
     case 'hardpoint':
-      return part.id === 'hp_servo_tray' ? 'SERVO' : 'GEAR';
+      return part.id === 'hp_servo_tray' ? 'SERVO' : part.id === 'hp_steer_tray' ? 'STEER' : 'GEAR';
   }
 }
 
@@ -258,12 +262,28 @@ export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
     maxY = Math.max(maxY, y);
     colX += colW + 28;
   }
-  // Long parts (fuselage side walls) go in a row under the columns so the sheet doesn't widen
-  for (const part of parts.filter((p) => p.kind === 'fuse_side')) {
-    const { w, h } = place(part, margin, maxY);
-    colX = Math.max(colX, margin + w + 28);
-    maxY += h + gap + 6;
+  // Long parts (fuselage side walls, tail sheets) go in rows under the columns so the sheet doesn't
+  // widen; shorter ones share a row when they fit within the sheet width
+  const longParts = parts.filter((p) => p.kind === 'fuse_side' || p.kind === 'fuse_sheet');
+  const spanU = (p: StructuralPart) => {
+    const us = (p.cutOutline ?? p.outline).map((q) => q[0]);
+    return Math.max(...us) - Math.min(...us) + 2;
+  };
+  const rowLimit = Math.max(colX, ...longParts.map((p) => margin + spanU(p) + 28));
+  let rowX = margin;
+  let rowH = 0;
+  for (const part of longParts) {
+    if (rowX > margin && rowX + spanU(part) > rowLimit) {
+      maxY += rowH + gap + 6;
+      rowX = margin;
+      rowH = 0;
+    }
+    const { w, h } = place(part, rowX, maxY);
+    rowX += w + 28;
+    rowH = Math.max(rowH, h);
+    colX = Math.max(colX, rowX);
   }
+  if (rowH > 0) maxY += rowH + gap + 6;
 
   // ---- Cut list: strip stock and spars, grouped by identical length ----
   const cutList: CutListItem[] = [];
@@ -281,7 +301,10 @@ export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
     const mount = sp.mount ?? 'through';
     const where = mount === 'top' ? ' (cap atas)' : mount === 'bottom' ? ' (cap bawah)' : '';
     const section = sp.shape === 'round' ? `Ø${sp.sizeMm}` : `${sp.sizeMm}×${sp.heightMm}`;
-    addCut(`${sp.name}${where}`, getMaterial(sp.material).shortName, section, sparSpan);
+    // Spar-joined plug-in wing: the main spar is cut per half, tip to the fuselage centreline
+    if (sp.id === 'main' && getSparJoin(cfg)) {
+      for (let k = 0; k < 2; k++) addCut(`${sp.name} (per belahan, ujung masuk spar box)`, getMaterial(sp.material).shortName, section, sparSpan / 2 - 0.5);
+    } else addCut(`${sp.name}${where}`, getMaterial(sp.material).shortName, section, sparSpan);
   }
 
   const cutListY = maxY + 4;

@@ -1,5 +1,7 @@
 import type { PlaneConfig } from '../types';
 import { generateAirfoil } from '../airfoil/naca';
+import { getBuildStyle } from '../buildStyle';
+import { getMotorSize } from '../hardware/componentSizes';
 
 function smoothstep(t: number): number {
   const c = Math.max(0, Math.min(1, t));
@@ -97,19 +99,16 @@ function baseFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; z
   const nose = Math.min(cfg.noseLength, L * 0.45);
   const wingEnd = Math.min(cfg.wingOffsetX + cfg.rootChord, L * 0.78);
   const tTaper = cfg.tailTaper;
+  // The taper reaches its tail values at the tail post, where the body ends (not at the elevator TE)
+  const xEnd = cfg.hasTail && !cfg.hasTwinBoom ? getTailPostX(cfg) : L;
 
   if (cfg.fuseProfile === 'cessna_cabin') {
     // Classic Cessna 172 Skyhawk side & planform profile:
-    // low rounded cowling -> steep windshield ramp -> level high-wing cabin -> Omni-Vision rear step -> slender tail cone
+    // low rounded cowling -> steep windshield ramp -> level high-wing cabin -> rear-window drop -> straight tail cone
     const n0 = cfg.noseCowlScale ?? 0.56;
-    const wingStart = Math.max(nose * 0.65, Math.min(cfg.wingOffsetX, L * 0.42));
-    const cowlEnd = Math.max(24, Math.min(nose * 0.78, wingStart - 42));
-    const cabinEnd = Math.max(wingStart + 40, Math.min(wingStart + cfg.rootChord * 0.88, L * 0.62));
-    const rearStepEnd = Math.max(cabinEnd + 45, Math.min(cabinEnd + Math.max(68, cfg.rootChord * 0.44), L * 0.78));
-
-    const cowlTop = H * 0.16;      // cowl deck sits well below the cabin roof (+0.50 H)
+    const { wingStart, cowlEnd, cabinEnd, rearStepEnd, cowlTop } = getCessnaStations(cfg);
     const cabinTop = H * 0.50;
-    const spineTop = H * 0.16;     // dorsal spine behind the Omni-Vision rear window
+    const spineTop = H * 0.16;     // dorsal spine behind the rear-window drop
     const tailTop = H * 0.10;
     const tailMinH = H * Math.max(tTaper * 0.95, 0.22);
     const tailBot = tailTop - tailMinH;
@@ -138,19 +137,21 @@ function baseFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; z
       yTop = cabinTop;
       yBot = -H * 0.50;
       wScale = 1.0;
-    } else if (x <= rearStepEnd) {
-      // Omni-Vision rear window drop + initial belly upsweep
-      const s = smoothstep((x - cabinEnd) / Math.max(rearStepEnd - cabinEnd, 1));
-      yTop = cabinTop + (spineTop - cabinTop) * s;
-      yBot = -H * 0.50 + (-H * 0.34 - -H * 0.50) * s;
-      wScale = 1.0 - (1.0 - Math.max(0.62, tTaper)) * s;
     } else {
-      // Slender tapering tail cone to the tail post
-      const s = smoothstep((x - rearStepEnd) / Math.max(L - rearStepEnd, 1));
-      const midW = Math.max(0.62, tTaper);
-      yTop = spineTop + (tailTop - spineTop) * s;
-      yBot = -H * 0.34 + (tailBot - -H * 0.34) * s;
-      wScale = midW + (tTaper - midW) * s;
+      // Rear fuselage. Side view: the top drops behind the wing (rear window), then runs straight
+      // to the tail post; the drop is a straight line too (crisp corners, like the full-size rear window frame).
+      // Bottom and plan-view sides are straight from the cabin to the tail post.
+      const s = Math.min(1, Math.max(0, (x - cabinEnd) / Math.max(xEnd - cabinEnd, 1)));
+      const tailSlope = (tailTop - spineTop) / Math.max(xEnd - rearStepEnd, 1);
+      if (x <= rearStepEnd) {
+        // Straight drop from the back of the cabin roof to the spine (simple to cut and sheet)
+        const t = Math.min(1, Math.max(0, (x - cabinEnd) / Math.max(rearStepEnd - cabinEnd, 1)));
+        yTop = cabinTop + (spineTop - cabinTop) * t;
+      } else {
+        yTop = spineTop + tailSlope * (x - rearStepEnd);
+      }
+      yBot = -H * 0.5 + (tailBot + H * 0.5) * s;
+      wScale = 1 + (tTaper - 1) * s;
     }
 
     const h = Math.max(12, yTop - yBot);
@@ -172,7 +173,7 @@ function baseFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; z
     zShift = -H * 0.06 * ((1 - n0) / 0.52) * (1 - smooth);
   } else if (x > wingEnd) {
     // Smoothstep tail cone: blends tangentially out of the wing section and into the tail post
-    const kl = Math.min(1, (x - wingEnd) / Math.max(L - wingEnd, 1));
+    const kl = Math.min(1, (x - wingEnd) / Math.max(xEnd - wingEnd, 1));
     const k = kl * kl * (3 - 2 * kl);
     wScale = 1 - (1 - tTaper) * k;
     hScale = 1 - (1 - Math.max(tTaper * 1.1, 0.26)) * k;
@@ -197,7 +198,19 @@ export function getFuselagePodLength(cfg: PlaneConfig): number {
   if (cfg.hasTwinBoom) {
     return Math.min(cfg.fuseLength * 0.58, Math.max(cfg.wingOffsetX + cfg.rootChord + 24, cfg.fuseLength * 0.46));
   }
-  return cfg.fuseLength;
+  // The body ends at the tail post on the elevator hinge line, so elevator and rudder swing free behind it
+  return cfg.hasTail ? getTailPostX(cfg) : cfg.fuseLength;
+}
+
+/** Elevator hinge as a fraction of the stab root chord (fixed stab ahead, elevator behind). */
+export const ELEVATOR_HINGE_FRAC = 0.7;
+
+/**
+ * Tail post X: the elevator hinge line. On a single-fin tail it is also the rudder hinge and the
+ * end of the fuselage, so the control surfaces are separate parts hanging behind the body.
+ */
+export function getTailPostX(cfg: PlaneConfig): number {
+  return cfg.fuseLength - cfg.hStabChord * (1 - ELEVATOR_HINGE_FRAC);
 }
 
 /**
@@ -212,14 +225,10 @@ export function getFormerStationsX(cfg: PlaneConfig): number[] {
   if (cfg.fuseProfile !== 'cessna_cabin' || n < 6) {
     return Array.from({ length: n }, (_, i) => (i / (n - 1)) * podLen);
   }
-  const L = cfg.fuseLength;
-  const nose = Math.min(cfg.noseLength, L * 0.45);
-  const wingStart = Math.max(nose * 0.65, Math.min(cfg.wingOffsetX, L * 0.42));
-  const cowlEnd = Math.max(24, Math.min(nose * 0.78, wingStart - 42));
-  const cabinEnd = Math.max(wingStart + 40, Math.min(wingStart + cfg.rootChord * 0.88, L * 0.62));
-  const rearStepEnd = Math.max(cabinEnd + 45, Math.min(cabinEnd + Math.max(68, cfg.rootChord * 0.44), L * 0.78));
-
-  const anchors = [0, cowlEnd, wingStart, cabinEnd, rearStepEnd, podLen]
+  const { wingStart, cowlEnd, cabinEnd, rearStepEnd } = getCessnaStations(cfg);
+  // With a motor box the body (and its firewall) starts behind the box
+  const x0 = getFuselageStartX(cfg);
+  const anchors = [x0, ...(cowlEnd > x0 + 20 ? [cowlEnd] : []), wingStart, cabinEnd, rearStepEnd, podLen]
     .filter((x) => x >= 0 && x <= podLen)
     .sort((a, b) => a - b);
 
@@ -238,4 +247,85 @@ export function getFormerStationsX(cfg: PlaneConfig): number[] {
     pts.splice(bestIdx + 1, 0, (pts[bestIdx] + pts[bestIdx + 1]) / 2);
   }
   return pts;
+}
+
+/** Break stations of the 'cessna_cabin' profile (mm from nose) and the cowl deck height. */
+export function getCessnaStations(cfg: PlaneConfig) {
+  const L = cfg.fuseLength;
+  const nose = Math.min(cfg.noseLength, L * 0.45);
+  const wingStart = Math.max(nose * 0.65, Math.min(cfg.wingOffsetX, L * 0.42));
+  // The windshield keeps its own length ahead of the wing, so a shorter nose shortens the cowl
+  // (firewall → windshield base), not the windshield. Kept short so the windshield stands fairly upright.
+  const cowlEnd = Math.max(24, wingStart - Math.max(34, cfg.rootChord * 0.28));
+  const cabinEnd = Math.max(wingStart + 40, Math.min(wingStart + cfg.rootChord * 0.88, L * 0.62));
+  const rearStepEnd = Math.max(cabinEnd + 45, Math.min(cabinEnd + Math.max(68, cfg.rootChord * 0.44), L * 0.78));
+  return { wingStart, cowlEnd, cabinEnd, rearStepEnd, cowlTop: cfg.fuseHeight * 0.16 };
+}
+
+/**
+ * Built-up Cessna kit (box fuselage): a low side wall ahead of the wing with full-height formers
+ * standing above it (sheeted with balsa, frameless clear canopy, no wood in the windshield), and a
+ * ply motor box in front of the firewall for a custom cowl.
+ */
+export function isCessnaKit(cfg: PlaneConfig): boolean {
+  return cfg.fuseProfile === 'cessna_cabin' && cfg.fuseShape === 'box' && getBuildStyle(cfg) === 'builtup';
+}
+
+/** Default motor box length (mm): the motor's body length, 25–60 mm. */
+export function getAutoMotorBoxMm(cfg: PlaneConfig): number {
+  return Math.round(Math.min(60, Math.max(25, getMotorSize(cfg.propulsion.motorWeightG).lengthMm)));
+}
+
+/**
+ * Length of the ply motor box (mm), 0 when there is none. The motor mount face stays at x = 0 (prop and
+ * motor where they were); the body and its firewall start this far aft, and the box bridges the gap.
+ */
+export function getMotorBoxLen(cfg: PlaneConfig): number {
+  if (!isCessnaKit(cfg) || cfg.propulsion.mode !== 'single_tractor') return 0;
+  const len = cfg.motorBoxMm ?? getAutoMotorBoxMm(cfg);
+  return Math.max(0, Math.min(len, getCessnaStations(cfg).cowlEnd - 20));
+}
+
+/** X (mm from nose) where the fuselage body starts: behind the motor box, else 0. */
+export function getFuselageStartX(cfg: PlaneConfig): number {
+  return getMotorBoxLen(cfg);
+}
+
+/** World Y of the side wall's top edge at station x (the body top, except the Cessna kit's low wall). */
+export function getSideWallTopY(cfg: PlaneConfig, x: number): number {
+  const d = getFuseDimsAtX(cfg, x);
+  const top = d.zc + d.h / 2;
+  if (!isCessnaKit(cfg)) return top;
+  // Full height from just ahead of the wing root (R0 bears on the wall), low deck line ahead of it
+  const xWing = (wingRootEnvelope(cfg)?.x0 ?? cfg.wingOffsetX) - 6;
+  return x >= xWing ? top : Math.min(top, getCessnaDeckY(cfg));
+}
+
+/** Top of the Cessna kit's low side wall ahead of the wing (world Y). */
+export function getCessnaDeckY(cfg: PlaneConfig): number {
+  return cfg.fuseHeight * 0.06;
+}
+
+/**
+ * Cessna profile: set the nose length (prop → wing) by moving the prop, i.e. everything behind it
+ * (wing, tail, fuselage length, electronics and battery positions) shifts with the change, so the
+ * airframe from the firewall back keeps its shape and only the cowl section gets longer or shorter.
+ */
+export function setCessnaNoseLength(cfg: PlaneConfig, noseLength: number): PlaneConfig {
+  const d = noseLength - cfg.noseLength;
+  const e = cfg.electronics;
+  return {
+    ...cfg,
+    noseLength,
+    wingOffsetX: cfg.wingOffsetX + d,
+    fuseLength: cfg.fuseLength + d,
+    electronics: {
+      ...e,
+      tailServos: { ...e.tailServos, posX: e.tailServos.posX + d },
+      esc: { ...e.esc, posX: e.esc.posX + d },
+      vtx: { ...e.vtx, posX: e.vtx.posX + d },
+      fpvCam: { ...e.fpvCam, posX: e.fpvCam.posX + d },
+    },
+    battery: { ...cfg.battery, posX: cfg.battery.posX + d },
+  };
 }

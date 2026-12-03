@@ -4,10 +4,18 @@ import type { generateAirfoil } from '../airfoil/naca';
 import { getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getBuildStyle } from '../buildStyle';
 import { getMaterial } from '../materials/materials';
-import { getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
+import {
+  getCessnaStations,
+  getFuseDimsAtX,
+  getFuselagePodLength,
+  getFuselageStartX,
+  getSideWallTopY,
+  isCessnaKit,
+} from '../geometry/fuselageShape';
 import { airfoilPointToWorld, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
-import { getWingPin, planJoiner } from './wing';
-import { offsetPolygonRobust, subtractPolygon, subtractPolygonAll } from './clipper';
+import { getWingLockTab, getWingPin, planJoiner } from './wing';
+import { getSparJoin } from './sparJoin';
+import { offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll } from './clipper';
 import { X, Y, Z, frame } from './frames';
 import { cleanLoop, holeInside, polyAreaCentroid, polyHole, vAt } from './polygon';
 import { resolvePartSpec } from './overrides';
@@ -47,13 +55,16 @@ export interface FormerSlot {
   t: number;
   yc: number;
   h: number;
+  /** DXF layer of the slot (default FORMER_SLOT) */
+  layer?: string;
 }
 
 /** Developed (unrolled) side: arc length u along the plan-view mid-surface ↔ station x. */
 function developSide(cfg: PlaneConfig, ts: number) {
   const podLen = getFuselagePodLength(cfg);
-  const n = Math.max(24, Math.ceil(podLen / 4));
-  const xs = Array.from({ length: n + 1 }, (_, i) => (i / n) * podLen);
+  const x0 = getFuselageStartX(cfg);
+  const n = Math.max(24, Math.ceil((podLen - x0) / 4));
+  const xs = Array.from({ length: n + 1 }, (_, i) => x0 + (i / n) * (podLen - x0));
   const zm = xs.map((x) => getFuseDimsAtX(cfg, x).w / 2 - ts / 2);
   const us = [0];
   for (let i = 1; i <= n; i++) us.push(us[i - 1] + Math.hypot(xs[i] - xs[i - 1], zm[i] - zm[i - 1]));
@@ -66,7 +77,7 @@ function developSide(cfg: PlaneConfig, ts: number) {
   };
   /** Plan-view slope dz/dx of the mid-surface at station x. */
   const slope = (x: number) => {
-    const i = Math.min(n, Math.max(1, Math.ceil((x / podLen) * n)));
+    const i = Math.min(n, Math.max(1, Math.ceil(((x - x0) / (podLen - x0)) * n)));
     return (zm[i] - zm[i - 1]) / (xs[i] - xs[i - 1]);
   };
   return {
@@ -84,9 +95,7 @@ export function buildFuseSides(
   foil: ReturnType<typeof generateAirfoil>,
   slots: FormerSlot[],
   stations: { x: number; t: number }[],
-  longeronMm: number,
-  /** X ranges whose truss bay must stay solid sheet (e.g. where the servo tray keys in) */
-  solidX: [number, number][] = []
+  longeronMm: number
 ): StructuralPart | null {
   const ts = getFuseSideThickness(cfg);
   if (!ts) return null;
@@ -97,7 +106,7 @@ export function buildFuseSides(
   const bot: Vec2[] = [];
   dev.xs.forEach((x, i) => {
     const d = getFuseDimsAtX(cfg, x);
-    top.push([dev.us[i], d.zc + d.h / 2]);
+    top.push([dev.us[i], getSideWallTopY(cfg, x)]);
     bot.push([dev.us[i], d.zc - d.h / 2]);
   });
   let outline = cleanLoop([...top, ...bot.reverse()]);
@@ -166,8 +175,13 @@ export function buildFuseSides(
     const joiner = planJoiner(cfg, foil, ribZs);
     const jd = getFuseDimsAtX(cfg, joiner.x);
     const zWall = jd.w / 2 - ts / 2;
-    if (joiner.halfL > zWall) {
+    if (joiner.halfL > zWall && !getSparJoin(cfg)) {
       cuts.push(ring(dev.uAt(joiner.x), joiner.yAt(zWall), joiner.thickness + SLOT_CLEARANCE_MM, joiner.height + SLOT_CLEARANCE_MM, false));
+    }
+    // Wing-lock tab slot (the tab runs inboard through the wall to its M3 bolt)
+    const lock = getWingLockTab(cfg, foil);
+    if (lock) {
+      cuts.push(ring(dev.uAt(lock.x), lock.yAt(dev.zAt(lock.x)), lock.thickness + SLOT_CLEARANCE_MM, lock.height + SLOT_CLEARANCE_MM, false));
     }
     for (const c of cuts) {
       const res = subtractPolygon(outline, c);
@@ -195,32 +209,91 @@ export function buildFuseSides(
   }
 
   for (const s of slots) {
+    // A slot at the wall's end (the firewall's tabs) is an open notch in the edge
+    const u0 = dev.uAt(s.x) - (s.t + SLOT_CLEARANCE_MM) / 2;
+    if (u0 < 1) {
+      const v0 = s.yc - (s.h + SLOT_CLEARANCE_MM) / 2;
+      const v1 = s.yc + (s.h + SLOT_CLEARANCE_MM) / 2;
+      const u1 = u0 + s.t + SLOT_CLEARANCE_MM;
+      const res = subtractPolygon(outline, [[-5, v0], [u1, v0], [u1, v1], [-5, v1]]);
+      if (res.outline.length >= 3) outline = res.outline;
+      continue;
+    }
     holes.push({
       shape: 'square',
       cx: dev.uAt(s.x),
       cy: s.yc,
       w: s.t + SLOT_CLEARANCE_MM,
       h: s.h + SLOT_CLEARANCE_MM,
-      layer: 'FORMER_SLOT',
+      layer: s.layer ?? 'FORMER_SLOT',
     });
   }
 
-  // Truss openings in the bays aft of the wing (lightly loaded, and weight there costs CG): the sheet
+  // Truss openings in every bay except the nose bay behind the firewall (motor loads) and the tail bay
+  // at the tail post (stab, fin and the tail-surface hinges bear there, solid sheet is stiffer): the sheet
   // keeps a frame along the longerons and around each former, plus one diagonal per bay. Diagonals
   // alternate direction (Warren truss), so neighbouring bays' diagonals meet at the same former.
-  const wingTE = sideSt.xLE + sideSt.chord;
+  // Solid where something bears on the wall: the wing root (R0 glues to it, and the joiner, spars,
+  // pin and lock tab pass through) and around every tab slot (formers, servo tray).
+  const keep: Vec2[][] = [];
+  let rootKeep: Vec2[] = [];
+  {
+    const upper = [...(foil.upper as Vec2[])].sort((a, b) => a[0] - b[0]);
+    const lower = [...(foil.lower as Vec2[])].sort((a, b) => b[0] - a[0]);
+    const root = cleanLoop(
+      [...upper, ...lower].map(([fx, fy]): Vec2 => {
+        const [wx, wy] = airfoilPointToWorld(fx, fy, sideSt);
+        return [dev.uAt(wx), wy];
+      })
+    );
+    if (root.length >= 3) rootKeep = offsetPolygonRobust(root, 6);
+    if (rootKeep.length >= 3) keep.push(rootKeep);
+  }
+  for (const sl of slots) {
+    const cu = dev.uAt(sl.x);
+    const m = 5;
+    keep.push([
+      [cu - sl.t / 2 - m, sl.yc - sl.h / 2 - m],
+      [cu + sl.t / 2 + m, sl.yc - sl.h / 2 - m],
+      [cu + sl.t / 2 + m, sl.yc + sl.h / 2 + m],
+      [cu - sl.t / 2 - m, sl.yc + sl.h / 2 + m],
+    ]);
+  }
   const frameV = longeronMm + 5;
+  // Nothing above the frame line under the wall's top edge. Each sample takes the lowest of its
+  // neighbours, so the line never rises above the true edge between samples, even where the low
+  // Cessna wall steps up at the wing.
+  const wallTops = dev.xs.map((x) => getSideWallTopY(cfg, x) - frameV);
+  const topKeep: Vec2[] = [
+    ...dev.us.map((u, k): Vec2 => [u, Math.min(...wallTops.slice(Math.max(0, k - 1), k + 2))]),
+    [dev.us[dev.us.length - 1], 1e4],
+    [dev.us[0], 1e4],
+  ];
+  keep.push(topKeep);
   const edgeAt = (x: number) => {
     const d = getFuseDimsAtX(cfg, x);
-    return { top: d.zc + d.h / 2 - frameV, bot: d.zc - d.h / 2 + frameV };
+    return { top: getSideWallTopY(cfg, x) - frameV, bot: d.zc - d.h / 2 + frameV };
   };
   const diagW = Math.max(5, longeronMm + 2);
+  // Cessna kit: scale door and rear windows under the wing instead of a truss, framed by solid sheet;
+  // the bays under the windshield and under the roofline drop behind the cabin stay solid.
+  const cs = isCessnaKit(cfg) ? getCessnaStations(cfg) : null;
+  const sillAt = (x: number) => {
+    const d = getFuseDimsAtX(cfg, x);
+    return d.zc - d.h * 0.08;
+  };
+  const addWindow = (win: Vec2[]) => {
+    let pieces = [win];
+    for (const kz of keep) pieces = pieces.flatMap((pc) => (pc.length >= 3 ? subtractPolygonAll(pc, kz) : []));
+    for (const pc of pieces) {
+      const w = roundCorners(pc, 3);
+      if (w.length >= 3 && polyAreaCentroid(w).area > 250) holes.push(polyHole(w, 'LIGHTENING_HOLES'));
+    }
+  };
   const sorted = [...stations].sort((a, b) => a.x - b.x);
-  for (let i = 0; i + 1 < sorted.length; i++) {
+  for (let i = 1; i + 2 < sorted.length; i++) {
     const a = sorted[i];
     const b = sorted[i + 1];
-    if (a.x < wingTE + 5) continue;
-    if (solidX.some(([s0, s1]) => s1 > a.x && s0 < b.x)) continue;
     const x0 = dev.xAt(dev.uAt(a.x) + a.t / 2 + 7);
     const x1 = dev.xAt(dev.uAt(b.x) - b.t / 2 - 7);
     if (x1 - x0 < 15) continue;
@@ -229,6 +302,27 @@ export function buildFuseSides(
     const xs = Array.from({ length: k + 1 }, (_, j) => x0 + ((x1 - x0) * j) / k);
     const e = xs.map(edgeAt);
     if (Math.min(...e.map((q) => q.top - q.bot)) < 15) continue;
+    const mid = (a.x + b.x) / 2;
+    if (cs && mid > cs.cabinEnd && mid < cs.rearStepEnd) continue; // solid behind the cabin
+    if (cs && b.x > cs.cowlEnd + 1 && a.x < cs.wingStart - 1) continue; // solid under the windshield (cabin front, highly loaded)
+    if (cs && mid > cs.wingStart && mid < cs.cabinEnd) {
+      // Door / rear cabin window: a plain rectangle from the sill up to a straight head under the wing
+      // root, solid sheet all round it (the frame and the panel below the sill carry the cabin loads)
+      const u0 = dev.uAt(x0);
+      const u1 = dev.uAt(x1);
+      const sill = Math.max(...xs.map((x, j) => Math.max(e[j].bot, sillAt(x))));
+      const underWing = rootKeep.filter(([u]) => u >= u0 - 2 && u <= u1 + 2).map(([, v]) => v);
+      const head = Math.min(...e.map((q) => q.top), ...(underWing.length ? [Math.min(...underWing) - 4] : []));
+      if (head - sill > 15) {
+        // A long bay is split into the door window and the rear window by a solid post
+        const post = Math.max(12, frameV * 1.5);
+        const split = u1 - u0 > 2 * (head - sill) + post;
+        const um = (u0 + u1) / 2;
+        const spans: [number, number][] = split ? [[u0, um - post / 2], [um + post / 2, u1]] : [[u0, u1]];
+        for (const [a0, a1] of spans) addWindow([[a0, sill], [a1, sill], [a1, head], [a0, head]]);
+      }
+      continue;
+    }
     const pts: Vec2[] = [
       ...xs.map((x, j): Vec2 => [dev.uAt(x), e[j].bot]),
       ...xs.map((x, j): Vec2 => [dev.uAt(x), e[j].top]).reverse(),
@@ -247,8 +341,14 @@ export function buildFuseSides(
       [pb[0] + dx * ext - nx, pb[1] + dy * ext - ny],
       [pa[0] - dx * ext - nx, pa[1] - dy * ext - ny],
     ];
-    for (const tri of subtractPolygonAll(pts, strut)) {
-      if (tri.length >= 3 && polyAreaCentroid(tri).area > 150) holes.push(polyHole(tri, 'LIGHTENING_HOLES'));
+    let pieces = subtractPolygonAll(pts, strut);
+    for (const kz of keep) pieces = pieces.flatMap((pc) => (pc.length >= 3 ? subtractPolygonAll(pc, kz) : []));
+    for (const pc of pieces) {
+      // Skip slivers: a real opening needs some area and some width
+      const ys = pc.map((q) => q[1]);
+      const us = pc.map((q) => q[0]);
+      if (pc.length >= 3 && polyAreaCentroid(pc).area > 250 && Math.max(...ys) - Math.min(...ys) > 10 && Math.max(...us) - Math.min(...us) > 10)
+        holes.push(polyHole(pc, 'LIGHTENING_HOLES'));
     }
   }
 

@@ -3,10 +3,13 @@ import type { PlaneConfig } from '../types';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { getFormerStationsX, getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
-import { getFormerPoly2D, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
+import { getControlSurfaceSpanU, getFormerPoly2D, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
 import { getLongeronCentres, getLongeronSize, getWingStock } from './builtupStock';
 import { getFuseInnerWidth } from './fuseSides';
 import { getWingPin } from './wing';
+import { getTailMountPlan } from './tail';
+import { getSteeringServoPlan } from './hardpoints';
+import { getTailFrame } from '../geometry/tailPlanform';
 import { ribMatrix, stationFrame } from './frames';
 import { vAt } from './polygon';
 import { RIB_FOIL_POINTS, type PartBuildOptions, type StickPart, type Vec2 } from './types';
@@ -83,10 +86,7 @@ export function buildStickParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): 
     const cs = cfg.controlSurface;
     const ail = cs.enabled
       ? (() => {
-          const u0 = cs.spanStartPct / 100;
-          const u1 = cs.spanEndPct / 100;
-          const uStart = us.reduce((best, u) => (u <= u0 + 0.005 ? u : best), us[0]);
-          const uEnd = us.find((u) => u >= u1 - 0.005) ?? us[us.length - 1];
+          const { u0: uStart, u1: uEnd } = getControlSurfaceSpanU(cfg);
           const d = cfg.ribThickness / 2 / Math.max(1, cfg.wingspan / 2);
           const inner = [uStart + d, ...us.filter((u) => u > uStart + 1e-6 && u < uEnd - 1e-6), uEnd - d];
           return { uStart, uEnd, inner };
@@ -200,7 +200,73 @@ export function buildStickParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): 
   if (strut) sticks.push(strut);
   const pin = wingPinStick(cfg);
   if (pin) sticks.push(pin);
+  const joiner = elevatorJoinerStick(cfg);
+  if (joiner) sticks.push(joiner);
+  const steer = steeringPushrodStick(cfg);
+  if (steer) sticks.push(steer);
   return sticks;
+}
+
+/** Nose-wheel steering pushrod (music wire): steering servo arm forward to the arm on the nose leg. */
+function steeringPushrodStick(cfg: PlaneConfig): StickPart | null {
+  const sp = getSteeringServoPlan(cfg);
+  if (!sp) return null;
+  const d = 1.5;
+  const r = d / 2;
+  // Cut length includes ~10 mm at each end for the Z-bends
+  const x0 = sp.xc - sp.sv.lengthMm * 0.25 + 10;
+  const x1 = sp.legX + 8 - 10;
+  const ring = (x: number) =>
+    Array.from({ length: 8 }, (_, k) => {
+      const th = (k / 8) * Math.PI * 2;
+      return new THREE.Vector3(x, sp.armY + r * Math.cos(th), 6 + r * Math.sin(th));
+    });
+  return {
+    id: 'steer_pushrod',
+    label: 'Pushrod Steering Roda Hidung (incl. Z-bend)',
+    kind: 'steer_pushrod',
+    material: 'music_wire',
+    sectionLabel: `Ø${d}`,
+    sectionArea: Math.PI * r * r,
+    pieces: [[ring(x1), ring(x0)]],
+  };
+}
+
+/**
+ * Elevator joiner: one music wire bent into a flat U. The long leg runs along the elevator hinge line
+ * (in the leading-edge groove of both halves, across the rudder gap); the bent ends go aft into the
+ * slot in each half, so both halves always move together.
+ */
+function elevatorJoinerStick(cfg: PlaneConfig): StickPart | null {
+  const mp = getTailMountPlan(cfg);
+  if (!mp) return null;
+  const tf = getTailFrame(cfg);
+  const w = mp.wire;
+  const r = w.d / 2;
+  const x = w.front + w.groove / 2;
+  const z = w.zRun - w.groove / 2;
+  const xb = w.front + w.leg - 0.5;
+  const path = [new THREE.Vector3(xb, tf.hY, -z), new THREE.Vector3(x, tf.hY, -z), new THREE.Vector3(x, tf.hY, z), new THREE.Vector3(xb, tf.hY, z)];
+  const rings = path.map((c, i) => {
+    const prev = path[Math.max(0, i - 1)];
+    const next = path[Math.min(path.length - 1, i + 1)];
+    const dir = next.clone().sub(prev).normalize();
+    const n1 = new THREE.Vector3(0, 1, 0);
+    const n2 = new THREE.Vector3().crossVectors(dir, n1).normalize();
+    return Array.from({ length: 8 }, (_, k) => {
+      const th = (k / 8) * Math.PI * 2;
+      return c.clone().addScaledVector(n1, r * Math.cos(th)).addScaledVector(n2, r * Math.sin(th));
+    });
+  });
+  return {
+    id: 'elev_joiner',
+    label: `Kawat U Joiner Elevator (lurus ${Math.round(2 * z)} mm, kaki ${Math.round(xb - x)} mm)`,
+    kind: 'elev_joiner',
+    material: 'music_wire',
+    sectionLabel: `Ø${w.d}`,
+    sectionArea: Math.PI * r * r,
+    pieces: [rings],
+  };
 }
 
 /**
