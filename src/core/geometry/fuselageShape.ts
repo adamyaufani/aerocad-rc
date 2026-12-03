@@ -255,8 +255,8 @@ export function getCessnaStations(cfg: PlaneConfig) {
   const nose = Math.min(cfg.noseLength, L * 0.45);
   const wingStart = Math.max(nose * 0.65, Math.min(cfg.wingOffsetX, L * 0.42));
   // The windshield keeps its own length ahead of the wing, so a shorter nose shortens the cowl
-  // (firewall → windshield base), not the windshield
-  const cowlEnd = Math.max(24, wingStart - Math.max(42, cfg.rootChord * 0.4));
+  // (firewall → windshield base), not the windshield. Kept short so the windshield stands fairly upright.
+  const cowlEnd = Math.max(24, wingStart - Math.max(34, cfg.rootChord * 0.28));
   const cabinEnd = Math.max(wingStart + 40, Math.min(wingStart + cfg.rootChord * 0.88, L * 0.62));
   const rearStepEnd = Math.max(cabinEnd + 45, Math.min(cabinEnd + Math.max(68, cfg.rootChord * 0.44), L * 0.78));
   return { wingStart, cowlEnd, cabinEnd, rearStepEnd, cowlTop: cfg.fuseHeight * 0.16 };
