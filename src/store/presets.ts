@@ -185,7 +185,7 @@ export const PLANE_PRESETS: Record<PlaneType, PresetMeta> = {
         mode: 'single_tractor', motorWeightG: 64, motorThrustG: 1100, propDiaMm: 254,
         twinSpanRatio: 0.34, edfDiaMm: 64, escWeightG: 35, avgCruisePowerW: 110,
       },
-      electronics: makeElec({ tail: true, tailX: 480, escX: 115, escW: 35 }),
+      electronics: makeElec({ tail: true, tailX: 445, escX: 115, escW: 35 }),
       servoCount: 4,
       servoWeightG: 9,
       rxWeightG: 16,

@@ -9,6 +9,7 @@ import {
   TAIL_KINDS,
   getLandingGear,
   getSteeringServoPlan,
+  getTailServoX,
   getWingServoBay,
   getWingServoCentres,
   partAreaCentroid,
@@ -303,7 +304,7 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   const steer = getSteeringServoPlan(cfg);
   if (steer) items.push({ id: 'steer_servo', name: `Servo Steering Roda Hidung (${steer.sv.className})`, massG: elec.tailServos.weightG, xMm: steer.xc, category: 'avionics' });
   if (tailServoMassG > 0) {
-    items.push({ id: 'tail_servos', name: `Servo Tail (×${elec.tailServos.count})`, massG: tailServoMassG, xMm: elec.tailServos.posX, category: 'avionics' });
+    items.push({ id: 'tail_servos', name: `Servo Tail (×${elec.tailServos.count})`, massG: tailServoMassG, xMm: getTailServoX(cfg), category: 'avionics' });
   }
   if (vtxMassG > 0) {
     items.push({ id: 'vtx', name: 'FPV VTX + Antenna', massG: vtxMassG, xMm: elec.vtx.posX, category: 'avionics' });

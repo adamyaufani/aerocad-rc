@@ -73,7 +73,7 @@ exports[`preset aerobatic > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 796,
+  "auwG": 801,
   "cgPctMac": 26.2,
   "cutList": [
     "2x600 Leading Edge",
@@ -92,9 +92,9 @@ exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`]
     "battery_tray": 1,
     "firewall": 6,
     "former": 8,
-    "fuse_sheet": 8,
+    "fuse_sheet": 9,
     "fuse_side": 2,
-    "hardpoint": 7,
+    "hardpoint": 11,
     "tail_elevator": 2,
     "tail_fin": 1,
     "tail_rudder": 1,
@@ -104,8 +104,8 @@ exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`]
     "wing_servo": 14,
   },
   "sheet": [
-    980,
-    1681,
+    962,
+    1765,
   ],
   "sticks": [
     "le_stock:599/599",
@@ -122,8 +122,8 @@ exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`]
 
 exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 683,
-  "cgPctMac": 23,
+  "auwG": 684,
+  "cgPctMac": 22.4,
   "cutList": [
     "2x376 Wing Strut",
     "2x379 Wing Strut",

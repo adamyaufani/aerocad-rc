@@ -21,7 +21,7 @@ import {
   stressToRGB,
   type AircraftMeshes,
 } from '../../core/geometry/aircraftGeometry';
-import { RIB_FOIL_POINTS, getBatteryCentreY, getFuseInnerWidth, getBatteryShelfPlan, getLandingGear, getSteeringServoPlan, getWingServoBay, getWingServoCentres } from '../../core/parts/structuralParts';
+import { RIB_FOIL_POINTS, getBatteryCentreY, getFuseInnerWidth, getBatteryShelfPlan, getLandingGear, getSteeringServoPlan, getTailServoX, getWingServoBay, getWingServoCentres } from '../../core/parts/structuralParts';
 import { getBuildStyle } from '../../core/buildStyle';
 import { getLiIonCellLayout } from '../../core/aero/battery';
 import {
@@ -241,6 +241,7 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
   const servoFits = !servoBay || (servoBay.fitsSpan && servoBay.fitsHeight);
   const tailServo = getServoSize(cfg.electronics.tailServos.weightG);
   const steerServo = useMemo(() => getSteeringServoPlan(cfg), [cfg]);
+  const tailServoX = getTailServoX(cfg);
   const shelf = useMemo(() => getBatteryShelfPlan(cfg), [cfg]);
   const escUnderShelf = !!shelf && cfg.electronics.esc.posX > shelf.x0 && cfg.electronics.esc.posX < shelf.x1;
   const escZ = (() => {
@@ -528,7 +529,7 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
 
           {/* Tail Servos in Fuselage (Blue) */}
           {elec.tailServos.enabled && cfg.hasTail && (
-            <group position={[elec.tailServos.posX, getFuseDimsAtX(cfg, elec.tailServos.posX).zc, 0]}>
+            <group position={[tailServoX, getFuseDimsAtX(cfg, tailServoX).zc, 0]}>
               <mesh position={[0, 0, elec.tailServos.count >= 2 ? -(tailServo.thickMm / 2 + 3) : 0]}>
                 <boxGeometry args={[tailServo.lengthMm, tailServo.heightMm, tailServo.thickMm]} />
                 <meshStandardMaterial color="#0284c7" roughness={0.35} />

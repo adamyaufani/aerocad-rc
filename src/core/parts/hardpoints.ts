@@ -50,7 +50,22 @@ export function getLandingGear(cfg: PlaneConfig) {
 export function getServoTrayPlan(cfg: PlaneConfig) {
   const ts = cfg.electronics.tailServos;
   if (!cfg.hasTail || !ts.enabled) return null;
-  return trayPlanAt(cfg, getServoSize(ts.weightG), ts.count, ts.posX);
+  return trayPlanAt(cfg, getServoSize(ts.weightG), ts.count, getTailServoX(cfg));
+}
+
+/**
+ * Where the tail servos (and their tray) actually sit: the set position, moved to the nearest spot clear
+ * of the formers when the tray keys into side walls (a tray can't run through a former).
+ */
+export function getTailServoX(cfg: PlaneConfig): number {
+  const ts = cfg.electronics.tailServos;
+  if (!getFuseSideThickness(cfg)) return ts.posX;
+  const L = getServoSize(ts.weightG).lengthMm + 16;
+  const tF = getMaterial(cfg.materials.fuselage).thicknessMm;
+  const formers = getFormerStationsX(cfg);
+  const clear = (xc: number) => formers.every((f) => Math.abs(f - xc) > L / 2 + tF / 2 + 3);
+  for (let d = 0; d <= 120; d += 0.5) for (const xc of [ts.posX - d, ts.posX + d]) if (clear(xc)) return xc;
+  return ts.posX;
 }
 
 type TrayPlan = ReturnType<typeof trayPlanAt>;

@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { getCessnaStations, getFormerStationsX, getFuseDimsAtX, getFuselagePodLength, getFuselageStartX, isCessnaKit } from '../geometry/fuselageShape';
 import { getLandingGear } from './hardpoints';
-import { roundCorners } from './clipper';
+import { offsetPolygonRobust, roundCorners } from './clipper';
 import { polyHole } from './polygon';
-import { getFuseSideThickness } from './fuseSides';
+import { getFuseInnerWidth, getFuseSideThickness } from './fuseSides';
 import { NEG, X, Y, Z, frame } from './frames';
+import { getTailServoX } from './hardpoints';
 import { resolvePartSpec } from './overrides';
 import { getMaterial } from '../materials/materials';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
@@ -24,6 +25,12 @@ const SHEET_T_MM = 2;
 
 const sheetSpec = (cfg: PlaneConfig, id: string) => resolvePartSpec(cfg, id, cfg.materials.fuselage, SHEET_T_MM);
 
+/** Rear-window hatch (Cessna kit): frame width, keeper block size and magnet diameter. */
+const RW_FRAME_MM = 12;
+const RW_KEEPER_D_MM = 12;
+const RW_KEEPER_W_MM = 14;
+const RW_MAGNET_DIA_MM = 6;
+
 export function getTailSheetPlan(cfg: PlaneConfig): { x0: number; x0Top: number; x0Bot: number; x1: number } | null {
   if (!getFuseSideThickness(cfg) || !cfg.hasTail || cfg.hasTwinBoom) return null;
   /** Lightening starts here (just behind the wing) */
@@ -41,6 +48,27 @@ export function getTailSheetTopY(cfg: PlaneConfig, x: number): number | null {
   if (!sp || x < sp.x0Top || x > sp.x1) return null;
   const d = getFuseDimsAtX(cfg, x);
   return d.zc + d.h / 2 + sheetSpec(cfg, 'fuse_top').thicknessMm;
+}
+
+/**
+ * Cessna kit: the rear-window slope (from the cabin's back former to the one at the foot of the slope) is
+ * a removable hatch, a ply frame the clear plastic glues onto. It lies on the side walls' sloping top
+ * edges and four disc magnets hold it to keeper blocks in the corners (glued to the walls and the two
+ * formers). The tail servos sit in this bay, so the hatch is their access.
+ */
+export function getRearWindowHatchPlan(cfg: PlaneConfig) {
+  const sp = getTailSheetPlan(cfg);
+  if (!sp || !isCessnaKit(cfg)) return null;
+  const cs = getCessnaStations(cfg);
+  const tF = getMaterial(cfg.materials.fuselage).thicknessMm;
+  const x0 = cs.cabinEnd + tF / 2 + 0.5;
+  const x1 = sp.x0Top - 0.5;
+  if (x1 - x0 < 50) return null;
+  const keepers = [x0, cs.rearStepEnd - tF / 2 - RW_KEEPER_D_MM].map((kx) => ({
+    x0: kx,
+    magnetV: getFuseInnerWidth(cfg, kx + RW_KEEPER_D_MM / 2) / 2 - 0.25 - RW_KEEPER_W_MM / 2,
+  }));
+  return { x0, x1, keepers, servoX: getTailServoX(cfg) };
 }
 
 export function buildTailSheets(cfg: PlaneConfig, finTabs: number[], tabLen: number, finT: number): StructuralPart[] {
@@ -62,6 +90,8 @@ export function buildTailSheets(cfg: PlaneConfig, finTabs: number[], tabLen: num
   } else segs.push({ which: 'bot', id: 'fuse_bottom', label: 'Tail Bottom Sheet', x0: sp.x0Bot, x1: sp.x1 });
   // Cessna kit: a ply plate closes the nose bottom from the firewall to the cabin sheet. It is the nose
   // gear's hard point (leg hole) and a floor for the steering hardware.
+  const rw = getRearWindowHatchPlan(cfg);
+  if (rw) segs.unshift({ which: 'top', id: 'rear_window_hatch', label: 'Rear Window Hatch: Frame Mika (4 magnet Ø6)', x0: rw.x0, x1: rw.x1 });
   const xNose = getFuselageStartX(cfg);
   if (isCessnaKit(cfg) && sp.x0Bot - xNose > 30)
     segs.unshift({ which: 'bot', id: 'fuse_bottom_nose', label: 'Nose Bottom Plate (Ply)', x0: xNose, x1: sp.x0Bot });
@@ -72,9 +102,12 @@ export function buildTailSheets(cfg: PlaneConfig, finTabs: number[], tabLen: num
     const xs = Array.from({ length: n + 1 }, (_, i) => x0 + ((x1 - x0) * i) / n);
     const sgn = which === 'top' ? 1 : -1;
     const isNose = id === 'fuse_bottom_nose';
+    const isHatch = id === 'rear_window_hatch';
     const { material, thicknessMm: t } = isNose
       ? resolvePartSpec(cfg, id, cfg.materials.firewall, getMaterial(cfg.materials.firewall).thicknessMm)
-      : sheetSpec(cfg, id);
+      : isHatch
+        ? resolvePartSpec(cfg, id, 'plywood_1_5mm', getMaterial('plywood_1_5mm').thicknessMm)
+        : sheetSpec(cfg, id);
     const yAt = (x: number) => {
       const d = getFuseDimsAtX(cfg, x);
       return d.zc + (sgn * d.h) / 2;
@@ -93,7 +126,7 @@ export function buildTailSheets(cfg: PlaneConfig, finTabs: number[], tabLen: num
     const half = xs.map((x) => getFuseDimsAtX(cfg, x).w / 2);
     const outline: Vec2[] = [...us.map((u, i): Vec2 => [u, -half[i]]), ...us.map((u, i): Vec2 => [u, half[i]]).reverse()];
     const holes: PartHole[] =
-      which === 'top'
+      which === 'top' && !isHatch
         ? finTabs.map((x) => ({ shape: 'square', cx: uAt(x), cy: 0, w: tabLen + SLOT_CLEARANCE_MM, h: finT + SLOT_CLEARANCE_MM, layer: 'FIN_TAB_SLOT' }))
         : [];
     // Nose gear leg through the nose plate (where the 3D leg meets the body)
@@ -101,13 +134,21 @@ export function buildTailSheets(cfg: PlaneConfig, finTabs: number[], tabLen: num
       const gx = gear.noseX + 6;
       if (gx > x0 + 6 && gx < x1 - 6) holes.push({ shape: 'round', cx: uAt(gx), cy: 0, w: gear.wireDia + 1, h: gear.wireDia + 1, layer: 'NOSE_GEAR' });
     }
+    // Rear-window hatch: one big window in a frame, magnets in the corners over the keeper blocks
+    if (isHatch && rw) {
+      const win = roundCorners(offsetPolygonRobust(outline, -RW_FRAME_MM), 6);
+      if (win.length >= 3) holes.push(polyHole(win, 'WINDOW'));
+      const md = RW_MAGNET_DIA_MM + 0.2;
+      for (const k of rw.keepers)
+        for (const v of [-k.magnetV, k.magnetV]) holes.push({ shape: 'round', cx: uAt(k.x0 + RW_KEEPER_D_MM / 2), cy: v, w: md, h: md, layer: 'MAGNET' });
+    }
     // Lightening holes: per bay between formers, either side of the centre rib, clear of the
     // side-wall glue land, the formers and each other
     const halfAt = (x: number) => getFuseDimsAtX(cfg, x).w / 2;
     const ribHalf = Math.max(5, finT / 2 + 4);
     const land = sideT + 4;
     const minW = 7;
-    const cuts = [xHoles, ...formerXs.filter((f) => f > xHoles + 1 && f < x1 - 1), x1];
+    const cuts = isHatch ? [] : [xHoles, ...formerXs.filter((f) => f > xHoles + 1 && f < x1 - 1), x1];
     for (let i = 0; i + 1 < cuts.length; i++) {
       const a = cuts[i] + (i === 0 ? 6 : tF / 2 + 5);
       let b = cuts[i + 1] - (i + 2 === cuts.length ? 6 : tF / 2 + 5);
@@ -154,6 +195,40 @@ export function buildTailSheets(cfg: PlaneConfig, finTabs: number[], tabLen: num
         const off = t / 2 + p.z;
         return new THREE.Vector3(x + nx * off, yAt(x) + ny * off, sgn * -p.y);
       },
+    });
+  }
+  if (rw) {
+    // Keeper blocks under the hatch corners, parallel to the slope
+    const tk = getMaterial(cfg.materials.batteryTray).thicknessMm;
+    const yTop = (x: number) => {
+      const d = getFuseDimsAtX(cfg, x);
+      return d.zc + d.h / 2;
+    };
+    const instances = rw.keepers.flatMap((k) => {
+      const xa = k.x0;
+      const xb = k.x0 + RW_KEEPER_D_MM;
+      const U = new THREE.Vector3(xb - xa, yTop(xb) - yTop(xa), 0).normalize();
+      const V = new THREE.Vector3(0, 0, -1);
+      const W = new THREE.Vector3().crossVectors(U, V); // outward (up and aft)
+      return [-1, 1].map((s) => {
+        const p = new THREE.Vector3(xa, yTop(xa), s * k.magnetV).addScaledVector(W, -tk / 2);
+        return new THREE.Matrix4().makeBasis(U, V, W).setPosition(p);
+      });
+    });
+    out.push({
+      id: 'rear_window_keeper',
+      label: 'Rear Window Hatch: Blok Magnet ×4 (lem ke wall + former)',
+      kind: 'hardpoint',
+      material: cfg.materials.batteryTray,
+      thicknessMm: tk,
+      outline: [
+        [0, -RW_KEEPER_W_MM / 2],
+        [RW_KEEPER_D_MM, -RW_KEEPER_W_MM / 2],
+        [RW_KEEPER_D_MM, RW_KEEPER_W_MM / 2],
+        [0, RW_KEEPER_W_MM / 2],
+      ],
+      holes: [{ shape: 'round', cx: RW_KEEPER_D_MM / 2, cy: 0, w: RW_MAGNET_DIA_MM + 0.2, h: RW_MAGNET_DIA_MM + 0.2, layer: 'MAGNET' }],
+      instances,
     });
   }
   return out;
