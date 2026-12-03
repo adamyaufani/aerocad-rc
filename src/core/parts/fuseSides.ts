@@ -290,7 +290,22 @@ export function buildFuseSides(
       if (w.length >= 3 && polyAreaCentroid(w).area > 250) holes.push(polyHole(w, 'LIGHTENING_HOLES'));
     }
   };
+  // Cessna 172 v2 (experimental copy): a lighter wall. The bay behind the cabin gets a truss like the
+  // rear bays, and the solid panels in the cabin (under the windshield, below the window sills) get
+  // rows of round lightening holes, as on a ply cabin side.
+  const v2 = cfg.planeType === 'cessna172_v2';
+  const roundRegions: [number, number, number, number][] = [];
   const sorted = [...stations].sort((a, b) => a.x - b.x);
+  if (v2 && cs && sorted.length > 2) {
+    // Nose bay: keep a 25 mm solid band behind the firewall (motor and nose-gear loads), holes behind it
+    const [fw, f1] = sorted;
+    const xa = dev.xAt(dev.uAt(fw.x) + fw.t / 2 + 25);
+    const xb = dev.xAt(dev.uAt(f1.x) - f1.t / 2 - 7);
+    if (xb - xa > 15) {
+      const e = Array.from({ length: 5 }, (_, j) => edgeAt(xa + ((xb - xa) * j) / 4));
+      roundRegions.push([dev.uAt(xa), dev.uAt(xb), Math.max(...e.map((q) => q.bot)), Math.min(...e.map((q) => q.top))]);
+    }
+  }
   for (let i = 1; i + 2 < sorted.length; i++) {
     const a = sorted[i];
     const b = sorted[i + 1];
@@ -303,8 +318,12 @@ export function buildFuseSides(
     const e = xs.map(edgeAt);
     if (Math.min(...e.map((q) => q.top - q.bot)) < 15) continue;
     const mid = (a.x + b.x) / 2;
-    if (cs && mid > cs.cabinEnd && mid < cs.rearStepEnd) continue; // solid behind the cabin
-    if (cs && b.x > cs.cowlEnd + 1 && a.x < cs.wingStart - 1) continue; // solid under the windshield (cabin front, highly loaded)
+    if (cs && !v2 && mid > cs.cabinEnd && mid < cs.rearStepEnd) continue; // solid behind the cabin
+    if (cs && b.x > cs.cowlEnd + 1 && a.x < cs.wingStart - 1) {
+      // Solid under the windshield (cabin front, highly loaded); v2 only drills round holes in it
+      if (v2) roundRegions.push([dev.uAt(x0), dev.uAt(x1), Math.max(...e.map((q) => q.bot)), Math.min(...e.map((q) => q.top))]);
+      continue;
+    }
     if (cs && mid > cs.wingStart && mid < cs.cabinEnd) {
       // Door / rear cabin window: a plain rectangle from the sill up to a straight head under the wing
       // root, solid sheet all round it (the frame and the panel below the sill carry the cabin loads)
@@ -320,6 +339,8 @@ export function buildFuseSides(
         const um = (u0 + u1) / 2;
         const spans: [number, number][] = split ? [[u0, um - post / 2], [um + post / 2, u1]] : [[u0, u1]];
         for (const [a0, a1] of spans) addWindow([[a0, sill], [a1, sill], [a1, head], [a0, head]]);
+        // The panel below the sill
+        if (v2) roundRegions.push([u0, u1, Math.max(...e.map((q) => q.bot)), sill - 5]);
       }
       continue;
     }
@@ -349,6 +370,67 @@ export function buildFuseSides(
       const us = pc.map((q) => q[0]);
       if (pc.length >= 3 && polyAreaCentroid(pc).area > 250 && Math.max(...ys) - Math.min(...ys) > 10 && Math.max(...us) - Math.min(...us) > 10)
         holes.push(polyHole(pc, 'LIGHTENING_HOLES'));
+    }
+  }
+
+  // Round lightening holes, packed greedily per region: largest circles first on a 2 mm lattice, then
+  // smaller ones in what is left. A circle must stay clear of every solid zone (wing root, slot
+  // surrounds, top frame) and keep a 5 mm web to the outline and to every other opening. Only the
+  // boundary segments near the region are checked, and inside tests run once per lattice point.
+  const WEB = 5;
+  const SIZES = [24, 17, 12];
+  type Seg = [number, number, number, number];
+  const insidePoly = (poly: Vec2[], x: number, y: number) => {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i];
+      const [xj, yj] = poly[j];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  };
+  const nearSegs = (segs: Seg[], x: number, y: number, r: number) =>
+    segs.some(([ax, ay, bx, by]) => {
+      const dx = bx - ax;
+      const dy = by - ay;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      return Math.hypot(x - ax - t * dx, y - ay - t * dy) < r;
+    });
+  for (const [u0, u1, v0, v1] of roundRegions) {
+    const m = SIZES[0] / 2 + WEB;
+    const near = ([ax, ay, bx, by]: Seg) =>
+      Math.max(ax, bx) >= u0 - m && Math.min(ax, bx) <= u1 + m && Math.max(ay, by) >= v0 - m && Math.min(ay, by) <= v1 + m;
+    const segsOf = (poly: Vec2[]) => poly.map((q, i): Seg => [...poly[(i + poly.length - 1) % poly.length], ...q] as Seg).filter(near);
+    const keepSegs = keep.flatMap(segsOf);
+    const outSegs = segsOf(outline);
+    const local = holes.filter((h) => h.cx + h.w / 2 >= u0 - m && h.cx - h.w / 2 <= u1 + m && h.cy + h.h / 2 >= v0 - m && h.cy - h.h / 2 <= v1 + m);
+    const openAt = new Map<number, boolean>();
+    const isOpen = (i: number, j: number, x: number, y: number) => {
+      const k = i * 100000 + j;
+      let o = openAt.get(k);
+      if (o === undefined) {
+        o = insidePoly(outline, x, y) && !keep.some((kz) => insidePoly(kz, x, y));
+        openAt.set(k, o);
+      }
+      return o;
+    };
+    for (const d of SIZES) {
+      const r = d / 2;
+      for (let j = Math.ceil(r / 2); v1 - 2 * j >= v0 + r; j++) {
+        const cy = v1 - 2 * j;
+        for (let i = Math.ceil(r / 2); u0 + 2 * i <= u1 - r; i++) {
+          const cx = u0 + 2 * i;
+          const clear = local.every((h) =>
+            h.shape === 'round'
+              ? Math.hypot(h.cx - cx, h.cy - cy) >= r + h.w / 2 + WEB
+              : Math.hypot(Math.max(0, Math.abs(h.cx - cx) - h.w / 2), Math.max(0, Math.abs(h.cy - cy) - h.h / 2)) >= r + WEB,
+          );
+          if (!clear || nearSegs(keepSegs, cx, cy, r) || nearSegs(outSegs, cx, cy, r + WEB) || !isOpen(i, j, cx, cy)) continue;
+          const hole: PartHole = { shape: 'round', cx, cy, w: d, h: d, layer: 'LIGHTENING_HOLES' };
+          holes.push(hole);
+          local.push(hole);
+        }
+      }
     }
   }
 
