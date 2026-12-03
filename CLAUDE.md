@@ -41,6 +41,8 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             setelah slope jendela belakang Cessna (mika), bawah dari TE sayap (Cessna: + potongan kabin solid dari cowl,
                             sambungan di former dekat TE); ditekuk via `warp`,
                             slot tab fin di sheet atas; getTailSheetTopY dipakai topAt fin)
+  batteryHatch.ts           hatch baterai Cessna di dek cowl F1–F2 (tutup ply 1,5 mm + rib crown, 4 magnet di blok sudut) +
+                            battery shelf slide-in (tab ke side wall, lewat lubang F2/F3 ke posisi CG); getBatteryCentreY
   hardpoints.ts             servo tray (tab ke slot side wall; getServoTrayPlan), servo steering roda hidung tricycle
                             (getSteeringServoPlan: tray + pushrod), landing gear plate (getLandingGear: x kaki utama, noseX)
   wingServo.ts              bay servo sayap: snap ke tengah bay rib, geser chord agar bebas spar, bearer hatch

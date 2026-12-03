@@ -21,7 +21,7 @@ import {
   stressToRGB,
   type AircraftMeshes,
 } from '../../core/geometry/aircraftGeometry';
-import { RIB_FOIL_POINTS, getLandingGear, getSteeringServoPlan, getWingServoBay, getWingServoCentres } from '../../core/parts/structuralParts';
+import { RIB_FOIL_POINTS, getBatteryCentreY, getFuseInnerWidth, getBatteryShelfPlan, getLandingGear, getSteeringServoPlan, getWingServoBay, getWingServoCentres } from '../../core/parts/structuralParts';
 import { getBuildStyle } from '../../core/buildStyle';
 import { getLiIonCellLayout } from '../../core/aero/battery';
 import {
@@ -241,18 +241,28 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
   const servoFits = !servoBay || (servoBay.fitsSpan && servoBay.fitsHeight);
   const tailServo = getServoSize(cfg.electronics.tailServos.weightG);
   const steerServo = useMemo(() => getSteeringServoPlan(cfg), [cfg]);
-  const escY = (() => {
-    const base = getFuseDimsAtX(cfg, cfg.electronics.esc.posX).zc - 10;
-    if (!steerServo) return base;
+  const shelf = useMemo(() => getBatteryShelfPlan(cfg), [cfg]);
+  const escUnderShelf = !!shelf && cfg.electronics.esc.posX > shelf.x0 && cfg.electronics.esc.posX < shelf.x1;
+  const escZ = (() => {
+    if (!escUnderShelf || !steerServo) return 0;
     const esc = getEscSize(cfg.electronics.esc.weightG);
+    if (Math.abs(cfg.electronics.esc.posX - steerServo.xc) >= (steerServo.L + esc.lengthMm) / 2) return 0;
+    return Math.max(0, getFuseInnerWidth(cfg, cfg.electronics.esc.posX) / 2 - 3 - esc.heightMm / 2);
+  })();
+  const escY = (() => {
+    const d = getFuseDimsAtX(cfg, cfg.electronics.esc.posX);
+    const base = d.zc - 10;
+    const esc = getEscSize(cfg.electronics.esc.weightG);
+    // Under the battery shelf: flat on the floor (beside the steering servo, see escZ)
+    if (escUnderShelf) return d.zc - d.h / 2 + 3 + esc.thickMm / 2;
+    if (!steerServo) return base;
     const overlap = Math.abs(cfg.electronics.esc.posX - steerServo.xc) < (steerServo.L + esc.lengthMm) / 2;
     return overlap ? Math.max(base, steerServo.armY + 8 + esc.thickMm / 2) : base;
   })();
   const escSize = getEscSize(cfg.electronics.esc.weightG);
   const vtxSize = getVtxSize(cfg.electronics.vtx.weightG);
   const cellLayout = getLiIonCellLayout(cfg.battery);
-  const fuseAtBat = getFuseDimsAtX(cfg, cfg.battery.posX);
-  const batY = fuseAtBat.zc + cfg.battery.posZ;
+  const batY = getBatteryCentreY(cfg);
   const wingY = getWingBaseZ(cfg);
 
   const twinNacelles = useMemo(() => {
@@ -543,8 +553,8 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
             </mesh>
           )}
 
-          {/* ESC Block (Teal); raised above the steering servo where they share the nose bay */}
-          <mesh position={[elec.esc.posX, escY, 0]}>
+          {/* ESC Block (Teal); under the battery shelf, or raised above the steering servo where they share the nose bay */}
+          <mesh position={[elec.esc.posX, escY, escZ]}>
             <boxGeometry args={[escSize.lengthMm, escSize.thickMm, escSize.heightMm]} />
             <meshStandardMaterial color="#14b8a6" roughness={0.4} />
             <Edges color="#ccfbf1" />

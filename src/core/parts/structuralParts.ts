@@ -41,6 +41,7 @@ export { partAreaCentroid, partsMass } from './measure';
 export { buildPartsGeometry, partToShape } from './partGeometry';
 export { buildStickParts, buildSticksGeometry, getWingStrutGeometry, stickPieceLength, sticksMass } from './sticks';
 export { getLandingGear, getSteeringServoPlan, hasLandingGear } from './hardpoints';
+export { getBatteryCentreY, getBatteryShelfPlan } from './batteryHatch';
 export { getFirewallFormerIndex } from './fuselage';
 export { getWingServoBay, getWingServoCentres, type WingServoBay } from './wingServo';
 export { getFuseInnerWidth, getFuseSideThickness, getSideWallU } from './fuseSides';
