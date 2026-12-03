@@ -131,6 +131,8 @@ export function normalizeConfig(parsed: Partial<PlaneConfig>): PlaneConfig | nul
     ...base,
     ...parsed,
     controlSurface: { ...base.controlSurface, ...(parsed.controlSurface ?? {}) },
+    // Designs saved before flaps existed have none (don't inherit the preset's)
+    flaps: parsed.flaps,
     materials: { ...base.materials, ...(parsed.materials ?? {}) },
     battery: { ...base.battery, ...(parsed.battery ?? {}) },
     propulsion: { ...base.propulsion, ...(parsed.propulsion ?? {}) },

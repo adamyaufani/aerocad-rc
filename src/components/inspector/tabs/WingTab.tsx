@@ -231,6 +231,44 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
         )}
       </div>
 
+      {/* FLAPS (inboard of the ailerons) */}
+      {cfg.hasTail && (
+        <div className="panel-section">
+          <div className="section-header">
+            <span className="section-title">
+              <Scissors size={12} style={{ display: 'inline', marginRight: 5 }} />
+              Flap
+            </span>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5 }}>
+              <input
+                type="checkbox"
+                checked={!!cfg.flaps?.enabled}
+                onChange={(e) =>
+                  updateConfig({
+                    flaps: {
+                      ...(cfg.flaps ?? { spanStartPct: 0, spanEndPct: cfg.controlSurface.enabled ? cfg.controlSurface.spanStartPct : 50, chordPct: cfg.controlSurface.chordPct }),
+                      enabled: e.target.checked,
+                    },
+                  })
+                }
+                style={{ accentColor: '#e47e25' }}
+              />
+              Aktif
+            </label>
+          </div>
+          {cfg.flaps?.enabled && (
+            <>
+              <SliderControl label="Mulai Span (%)" value={cfg.flaps.spanStartPct} min={0} max={60} step={2} unit="%" onChange={(v) => updateConfig({ flaps: { ...cfg.flaps!, spanStartPct: Math.min(v, cfg.flaps!.spanEndPct - 10) } })} />
+              <SliderControl label="Akhir Span (%)" value={cfg.flaps.spanEndPct} min={10} max={80} step={2} unit="%" onChange={(v) => updateConfig({ flaps: { ...cfg.flaps!, spanEndPct: Math.max(v, cfg.flaps!.spanStartPct + 10) } })} />
+              <SliderControl label="Lebar Chord Flap" value={cfg.flaps.chordPct} min={14} max={38} step={1} unit="% C" onChange={(v) => updateConfig({ flaps: { ...cfg.flaps!, chordPct: v } })} />
+              <div style={{ fontSize: 11, opacity: 0.7, marginTop: 4 }}>
+                Rib ke rib, berhenti di rib awal aileron. Servo flap 1 per belahan (kelas sama dengan servo aileron), dengan hatch seperti aileron.
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
       {/* MULTI-SPAR BUILDER */}
       <div className="panel-section">
         <div className="section-header">

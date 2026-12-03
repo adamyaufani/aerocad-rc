@@ -96,6 +96,14 @@ export interface ControlSurfaceConfig {
   chordPct: number;     // % of local chord from TE (e.g. 24%)
 }
 
+/** Plain trailing-edge flaps, inboard of the ailerons (one servo per wing half, same class as the aileron servo). */
+export interface FlapConfig {
+  enabled: boolean;
+  spanStartPct: number; // % of half-span; snapped to a rib (0 = the root rib)
+  spanEndPct: number;   // % of half-span; never past the aileron's inboard rib
+  chordPct: number;     // % of local chord from TE
+}
+
 export interface ElectronicsConfig {
   aileronServos: {
     enabled: boolean;
@@ -205,6 +213,8 @@ export interface PlaneConfig {
   /** Leading-edge strip stock size/material slotted into the full-airfoil rib nose. Default 'auto'. */
   wingLePreset?: LeStockPreset;
   controlSurface: ControlSurfaceConfig;
+  /** Trailing-edge flaps (optional; absent = none). */
+  flaps?: FlapConfig;
 
   // Spars
   spars: SparConfig[];

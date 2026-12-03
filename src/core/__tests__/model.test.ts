@@ -3,7 +3,7 @@ import { Vector3, type BufferGeometry } from 'three';
 import { PRESET_LIST } from '../../store/presets';
 import { applyBuildStyle } from '../buildStyle';
 import type { BuildStyle, PlaneConfig } from '../types';
-import { SLOT_CLEARANCE_MM, buildStickParts, buildStructuralParts, getFuseInnerWidth, getSideWallU, getWingServoBay, getWingServoCentres, partAreaCentroid, stickPieceLength, type Vec2 } from '../parts/structuralParts';
+import { SLOT_CLEARANCE_MM, buildStickParts, buildStructuralParts, getFuseInnerWidth, getSideWallU, getWingServoBay, getWingServoBays, getWingServoCentres, partAreaCentroid, stickPieceLength, type Vec2 } from '../parts/structuralParts';
 import { computeWeightAndBalance } from '../aero/weightAndBalance';
 import { build2DCuttingLayout, offsetPolygon } from '../exporters/layout2d';
 import { buildAircraftMeshes } from '../geometry/aircraftGeometry';
@@ -178,20 +178,22 @@ describe('servo installation matches real-world mounting', () => {
 
   it.each(PRESET_LIST.map((p) => [p.type, p.config] as const))('%s: wing servo sits inside a rib bay, hatch parts present', (_t, base) => {
     const cfg = applyBuildStyle(clone(base), 'builtup');
-    const bay = getWingServoBay(cfg);
-    if (!bay) return;
     const parts = buildStructuralParts(cfg);
     const ribZ = parts
       .filter((p) => p.kind === 'wing_rib')
       .flatMap((p) => p.instances.map((m) => ({ z: m.elements[14], t: p.thicknessMm })))
       .filter((r) => r.z >= 0);
-    const [centre] = getWingServoCentres(cfg, bay);
-    const half = bay.size.heightMm / 2;
-    // No rib face inside the servo's span extent
-    for (const r of ribZ) expect(Math.abs(r.z - centre.z) >= half + r.t / 2, `rib at z=${r.z.toFixed(1)}`).toBe(true);
-    if (bay.fitsSpan) {
-      const ids = parts.filter((p) => p.kind === 'wing_servo').map((p) => p.id).sort();
-      expect(ids).toEqual(['servo_bearer', 'servo_block', 'servo_hatch_L', 'servo_hatch_R']);
+    // Aileron servo and (when the preset has flaps) the flap servo
+    for (const bay of getWingServoBays(cfg)) {
+      const [centre] = getWingServoCentres(cfg, bay);
+      const half = bay.size.heightMm / 2;
+      // No rib face inside the servo's span extent
+      for (const r of ribZ) expect(Math.abs(r.z - centre.z) >= half + r.t / 2, `${bay.kind}: rib at z=${r.z.toFixed(1)}`).toBe(true);
+      if (bay.fitsSpan) {
+        const pre = bay.kind === 'flap' ? 'flap_' : '';
+        const ids = parts.filter((p) => p.kind === 'wing_servo' && p.id.startsWith('flap_') === (pre !== '')).map((p) => p.id).sort();
+        expect(ids).toEqual(['servo_bearer', 'servo_block', 'servo_hatch_L', 'servo_hatch_R'].map((id) => pre + id));
+      }
     }
   });
 

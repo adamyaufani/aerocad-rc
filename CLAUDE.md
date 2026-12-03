@@ -40,23 +40,26 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
   fuseSheets.ts             top/bottom sheet ekor Built-up (balsa 2 mm, lubang peringan per bay + rib tengah; atas mulai
                             setelah slope jendela belakang Cessna (mika), bawah dari TE sayap (Cessna: + potongan kabin solid dari cowl,
                             sambungan di former dekat TE); ditekuk via `warp`,
-                            slot tab fin di sheet atas; getTailSheetTopY dipakai topAt fin)
-  hardpoints.ts             servo tray (tab ke slot side wall; getServoTrayPlan), servo steering roda hidung tricycle
+                            slot tab fin di sheet atas; getTailSheetTopY dipakai topAt fin); Cessna: slope jendela belakang = hatch
+                            (frame ply 1,5 mm untuk mika + 4 magnet di blok sudut), akses servo ekor
+  batteryHatch.ts           hatch baterai Cessna di dek cowl F1–F2 (tutup ply 1,5 mm + rib crown, 4 magnet di blok sudut) +
+                            battery shelf slide-in (tab ke side wall, lewat lubang F2/F3 ke posisi CG); getBatteryCentreY
+  hardpoints.ts             servo tray (tab ke slot side wall; getServoTrayPlan; getTailServoX menggeser servo ekor agar bebas former), servo steering roda hidung tricycle
                             (getSteeringServoPlan: tray + pushrod), landing gear plate (getLandingGear: x kaki utama, noseX)
-  wingServo.ts              bay servo sayap: snap ke tengah bay rib, geser chord agar bebas spar, bearer hatch
+  wingServo.ts              bay servo sayap (aileron + flap: getWingServoBays; part flap ber-prefix flap_): snap ke tengah bay rib, geser chord agar bebas spar, bearer hatch
                             (takikan bawah rib, mengikuti dihedral), tutup hatch ply 1,5 mm L/R, blok dudukan,
                             lubang kabel rib root→bay; getWingServoBay()/getWingServoCentres() dipakai 3D & W&B
   fuseKeels.ts              keel atas/bawah (chamfered/oval) + slot half-lap pasangannya di former (getKeelSpec)
   tail.ts                   ekor rangka built-up (stab/elevator, fin/rudder); getTailMountPlan: stab tembus slot
                             side wall (TE dipotong mundur dari former ekor), fin duduk di atas body + tab ke stab,
                             elevator 2 belahan + kawat U (music wire, cut list); body berakhir di tail post (getTailPostX)
-  sticks.ts                 strip yang dibeli jadi: LE/TE stock (TE berhenti di rib batas aileron), hinge spar
-                            & aileron stock baji (Built-up), longeron, wing strut V (cut list, bukan laser)
+  sticks.ts                 strip yang dibeli jadi: LE/TE stock (TE berhenti di rib batas aileron/flap), hinge spar
+                            & stock baji aileron/flap (Built-up), longeron, wing strut V (cut list, bukan laser)
   builtupStock.ts           ukuran strip & posisi longeron; clipU
   clipper.ts / polygon.ts   operasi poligon (Clipper untuk offset & potong)
   frames.ts                 matriks penempatan lokal→dunia
   measure.ts, partGeometry  luas/massa part; extrude part → BufferGeometry
-core/geometry/              bentuk luar: fuselageShape, stations (stasiun sayap), tailPlanform,
+core/geometry/              bentuk luar: fuselageShape, stations (stasiun sayap; getWingSurfaceZones = aileron + flap, rib ke rib), tailPlanform,
                             aircraftGeometry (mesh 3D: kulit + skeleton dari parts)
 core/aero/                  weightAndBalance (pakai computeModel), aerodynamics, battery
 core/exporters/             layout2d (tata letak template, kerf, label grafir, cut list), svg/dxf/pdf/stl

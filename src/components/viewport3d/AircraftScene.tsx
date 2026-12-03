@@ -15,13 +15,13 @@ import type { WingStressResult } from '../../core/structure/wingStress';
 import type { AeroSimResult } from '../../core/aero/aerodynamics';
 import {
   airfoilPointToWorld,
-  getControlSurfaceSpanU,
+  getWingSurfaceZones,
   getTipBlendStartU,
   getWingStation3D,
   stressToRGB,
   type AircraftMeshes,
 } from '../../core/geometry/aircraftGeometry';
-import { RIB_FOIL_POINTS, getLandingGear, getSteeringServoPlan, getWingServoBay, getWingServoCentres } from '../../core/parts/structuralParts';
+import { RIB_FOIL_POINTS, getBatteryCentreY, getFuseInnerWidth, getBatteryShelfPlan, getLandingGear, getSteeringServoPlan, getTailServoX, getWingServoBays, getWingServoCentres } from '../../core/parts/structuralParts';
 import { getBuildStyle } from '../../core/buildStyle';
 import { getLiIonCellLayout } from '../../core/aero/battery';
 import {
@@ -154,14 +154,14 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
 
   // Control Surface (Aileron / Elevon) 3D Cut Outline on both wings — sampled so it follows flex & washout
   const controlSurfaceOutlines = useMemo(() => {
-    if (!cfg.controlSurface.enabled) return [];
-    const { u0, u1: u1Rib } = getControlSurfaceSpanU(cfg);
-    const u1 = Math.min(u1Rib, getTipBlendStartU(cfg));
-    const cf = cfg.controlSurface.chordPct / 100;
+    const lines: [number, number, number][][] = [];
+    for (const z of getWingSurfaceZones(cfg)) {
+    const u0 = z.u0;
+    const u1 = Math.min(z.u1, getTipBlendStartU(cfg));
+    const cf = z.chordPct / 100;
     const af = getAirfoilMidAndHeightAt(foil, 1 - cf);
     const yLift = 1.5;
     const steps = 8;
-    const lines: [number, number, number][][] = [];
 
     for (const side of [-1, 1] as const) {
       const hinge: [number, number, number][] = [];
@@ -176,18 +176,25 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
       }
       lines.push([...hinge, ...te.reverse(), hinge[0]]);
     }
+    }
     return lines;
   }, [cfg, foil, stress, applyFlex]);
 
   // Wing-mounted Aileron/Elevon Servo 3D positions
   // Servo sits on its hatch cover in the middle of a rib bay (same placement the parts are built for)
-  const servoBay = useMemo(() => getWingServoBay(cfg), [cfg]);
+  const servoBays = useMemo(() => getWingServoBays(cfg), [cfg]);
+  const servoBay = servoBays.find((b) => b.kind === 'aileron') ?? null;
+  // Aileron and flap servos, each on its hatch
   const ailServoPositions = useMemo(
     () =>
-      servoBay
-        ? getWingServoCentres(cfg, servoBay).map((p, k) => ({ side: k === 0 ? 1 : -1, pos: p.toArray() as [number, number, number] }))
-        : [],
-    [cfg, servoBay]
+      servoBays.flatMap((bay) =>
+        getWingServoCentres(cfg, bay).map((p, k) => ({
+          key: `${bay.kind}_${k}`,
+          fits: bay.fitsSpan && bay.fitsHeight,
+          pos: p.toArray() as [number, number, number],
+        }))
+      ),
+    [cfg, servoBays]
   );
 
   // Aero Lift Distribution 3D Curve
@@ -238,21 +245,31 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
   const bat = wb.batteryMetrics;
   const motorSize = getMotorSize(cfg.propulsion.motorWeightG);
   const ailServo = servoBay?.size ?? getServoSize(cfg.electronics.aileronServos.weightG);
-  const servoFits = !servoBay || (servoBay.fitsSpan && servoBay.fitsHeight);
   const tailServo = getServoSize(cfg.electronics.tailServos.weightG);
   const steerServo = useMemo(() => getSteeringServoPlan(cfg), [cfg]);
-  const escY = (() => {
-    const base = getFuseDimsAtX(cfg, cfg.electronics.esc.posX).zc - 10;
-    if (!steerServo) return base;
+  const tailServoX = getTailServoX(cfg);
+  const shelf = useMemo(() => getBatteryShelfPlan(cfg), [cfg]);
+  const escUnderShelf = !!shelf && cfg.electronics.esc.posX > shelf.x0 && cfg.electronics.esc.posX < shelf.x1;
+  const escZ = (() => {
+    if (!escUnderShelf || !steerServo) return 0;
     const esc = getEscSize(cfg.electronics.esc.weightG);
+    if (Math.abs(cfg.electronics.esc.posX - steerServo.xc) >= (steerServo.L + esc.lengthMm) / 2) return 0;
+    return Math.max(0, getFuseInnerWidth(cfg, cfg.electronics.esc.posX) / 2 - 3 - esc.heightMm / 2);
+  })();
+  const escY = (() => {
+    const d = getFuseDimsAtX(cfg, cfg.electronics.esc.posX);
+    const base = d.zc - 10;
+    const esc = getEscSize(cfg.electronics.esc.weightG);
+    // Under the battery shelf: flat on the floor (beside the steering servo, see escZ)
+    if (escUnderShelf) return d.zc - d.h / 2 + 3 + esc.thickMm / 2;
+    if (!steerServo) return base;
     const overlap = Math.abs(cfg.electronics.esc.posX - steerServo.xc) < (steerServo.L + esc.lengthMm) / 2;
     return overlap ? Math.max(base, steerServo.armY + 8 + esc.thickMm / 2) : base;
   })();
   const escSize = getEscSize(cfg.electronics.esc.weightG);
   const vtxSize = getVtxSize(cfg.electronics.vtx.weightG);
   const cellLayout = getLiIonCellLayout(cfg.battery);
-  const fuseAtBat = getFuseDimsAtX(cfg, cfg.battery.posX);
-  const batY = fuseAtBat.zc + cfg.battery.posZ;
+  const batY = getBatteryCentreY(cfg);
   const wingY = getWingBaseZ(cfg);
 
   const twinNacelles = useMemo(() => {
@@ -508,17 +525,17 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
         <group>
           {/* Aileron / Elevon Servos in Wings (Blue) */}
           {ailServoPositions.map((s) => (
-            <mesh key={`ail_srv_${s.side}`} position={s.pos}>
+            <mesh key={`wing_srv_${s.key}`} position={s.pos}>
               {/* Lying flat in the wing: length chordwise, thickness vertical, height spanwise */}
               <boxGeometry args={[ailServo.lengthMm, ailServo.thickMm, ailServo.heightMm]} />
-              <meshStandardMaterial color={servoFits ? '#0ea5e9' : '#ef4444'} roughness={0.35} />
-              <Edges color={servoFits ? '#e0f2fe' : '#ffffff'} />
+              <meshStandardMaterial color={s.fits ? '#0ea5e9' : '#ef4444'} roughness={0.35} />
+              <Edges color={s.fits ? '#e0f2fe' : '#ffffff'} />
             </mesh>
           ))}
 
           {/* Tail Servos in Fuselage (Blue) */}
           {elec.tailServos.enabled && cfg.hasTail && (
-            <group position={[elec.tailServos.posX, getFuseDimsAtX(cfg, elec.tailServos.posX).zc, 0]}>
+            <group position={[tailServoX, getFuseDimsAtX(cfg, tailServoX).zc, 0]}>
               <mesh position={[0, 0, elec.tailServos.count >= 2 ? -(tailServo.thickMm / 2 + 3) : 0]}>
                 <boxGeometry args={[tailServo.lengthMm, tailServo.heightMm, tailServo.thickMm]} />
                 <meshStandardMaterial color="#0284c7" roughness={0.35} />
@@ -543,8 +560,8 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
             </mesh>
           )}
 
-          {/* ESC Block (Teal); raised above the steering servo where they share the nose bay */}
-          <mesh position={[elec.esc.posX, escY, 0]}>
+          {/* ESC Block (Teal); under the battery shelf, or raised above the steering servo where they share the nose bay */}
+          <mesh position={[elec.esc.posX, escY, escZ]}>
             <boxGeometry args={[escSize.lengthMm, escSize.thickMm, escSize.heightMm]} />
             <meshStandardMaterial color="#14b8a6" roughness={0.4} />
             <Edges color="#ccfbf1" />

@@ -16,6 +16,7 @@ import { buildFuseKeels, getKeelSpec, keelSlotsForFormer } from './fuseKeels';
 import { getTailMountPlan } from './tail';
 import { buildTailSheets } from './fuseSheets';
 import { buildSparBox, sparBoxSlots } from './sparJoin';
+import { batteryShelfSlots, buildBatteryHatch, buildBatteryShelf, getBatteryCentreY } from './batteryHatch';
 import { getTailFrame, stabStation } from '../geometry/tailPlanform';
 import { cleanLoop, clipV, holeInside, polyAreaCentroid, polyHole, vAt } from './polygon';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
@@ -282,6 +283,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   }
 
   // Tail and steering servo trays key into both side walls (the wall stays solid around its slots)
+  sideSlots.push(...batteryShelfSlots(cfg));
   for (const tray of [getServoTrayPlan(cfg), getSteeringServoPlan(cfg)]) {
     if (tray && tray.tabDepth > 0)
       for (const u of tray.tabU) sideSlots.push({ x: tray.x0 + u, t: tray.tabLen, yc: tray.yMid, h: tray.t });
@@ -305,16 +307,18 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   parts.push(...buildFuseKeels(cfg, stations));
 
   // ---- BATTERY TRAY (horizontal plate directly under the pack) ----
-  {
+  // Cessna kit: a slide-in shelf under the cowl-deck battery hatch instead
+  const shelf = buildBatteryShelf(cfg);
+  if (shelf) parts.push(shelf, ...buildBatteryHatch(cfg));
+  else {
     const bat = computeBatteryMetrics(cfg.battery);
     const material = cfg.materials.batteryTray;
     const t = getMaterial(material).thicknessMm;
-    const dims = getFuseDimsAtX(cfg, cfg.battery.posX);
     const L = Math.min(Math.max(bat.lengthMm + 24, 95), Math.max(40, podLen - 12));
     const W = Math.max(12, Math.min(Math.max(30, bat.widthMm + 16), getFuseInnerWidth(cfg, cfg.battery.posX) - 6));
     const xMin = x0Body + 6;
     const x0 = Math.min(Math.max(cfg.battery.posX - L / 2, xMin), Math.max(xMin, podLen - L - 6));
-    const yTop = dims.zc + cfg.battery.posZ - bat.heightMm / 2;
+    const yTop = getBatteryCentreY(cfg) - bat.heightMm / 2;
     const slotV = W / 2 - 5;
     const holes: PartHole[] =
       W > 24
