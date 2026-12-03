@@ -240,7 +240,9 @@ export function getCessnaStations(cfg: PlaneConfig) {
   const L = cfg.fuseLength;
   const nose = Math.min(cfg.noseLength, L * 0.45);
   const wingStart = Math.max(nose * 0.65, Math.min(cfg.wingOffsetX, L * 0.42));
-  const cowlEnd = Math.max(24, Math.min(nose * 0.78, wingStart - 42));
+  // The windshield keeps its own length ahead of the wing, so a shorter nose shortens the cowl
+  // (firewall → windshield base), not the windshield
+  const cowlEnd = Math.max(24, wingStart - Math.max(42, cfg.rootChord * 0.4));
   const cabinEnd = Math.max(wingStart + 40, Math.min(wingStart + cfg.rootChord * 0.88, L * 0.62));
   const rearStepEnd = Math.max(cabinEnd + 45, Math.min(cabinEnd + Math.max(68, cfg.rootChord * 0.44), L * 0.78));
   return { wingStart, cowlEnd, cabinEnd, rearStepEnd, cowlTop: cfg.fuseHeight * 0.16 };
@@ -288,4 +290,28 @@ export function getSideWallTopY(cfg: PlaneConfig, x: number): number {
 /** Top of the Cessna kit's low side wall ahead of the wing (world Y). */
 export function getCessnaDeckY(cfg: PlaneConfig): number {
   return cfg.fuseHeight * 0.06;
+}
+
+/**
+ * Cessna profile: set the nose length (prop → wing) by moving the prop, i.e. everything behind it
+ * (wing, tail, fuselage length, electronics and battery positions) shifts with the change, so the
+ * airframe from the firewall back keeps its shape and only the cowl section gets longer or shorter.
+ */
+export function setCessnaNoseLength(cfg: PlaneConfig, noseLength: number): PlaneConfig {
+  const d = noseLength - cfg.noseLength;
+  const e = cfg.electronics;
+  return {
+    ...cfg,
+    noseLength,
+    wingOffsetX: cfg.wingOffsetX + d,
+    fuseLength: cfg.fuseLength + d,
+    electronics: {
+      ...e,
+      tailServos: { ...e.tailServos, posX: e.tailServos.posX + d },
+      esc: { ...e.esc, posX: e.esc.posX + d },
+      vtx: { ...e.vtx, posX: e.vtx.posX + d },
+      fpvCam: { ...e.fpvCam, posX: e.fpvCam.posX + d },
+    },
+    battery: { ...cfg.battery, posX: cfg.battery.posX + d },
+  };
 }
