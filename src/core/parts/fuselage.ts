@@ -152,6 +152,36 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
         4
       );
       holes.push(inlet.length >= 3 ? polyHole(inlet, 'MOTOR_LEADS') : { shape: 'round', cx: 0, cy: dy, w: box.inlet, h: box.inlet, layer: 'MOTOR_LEADS' });
+      // Rounded-square openings above and below the box (wiring, and cooling air from the cowl into the
+      // fuselage), keeping a frame to the box slots and the firewall's edge
+      const hw = box.S / 2 - 2;
+      const edgeY = (u: number, top: boolean) => {
+        const ys: number[] = [];
+        for (let k = 0; k < outline.length; k++) {
+          const [u0, v0] = outline[k];
+          const [u1, v1] = outline[(k + 1) % outline.length];
+          if ((u0 - u) * (u1 - u) <= 0 && u0 !== u1) ys.push(v0 + ((u - u0) / (u1 - u0)) * (v1 - v0));
+        }
+        return top ? Math.max(...ys) : Math.min(...ys);
+      };
+      const topLim = Math.min(...[-hw, 0, hw].map((u) => edgeY(u, true))) - 7;
+      const botLim = Math.max(...[-hw, 0, hw].map((u) => edgeY(u, false))) + 7 + (longeron ?? 0);
+      for (const [v0, v1] of [
+        [dy + box.S / 2 + 5, topLim],
+        [botLim, dy - box.S / 2 - 5],
+      ]) {
+        if (v1 - v0 < 6) continue;
+        const r = roundCorners(
+          [
+            [-hw, v0],
+            [hw, v0],
+            [hw, v1],
+            [-hw, v1],
+          ],
+          Math.min(4, (v1 - v0) / 2 - 0.5)
+        );
+        if (r.length >= 3) holes.push(polyHole(r, 'COOLING_VENT'));
+      }
     } else if (isFirewall) {
       holes.push(...motorMountHoles(cfg));
     } else if (isEdfStation) {

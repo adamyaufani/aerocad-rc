@@ -55,7 +55,7 @@ export function getServoTrayPlan(cfg: PlaneConfig) {
 
 type TrayPlan = ReturnType<typeof trayPlanAt>;
 
-function trayPlanAt(cfg: PlaneConfig, sv: ReturnType<typeof getServoSize>, count: number, posX: number) {
+function trayPlanAt(cfg: PlaneConfig, sv: ReturnType<typeof getServoSize>, count: number, posX: number, servoCentreY?: number) {
   const ts = { count, posX };
   const dims = getFuseDimsAtX(cfg, ts.posX);
   const t = getMaterial(cfg.materials.batteryTray).thicknessMm;
@@ -65,7 +65,7 @@ function trayPlanAt(cfg: PlaneConfig, sv: ReturnType<typeof getServoSize>, count
   const W = Math.max(sv.thickMm * ts.count + 14, inner);
   const sideT = getFuseSideThickness(cfg) ?? 0;
   const earDrop = sv.heightMm * 0.27;
-  const yTop = dims.zc + sv.heightMm / 2 - earDrop;
+  const yTop = (servoCentreY ?? dims.zc) + sv.heightMm / 2 - earDrop;
   const tabLen = Math.min(12, L * 0.3);
   return {
     sv,
@@ -83,9 +83,9 @@ function trayPlanAt(cfg: PlaneConfig, sv: ReturnType<typeof getServoSize>, count
 
 /**
  * Tricycle nose-wheel steering servo (its own servo, same class as the tail servos) on a tray like the
- * tail servo's, in the first bay behind the nose leg that is clear of the formers and the ESC. A music
- * wire pushrod runs forward from its arm (through the formers' lightening holes) to the steering arm
- * on the nose leg. Null without tricycle gear or when no bay fits.
+ * tail servo's, mounted low (just above the floor) right behind the nose leg, clear of the formers; the
+ * ESC rides above it. A short music-wire pushrod runs forward from its arm to the steering arm on the
+ * nose leg. Null without tricycle gear or when no place fits.
  */
 export function getSteeringServoPlan(cfg: PlaneConfig) {
   const lg = getLandingGear(cfg);
@@ -95,14 +95,15 @@ export function getSteeringServoPlan(cfg: PlaneConfig) {
   const legX = lg.noseX + 6;
   const tF = getMaterial(cfg.materials.fuselage).thicknessMm;
   const formers = getFormerStationsX(cfg);
-  const escX = cfg.electronics.esc.posX;
-  const clear = (xc: number) =>
-    formers.every((f) => Math.abs(f - xc) > L / 2 + tF / 2 + 3) && Math.abs(escX - xc) > L / 2 + 25 && xc - L / 2 > legX + 12;
-  for (let xc = legX + 12 + L / 2; xc < cfg.wingOffsetX + cfg.rootChord * 0.3; xc += 1) {
+  const clear = (xc: number) => formers.every((f) => Math.abs(f - xc) > L / 2 + tF / 2 + 3);
+  for (let xc = legX + 10 + L / 2; xc < cfg.wingOffsetX + cfg.rootChord * 0.3; xc += 1) {
     if (!clear(xc)) continue;
-    const plan = trayPlanAt(cfg, sv, 1, xc);
+    // Servo body just above the floor (inside of the bottom sheet / longerons)
+    const d = getFuseDimsAtX(cfg, xc);
+    const floor = d.zc - d.h / 2 + (getLongeronSize(cfg) ?? 0) + 3;
+    const plan = trayPlanAt(cfg, sv, 1, xc, floor + sv.heightMm / 2);
     const armY = plan.yMid + plan.t / 2 + sv.heightMm * 0.27 + 4; // top of the servo, arm just above it
-    return { ...plan, xc, legX, armY };
+    return { ...plan, xc, legX, armY, servoY: floor + sv.heightMm / 2 };
   }
   return null;
 }

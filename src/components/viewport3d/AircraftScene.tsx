@@ -241,6 +241,13 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
   const servoFits = !servoBay || (servoBay.fitsSpan && servoBay.fitsHeight);
   const tailServo = getServoSize(cfg.electronics.tailServos.weightG);
   const steerServo = useMemo(() => getSteeringServoPlan(cfg), [cfg]);
+  const escY = (() => {
+    const base = getFuseDimsAtX(cfg, cfg.electronics.esc.posX).zc - 10;
+    if (!steerServo) return base;
+    const esc = getEscSize(cfg.electronics.esc.weightG);
+    const overlap = Math.abs(cfg.electronics.esc.posX - steerServo.xc) < (steerServo.L + esc.lengthMm) / 2;
+    return overlap ? Math.max(base, steerServo.armY + 8 + esc.thickMm / 2) : base;
+  })();
   const escSize = getEscSize(cfg.electronics.esc.weightG);
   const vtxSize = getVtxSize(cfg.electronics.vtx.weightG);
   const cellLayout = getLiIonCellLayout(cfg.battery);
@@ -529,15 +536,15 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
 
           {/* Nose-wheel steering servo (Blue) on its tray behind the nose leg */}
           {steerServo && (
-            <mesh position={[steerServo.xc, getFuseDimsAtX(cfg, steerServo.xc).zc, 0]}>
+            <mesh position={[steerServo.xc, steerServo.servoY, 0]}>
               <boxGeometry args={[steerServo.sv.lengthMm, steerServo.sv.heightMm, steerServo.sv.thickMm]} />
               <meshStandardMaterial color="#0284c7" roughness={0.35} />
               <Edges color="#bae6fd" />
             </mesh>
           )}
 
-          {/* ESC Block (Teal) */}
-          <mesh position={[elec.esc.posX, getFuseDimsAtX(cfg, elec.esc.posX).zc - 10, 0]}>
+          {/* ESC Block (Teal); raised above the steering servo where they share the nose bay */}
+          <mesh position={[elec.esc.posX, escY, 0]}>
             <boxGeometry args={[escSize.lengthMm, escSize.thickMm, escSize.heightMm]} />
             <meshStandardMaterial color="#14b8a6" roughness={0.4} />
             <Edges color="#ccfbf1" />
