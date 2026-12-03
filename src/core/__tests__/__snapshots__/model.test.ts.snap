@@ -2,13 +2,13 @@
 
 exports[`preset aerobatic > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 795,
-  "cgPctMac": 30.5,
+  "auwG": 793,
+  "cgPctMac": 29.8,
   "cutList": [
     "2x466 Leading Edge",
     "2x462 Aileron Hinge Spar (Sub-TE)",
     "2x462 Aileron (balsa baji)",
-    "4x925 Longeron Fuselage",
+    "4x886 Longeron Fuselage",
     "2x102 Pin Anti-putar Sayap",
     "1x1023 Main Spar",
     "1x1023 Rear Spar",
@@ -28,14 +28,14 @@ exports[`preset aerobatic > style builtup > matches the key-numbers snapshot 1`]
     "wing_servo": 14,
   },
   "sheet": [
-    1702,
-    1359,
+    1676,
+    1355,
   ],
   "sticks": [
     "le_stock:466/466",
     "ail_hinge_spar:461/461",
     "aileron_stock:461/461",
-    "longeron:924/924/924/924",
+    "longeron:885/885/886/886",
     "wing_pin:102/102",
   ],
 }
@@ -43,8 +43,8 @@ exports[`preset aerobatic > style builtup > matches the key-numbers snapshot 1`]
 
 exports[`preset aerobatic > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 745,
-  "cgPctMac": 24.9,
+  "auwG": 743,
+  "cgPctMac": 24,
   "cutList": [
     "2x104 Pin Anti-putar Sayap",
     "1x1023 Main Spar",
@@ -61,7 +61,7 @@ exports[`preset aerobatic > style hybrid > matches the key-numbers snapshot 1`] 
   },
   "sheet": [
     1205,
-    801,
+    814,
   ],
   "sticks": [
     "wing_pin:104/104",
@@ -71,8 +71,8 @@ exports[`preset aerobatic > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 726,
-  "cgPctMac": 23.5,
+  "auwG": 725,
+  "cgPctMac": 22.9,
   "cutList": [
     "2x600 Leading Edge",
     "2x258 Trailing Edge (segitiga)",
@@ -99,8 +99,8 @@ exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`]
     "wing_servo": 14,
   },
   "sheet": [
-    997,
-    1590,
+    961,
+    1591,
   ],
   "sticks": [
     "le_stock:599/599",
@@ -115,8 +115,8 @@ exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`]
 
 exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 671,
-  "cgPctMac": 22,
+  "auwG": 668,
+  "cgPctMac": 20.7,
   "cutList": [
     "2x376 Wing Strut",
     "2x379 Wing Strut",
@@ -135,7 +135,7 @@ exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] 
   },
   "sheet": [
     1058,
-    972,
+    981,
   ],
   "sticks": [
     "wing_strut:376/378/376/378",
@@ -278,15 +278,15 @@ exports[`preset flying_wing > style hybrid > matches the key-numbers snapshot 1`
 
 exports[`preset glider > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 674,
-  "cgPctMac": 29.4,
+  "auwG": 673,
+  "cgPctMac": 28.5,
   "cutList": [
     "2x805 Leading Edge",
     "2x358 Trailing Edge (segitiga)",
     "2x444 Aileron Hinge Spar (Sub-TE)",
     "2x445 Aileron (balsa baji)",
-    "2x1043 Longeron Fuselage",
-    "2x1042 Longeron Fuselage",
+    "2x1014 Longeron Fuselage",
+    "2x1013 Longeron Fuselage",
     "2x99 Pin Anti-putar Sayap",
     "1x1685 Main Spar",
     "1x1685 Rear Spar",
@@ -306,15 +306,15 @@ exports[`preset glider > style builtup > matches the key-numbers snapshot 1`] = 
     "wing_servo": 14,
   },
   "sheet": [
-    1722,
-    1445,
+    1706,
+    1441,
   ],
   "sticks": [
     "le_stock:804/804",
     "te_stock:358/358",
     "ail_hinge_spar:444/444",
     "aileron_stock:444/444",
-    "longeron:1042/1042/1041/1041",
+    "longeron:1014/1014/1013/1013",
     "wing_pin:98/98",
   ],
 }
@@ -322,8 +322,8 @@ exports[`preset glider > style builtup > matches the key-numbers snapshot 1`] = 
 
 exports[`preset glider > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 674,
-  "cgPctMac": 26.6,
+  "auwG": 673,
+  "cgPctMac": 25.6,
   "cutList": [
     "2x99 Pin Anti-putar Sayap",
     "1x1685 Main Spar",
@@ -340,7 +340,7 @@ exports[`preset glider > style hybrid > matches the key-numbers snapshot 1`] = `
   },
   "sheet": [
     1112,
-    725,
+    733,
   ],
   "sticks": [
     "wing_pin:98/98",
@@ -350,14 +350,13 @@ exports[`preset glider > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset jet_edf > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 898,
-  "cgPctMac": 34.1,
+  "auwG": 896,
+  "cgPctMac": 33.5,
   "cutList": [
     "2x412 Leading Edge",
     "2x390 Aileron Hinge Spar (Sub-TE)",
     "2x390 Aileron (balsa baji)",
-    "2x963 Longeron Fuselage",
-    "2x962 Longeron Fuselage",
+    "4x928 Longeron Fuselage",
     "2x88 Pin Anti-putar Sayap",
     "1x893 Main Spar",
     "1x893 Rear Spar",
@@ -376,14 +375,14 @@ exports[`preset jet_edf > style builtup > matches the key-numbers snapshot 1`] =
     "wing_servo": 14,
   },
   "sheet": [
-    1799,
-    1319,
+    1794,
+    1315,
   ],
   "sticks": [
     "le_stock:412/412",
     "ail_hinge_spar:390/390",
     "aileron_stock:389/389",
-    "longeron:962/962/962/962",
+    "longeron:928/928/927/927",
     "wing_pin:88/88",
   ],
 }
@@ -391,8 +390,8 @@ exports[`preset jet_edf > style builtup > matches the key-numbers snapshot 1`] =
 
 exports[`preset jet_edf > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 871,
-  "cgPctMac": 30,
+  "auwG": 868,
+  "cgPctMac": 29.5,
   "cutList": [
     "2x90 Pin Anti-putar Sayap",
     "1x893 Main Spar",
@@ -408,7 +407,7 @@ exports[`preset jet_edf > style hybrid > matches the key-numbers snapshot 1`] = 
   },
   "sheet": [
     1161,
-    1009,
+    1010,
   ],
   "sticks": [
     "wing_pin:89/89",
@@ -484,8 +483,8 @@ exports[`preset plank > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 692,
-  "cgPctMac": 35.5,
+  "auwG": 691,
+  "cgPctMac": 35,
   "cutList": [
     "2x560 Leading Edge",
     "2x240 Trailing Edge (segitiga)",
@@ -512,8 +511,8 @@ exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] =
     "wing_servo": 14,
   },
   "sheet": [
-    928,
-    1559,
+    890,
+    1554,
   ],
   "sticks": [
     "le_stock:560/560",
@@ -528,8 +527,8 @@ exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] =
 
 exports[`preset trainer > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 640,
-  "cgPctMac": 33.1,
+  "auwG": 638,
+  "cgPctMac": 32.1,
   "cutList": [
     "2x351 Wing Strut",
     "2x355 Wing Strut",
@@ -548,7 +547,7 @@ exports[`preset trainer > style hybrid > matches the key-numbers snapshot 1`] = 
   },
   "sheet": [
     1009,
-    970,
+    983,
   ],
   "sticks": [
     "wing_strut:350/355/350/355",
@@ -631,15 +630,15 @@ exports[`preset twin_boom > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset twin_motor > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 903,
-  "cgPctMac": 35.8,
+  "auwG": 901,
+  "cgPctMac": 35,
   "cutList": [
     "2x599 Leading Edge",
     "2x258 Trailing Edge (segitiga)",
     "2x340 Aileron Hinge Spar (Sub-TE)",
     "2x340 Aileron (balsa baji)",
-    "2x987 Longeron Fuselage",
-    "2x985 Longeron Fuselage",
+    "2x949 Longeron Fuselage",
+    "2x948 Longeron Fuselage",
     "2x95 Pin Anti-putar Sayap",
     "1x1302 Main Spar",
     "1x1302 Rear Spar",
@@ -658,15 +657,15 @@ exports[`preset twin_motor > style builtup > matches the key-numbers snapshot 1`
     "wing_servo": 14,
   },
   "sheet": [
-    1750,
-    1528,
+    1727,
+    1525,
   ],
   "sticks": [
     "le_stock:599/599",
     "te_stock:257/257",
     "ail_hinge_spar:339/339",
     "aileron_stock:339/339",
-    "longeron:986/986/985/985",
+    "longeron:949/949/948/948",
     "wing_pin:95/95",
   ],
 }
@@ -674,8 +673,8 @@ exports[`preset twin_motor > style builtup > matches the key-numbers snapshot 1`
 
 exports[`preset twin_motor > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 849,
-  "cgPctMac": 30.8,
+  "auwG": 846,
+  "cgPctMac": 30,
   "cutList": [
     "2x97 Pin Anti-putar Sayap",
     "1x1302 Main Spar",
@@ -691,7 +690,7 @@ exports[`preset twin_motor > style hybrid > matches the key-numbers snapshot 1`]
   },
   "sheet": [
     1081,
-    950,
+    966,
   ],
   "sticks": [
     "wing_pin:96/96",

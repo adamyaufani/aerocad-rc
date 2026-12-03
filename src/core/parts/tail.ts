@@ -7,11 +7,13 @@ import {
   STAB_TIP_ROUND_U,
   finStation,
   getTailFrame,
+  getTailHinges,
   spanStations,
   stabStation,
 } from '../geometry/tailPlanform';
 import { NEG, X, Y, Z, frame } from './frames';
 import { cleanLoop, polyHole } from './polygon';
+import { subtractPolygon } from './clipper';
 import type { PartHole, StructuralPart, Vec2 } from './types';
 
 // ---------------------------------------------------------------------------
@@ -57,12 +59,13 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
   const tf = getTailFrame(cfg);
   const material = cfg.materials.tail;
   const t = getMaterial(material).thicknessMm;
-  const hingeGap = 1.5;
+  const hg = getTailHinges(cfg);
+  const hingeGap = hg.gap;
 
   if (tf.hasStab) {
     // Local u = x − hX (aft), v = z (span). Hinge line straight at 70% root chord.
     const fw = Math.min(8, Math.max(5, tf.c0 * 0.06));
-    const xh = tf.c0 * 0.7;
+    const xh = hg.xElev - tf.hX;
     const us = spanStations(10, STAB_TIP_ROUND_U, 10);
     const zs = [...us.slice(1).reverse().map((u) => -u), ...us].map((u) => u * tf.hHalf);
     const st = (z: number) => stabStation(tf, Math.min(1, Math.abs(z) / Math.max(tf.hHalf, 1)));
@@ -88,7 +91,27 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     const ze = zs.filter((z) => te(z) - (xh + hingeGap) > 6);
     if (ze.length > 2) {
       const front: (z: number) => number = () => xh + hingeGap;
-      const elevOutline: Vec2[] = [...ze.map((z) => [front(z), z] as Vec2), ...ze.slice().reverse().map((z) => [te(z), z] as Vec2)];
+      let elevOutline: Vec2[] = [...ze.map((z) => [front(z), z] as Vec2), ...ze.slice().reverse().map((z) => [te(z), z] as Vec2)];
+      const nh = hg.notchHalf;
+      const z0 = ze[0];
+      const z1 = ze[ze.length - 1];
+      let holes: PartHole[];
+      if (nh > 0) {
+        // Centre notch for the rudder behind the joining strip
+        const u0 = xh + hingeGap + hg.bridge;
+        const cut = subtractPolygon(cleanLoop(elevOutline), [
+          [u0, -nh],
+          [u0, nh],
+          [u0 + 1e3, nh],
+          [u0 + 1e3, -nh],
+        ]);
+        if (cut.outline.length >= 3) elevOutline = cut.outline;
+        const efw = Math.max(4, fw * 0.8);
+        holes = [
+          ...latticeOpenings(z0, -nh, front, te, ribZ, efw, (u, z) => [u, z]),
+          ...latticeOpenings(nh, z1, front, te, ribZ, efw, (u, z) => [u, z]),
+        ];
+      } else holes = latticeOpenings(z0, z1, front, te, ribZ, Math.max(4, fw * 0.8), (u, z) => [u, z]);
       out.push({
         id: 'tail_elevator',
         label: 'Elevator',
@@ -96,7 +119,7 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
         material,
         thicknessMm: t,
         outline: cleanLoop(elevOutline),
-        holes: latticeOpenings(ze[0], ze[ze.length - 1], front, te, ribZ, Math.max(4, fw * 0.8), (u, z) => [u, z]),
+        holes,
         instances: [stabFrame],
       });
     }
@@ -106,7 +129,7 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     // Local u = x − L (≤ 0), v = y − hZ (up). Rudder hinge at 35% of the base root chord.
     const fw = Math.min(8, Math.max(5, cfg.vStabRoot * 0.05));
     const H = cfg.vStabHeight;
-    const xr = -cfg.vStabRoot * 0.35;
+    const xr = hg.xRud - tf.L;
     const ts = [0, 0.05, 0.1, 0.15, 0.2, 0.25, ...spanStations(10, FIN_TOP_ROUND_T, 10).filter((x) => x >= FIN_DORSAL_T)];
     const le = (y: number) => finStation(cfg, tf, Math.min(1, Math.max(0, y / H))).xLE - tf.L;
     const finBack = (y: number) => Math.max(le(y) + 1, xr);
@@ -117,7 +140,10 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     for (let k = 1; k <= n; k++) ribY.push((k / (n + 1)) * yTopFin);
     const finOutline: Vec2[] = [...ys.map((y) => [le(y), y] as Vec2), [xr, yTopFin], [xr, 0]];
     const rudFront = (y: number) => Math.max(xr + hingeGap, le(y));
-    const yr = ts.map((x) => x * H).filter((y) => -rudFront(y) > 4);
+    // Lower edge raised over the elevator's joining strip (single-fin tail)
+    const yr = [...new Set([hg.rudBottom, ...ts.map((x) => x * H)])]
+      .filter((y) => y >= hg.rudBottom && -rudFront(y) > 4)
+      .sort((a, b) => a - b);
     const rudOutline: Vec2[] = [...yr.map((y) => [rudFront(y), y] as Vec2), ...yr.slice().reverse().map((y) => [0, y] as Vec2)];
     tf.finZ.forEach((zOff, fi) => {
       const fFrame = frame(X, Y, Z, new THREE.Vector3(tf.L, tf.hZ, zOff));

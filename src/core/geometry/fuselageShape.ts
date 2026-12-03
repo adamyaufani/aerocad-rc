@@ -196,7 +196,19 @@ export function getFuselagePodLength(cfg: PlaneConfig): number {
   if (cfg.hasTwinBoom) {
     return Math.min(cfg.fuseLength * 0.58, Math.max(cfg.wingOffsetX + cfg.rootChord + 24, cfg.fuseLength * 0.46));
   }
-  return cfg.fuseLength;
+  // The body ends at the tail post on the elevator hinge line, so elevator and rudder swing free behind it
+  return cfg.hasTail ? getTailPostX(cfg) : cfg.fuseLength;
+}
+
+/** Elevator hinge as a fraction of the stab root chord (fixed stab ahead, elevator behind). */
+export const ELEVATOR_HINGE_FRAC = 0.7;
+
+/**
+ * Tail post X: the elevator hinge line. On a single-fin tail it is also the rudder hinge and the
+ * end of the fuselage, so the control surfaces are separate parts hanging behind the body.
+ */
+export function getTailPostX(cfg: PlaneConfig): number {
+  return cfg.fuseLength - cfg.hStabChord * (1 - ELEVATOR_HINGE_FRAC);
 }
 
 /**
