@@ -1,6 +1,8 @@
 export type PlaneType =
   | 'trainer'
   | 'cessna172'
+  /** Copy of the Cessna 172 preset for trying airframe changes without touching the original. */
+  | 'cessna172_v2'
   | 'aerobatic'
   | 'glider'
   | 'plank'

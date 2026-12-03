@@ -156,6 +156,91 @@ exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] 
 }
 `;
 
+exports[`preset cessna172_v2 > style builtup > matches the key-numbers snapshot 1`] = `
+{
+  "auwG": 850,
+  "cgPctMac": 28.2,
+  "cutList": [
+    "2x600 Leading Edge",
+    "2x254 Flap Hinge Spar (Sub-TE)",
+    "2x254 Flap (balsa baji)",
+    "2x340 Aileron Hinge Spar (Sub-TE)",
+    "2x340 Aileron (balsa baji)",
+    "2x376 Wing Strut",
+    "2x379 Wing Strut",
+    "2x98 Pin Anti-putar Sayap",
+    "1x153 Kawat U Joiner Elevator (lurus 126 mm, kaki 14 mm)",
+    "1x36 Pushrod Steering Roda Hidung (incl. Z-bend)",
+    "2x651 Main Spar (per belahan, ujung masuk spar box)",
+    "1x1302 Rear Spar",
+  ],
+  "partCopies": {
+    "battery_tray": 1,
+    "firewall": 6,
+    "former": 8,
+    "fuse_sheet": 9,
+    "fuse_side": 2,
+    "hardpoint": 11,
+    "tail_elevator": 2,
+    "tail_fin": 1,
+    "tail_rudder": 1,
+    "tail_stab": 1,
+    "wing_joiner": 8,
+    "wing_rib": 16,
+    "wing_servo": 28,
+  },
+  "sheet": [
+    962,
+    1771,
+  ],
+  "sticks": [
+    "le_stock:599/599",
+    "flap_hinge_spar:254/254",
+    "flap_stock:254/254",
+    "ail_hinge_spar:340/340",
+    "aileron_stock:340/340",
+    "wing_strut:376/378/376/378",
+    "wing_pin:98/98",
+    "elev_joiner:153",
+    "steer_pushrod:36",
+  ],
+}
+`;
+
+exports[`preset cessna172_v2 > style hybrid > matches the key-numbers snapshot 1`] = `
+{
+  "auwG": 706,
+  "cgPctMac": 23.6,
+  "cutList": [
+    "2x376 Wing Strut",
+    "2x379 Wing Strut",
+    "2x97 Pin Anti-putar Sayap",
+    "1x36 Pushrod Steering Roda Hidung (incl. Z-bend)",
+    "1x1302 Main Spar",
+    "1x1302 Rear Spar",
+  ],
+  "partCopies": {
+    "battery_tray": 1,
+    "firewall": 1,
+    "former": 8,
+    "hardpoint": 3,
+    "wing_aileron": 2,
+    "wing_flap": 2,
+    "wing_joiner": 1,
+    "wing_rib": 16,
+  },
+  "sheet": [
+    1058,
+    976,
+  ],
+  "sticks": [
+    "wing_strut:376/378/376/378",
+    "wing_pin:97/97",
+    "steer_pushrod:36",
+  ],
+}
+`;
+
 exports[`preset delta > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 655,

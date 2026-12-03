@@ -67,7 +67,7 @@ function makeElec(opts: {
   };
 }
 
-export const PLANE_PRESETS: Record<PlaneType, PresetMeta> = {
+const BASE_PRESETS: Record<Exclude<PlaneType, 'cessna172_v2'>, PresetMeta> = {
   trainer: {
     type: 'trainer',
     title: 'Trainer High-Wing',
@@ -650,5 +650,21 @@ export const PLANE_PRESETS: Record<PlaneType, PresetMeta> = {
     },
   },
 };
+
+/**
+ * Cessna 172 v2: a copy of the Cessna 172 preset. Airframe experiments are switched on for this
+ * copy only (by its planeType), so the original Cessna kit stays as it is.
+ */
+const CESSNA_V2: PresetMeta = {
+  type: 'cessna172_v2',
+  title: 'Cessna 172 v2 (Eksperimen)',
+  subtitle: 'Salinan Cessna 172 untuk mencoba modifikasi rangka; Cessna asli tidak berubah',
+  config: { ...structuredClone(BASE_PRESETS.cessna172.config), planeType: 'cessna172_v2', name: 'Skyhawk 172 v2 (1400)' },
+};
+
+/** All presets, with the Cessna copy listed right after the original. */
+export const PLANE_PRESETS = Object.fromEntries(
+  Object.entries(BASE_PRESETS).flatMap(([k, v]) => (k === 'cessna172' ? [[k, v], ['cessna172_v2', CESSNA_V2]] : [[k, v]])),
+) as Record<PlaneType, PresetMeta>;
 
 export const PRESET_LIST: PresetMeta[] = Object.values(PLANE_PRESETS);

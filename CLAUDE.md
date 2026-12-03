@@ -83,6 +83,7 @@ components/                 inspector/tabs/* (satu file per tab), viewport3d/* (
 - Part yang menembus part lain (joiner/spar ↔ side wall, keel ↔ former) harus dipotong di **kedua** sisi; `subtractPolygon` mengubah potongan yang kena tepi jadi takikan terbuka.
 - Part/strip baru wajib masuk W&B (`weightAndBalance.ts` menjumlah per kind).
 - **Sayap selalu dua potong (colok)** bila ada fuselage: R0 di tiap sisi fuselage, joiner menembus side wall (atau spar box carbon bila sayap ber-strut, lihat sparJoin.ts), pin anti-putar. Pada high/low wing, `getFuseDimsAtX` menaikkan atas (high) / menurunkan bawah (low) badan mengikuti airfoil akar supaya side wall menopang seluruh R0.
+- **Preset `cessna172_v2` (Cessna 172 v2, Eksperimen)** = salinan Cessna 172. Modifikasi rangka baru untuk Cessna dikerjakan di salinan ini (dipicu `cfg.planeType === 'cessna172_v2'`), Cessna 172 asli tidak diubah. Cek yang menyebut `'cessna172'` harus ikut mencakup `'cessna172_v2'`.
 - Default CG preset harus SAFE: `balanceBattery()` dijalankan saat load preset / ganti gaya.
 
 ## Test
