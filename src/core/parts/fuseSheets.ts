@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
-import { getCessnaStations, getFormerStationsX, getFuseDimsAtX, getFuselagePodLength, isCessnaKit } from '../geometry/fuselageShape';
+import { getCessnaStations, getFormerStationsX, getFuseDimsAtX, getFuselagePodLength, getFuselageStartX, isCessnaKit } from '../geometry/fuselageShape';
+import { getLandingGear } from './hardpoints';
 import { roundCorners } from './clipper';
 import { polyHole } from './polygon';
 import { getFuseSideThickness } from './fuseSides';
@@ -59,12 +60,21 @@ export function buildTailSheets(cfg: PlaneConfig, finTabs: number[], tabLen: num
     segs.push({ which: 'bot', id: 'fuse_bottom_cabin', label: 'Cabin Bottom Sheet', x0: sp.x0Bot, x1: split });
     segs.push({ which: 'bot', id: 'fuse_bottom', label: 'Tail Bottom Sheet', x0: split, x1: sp.x1 });
   } else segs.push({ which: 'bot', id: 'fuse_bottom', label: 'Tail Bottom Sheet', x0: sp.x0Bot, x1: sp.x1 });
+  // Cessna kit: a ply plate closes the nose bottom from the firewall to the cabin sheet. It is the nose
+  // gear's hard point (leg hole) and a floor for the steering hardware.
+  const xNose = getFuselageStartX(cfg);
+  if (isCessnaKit(cfg) && sp.x0Bot - xNose > 30)
+    segs.unshift({ which: 'bot', id: 'fuse_bottom_nose', label: 'Nose Bottom Plate (Ply)', x0: xNose, x1: sp.x0Bot });
+  const gear = getLandingGear(cfg);
   for (const { which, id, label, x0, x1 } of segs) {
     const xHoles = Math.max(x0, sp.x0);
     const n = Math.max(8, Math.ceil((x1 - x0) / 4));
     const xs = Array.from({ length: n + 1 }, (_, i) => x0 + ((x1 - x0) * i) / n);
     const sgn = which === 'top' ? 1 : -1;
-    const { material, thicknessMm: t } = sheetSpec(cfg, id);
+    const isNose = id === 'fuse_bottom_nose';
+    const { material, thicknessMm: t } = isNose
+      ? resolvePartSpec(cfg, id, cfg.materials.firewall, getMaterial(cfg.materials.firewall).thicknessMm)
+      : sheetSpec(cfg, id);
     const yAt = (x: number) => {
       const d = getFuseDimsAtX(cfg, x);
       return d.zc + (sgn * d.h) / 2;
@@ -86,6 +96,11 @@ export function buildTailSheets(cfg: PlaneConfig, finTabs: number[], tabLen: num
       which === 'top'
         ? finTabs.map((x) => ({ shape: 'square', cx: uAt(x), cy: 0, w: tabLen + SLOT_CLEARANCE_MM, h: finT + SLOT_CLEARANCE_MM, layer: 'FIN_TAB_SLOT' }))
         : [];
+    // Nose gear leg through the nose plate (where the 3D leg meets the body)
+    if (isNose && gear && cfg.tricycleGear) {
+      const gx = gear.noseX + 6;
+      if (gx > x0 + 6 && gx < x1 - 6) holes.push({ shape: 'round', cx: uAt(gx), cy: 0, w: gear.wireDia + 1, h: gear.wireDia + 1, layer: 'NOSE_GEAR' });
+    }
     // Lightening holes: per bay between formers, either side of the centre rib, clear of the
     // side-wall glue land, the formers and each other
     const halfAt = (x: number) => getFuseDimsAtX(cfg, x).w / 2;

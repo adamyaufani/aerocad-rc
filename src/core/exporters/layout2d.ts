@@ -93,7 +93,7 @@ export function partCode(part: StructuralPart): string {
     case 'fuse_side':
       return 'SIDE';
     case 'fuse_sheet':
-      return part.id === 'fuse_top' ? 'TOP' : part.id === 'fuse_bottom_cabin' ? 'BOTC' : 'BOT';
+      return part.id === 'fuse_top' ? 'TOP' : part.id === 'fuse_bottom_cabin' ? 'BOTC' : part.id === 'fuse_bottom_nose' ? 'BOTN' : 'BOT';
     case 'battery_tray':
       return 'TRAY';
     case 'wing_joiner':
