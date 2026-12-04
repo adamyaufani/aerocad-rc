@@ -148,9 +148,12 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
       return inner.length >= 3 && polyAreaCentroid(inner).area > 400 ? polyHole(inner, 'LIGHTENING_HOLES') : null;
     };
     // Cessna 172 v2 tail formers (behind the rear window): a slim rim braced by an X across the middle,
-    // four triangular openings instead of one square hole
-    const xBraced = cessna?.cabinBack != null && !isFirewall && xRaw > cessna.cabinBack - 0.5 && i < n - 1;
-    const xFrameHoles = (pc: Vec2[]): PartHole[] => {
+    // four triangular openings instead of one square hole. The cabin-back former (F4) gets the same slim
+    // rim with one horizontal bar across the middle (an H): two openings
+    const v2Cabin = cessna?.cabinBack != null && !isFirewall;
+    const xBraced = v2Cabin && xRaw > cessna.cabinBack! - 0.5 && i < n - 1;
+    const hBraced = v2Cabin && Math.abs(xRaw - cessna.cabinEnd) < 0.5;
+    const xFrameHoles = (pc: Vec2[], shape: 'x' | 'h'): PartHole[] => {
       const inner = offsetPolygonRobust(pc, -V2_TAIL_RIM_MM);
       if (inner.length < 3) return [];
       const us = inner.map(([u]) => u);
@@ -167,8 +170,10 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
           [a[0] - ex - nx, a[1] - ey - ny],
         ];
       };
-      let pieces = subtractPolygonAll(inner, bar([u0, v0], [u1, v1]));
-      pieces = pieces.flatMap((pc2) => (pc2.length >= 3 ? subtractPolygonAll(pc2, bar([u0, v1], [u1, v0])) : []));
+      const vm = (v0 + v1) / 2;
+      const bars = shape === 'x' ? [bar([u0, v0], [u1, v1]), bar([u0, v1], [u1, v0])] : [bar([u0, vm], [u1, vm])];
+      let pieces = [inner];
+      for (const b of bars) pieces = pieces.flatMap((pc2) => (pc2.length >= 3 ? subtractPolygonAll(pc2, b) : []));
       return pieces
         .map((pc2) => roundCorners(pc2, 2.5))
         .filter((pc2) => pc2.length >= 3 && polyAreaCentroid(pc2).area > 60)
@@ -240,8 +245,8 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     } else if (isEdfStation) {
       const ductDia = Math.min(cfg.propulsion.edfDiaMm, fw - 10, dims.h - 10);
       if (ductDia > 16) holes.push({ shape: 'round', cx: 0, cy: 0, w: ductDia, h: ductDia, layer: 'EDF_DUCT' });
-    } else if (xBraced) {
-      holes.push(...xFrameHoles(outline));
+    } else if (xBraced || hBraced) {
+      holes.push(...xFrameHoles(outline, xBraced ? 'x' : 'h'));
     } else if (bigHole || lowTop !== null) {
       const h = frameHole(outline);
       if (h) holes.push(h);
@@ -279,7 +284,9 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
         const pw = Math.max(...xs) - Math.min(...xs);
         if (ph < 12) continue;
         const kept = holes.filter((h) => h.layer !== 'LIGHTENING_HOLES' && holeInside(h, pc));
-        if (bigHole && holes.some((h) => h.layer === 'LIGHTENING_HOLES')) {
+        if (xBraced || hBraced) {
+          kept.push(...xFrameHoles(pc, xBraced ? 'x' : 'h'));
+        } else if (bigHole && holes.some((h) => h.layer === 'LIGHTENING_HOLES')) {
           const h = frameHole(pc);
           if (h) kept.push(h);
         } else if (holes.some((h) => h.layer === 'LIGHTENING_HOLES') && pw > 38 && ph > 38) {
