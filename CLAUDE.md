@@ -43,7 +43,8 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             ke samping, bay belakang truss, jendela peringan persegi sudut bulat di panel hidung; side wall
                             kanan jadi part sendiri `fuse_side_r` dengan pintu baterai berengsel atas (mulai di tiang jendela)
                             + 2 blok magnet); getFuseInnerWidth()
-  fuseSheets.ts             top/bottom sheet ekor Built-up (balsa 2 mm, lubang peringan per bay + rib tengah; atas mulai
+  fuseSheets.ts             top/bottom sheet ekor Built-up (balsa 2 mm, lubang peringan per bay + rib tengah — Cessna v2: 1 lubang
+                            per sisi per bay tanpa rib silang, rib tengah bawah sempit; atas mulai
                             setelah slope jendela belakang Cessna (mika), bawah dari TE sayap (Cessna: + potongan kabin solid dari cowl,
                             sambungan di former dekat TE); ditekuk via `warp`,
                             slot tab fin di sheet atas; getTailSheetTopY dipakai topAt fin); Cessna: slope jendela belakang = hatch

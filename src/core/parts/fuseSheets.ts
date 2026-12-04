@@ -173,9 +173,12 @@ export function buildTailSheets(cfg: PlaneConfig, finTabs: number[], tabLen: num
     }
     // Lightening holes: per bay between formers, either side of the centre rib, clear of the
     // side-wall glue land, the formers and each other
+    // Cessna 172 v2 (lighter): one opening per side per bay (no cross ribs), a narrower glue land, and a
+    // narrow centre rib under the body where no fin tabs land
+    const light = cfg.planeType === 'cessna172_v2';
     const halfAt = (x: number) => getFuseDimsAtX(cfg, x).w / 2;
-    const ribHalf = Math.max(5, finT / 2 + 4);
-    const land = sideT + 4;
+    const ribHalf = light && which === 'bot' ? 3 : Math.max(5, finT / 2 + 4);
+    const land = sideT + (light ? 3 : 4);
     const minW = 7;
     const cuts = isHatch ? [] : [xHoles, ...formerXs.filter((f) => f > xHoles + 1 && f < x1 - 1), x1];
     for (let i = 0; i + 1 < cuts.length; i++) {
@@ -185,7 +188,7 @@ export function buildTailSheets(cfg: PlaneConfig, finTabs: number[], tabLen: num
       if (b - a < 15) continue;
       // Cross ribs keep each hole no longer than ~1.6× its width
       const wMid = halfAt((a + b) / 2) - land - ribHalf;
-      const k = Math.max(1, Math.round((b - a) / Math.max(30, wMid * 1.6)));
+      const k = light ? 1 : Math.max(1, Math.round((b - a) / Math.max(30, wMid * 1.6)));
       const step = (b - a + 5) / k;
       for (let j = 0; j < k; j++) {
         const ha = a + j * step;
