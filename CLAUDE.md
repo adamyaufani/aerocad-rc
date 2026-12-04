@@ -132,6 +132,8 @@ components/                 StartScreen ("Mulai Desain": base model → bahan �
 - Flying wing (isTaillessWing): tab Wing punya tombol variasi WING_VARIANTS (Plank / Swept / Delta / Slope Wing; mengganti sayap,
   pod, motor & elektronik, nama/bahan tetap; applyWingVariant); tab Body punya slider "Moncong" (setWingNoseReach: sayap & isi pod
   di belakangnya mundur, kamera tetap di hidung).
+  Flying wing tanpa opsi H-Stab; sirip tengah built-up: puncak fin menyambung ke rudder + lattice rata. Winglet: cfg.wingletPos
+  'tip' | 'root' (getWingletStation; 'root' = sirip kembar dekat pod, chord ≤ 1,4× tip chord, rata TE).
 - Default CG preset harus SAFE: `balanceBattery()` dijalankan saat load preset / ganti gaya.
 
 ## Test

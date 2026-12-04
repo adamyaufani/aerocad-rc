@@ -161,11 +161,14 @@ export const FuselageTab: React.FC = () => {
 
       <div className="panel-section">
         <div className="section-header">
-          <span className="section-title">Empennage (Ekor / Fin)</span>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5 }}>
-            <input type="checkbox" checked={cfg.hasTail} onChange={(e) => updateConfig({ hasTail: e.target.checked })} style={{ accentColor: '#e47e25' }} />
-            H-Stab
-          </label>
+          <span className="section-title">{isTaillessWing(cfg.planeType) ? 'Sirip Tengah (Fin)' : 'Empennage (Ekor / Fin)'}</span>
+          {/* A flying wing has no horizontal tail: the H-stab switch is for tailed models only */}
+          {!isTaillessWing(cfg.planeType) && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5 }}>
+              <input type="checkbox" checked={cfg.hasTail} onChange={(e) => updateConfig({ hasTail: e.target.checked })} style={{ accentColor: '#e47e25' }} />
+              H-Stab
+            </label>
+          )}
         </div>
         {cfg.hasTail && (
           <>

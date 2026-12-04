@@ -279,7 +279,7 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     const sw = (y: number) => finSweepShift(cfg, tf, y);
     const hingeU = (y: number) => xr + sw(y);
     // Swept fin: denser samples along the dorsal fillet, so its curve meets the straight LE without a corner
-    const evenLattice = getFinSweepTan(cfg) > 0 || isV2BoxKit(cfg);
+    const evenLattice = getFinSweepTan(cfg) > 0 || isV2BoxKit(cfg) || !cfg.hasTail;
     const dorsalTs = evenLattice ? Array.from({ length: 12 }, (_, k) => (k * FIN_DORSAL_T) / 12) : [0, 0.05, 0.1, 0.15, 0.2, 0.25];
     const ts = [...dorsalTs, ...spanStations(10, FIN_TOP_ROUND_T, 10).filter((x) => x >= FIN_DORSAL_T)];
     const le = (y: number) => finStation(cfg, tf, Math.min(1, Math.max(0, y / H))).xLE - tf.L;
@@ -288,7 +288,8 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     // Swept fin (Cessna 172 v2): the rounded LE runs on to where it meets the hinge line, so the fin's top
     // flows into the rudder's (no flat step at the hinge)
     const swept = getFinSweepTan(cfg) > 0;
-    if (swept) {
+    // Same on a tailless wing's centre fin: its top meets the rudder's with no step
+    if (swept || !cfg.hasTail) {
       let lo = ys[ys.length - 1];
       let hi = H;
       if (le(hi) >= hingeU(hi)) {
@@ -330,7 +331,7 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     // stays behind the post (it is aft of the axis, so it swings clear)
     const rudFront = (y: number) => Math.max(Math.max(hingeU(y), xr) + hingeGap, le(y));
     // Single-fin tail: down to the bottom of the tail post, notched where the elevator wire crosses
-    const yr = [...new Set([hg.rudBottom, hg.rudBottom / 2, ...ts.map((x) => x * H), ...(swept ? ys.slice(-5) : [])])]
+    const yr = [...new Set([hg.rudBottom, hg.rudBottom / 2, ...ts.map((x) => x * H), ...(swept || !cfg.hasTail ? ys.slice(-5) : [])])]
       .filter((y) => y >= hg.rudBottom && sw(y) - rudFront(y) > 4)
       .sort((a, b) => a - b);
     let rudOutline = cleanLoop([...yr.map((y) => [rudFront(y), y] as Vec2), ...yr.slice().reverse().map((y) => [sw(y), y] as Vec2)]);

@@ -209,11 +209,11 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
               onChange={(e) => updateConfig({ hasWinglets: e.target.checked })}
               style={{ accentColor: '#e47e25' }}
             />
-            Tip Winglets (Plank / Flying Wing)
+            Winglet / Sirip Sayap
           </label>
           {cfg.hasWinglets && <span className="mono" style={{ fontSize: 11.5 }}>{cfg.wingletHeight}mm</span>}
         </div>
-        {!cfg.hasWinglets && (
+        {(!cfg.hasWinglets || cfg.wingletPos === 'root') && (
           <div className="select-row">
             <label>Ujung Sayap</label>
             <div className="pill-group" style={{ width: 170 }}>
@@ -224,6 +224,22 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
                   onClick={() => updateConfig({ tipStyle: t })}
                 >
                   {t === 'rounded' ? 'ROUNDED' : 'SQUARE'}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {cfg.hasWinglets && (
+          <div className="select-row">
+            <label>Posisi Winglet</label>
+            <div className="pill-group" style={{ width: 190 }}>
+              {(['tip', 'root'] as const).map((t) => (
+                <button
+                  key={t}
+                  className={`pill-btn ${(cfg.wingletPos ?? 'tip') === t ? 'active' : ''}`}
+                  onClick={() => updateConfig({ wingletPos: t })}
+                >
+                  {t === 'tip' ? 'UJUNG' : 'DEKAT BODY'}
                 </button>
               ))}
             </div>

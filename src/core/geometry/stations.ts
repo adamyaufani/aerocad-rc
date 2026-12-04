@@ -98,7 +98,7 @@ export function airfoilPointToWorld(
  * The block is a sanded foam/balsa tip outboard of the last rib; span stays exactly cfg.wingspan.
  */
 export function getTipBlendStartU(cfg: PlaneConfig): number {
-  if (cfg.hasWinglets || (cfg.tipStyle ?? 'rounded') === 'square') return 1;
+  if ((cfg.hasWinglets && (cfg.wingletPos ?? 'tip') === 'tip') || (cfg.tipStyle ?? 'rounded') === 'square') return 1;
   const half = cfg.wingspan / 2;
   const len = Math.min(cfg.tipChord * 0.5, half * 0.07);
   return Math.max(0.8, 1 - len / Math.max(half, 1));
@@ -179,4 +179,15 @@ export function getWingSurfaceZones(cfg: PlaneConfig): { kind: WingSurfaceKind; 
   if (flap && cfg.flaps) out.push({ kind: 'flap', ...flap, chordPct: cfg.flaps.chordPct });
   if (cfg.controlSurface.enabled) out.push({ kind: 'aileron', ...getControlSurfaceSpanU(cfg), chordPct: cfg.controlSurface.chordPct });
   return out;
+}
+
+/**
+ * Winglet station: span fraction u and the winglet's base chord. At the tips (default) it spans the tip
+ * chord; near the body (twin fins) it stands just outside the pod, aligned with the trailing edge and
+ * no longer than 1.4× the tip chord.
+ */
+export function getWingletStation(cfg: PlaneConfig): { u: number; root: boolean } {
+  if ((cfg.wingletPos ?? 'tip') !== 'root') return { u: 1, root: false };
+  const half = Math.max(1, cfg.wingspan / 2);
+  return { u: Math.min(0.6, (cfg.fuseWidth / 2 + 20) / half), root: true };
 }

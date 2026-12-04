@@ -272,6 +272,8 @@ export interface PlaneConfig {
   /** Wingtip finish. Rounded = sanded raked tip block outboard of the last rib. Default 'rounded'. */
   tipStyle?: 'square' | 'rounded';
   wingletHeight: number;
+  /** Where the winglets stand: wing tips (default) or inboard near the body (twin fins). */
+  wingletPos?: 'tip' | 'root';
   /** Bush-plane V-struts from the fuselage bottom to the wing (high wing only). */
   wingStruts?: boolean;
   /** Built-up style: include LE/TE balsa strips (uncheck for folded foam/sheeted wings without LE sanding). Default true. */
