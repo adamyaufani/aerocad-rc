@@ -10,6 +10,27 @@ const fmtDate = (t: number) =>
 
 const STYLE_SUFFIX: Record<BuildStyle, string> = { builtup: 'Balsa', hybrid: 'Foam' };
 
+// Preview pictures for the base-model cards (src/assets/presets/<file>.svg)
+const PRESET_IMAGES = import.meta.glob<string>('../assets/presets/*.svg', { eager: true, query: '?url', import: 'default' });
+const IMAGE_FILE: Partial<Record<PlaneType, string>> = {
+  trainer: 'trainer',
+  trainer_v2: 'trainer',
+  cessna172: 'cessna172',
+  cessna172_v2: 'cessna172',
+  aerobatic: 'sport',
+  glider: 'glider',
+  plank: 'plank',
+  flying_wing: 'flying_wing',
+  delta: 'delta',
+  jet_edf: 'edf',
+  twin_motor: 'twin_wing',
+  twin_boom: 'twin_boom',
+};
+const presetImage = (t: PlaneType): string | undefined => {
+  const f = IMAGE_FILE[t];
+  return f ? PRESET_IMAGES[`../assets/presets/${f}.svg`] : undefined;
+};
+
 /** Ask before replacing a design that has unsaved changes. */
 function confirmLeave(): boolean {
   const st = usePlaneStore.getState();
@@ -82,6 +103,7 @@ export const StartScreen: React.FC = () => {
             <div className="preset-grid start-grid">
               {PRESET_LIST.map((p) => (
                 <button key={p.type} className={`preset-card ${type === p.type ? 'active' : ''}`} onClick={() => setType(p.type)}>
+                  {presetImage(p.type) && <img className="preset-card-img" src={presetImage(p.type)} alt="" loading="lazy" />}
                   <span className="preset-card-title">{p.title}</span>
                   <span className="preset-card-desc">{p.subtitle}</span>
                 </button>

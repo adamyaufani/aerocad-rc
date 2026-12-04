@@ -1593,3 +1593,12 @@ input[type='range']::-webkit-slider-thumb:hover {
 .design-actions + .design-actions {
   margin-top: -2px;
 }
+.preset-card-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 4px;
+  margin-bottom: 6px;
+  border: 1px solid var(--border-subtle);
+}
