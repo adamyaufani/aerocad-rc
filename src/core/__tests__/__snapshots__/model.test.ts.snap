@@ -313,8 +313,8 @@ exports[`preset delta > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 621,
-  "cgPctMac": 26.5,
+  "auwG": 625,
+  "cgPctMac": 27,
   "cutList": [
     "2x596 Leading Edge",
     "2x94 Trailing Edge (segitiga)",
@@ -334,9 +334,10 @@ exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1
     "wing_joiner": 1,
     "wing_rib": 14,
     "wing_servo": 14,
+    "winglet": 2,
   },
   "sheet": [
-    1050,
+    1225,
     649,
   ],
   "sticks": [
@@ -353,7 +354,7 @@ exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1
 exports[`preset flying_wing > style hybrid > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 577,
-  "cgPctMac": 21.6,
+  "cgPctMac": 21.7,
   "cutList": [
     "2x107 Pin Anti-putar Sayap",
     "1x1176 Main Spar",
@@ -366,6 +367,7 @@ exports[`preset flying_wing > style hybrid > matches the key-numbers snapshot 1`
     "wing_aileron": 2,
     "wing_joiner": 1,
     "wing_rib": 14,
+    "winglet": 2,
   },
   "sheet": [
     1243,
@@ -522,14 +524,14 @@ exports[`preset jet_edf > style hybrid > matches the key-numbers snapshot 1`] = 
 
 exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 468,
-  "cgPctMac": 21.9,
+  "auwG": 475,
+  "cgPctMac": 19.5,
   "cutList": [
     "2x460 Leading Edge",
     "2x457 Aileron Hinge Spar (Sub-TE)",
     "2x457 Elevon (balsa baji)",
-    "2x423 Longeron Fuselage",
-    "2x424 Longeron Fuselage",
+    "2x443 Longeron Fuselage",
+    "2x444 Longeron Fuselage",
     "2x101 Pin Anti-putar Sayap",
     "1x980 Main Spar",
     "1x980 Rear Spar",
@@ -544,16 +546,17 @@ exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
     "wing_joiner": 1,
     "wing_rib": 12,
     "wing_servo": 14,
+    "winglet": 2,
   },
   "sheet": [
-    1174,
+    1254,
     638,
   ],
   "sticks": [
     "le_stock:460/460",
     "ail_hinge_spar:457/457",
     "aileron_stock:457/457",
-    "longeron:423/423/424/424",
+    "longeron:443/443/444/444",
     "wing_pin:101/101",
   ],
 }
@@ -561,8 +564,8 @@ exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
 
 exports[`preset plank > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 428,
-  "cgPctMac": 18.2,
+  "auwG": 429,
+  "cgPctMac": 15,
   "cutList": [
     "2x103 Pin Anti-putar Sayap",
     "1x980 Main Spar",
@@ -575,6 +578,7 @@ exports[`preset plank > style hybrid > matches the key-numbers snapshot 1`] = `
     "wing_aileron": 2,
     "wing_joiner": 1,
     "wing_rib": 12,
+    "winglet": 2,
   },
   "sheet": [
     1184,

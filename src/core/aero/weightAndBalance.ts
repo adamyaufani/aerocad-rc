@@ -3,7 +3,6 @@ import { getMaterial } from '../materials/materials';
 import { computeBatteryMetrics, type BatteryMetrics } from './battery';
 import { generateAirfoil } from '../airfoil/naca';
 import { getFuseDimsAtX, getFuselagePodLength, getMotorMountX } from '../geometry/fuselageShape';
-import { getWingletStation } from '../geometry/stations';
 import { getMotorSize } from '../hardware/componentSizes';
 import { computeModel } from '../model';
 import {
@@ -233,14 +232,17 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   } else {
     tailMassG += (hAreaMm2 + vAreaMm2) * tailMat.thicknessMm * (tailMat.densityKgM3 * 1e-6);
   }
-  if (cfg.hasWinglets) {
-    // Winglets at the tips, or near the body (tip-sized chord at most 1.4× the tip, at the trailing edge)
-    const wl = getWingletStation(cfg);
-    const cLocal = cfg.rootChord + (cfg.tipChord - cfg.rootChord) * wl.u;
-    const c = wl.root ? Math.min(cLocal, cfg.tipChord * 1.4) : cfg.tipChord;
-    const wlArea = 2 * (c * 0.85 * cfg.wingletHeight);
-    tailMassG += wlArea * tailMat.thicknessMm * (tailMat.densityKgM3 * 1e-6);
-    tailX = cfg.wingOffsetX + cfg.sweepMm * wl.u + cLocal - c * 0.35;
+  // Winglets: weighed from the kit parts (film on both faces where the sheet is laser-cut balsa)
+  const winglets = ofKind('winglet');
+  if (winglets.length) {
+    const wl = partsMass(winglets);
+    const film = getMaterial('film_covering');
+    const filmG = winglets
+      .filter((p) => getMaterial(p.material).process === 'laser')
+      .reduce((g, p) => g + 2 * partAreaCentroid(p).area * film.thicknessMm * film.densityKgM3 * 1e-6 * p.instances.length, 0);
+    const m = wl.massG + filmG;
+    tailX = tailMassG + m > 0 ? (tailX * tailMassG + wl.xMm * m) / (tailMassG + m) : tailX;
+    tailMassG += m;
   }
   if (cfg.hasTwinBoom) {
     const boomLen = Math.max(200, cfg.fuseLength - cfg.wingOffsetX);

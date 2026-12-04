@@ -5,6 +5,7 @@ import type { PlaneConfig } from '../types';
 import { buildFuselageParts } from './fuselage';
 import { buildHardpoints } from './hardpoints';
 import { buildTailParts } from './tail';
+import { buildWinglets } from './winglet';
 import { RIB_FOIL_POINTS, type PartBuildOptions, type StructuralPart } from './types';
 import { buildWingParts } from './wing';
 
@@ -26,6 +27,7 @@ export function buildStructuralParts(cfg: PlaneConfig, opts: PartBuildOptions = 
     ...(wing.aileron ? [wing.aileron] : []),
     ...(wing.flap ? [wing.flap] : []),
     ...buildTailParts(cfg),
+    ...buildWinglets(cfg),
   ];
   // Parts with mating slots (ribs, joiner, formers, side walls) already applied their override while
   // being built; this pass covers the rest (trays, hardpoints, tail) and is a no-op for the former.

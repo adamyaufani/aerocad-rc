@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getMaterial } from '../materials/materials';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PlaneConfig } from '../types';
 import { generateAirfoil, getAirfoilMidAndHeightAt, type AirfoilProfile } from '../airfoil/naca';
@@ -11,6 +12,7 @@ import {
   getTwinBoomZ,
   getWingStation3D,
   getWingletStation,
+  wingletProfile,
 } from './stations';
 
 export {
@@ -267,16 +269,8 @@ export function buildAircraftMeshes(
     for (const side of [-1, 1] as const) {
       const wl = getWingletStation(cfg);
       const st = getWingStation3D(cfg, wl.u, side, stress, applyFlex);
-      const t = 4;
-      // Near the body the fin keeps a tip-sized chord, aligned with the trailing edge
-      const c = wl.root ? Math.min(st.chord, cfg.tipChord * 1.4) : st.chord;
-      const xs = st.xLE + st.chord - c;
-      const x0 = xs + c * 0.08;
-      const x1 = xs + c * 1.05;
-      const xTop0 = xs + c * 0.48;
-      const xTop1 = xs + c * 1.08;
-      const y0 = st.yBase - c * 0.06;
-      const y1 = st.yBase + cfg.wingletHeight;
+      const t = getMaterial(cfg.materials.tail).thicknessMm;
+      const [[x0, y0], [x1], [xTop1, y1], [xTop0]] = wingletProfile(cfg, st);
       const zA = st.z - t / 2;
       const zB = st.z + t / 2;
       const a0: [number, number, number] = [x0, y0, zA];

@@ -133,7 +133,8 @@ components/                 StartScreen ("Mulai Desain": base model → bahan �
   pod, motor & elektronik, nama/bahan tetap; applyWingVariant); tab Body punya slider "Moncong" (setWingNoseReach: sayap & isi pod
   di belakangnya mundur, kamera tetap di hidung).
   Flying wing tanpa opsi H-Stab; sirip tengah built-up: puncak fin menyambung ke rudder + lattice rata. Winglet: cfg.wingletPos
-  'tip' | 'root' (getWingletStation; 'root' = sirip kembar dekat pod, chord ≤ 1,4× tip chord, rata TE).
+  'tip' | 'root' (getWingletStation; 'root' = sirip kembar dekat pod, chord ≤ 1,4× tip chord, rata TE); winglet = part kit
+  (parts/winglet.ts, kind 'winglet', kode WLET, bahan ekor) dengan profil yang sama dengan kulit 3D (wingletProfile), ditimbang dari part.
 - Default CG preset harus SAFE: `balanceBattery()` dijalankan saat load preset / ganti gaya.
 
 ## Test

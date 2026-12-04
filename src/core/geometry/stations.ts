@@ -191,3 +191,22 @@ export function getWingletStation(cfg: PlaneConfig): { u: number; root: boolean 
   const half = Math.max(1, cfg.wingspan / 2);
   return { u: Math.min(0.6, (cfg.fuseWidth / 2 + 20) / half), root: true };
 }
+
+/**
+ * Winglet side profile (world x, y), from the wing station it stands on: base along the wing a little
+ * into the surface, top raked back. Near the body the chord is capped at 1.4× the tip chord and kept at
+ * the trailing edge. Shared by the 3D skin and the kit part so both match.
+ */
+export function wingletProfile(cfg: PlaneConfig, st: { xLE: number; chord: number; yBase: number }): [number, number][] {
+  const wl = getWingletStation(cfg);
+  const c = wl.root ? Math.min(st.chord, cfg.tipChord * 1.4) : st.chord;
+  const xs = st.xLE + st.chord - c;
+  const y0 = st.yBase - c * 0.06;
+  const y1 = st.yBase + cfg.wingletHeight;
+  return [
+    [xs + c * 0.08, y0],
+    [xs + c * 1.05, y0],
+    [xs + c * 1.08, y1],
+    [xs + c * 0.48, y1],
+  ];
+}
