@@ -143,6 +143,26 @@ function getV2CabinPlan(cfg: PlaneConfig, dev: ReturnType<typeof developSide>, r
 /** A solid horizontal web the side wall keeps (world x0…x1, y0…y1, before the slot margin). */
 export type SideBand = { x0: number; x1: number; y0: number; y1: number };
 
+function rootLoopOnWall(foil: ReturnType<typeof generateAirfoil>, sideSt: ReturnType<typeof getWingStation3D>, dev: ReturnType<typeof developSide>): Vec2[] {
+  const upper = [...(foil.upper as Vec2[])].sort((a, b) => a[0] - b[0]);
+  const lower = [...(foil.lower as Vec2[])].sort((a, b) => b[0] - a[0]);
+  return cleanLoop(
+    [...upper, ...lower].map(([fx, fy]): Vec2 => {
+      const [wx, wy] = airfoilPointToWorld(fx, fy, sideSt);
+      return [dev.uAt(wx), wy];
+    })
+  );
+}
+
+/** Cessna 172 v2: world Y of the cabin windows' straight head line (null when not a v2 kit). */
+export function getV2WindowHeadY(cfg: PlaneConfig, foil: ReturnType<typeof generateAirfoil>): number | null {
+  const ts = getFuseSideThickness(cfg);
+  if (!ts || getWingRootU(cfg) <= 0) return null;
+  const dev = developSide(cfg, ts);
+  const sideSt = getWingStation3D(cfg, getWingRootU(cfg), 1, null, false);
+  return getV2CabinPlan(cfg, dev, rootLoopOnWall(foil, sideSt, dev))?.head ?? null;
+}
+
 export function buildFuseSides(
   cfg: PlaneConfig,
   foil: ReturnType<typeof generateAirfoil>,
@@ -263,16 +283,7 @@ export function buildFuseSides(
   }
 
   // Root airfoil section on the wall (developed u, world Y): R0 glues to the wall inside it
-  const rootLoop = (() => {
-    const upper = [...(foil.upper as Vec2[])].sort((a, b) => a[0] - b[0]);
-    const lower = [...(foil.lower as Vec2[])].sort((a, b) => b[0] - a[0]);
-    return cleanLoop(
-      [...upper, ...lower].map(([fx, fy]): Vec2 => {
-        const [wx, wy] = airfoilPointToWorld(fx, fy, sideSt);
-        return [dev.uAt(wx), wy];
-      })
-    );
-  })();
+  const rootLoop = rootLoopOnWall(foil, sideSt, dev);
   const v2Cabin = getV2CabinPlan(cfg, dev, rootLoop);
   if (v2Cabin) {
     // Cessna 172 v2: the windshield's clear plastic wraps round to the front window post (as on the full

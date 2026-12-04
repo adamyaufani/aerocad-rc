@@ -11,7 +11,7 @@ import { NEG, X, Y, Z, frame, stationFrame } from './frames';
 import { getServoTrayPlan, getSteeringServoPlan } from './hardpoints';
 import { offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll, unionPolygons } from './clipper';
 import { resolvePartSpec } from './overrides';
-import { buildFuseSides, getFuseInnerWidth, getFuseSideThickness, type FormerSlot, type SideBand } from './fuseSides';
+import { buildFuseSides, getFuseInnerWidth, getFuseSideThickness, getV2WindowHeadY, type FormerSlot, type SideBand } from './fuseSides';
 import { buildFuseKeels, getKeelSpec, keelSlotsForFormer } from './fuseKeels';
 import { getTailMountPlan } from './tail';
 import { buildTailSheets, getTurtleDeckPlan } from './fuseSheets';
@@ -281,8 +281,10 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
       const full = cleanLoop(clipV(outline, -Infinity, vTop));
       const kept = holes.filter((h) => h.layer !== 'LIGHTENING_HOLES' && holeInside(h, full));
       // The frame's opening reaches up to the wing's underside: the solid part is just the airfoil's depth
-      // (at least 4 mm deep: near the trailing edge the airfoil is only a couple of mm thick)
-      const below = cleanLoop(clipV(outline, -Infinity, Math.min(vLow, vTop - 4) + V2_TAIL_RIM_MM));
+      // F4 stands near the trailing edge, where the airfoil is only a couple of mm deep: its top bar comes
+      // down to the cabin windows' head line instead, so it lines up with the side walls' window frames
+      const headV = hBraced ? (getV2WindowHeadY(cfg, foil) ?? Infinity) - dims.zc : Infinity;
+      const below = cleanLoop(clipV(outline, -Infinity, Math.min(vLow, vTop - 4, headV) + V2_TAIL_RIM_MM));
       if (hBraced) kept.push(...xFrameHoles(below, 'h'));
       else {
         const lowerFrame = frameHole(below);
