@@ -424,8 +424,9 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
         </mesh>
       )}
 
-      {/* === CANOPY === (hidden on the Cessna cabin profile until its glazing is redesigned to fit) */}
-      {showSkin && cfg.fuseProfile !== 'cessna_cabin' && <Canopy3D ghost={isXray || isStress} />}
+      {/* === CANOPY === (hidden on the Cessna cabin profile until its glazing is redesigned to fit, and on
+          Trainer v2, whose cabin is a closed box) */}
+      {showSkin && cfg.fuseProfile !== 'cessna_cabin' && cfg.planeType !== 'trainer_v2' && <Canopy3D ghost={isXray || isStress} />}
 
       {/* === TAIL (EMPENNAGE) === */}
       {meshes.tailSkin && showSkin && (

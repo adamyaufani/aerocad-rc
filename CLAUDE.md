@@ -120,6 +120,7 @@ components/                 inspector/tabs/* (satu file per tab), viewport3d/* (
   (lubang bulat di pita), former di belakang sayap silang X, tray servo ekor membentang former ke former + pita side wall,
   bukaan truss rounded, lattice fin ber-bingkai rata, spar box lurus. Detail kabin/profil Cessna tetap khusus Cessna. Chamfer Built-up dibuat sebagai
   elemen tersendiri (deck former + stringer di atas box), bukan former segi delapan; Trainer asli tetap box polos.
+  Trainer v2 tanpa canopy (Canopy3D disembunyikan) dan side wall kabin (LE−40 … TE sayap) full box: tanpa bukaan truss.
 - Default CG preset harus SAFE: `balanceBattery()` dijalankan saat load preset / ganti gaya.
 
 ## Test

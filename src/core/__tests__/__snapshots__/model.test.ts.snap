@@ -662,7 +662,7 @@ exports[`preset trainer > style hybrid > matches the key-numbers snapshot 1`] = 
 
 exports[`preset trainer_v2 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 714,
+  "auwG": 731,
   "cgPctMac": 40.2,
   "cutList": [
     "2x560 Leading Edge",

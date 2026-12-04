@@ -534,6 +534,9 @@ export function buildFuseSides(
       const mid = (a.x + b.x) / 2;
       if (v2Cabin && cs && mid > cs.wingStart && mid < cs.cabinEnd) continue; // cut above
       if (cs && !v2 && mid > cs.cabinEnd && mid < cs.rearStepEnd) continue; // solid behind the cabin
+      // Trainer v2: the cabin under the wing stays a full box (solid sheet, no truss openings): the wing,
+      // struts, gear and battery all bear there
+      if (!cs && isV2BoxKit(cfg) && mid > cfg.wingOffsetX - 40 && mid < cfg.wingOffsetX + cfg.rootChord) continue;
       if (cs && b.x > cs.cowlEnd + 1 && a.x < cs.wingStart - 1) {
         // Solid under the windshield (cabin front, highly loaded); v2 only cuts lightening windows in it
         if (v2) panelRegions.push([dev.uAt(x0), dev.uAt(x1), Math.max(...e.map((q) => q.bot)), Math.min(...e.map((q) => q.top))]);
