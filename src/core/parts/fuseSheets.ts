@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
-import { getCessnaStations, getFormerStationsX, getFuseDimsAtX, getFuselagePodLength, getFuselageStartX, isCessnaKit } from '../geometry/fuselageShape';
+import { getCessnaStations, getFormerStationsX, getFuseDimsAtX, getFuselagePodLength, getFuselageStartX, getTurtleDeckSpan, isCessnaKit } from '../geometry/fuselageShape';
 import { getLandingGear } from './hardpoints';
 import { offsetPolygonRobust, roundCorners } from './clipper';
 import { polyHole } from './polygon';
@@ -48,6 +48,39 @@ export function getTailSheetTopY(cfg: PlaneConfig, x: number): number | null {
   if (!sp || x < sp.x0Top || x > sp.x1) return null;
   const d = getFuseDimsAtX(cfg, x);
   return d.zc + d.h / 2 + sheetSpec(cfg, 'fuse_top').thicknessMm;
+}
+
+/**
+ * Turtle deck (cfg.turtleDeck) over the tail top sheet, from the sheet's front edge to the fin's dorsal LE
+ * (span and height: getTurtleDeckSpan). The box under it is lowered by the deck height, so the deck's top
+ * follows the body's outer line. Its flat top is topWidthPct of the body width. Deck formers stand on the former stations, where the sheet is solid and a former sits below.
+ * One more stands at the sheet's front edge and closes the deck's front end.
+ * Stations whose deck is too low for the stringer notches get no former; the stringers run on to the
+ * sheet there.
+ */
+export function getTurtleDeckPlan(cfg: PlaneConfig) {
+  const span = getTurtleDeckSpan(cfg);
+  const td = cfg.turtleDeck;
+  const sp = getTailSheetPlan(cfg);
+  if (!span || !td || !sp) return null;
+  const { x0, x1, heightAt } = span;
+  const s = td.stringerMm;
+  const tD = getMaterial(cfg.materials.fuselage).thicknessMm;
+  const halfAt = (x: number) => getFuseDimsAtX(cfg, x).w / 2;
+  /** Half width of the flat top, out to the stringers' outer faces */
+  const topHalfAt = (x: number) => (halfAt(x) * td.topWidthPct) / 100;
+  const baseAt = (x: number) => getTailSheetTopY(cfg, x) ?? getFuseDimsAtX(cfg, x).zc + getFuseDimsAtX(cfg, x).h / 2;
+  const xFront = x0 + tD / 2 + 0.5;
+  const fits = (x: number) => heightAt(x) >= s + 4 && topHalfAt(x) > s + 4;
+  const stations = [
+    ...(fits(xFront) ? [{ x: xFront, tab: false }] : []),
+    ...getFormerStationsX(cfg)
+      .filter((f) => f > xFront + 20 && fits(f))
+      .map((x) => ({ x, tab: true })),
+  ];
+  /** Half width of the tab through the top sheet (onto the former below) */
+  const tabHalfAt = (x: number) => Math.max(5, Math.min(15, halfAt(x) * 0.3));
+  return { x0, x1, s, tD, stations, heightAt, halfAt, topHalfAt, baseAt, tabHalfAt };
 }
 
 /**
@@ -129,6 +162,12 @@ export function buildTailSheets(cfg: PlaneConfig, finTabs: number[], tabLen: num
       which === 'top' && !isHatch
         ? finTabs.map((x) => ({ shape: 'square', cx: uAt(x), cy: 0, w: tabLen + SLOT_CLEARANCE_MM, h: finT + SLOT_CLEARANCE_MM, layer: 'FIN_TAB_SLOT' }))
         : [];
+    // Turtle deck formers' tabs pass through the top sheet onto the formers below
+    const deck = which === 'top' && !isHatch ? getTurtleDeckPlan(cfg) : null;
+    if (deck)
+      for (const st of deck.stations)
+        if (st.tab)
+          holes.push({ shape: 'square', cx: uAt(st.x), cy: 0, w: deck.tD + SLOT_CLEARANCE_MM, h: 2 * deck.tabHalfAt(st.x) + SLOT_CLEARANCE_MM, layer: 'DECK_TAB_SLOT' });
     // Nose gear leg through the nose plate (where the 3D leg meets the body)
     if (isNose && gear && cfg.tricycleGear) {
       const gx = gear.noseX + 6;
@@ -150,7 +189,8 @@ export function buildTailSheets(cfg: PlaneConfig, finTabs: number[], tabLen: num
     const minW = 7;
     const cuts = isHatch ? [] : [xHoles, ...formerXs.filter((f) => f > xHoles + 1 && f < x1 - 1), x1];
     for (let i = 0; i + 1 < cuts.length; i++) {
-      const a = cuts[i] + (i === 0 ? 6 : tF / 2 + 5);
+      // (the turtle deck's front former stands on the sheet's front edge)
+      const a = cuts[i] + (i === 0 ? 6 + (deck ? deck.tD : 0) : tF / 2 + 5);
       let b = cuts[i + 1] - (i + 2 === cuts.length ? 6 : tF / 2 + 5);
       while (b > a && halfAt(b) - land - ribHalf < minW) b -= 2;
       if (b - a < 15) continue;

@@ -2,6 +2,7 @@ import type { PlaneConfig } from '../types';
 import { generateAirfoil } from '../airfoil/naca';
 import { getBuildStyle } from '../buildStyle';
 import { getMotorSize } from '../hardware/componentSizes';
+import { getFinRootLeX } from './tailPlanform';
 
 function smoothstep(t: number): number {
   const c = Math.max(0, Math.min(1, t));
@@ -13,6 +14,29 @@ function smoothstep(t: number): number {
  * x is measured from the nose (mm); returns local width, height and vertical centre offset.
  */
 export function getFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; zc: number } {
+  const d = outerFuseDimsAtX(cfg, x);
+  // Turtle deck: the box's top drops by the deck height, and the deck on it keeps the outer line
+  const h = getTurtleDeckSpan(cfg)?.heightAt(x) ?? 0;
+  return h > 0 ? { w: d.w, h: d.h - h, zc: d.zc - h / 2 } : d;
+}
+
+/**
+ * Turtle deck (cfg.turtleDeck) on a built-up box tail with no Cessna cabin: from just behind the wing's TE
+ * to the fin's root LE. Its height tapers linearly from heightMm to 0 at the fin, so the fin and stab
+ * mount don't change. Taken from the config alone, because the body shape (getFuseDimsAtX) uses it.
+ */
+export function getTurtleDeckSpan(cfg: PlaneConfig): { x0: number; x1: number; heightAt: (x: number) => number } | null {
+  const td = cfg.turtleDeck;
+  if (!td?.enabled || cfg.fuseShape !== 'box' || getBuildStyle(cfg) !== 'builtup') return null;
+  if (!cfg.hasTail || cfg.hasTwinBoom || cfg.fuseProfile === 'cessna_cabin') return null;
+  const x0 = cfg.wingOffsetX + cfg.rootChord + 3;
+  const x1 = Math.min(getFinRootLeX(cfg) - 2, getFuselagePodLength(cfg));
+  if (x1 - x0 < 60) return null;
+  return { x0, x1, heightAt: (x) => (x < x0 || x > x1 ? 0 : (td.heightMm * (x1 - x)) / (x1 - x0)) };
+}
+
+/** Body section with no turtle deck cut out of it: the outer line (the deck's top follows it). */
+export function outerFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; zc: number } {
   const d = baseFuseDimsAtX(cfg, x);
   const env = wingRootEnvelope(cfg);
   if (!env || x < env.x0 || x > env.x1) return d;

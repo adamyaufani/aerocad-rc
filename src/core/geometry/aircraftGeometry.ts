@@ -26,6 +26,7 @@ export {
 import type { WingStressResult } from '../structure/wingStress';
 import { computeModel } from '../model';
 import { getBuildStyle } from '../buildStyle';
+import { getTurtleDeckPlan } from '../parts/fuseSheets';
 import {
   FIN_DORSAL_T,
   FIN_TOP_ROUND_T,
@@ -298,14 +299,26 @@ export function buildAircraftMeshes(
   // physical former stations (skin hugs the skeleton). Hybrid/foam: the skin is a smooth shell, so
   // sample the body densely to keep the nose bulb and tail cone as continuous curves.
   const SMOOTH_SKIN_STATIONS = 48;
+  // Turtle deck: the film runs from the box's top edges over the stringers and flat across the top. Its
+  // front is a step (stations just ahead of and at its start); it runs out at the fin.
+  const deck = getBuildStyle(cfg) === 'builtup' ? getTurtleDeckPlan(cfg) : null;
   const skinXs =
     getBuildStyle(cfg) === 'builtup'
-      ? [...new Set([...getFormerStationsX(cfg), ...getWingFairingXs(cfg)])].sort((a, b) => a - b)
+      ? [...new Set([...getFormerStationsX(cfg), ...getWingFairingXs(cfg), ...(deck ? [deck.x0 - 0.01, deck.x0, deck.x1] : [])])].sort((a, b) => a - b)
       : Array.from({ length: SMOOTH_SKIN_STATIONS + 1 }, (_, i) => (i / SMOOTH_SKIN_STATIONS) * podLen);
   const skinStations: { x: number; zc: number; poly3: [number, number, number][] }[] = [];
   for (const x of skinXs) {
     const dims = getFuseDimsAtX(cfg, x);
-    const poly3 = getFormerPoly2D(dims.w, dims.h, dims.zc, cfg.fuseShape).map(
+    let poly2 = getFormerPoly2D(dims.w, dims.h, dims.zc, cfg.fuseShape);
+    if (deck) {
+      // Box corners: [-hw, top], [hw, top], [hw, bot], [-hw, bot] → the deck goes between the top two
+      const on = x >= deck.x0 && x <= deck.x1;
+      const yTop = dims.zc + dims.h / 2;
+      const y = on ? deck.baseAt(x) + deck.heightAt(x) : yTop;
+      const th = deck.topHalfAt(x);
+      poly2 = [poly2[0], [-th, y], [th, y], ...poly2.slice(1)];
+    }
+    const poly3 = poly2.map(
       ([pz, py]) => [x, py, pz] as [number, number, number]
     );
     skinStations.push({ x, zc: dims.zc, poly3 });

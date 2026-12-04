@@ -67,7 +67,7 @@ function makeElec(opts: {
   };
 }
 
-const BASE_PRESETS: Record<Exclude<PlaneType, 'cessna172_v2'>, PresetMeta> = {
+const BASE_PRESETS: Record<Exclude<PlaneType, 'cessna172_v2' | 'trainer_v2'>, PresetMeta> = {
   trainer: {
     type: 'trainer',
     title: 'Trainer High-Wing',
@@ -662,9 +662,33 @@ const CESSNA_V2: PresetMeta = {
   config: { ...structuredClone(BASE_PRESETS.cessna172.config), planeType: 'cessna172_v2', name: 'Skyhawk 172 v2 (1400)' },
 };
 
-/** All presets, with the Cessna copy listed right after the original. */
+/**
+ * Trainer v2: a copy of the Trainer preset with a turtle deck (chamfered top corners) on the tail, built
+ * as deck formers + stringers over the box. The original Trainer stays a plain box.
+ */
+const TRAINER_V2: PresetMeta = {
+  type: 'trainer_v2',
+  title: 'Trainer v2 (Eksperimen)',
+  subtitle: 'Salinan Trainer dengan turtle deck (chamfer atas dari former + stringer); Trainer asli tidak berubah',
+  config: {
+    ...structuredClone(BASE_PRESETS.trainer.config),
+    planeType: 'trainer_v2',
+    name: 'BushTrainer 1300 v2',
+    turtleDeck: { enabled: true, heightMm: 22, topWidthPct: 55, stringerMm: 5 },
+  },
+};
+
+const COPIES: Partial<Record<PlaneType, [PlaneType, PresetMeta]>> = {
+  trainer: ['trainer_v2', TRAINER_V2],
+  cessna172: ['cessna172_v2', CESSNA_V2],
+};
+
+/** All presets, each experimental copy listed right after its original. */
 export const PLANE_PRESETS = Object.fromEntries(
-  Object.entries(BASE_PRESETS).flatMap(([k, v]) => (k === 'cessna172' ? [[k, v], ['cessna172_v2', CESSNA_V2]] : [[k, v]])),
+  Object.entries(BASE_PRESETS).flatMap(([k, v]) => {
+    const copy = COPIES[k as PlaneType];
+    return copy ? [[k, v], copy] : [[k, v]];
+  }),
 ) as Record<PlaneType, PresetMeta>;
 
 export const PRESET_LIST: PresetMeta[] = Object.values(PLANE_PRESETS);

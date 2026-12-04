@@ -76,11 +76,20 @@ export function stabStation(tf: TailFrame, u: number): { xLE: number; chord: num
  * reference chord used for thickness (excludes the dorsal fillet).
  */
 export function finStation(cfg: PlaneConfig, tf: TailFrame, t: number): { xLE: number; chord: number; thickRef: number } {
+  const { chord, thickRef } = finChord(cfg, t);
+  return { xLE: tf.L - chord, chord, thickRef };
+}
+
+function finChord(cfg: PlaneConfig, t: number): { chord: number; thickRef: number } {
   const cBase = cfg.vStabRoot + (cfg.vStabTip - cfg.vStabRoot) * t;
   const thickRef = cBase * roundedTipFactor(t, FIN_TOP_ROUND_T);
   const fillet = t < FIN_DORSAL_T ? cfg.vStabRoot * 0.5 * (1 - t / FIN_DORSAL_T) ** 2 : 0;
-  const chord = thickRef + fillet;
-  return { xLE: tf.L - chord, chord, thickRef };
+  return { chord: thickRef + fillet, thickRef };
+}
+
+/** World X of the fin root's LE (dorsal fillet included). Needs no tail frame, so the body shape may use it. */
+export function getFinRootLeX(cfg: PlaneConfig): number {
+  return cfg.fuseLength - finChord(cfg, 0).chord;
 }
 
 /**

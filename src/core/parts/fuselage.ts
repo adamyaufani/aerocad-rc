@@ -15,6 +15,7 @@ import { buildFuseSides, getFuseInnerWidth, getFuseSideThickness, type FormerSlo
 import { buildFuseKeels, getKeelSpec, keelSlotsForFormer } from './fuseKeels';
 import { getTailMountPlan } from './tail';
 import { buildTailSheets } from './fuseSheets';
+import { buildTurtleDeck } from './fuseDeck';
 import { buildSparBox, sparBoxSlots } from './sparJoin';
 import { batteryShelfSlots, buildBatteryHatch, buildBatteryShelf, buildCrownSkins, buildDashCrown, getBatteryCentreY } from './batteryHatch';
 import { getTailFrame, stabStation } from '../geometry/tailPlanform';
@@ -301,7 +302,11 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   sideSlots.push(...sparBoxSlots(cfg));
   const sides = buildFuseSides(cfg, foil, sideSlots, stations, longeron ?? 0);
   parts.push(...sides);
-  if (sides.length) parts.push(...buildTailSheets(cfg, tailMount?.finTabs ?? [], tailMount?.tabLen ?? 0, tailMount?.tS ?? 0));
+  if (sides.length) {
+    const sheets = buildTailSheets(cfg, tailMount?.finTabs ?? [], tailMount?.tabLen ?? 0, tailMount?.tS ?? 0);
+    parts.push(...sheets);
+    parts.push(...buildTurtleDeck(cfg, sheets.find((p) => p.id === 'fuse_top')?.thicknessMm ?? 2));
+  }
   if (box) parts.push(...buildMotorBox(cfg, box));
   parts.push(...buildSparBox(cfg));
   parts.push(...buildFuseKeels(cfg, stations));

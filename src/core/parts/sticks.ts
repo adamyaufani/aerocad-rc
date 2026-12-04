@@ -9,6 +9,7 @@ import { getFuseInnerWidth } from './fuseSides';
 import { getWingPin } from './wing';
 import { getTailMountPlan } from './tail';
 import { getSteeringServoPlan } from './hardpoints';
+import { buildTurtleDeckStringers } from './fuseDeck';
 import { getTailFrame } from '../geometry/tailPlanform';
 import { ribMatrix, stationFrame } from './frames';
 import { vAt } from './polygon';
@@ -210,6 +211,8 @@ export function buildStickParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): 
   if (strut) sticks.push(strut);
   const pin = wingPinStick(cfg);
   if (pin) sticks.push(pin);
+  const deck = buildTurtleDeckStringers(cfg);
+  if (deck) sticks.push(deck);
   const joiner = elevatorJoinerStick(cfg);
   if (joiner) sticks.push(joiner);
   const steer = steeringPushrodStick(cfg);

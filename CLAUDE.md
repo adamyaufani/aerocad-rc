@@ -44,6 +44,10 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             sambungan di former dekat TE); ditekuk via `warp`,
                             slot tab fin di sheet atas; getTailSheetTopY dipakai topAt fin); Cessna: slope jendela belakang = hatch
                             (frame ply 1,5 mm untuk mika + 4 magnet di blok sudut), akses servo ekor
+  fuseDeck.ts               turtle deck Built-up box (cfg.turtleDeck, mis. Trainer v2): deck former trapesium di atas sheet
+                            atas (tab lewat slot sheet ke former di bawahnya) + stringer kiri/kanan (cut list) = chamfer
+                            pojok atas, atas rata; getTurtleDeckSpan (fuselageShape) menurunkan atas box setinggi deck
+                            (siluet luar tetap), tinggi meruncing ke 0 di LE sirip; rencana stasiun: getTurtleDeckPlan (fuseSheets)
   batteryHatch.ts           hatch baterai Cessna di dek cowl F1–F2 (tutup ply 1,5 mm + rib crown, 4 magnet di blok sudut) +
                             battery shelf slide-in (tab ke side wall, lewat lubang F2/F3 ke posisi CG); getBatteryCentreY;
                             getBatteryDoorSpanX (v2: pintu kanan di bay kabin, shelf diperpanjang ke bukaan pintu); v2: shelf rendah ~10 mm
@@ -94,6 +98,8 @@ components/                 inspector/tabs/* (satu file per tab), viewport3d/* (
 - Part/strip baru wajib masuk W&B (`weightAndBalance.ts` menjumlah per kind).
 - **Sayap selalu dua potong (colok)** bila ada fuselage: R0 di tiap sisi fuselage, joiner menembus side wall (atau spar box carbon bila sayap ber-strut, lihat sparJoin.ts), pin anti-putar. Pada high/low wing, `getFuseDimsAtX` menaikkan atas (high) / menurunkan bawah (low) badan mengikuti airfoil akar supaya side wall menopang seluruh R0.
 - **Preset `cessna172_v2` (Cessna 172 v2, Eksperimen)** = salinan Cessna 172. Modifikasi rangka baru untuk Cessna dikerjakan di salinan ini (dipicu `cfg.planeType === 'cessna172_v2'`), Cessna 172 asli tidak diubah. Cek yang menyebut `'cessna172'` harus ikut mencakup `'cessna172_v2'`. Di v2 badan dari firewall sampai F2 berpenampang tetap (= penampang F2; cowl terpisah menutup motor + mount), di depan firewall profil lama (garis dorong tetap).
+- **Preset `trainer_v2` (Trainer v2, Eksperimen)** = salinan Trainer dengan `turtleDeck` aktif. Chamfer Built-up dibuat sebagai
+  elemen tersendiri (deck former + stringer di atas box), bukan former segi delapan; Trainer asli tetap box polos.
 - Default CG preset harus SAFE: `balanceBattery()` dijalankan saat load preset / ganti gaya.
 
 ## Test

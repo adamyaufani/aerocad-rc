@@ -1,5 +1,7 @@
 export type PlaneType =
   | 'trainer'
+  /** Copy of the Trainer preset for trying airframe changes (turtle deck) without touching the original. */
+  | 'trainer_v2'
   | 'cessna172'
   /** Copy of the Cessna 172 preset for trying airframe changes without touching the original. */
   | 'cessna172_v2'
@@ -104,6 +106,16 @@ export interface FlapConfig {
   spanStartPct: number; // % of half-span; snapped to a rib (0 = the root rib)
   spanEndPct: number;   // % of half-span; never past the aileron's inboard rib
   chordPct: number;     // % of local chord from TE
+}
+
+export interface TurtleDeckConfig {
+  enabled: boolean;
+  /** Deck height over the top sheet at its front end (mm); it tapers to 0 at the fin. */
+  heightMm: number;
+  /** Flat top width between the stringers' outer faces, % of the body width. */
+  topWidthPct: number;
+  /** Square balsa stringer size (mm). */
+  stringerMm: number;
 }
 
 export interface ElectronicsConfig {
@@ -289,6 +301,12 @@ export interface PlaneConfig {
   fuseShape: FuseShape;
   /** Longitudinal side profile. 'cessna_cabin' adds a stepped cowling, windshield ramp, and rear cabin drop. */
   fuseProfile?: FuseProfile;
+  /**
+   * Built-up box: turtle deck on the tail top sheet, from behind the wing to the fin. Trapezoid deck
+   * formers carry one stringer each side, so the top corners are chamfered and the deck top is flat.
+   * Absent = none.
+   */
+  turtleDeck?: TurtleDeckConfig;
   /** Tricycle landing gear (nose wheel + swept main gear) instead of taildragger. */
   tricycleGear?: boolean;
 

@@ -660,6 +660,86 @@ exports[`preset trainer > style hybrid > matches the key-numbers snapshot 1`] = 
 }
 `;
 
+exports[`preset trainer_v2 > style builtup > matches the key-numbers snapshot 1`] = `
+{
+  "auwG": 708,
+  "cgPctMac": 39.1,
+  "cutList": [
+    "2x560 Leading Edge",
+    "2x240 Trailing Edge (segitiga)",
+    "2x317 Aileron Hinge Spar (Sub-TE)",
+    "2x317 Aileron (balsa baji)",
+    "2x351 Wing Strut",
+    "2x355 Wing Strut",
+    "2x92 Pin Anti-putar Sayap",
+    "2x293 Stringer Turtle Deck",
+    "1x153 Kawat U Joiner Elevator (lurus 126 mm, kaki 14 mm)",
+    "2x604 Main Spar (per belahan, ujung masuk spar box)",
+    "1x1209 Rear Spar",
+  ],
+  "partCopies": {
+    "battery_tray": 1,
+    "firewall": 1,
+    "former": 9,
+    "fuse_sheet": 2,
+    "fuse_side": 2,
+    "hardpoint": 2,
+    "tail_elevator": 2,
+    "tail_fin": 1,
+    "tail_rudder": 1,
+    "tail_stab": 1,
+    "wing_joiner": 8,
+    "wing_rib": 16,
+    "wing_servo": 14,
+  },
+  "sheet": [
+    890,
+    1585,
+  ],
+  "sticks": [
+    "le_stock:560/560",
+    "te_stock:240/240",
+    "ail_hinge_spar:317/317",
+    "aileron_stock:317/317",
+    "wing_strut:350/355/350/355",
+    "wing_pin:92/92",
+    "deck_stringer:293/293",
+    "elev_joiner:153",
+  ],
+}
+`;
+
+exports[`preset trainer_v2 > style hybrid > matches the key-numbers snapshot 1`] = `
+{
+  "auwG": 637,
+  "cgPctMac": 32.1,
+  "cutList": [
+    "2x351 Wing Strut",
+    "2x355 Wing Strut",
+    "2x91 Pin Anti-putar Sayap",
+    "1x1209 Main Spar",
+    "1x1209 Rear Spar",
+  ],
+  "partCopies": {
+    "battery_tray": 1,
+    "firewall": 1,
+    "former": 7,
+    "hardpoint": 2,
+    "wing_aileron": 2,
+    "wing_joiner": 1,
+    "wing_rib": 16,
+  },
+  "sheet": [
+    1009,
+    969,
+  ],
+  "sticks": [
+    "wing_strut:350/355/350/355",
+    "wing_pin:91/91",
+  ],
+}
+`;
+
 exports[`preset twin_boom > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 1169,
