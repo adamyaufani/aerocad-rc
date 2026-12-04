@@ -48,17 +48,17 @@ export const FuselageTab: React.FC = () => {
         <div className="select-row">
           <label>Profil Cross-Section</label>
           <div className="pill-group" style={{ width: 190 }}>
-            {(['box', 'chamfered', 'oval'] as const).map((sh) => (
+            {(['box', 'chamfered'] as const).map((sh) => (
               <button
                 key={sh}
                 className={`pill-btn ${shownShape === sh ? 'active' : ''}`}
                 onClick={() =>
-                  deck && sh !== 'oval'
+                  deck
                     ? updateConfig({ fuseShape: 'box', turtleDeck: { ...deck, enabled: sh === 'chamfered' } })
                     : updateConfig({ fuseShape: sh })
                 }
               >
-                {sh === 'box' ? 'Box' : sh === 'chamfered' ? 'Chamfer' : 'Oval'}
+                {sh === 'box' ? 'Box' : 'Chamfer'}
               </button>
             ))}
           </div>
