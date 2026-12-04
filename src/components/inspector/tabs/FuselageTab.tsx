@@ -4,6 +4,7 @@ import { getAutoMotorBoxMm, getCessnaStations, isCessnaKit, setCessnaNoseLength 
 import type { PropulsionMode } from '../../../core/types';
 import { SliderControl } from '../controls';
 import { getBuildStyle } from '../../../core/buildStyle';
+import { getLandingGear } from '../../../core/parts/structuralParts';
 import { usePlaneStore } from '../../../store/usePlaneStore';
 
 export const FuselageTab: React.FC = () => {
@@ -95,6 +96,19 @@ export const FuselageTab: React.FC = () => {
           />
           Tricycle Gear (Roda Hidung)
         </label>
+        {(() => {
+          const gear = getLandingGear(cfg);
+          if (!gear) return null;
+          return (
+            <div className="mono" style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 6, lineHeight: 1.5 }}>
+              Roda utama: Ø{gear.wheelDia} mm ×2{cfg.tricycleGear ? ` · Roda hidung: Ø${gear.noseWheelDia} mm` : ''}
+              <br />
+              Kawat kaki: Ø{gear.wireDia} mm · Track: {gear.track} mm
+              <br />
+              (otomatis dari tinggi fuselage: 0,55 × tinggi, 40–76 mm)
+            </div>
+          );
+        })()}
       </div>
 
       <div className="panel-section">

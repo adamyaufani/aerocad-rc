@@ -36,7 +36,10 @@ export function getLandingGear(cfg: PlaneConfig) {
     noseX: Math.max(26, getFirewallX(cfg) + 15, Math.min(cfg.noseLength * 0.32, cfg.wingOffsetX - 45)),
     bottomY,
     plateW: Math.max(20, getFuseInnerWidth(cfg, x) - 4),
+    /** Main wheel diameter (mm): from the body height, 40…76 mm */
     wheelDia,
+    /** Tricycle nose wheel diameter (mm) */
+    noseWheelDia: Math.round(wheelDia * 0.78),
     groundY,
     track: Math.round(Math.max(dims.w * 1.6, cfg.wingspan * 0.18)),
     wireDia: cfg.wingspan > 1300 ? 3 : 2.5,

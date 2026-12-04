@@ -110,7 +110,7 @@ export const LandingGear3D: React.FC<{ gear: NonNullable<ReturnType<typeof getLa
     const noseX = gear.noseX;
     const noseDims = getFuseDimsAtX(cfg, noseX);
     const noseBottomY = noseDims.zc - noseDims.h / 2 + 2;
-    const rNose = r * 0.78;
+    const rNose = gear.noseWheelDia / 2;
     const noseAxleY = gear.groundY + rNose;
 
     const noseTop = new THREE.Vector3(noseX + 6, noseBottomY, 0);

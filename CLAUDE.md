@@ -65,7 +65,7 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             buildCrownSkins (v2: kulit balsa 1 mm ditekuk di atas crown tutup hatch = BSKIN, di atas ruang motor nose ring →
                             firewall = NSKIN (penampang mengecil → STEP pakai irisan pelat); dek F2→DASH→F3 tanpa kulit)
   hardpoints.ts             servo tray (tab ke slot side wall; getServoTrayPlan; getTailServoX menggeser servo ekor agar bebas former), servo steering roda hidung tricycle
-                            (getSteeringServoPlan: tray + pushrod), landing gear plate (getLandingGear: x kaki utama, noseX)
+                            (getSteeringServoPlan: tray + pushrod), landing gear plate (getLandingGear: x kaki utama, noseX, wheelDia = 0,55 × tinggi badan 40–76 mm, noseWheelDia = 0,78×; ditampilkan di tab Body)
   wingServo.ts              bay servo sayap (aileron + flap: getWingServoBays; part flap ber-prefix flap_): snap ke tengah bay rib, geser chord agar bebas spar, bearer hatch
                             (takikan bawah rib, mengikuti dihedral), tutup hatch ply 1,5 mm L/R, blok dudukan,
                             lubang kabel rib root→bay; getWingServoBay()/getWingServoCentres() dipakai 3D & W&B
