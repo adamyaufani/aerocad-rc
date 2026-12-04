@@ -80,12 +80,13 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     // End formers sit fully inside the pod (flush with the nose / tail end), not half outside it.
     const xRaw = rawXs[i];
     const x = Math.min(Math.max(xRaw, x0Body + t / 2), podLen - t / 2);
-    // Cessna 172 v2: the former behind the rear window only reaches the tail servo tray's top (the
-    // floor of the servo bay), so nothing stands in the rear window; the side walls' truss runs past it
+    // Cessna 172 v2: the former behind the rear window only reaches the underside of the tail servo
+    // tray (which rests on it: the floor of the servo bay), so nothing stands in the rear window; the
+    // side walls' truss runs past it
     const lowTop = (() => {
       if (cessna?.cabinBack == null || Math.abs(xRaw - cessna.cabinBack) > 0.5) return null;
       const tray = getServoTrayPlan(cfg);
-      return tray ? tray.yMid + tray.t / 2 : null;
+      return tray ? tray.yMid - tray.t / 2 : null;
     })();
     if (lowTop === null) stations.push({ x, t });
     const dims = getFuseDimsAtX(cfg, x);

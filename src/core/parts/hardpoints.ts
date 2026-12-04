@@ -50,7 +50,27 @@ export function getLandingGear(cfg: PlaneConfig) {
 export function getServoTrayPlan(cfg: PlaneConfig) {
   const ts = cfg.electronics.tailServos;
   if (!cfg.hasTail || !ts.enabled) return null;
-  return trayPlanAt(cfg, getServoSize(ts.weightG), ts.count, getTailServoX(cfg));
+  const xc = getTailServoX(cfg);
+  const plan = trayPlanAt(cfg, getServoSize(ts.weightG), ts.count, xc);
+  // Cessna 172 v2: the tray is the floor of the bay behind the rear window, running from the low former
+  // there (it rests on that former's top edge) back to the next former (butted against its front face)
+  const back = cfg.planeType === 'cessna172_v2' && isCessnaKit(cfg) ? getCessnaStations(cfg).cabinBack : null;
+  if (back === null || !plan.tabDepth) return plan;
+  const tF = getMaterial(cfg.materials.fuselage).thicknessMm;
+  const next = getFormerStationsX(cfg).find((f) => f > back + 1);
+  if (next === undefined || xc - plan.sv.lengthMm / 2 < back || xc + plan.sv.lengthMm / 2 > next - tF / 2) return plan;
+  const x0 = back - tF / 2;
+  const L = next - tF / 2 - x0;
+  return {
+    ...plan,
+    x0,
+    L,
+    servoU: xc - x0,
+    W0: getFuseInnerWidth(cfg, x0),
+    W1: getFuseInnerWidth(cfg, x0 + L),
+    tabLen: Math.min(12, L * 0.3),
+    tabU: [L * 0.22, L * 0.78],
+  };
 }
 
 /**
@@ -94,6 +114,11 @@ function trayPlanAt(cfg: PlaneConfig, sv: ReturnType<typeof getServoSize>, count
     W,
     yMid: yTop - t / 2,
     t,
+    /** Servo centre along the tray (u) */
+    servoU: L / 2,
+    /** Width at the front / back end (a tray spanning two formers follows the tapering walls) */
+    W0: W,
+    W1: W,
     zOffs: ts.count >= 2 ? [-(sv.thickMm / 2 + 3), sv.thickMm / 2 + 3] : [0],
     tabLen,
     tabDepth: sideT,
@@ -146,13 +171,14 @@ export function buildHardpoints(cfg: PlaneConfig): StructuralPart[] {
   ];
   for (const [trayId, trayLabel, tp] of trays) {
     if (!tp) continue;
-    const { sv, L, W, tabLen, tabDepth } = tp;
+    const { sv, L, W0, W1, tabLen, tabDepth, servoU } = tp;
+    const halfW = (u: number) => (W0 + ((W1 - W0) * u) / L) / 2;
     const holes: PartHole[] = [];
     for (const z of tp.zOffs) {
       const v = -z;
-      holes.push({ shape: 'square', cx: L / 2, cy: v, w: sv.lengthMm + 0.6, h: sv.thickMm + 0.6, layer: 'SERVO_CUTOUT' });
+      holes.push({ shape: 'square', cx: servoU, cy: v, w: sv.lengthMm + 0.6, h: sv.thickMm + 0.6, layer: 'SERVO_CUTOUT' });
       for (const sx of [-1, 1])
-        holes.push({ shape: 'round', cx: L / 2 + sx * (sv.lengthMm / 2 + 2.8), cy: v, w: 1.6, h: 1.6, layer: 'SCREW_PILOT' });
+        holes.push({ shape: 'round', cx: servoU + sx * (sv.lengthMm / 2 + 2.8), cy: v, w: 1.6, h: 1.6, layer: 'SCREW_PILOT' });
     }
     const rect = (u0: number, u1: number, v0: number, v1: number): Vec2[] => [
       [u0, v0],
@@ -160,14 +186,22 @@ export function buildHardpoints(cfg: PlaneConfig): StructuralPart[] {
       [u1, v1],
       [u0, v1],
     ];
-    let outline = rect(0, L, -W / 2, W / 2);
+    let outline: Vec2[] = [
+      [0, -W0 / 2],
+      [L, -W1 / 2],
+      [L, W1 / 2],
+      [0, W0 / 2],
+    ];
     if (tabDepth > 0)
       outline = unionPolygons(
         outline,
-        tp.tabU.flatMap((u) => [
-          rect(u - tabLen / 2, u + tabLen / 2, W / 2 - 0.05, W / 2 + tabDepth),
-          rect(u - tabLen / 2, u + tabLen / 2, -W / 2 - tabDepth, -W / 2 + 0.05),
-        ])
+        tp.tabU.flatMap((u) => {
+          const hw = halfW(u);
+          return [
+            rect(u - tabLen / 2, u + tabLen / 2, hw - 0.5, hw + tabDepth),
+            rect(u - tabLen / 2, u + tabLen / 2, -hw - tabDepth, -hw + 0.5),
+          ];
+        })
       );
     out.push({
       id: trayId,
