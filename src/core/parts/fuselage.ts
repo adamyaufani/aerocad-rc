@@ -11,7 +11,7 @@ import { NEG, X, Y, Z, frame, stationFrame } from './frames';
 import { getServoTrayPlan, getSteeringServoPlan } from './hardpoints';
 import { offsetPolygonRobust, roundCorners, subtractPolygon, unionPolygons } from './clipper';
 import { resolvePartSpec } from './overrides';
-import { buildFuseSides, getFuseInnerWidth, getFuseSideThickness, type FormerSlot } from './fuseSides';
+import { buildFuseSides, getFuseInnerWidth, getFuseSideThickness, type FormerSlot, type SideBand } from './fuseSides';
 import { buildFuseKeels, getKeelSpec, keelSlotsForFormer } from './fuseKeels';
 import { getTailMountPlan } from './tail';
 import { buildTailSheets, getTurtleDeckPlan } from './fuseSheets';
@@ -60,6 +60,8 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   const sideT = getFuseSideThickness(cfg);
   const sideSlots: FormerSlot[] = [];
   const stations: { x: number; t: number }[] = [];
+  // Low formers (Cessna 172 v2 F5): no keel slots, but the side walls still frame them with a post
+  const lowStations: { x: number; t: number }[] = [];
   const rawXs = getFormerStationsX(cfg);
   const n = rawXs.length;
   // Built-up keels (chamfered/oval) half-lap into every former they cross
@@ -88,7 +90,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
       const tray = getServoTrayPlan(cfg);
       return tray ? tray.yMid - tray.t / 2 : null;
     })();
-    if (lowTop === null) stations.push({ x, t });
+    (lowTop === null ? stations : lowStations).push({ x, t });
     const dims = getFuseDimsAtX(cfg, x);
     // Between the side walls (when present) the former is narrower than the skin line
     const fw = getFuseInnerWidth(cfg, x);
@@ -336,7 +338,13 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     parts.push(ring.part);
     sideSlots.push(ring.slot);
   }
-  const sides = buildFuseSides(cfg, foil, sideSlots, stations, longeron ?? 0);
+  // Cessna 172 v2: the wall keeps a solid band along the tail servo tray from the low former to the
+  // next one, so the tray's tab slots sit in one web tied to both posts (no loose islands)
+  const bands: SideBand[] = [];
+  const tailTray = lowStations.length ? getServoTrayPlan(cfg) : null;
+  if (tailTray && tailTray.tabDepth > 0)
+    bands.push({ x0: tailTray.x0, x1: tailTray.x0 + tailTray.L, y0: tailTray.yMid - tailTray.t / 2, y1: tailTray.yMid + tailTray.t / 2 });
+  const sides = buildFuseSides(cfg, foil, sideSlots, [...stations, ...lowStations], longeron ?? 0, bands);
   parts.push(...sides);
   if (sides.length) parts.push(...buildTailSheets(cfg, tailMount?.finTabs ?? [], tailMount?.tabLen ?? 0, tailMount?.tS ?? 0));
   if (box) parts.push(...buildMotorBox(cfg, box));

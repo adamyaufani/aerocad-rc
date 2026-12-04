@@ -140,12 +140,16 @@ function getV2CabinPlan(cfg: PlaneConfig, dev: ReturnType<typeof developSide>, r
   };
 }
 
+/** A solid horizontal web the side wall keeps (world x0…x1, y0…y1, before the slot margin). */
+export type SideBand = { x0: number; x1: number; y0: number; y1: number };
+
 export function buildFuseSides(
   cfg: PlaneConfig,
   foil: ReturnType<typeof generateAirfoil>,
   slots: FormerSlot[],
   stations: { x: number; t: number }[],
-  longeronMm: number
+  longeronMm: number,
+  bands: SideBand[] = []
 ): StructuralPart[] {
   const ts = getFuseSideThickness(cfg);
   if (!ts) return [];
@@ -359,6 +363,7 @@ export function buildFuseSides(
         [cu - sl.t / 2 - m, sl.yc + sl.h / 2 + m],
       ]);
     }
+    for (const b of bands) keep.push(rectUV(dev.uAt(b.x0) - 1, dev.uAt(b.x1) + 1, b.y0 - 5, b.y1 + 5));
     const frameV = longeronMm + 5;
     // Nothing above the frame line under the wall's top edge. Each sample takes the lowest of its
     // neighbours, so the line never rises above the true edge between samples, even where the low
