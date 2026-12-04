@@ -136,8 +136,47 @@ function getV2CabinPlan(cfg: PlaneConfig, dev: ReturnType<typeof developSide>, r
     ur1,
     sill,
     head,
-    rootKeep: offsetPolygonRobust(rootLoop, 4),
+    rootKeep: lipLoop(rootLoop, 4),
   };
+}
+
+/**
+ * Roof lip round R0 (Cessna 172 v2): the root section itself along the upper surface and round the LE
+ * (so the lip runs smoothly into the wall's top edge, which follows the airfoil's top), grown by `m`
+ * under the lower surface, the margin easing in over the first 12 % of the chord.
+ */
+function lipLoop(rootLoop: Vec2[], m: number): Vec2[] {
+  const n = rootLoop.length;
+  const us = rootLoop.map(([u]) => u);
+  const uLE = Math.min(...us);
+  const uTE = Math.max(...us);
+  const iLE = us.indexOf(uLE);
+  // Loop order: upper surface LE → TE, then lower TE → LE; outward normal from the loop's winding
+  let area = 0;
+  for (let i = 0; i < n; i++) {
+    const [a0, b0] = rootLoop[i];
+    const [a1, b1] = rootLoop[(i + 1) % n];
+    area += a0 * b1 - a1 * b0;
+  }
+  const sgn = area > 0 ? 1 : -1;
+  const smooth = (t: number) => {
+    const k = Math.min(1, Math.max(0, t));
+    return k * k * (3 - 2 * k);
+  };
+  const out = rootLoop.map(([u, v], i): Vec2 => {
+    const [pu, pv] = rootLoop[(i - 1 + n) % n];
+    const [nu, nv] = rootLoop[(i + 1) % n];
+    const tu = nu - pu;
+    const tv = nv - pv;
+    const len = Math.hypot(tu, tv) || 1;
+    // Outward normal: right of the tangent for a counter-clockwise loop
+    const [ox, oy] = [(sgn * tv) / len, (-sgn * tu) / len];
+    const fx = (u - uLE) / Math.max(uTE - uLE, 1);
+    const onUpper = v > rootLoop[iLE][1] || oy > 0;
+    const mm = onUpper ? 0 : m * smooth(fx / 0.12);
+    return [u + ox * mm, v + oy * mm];
+  });
+  return cleanLoop(out);
 }
 
 /** A solid horizontal web the side wall keeps (world x0…x1, y0…y1, before the slot margin). */

@@ -42,7 +42,7 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             punya tiang penuh di F5 + pita solid sepanjang tray F5→F6 (SideBand); keep zone yang jadi pulau
                             di bukaan truss disambung ke tepi bawah), bukaan besar
                             di bawah jendela (terpotong di former), notch di depan tiang untuk mika windshield yang membungkus
-                            ke samping, bay belakang truss, jendela peringan persegi sudut bulat di panel hidung; side wall
+                            ke samping (bibir atap = lipLoop: ikut airfoil di atas & hidung LE, margin 4 mm hanya di bawah), bay belakang truss, jendela peringan persegi sudut bulat di panel hidung; side wall
                             kanan jadi part sendiri `fuse_side_r` dengan pintu baterai berengsel atas (mulai di tiang jendela)
                             + 2 blok magnet); getFuseInnerWidth()
   fuseSheets.ts             top/bottom sheet ekor Built-up (balsa 2 mm, lubang peringan per bay + rib tengah — Cessna v2: 1 lubang
