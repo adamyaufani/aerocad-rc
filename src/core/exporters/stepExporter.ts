@@ -15,8 +15,8 @@ import { partCode } from './layout2d';
  *   defined in its own (u, v, w) frame, and each physical copy is an instance of it placed by the part's
  *   matrix (edit one rib, every copy follows).
  * - Bent parts (side walls, sheets, hatch skins) are smooth solids in world coordinates, one component
- *   per part: each face one extruded spline surface (smoothBentSolid). A bend of another shape (the
- *   Cessna v2 dash skin) falls back to flat slabs (bentSolid).
+ *   per part: each face one extruded spline surface (smoothBentSolid). A bend of any other shape would
+ *   fall back to flat slabs (bentSolid).
  * - Bought strips (LE/TE, aileron stock, stringers, struts, wire) have one face per side of their section,
  *   ruled along the whole length (stickSolid).
  * - Components are grouped under Sayap / Badan / Ekor / Strip (cut list).

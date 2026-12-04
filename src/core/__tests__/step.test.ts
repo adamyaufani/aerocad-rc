@@ -42,11 +42,11 @@ describe('STEP export', () => {
       const orient = misorientedFaces(text);
       expect(orient.total).toBeGreaterThan(100);
       expect(orient.bad).toEqual([]);
-      // Curved outlines are splines; bent parts are smooth (only the Cessna v2 dash skin is built from slabs)
+      // Curved outlines are splines; every bent part is smooth (no slab fallbacks)
       expect(text).toContain('B_SPLINE_CURVE_WITH_KNOTS');
       const bentCopies = parts.filter((p) => p.warp).reduce((n, p) => n + p.instances.length, 0);
       expect(stats.smooth).toBe(bentCopies - stats.slabs);
-      expect(stats.slabs).toBe(parts.some((p) => p.id === 'crown_skin_deck') ? 1 : 0);
+      expect(stats.slabs).toBe(0);
       // Strips: one face per side, none left as facets
       expect(stats.stripFacets).toBe(0);
     });

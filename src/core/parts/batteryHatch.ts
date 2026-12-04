@@ -430,32 +430,18 @@ function crownSkin(
 }
 
 /**
- * Cessna 172 v2: 1 mm balsa skin over the cowl crown, from the firewall to the windshield post (F3).
- * The front piece is glued to the hatch lid's crown ribs and comes off with the lid; the back piece
- * spans F2's crown and the dashboard crown rib to F3, the deck under the windshield.
+ * Cessna 172 v2: 1 mm balsa skin over the battery hatch lid's crown ribs (it comes off with the lid).
+ * The deck behind it (F2 → dashboard crown → F3, under the windshield) has no skin: the covering film
+ * spans the crowns there.
  */
 export function buildCrownSkins(cfg: PlaneConfig): StructuralPart[] {
   if (cfg.planeType !== 'cessna172_v2') return [];
   const hp = getBatteryHatchPlan(cfg);
   if (!hp || !buildDashCrown(cfg)) return [];
-  const st = getCessnaStations(cfg);
-  const out: StructuralPart[] = [];
-  const tl = hp.lid.thicknessMm;
-  const lidBase = hp.deckY + tl;
+  const lidBase = hp.deckY + hp.lid.thicknessMm;
   const hatch = crownSkin(cfg, 'crown_skin_hatch', 'Battery Hatch: Kulit Crown (balsa 1 mm, lem ke BHR)', hp.xa, hp.xb, (x) => {
     const d = getFuseDimsAtX(cfg, x);
     return { hw: d.w / 2, base: lidBase, rise: Math.max(1, d.zc + d.h / 2 - lidBase) };
   });
-  if (hatch) out.push(hatch);
-  // Back piece: from F2's front face (covers its crown) to F3's front face
-  const fx = getFormerStationsX(cfg);
-  const i3 = fx.findIndex((x) => Math.abs(x - st.wingStart) < 3);
-  if (i3 < 0) return out;
-  const t3 = resolvePartSpec(cfg, `former_${i3}`, cfg.materials.fuselage, getMaterial(cfg.materials.fuselage).thicknessMm).thicknessMm;
-  const deck = crownSkin(cfg, 'crown_skin_deck', 'Kulit Dek Kaca Depan (balsa 1 mm, F2 → DASH → F3)', hp.xb + 0.5, fx[i3] - t3 / 2, (x) => {
-    const base = getSideWallTopY(cfg, Math.min(x, st.wingStart - 8));
-    return { hw: getFuseDimsAtX(cfg, x).w / 2, base, rise: Math.max(1, st.cowlTop - base) };
-  });
-  if (deck) out.push(deck);
-  return out;
+  return hatch ? [hatch] : [];
 }
