@@ -12,6 +12,7 @@ import {
   getTwinBoomZ,
   getWingStation3D,
   getWingletStation,
+  tipBlendStation,
   wingletProfile,
 } from './stations';
 
@@ -102,13 +103,7 @@ export function stressToRGB(ratio: number): [number, number, number] {
 }
 
 /** Raked elliptical tip: chord shrinks to ~0 at u=1, mostly from the leading edge (aileron hinge line stays). */
-function applyTipBlend(st: ReturnType<typeof getWingStation3D>, uR: number): ReturnType<typeof getWingStation3D> {
-  if (uR >= 1 || st.u <= uR) return st;
-  const s = Math.min(1, (st.u - uR) / (1 - uR));
-  const f = Math.max(0.04, Math.sqrt(1 - s * s));
-  const cut = st.chord * (1 - f);
-  return { ...st, chord: st.chord * f, xLE: st.xLE + cut * 0.8 };
-}
+const applyTipBlend = tipBlendStation;
 
 function pushTri(arr: number[], a: [number, number, number], b: [number, number, number], c: [number, number, number]) {
   arr.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);

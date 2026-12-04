@@ -923,7 +923,7 @@ function smoothBentSolid(w: Writer, part: StructuralPart, k: number, name: strin
 // ---------------------------------------------------------------------------
 
 const GROUPS: { name: string; kinds: PartKind[] }[] = [
-  { name: 'Sayap', kinds: ['wing_rib', 'wing_joiner', 'wing_aileron', 'wing_flap', 'wing_servo', 'winglet'] },
+  { name: 'Sayap', kinds: ['wing_rib', 'wing_joiner', 'wing_aileron', 'wing_flap', 'wing_servo', 'winglet', 'wing_tip'] },
   { name: 'Badan', kinds: ['former', 'firewall', 'fuse_side', 'fuse_sheet', 'fuse_keel', 'battery_tray', 'hardpoint'] },
   { name: 'Ekor', kinds: ['tail_stab', 'tail_elevator', 'tail_fin', 'tail_rudder'] },
 ];

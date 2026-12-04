@@ -106,7 +106,8 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   // 2. Sheet parts (ribs, joiner, formers, firewall, tray) weighed from the exact cut outlines
   const { parts, sticks } = computeModel(cfg);
   const ofKind = (k: PartKind) => parts.filter((p) => p.kind === k);
-  const ribs = partsMass(ofKind('wing_rib'));
+  // Ribs plus the built-up rounded-tip plate and webs (same rib balsa)
+  const ribs = partsMass([...ofKind('wing_rib'), ...ofKind('wing_tip')]);
   // Built-up stock strips (LE/TE, longerons)
   const wingStock = sticksMass(sticks.filter((s) => s.kind === 'le' || s.kind === 'te'));
   const struts = sticksMass(sticks.filter((s) => s.kind === 'strut'));

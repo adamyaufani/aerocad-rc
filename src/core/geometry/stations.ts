@@ -106,6 +106,18 @@ export function getTipBlendStartU(cfg: PlaneConfig): number {
 }
 
 /**
+ * Rounded wingtip section at a station outboard of the tip-blend start uR: the chord shrinks along a
+ * quarter ellipse and its LE moves back (the tip is raked toward the TE). Unchanged inboard of uR.
+ */
+export function tipBlendStation<T extends { u: number; chord: number; xLE: number }>(st: T, uR: number): T {
+  if (uR >= 1 || st.u <= uR) return st;
+  const s = Math.min(1, (st.u - uR) / (1 - uR));
+  const f = Math.max(0.04, Math.sqrt(1 - s * s));
+  const cut = st.chord * (1 - f);
+  return { ...st, chord: st.chord * f, xLE: st.xLE + cut * 0.8 };
+}
+
+/**
  * Spanwise fraction of the root ribs. Every wing with a fuselage is two plug-in halves: there is no
  * rib inside the fuselage, a root rib R0 sits flush against each fuselage side instead (on a high or
  * low wing the body follows the root airfoil so the side wall backs the whole rib, see getFuseDimsAtX).

@@ -116,6 +116,8 @@ export function partCode(part: StructuralPart): string {
       return 'FLAP';
     case 'winglet':
       return 'WLET';
+    case 'wing_tip':
+      return part.id === 'wing_tip_plate' ? 'TIP' : `TIP ${Number(part.id.slice(-1)) + 1}`;
     case 'tail_elevator':
       return 'ELEV';
     case 'tail_fin':
@@ -252,7 +254,7 @@ export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
   };
 
   const columns: PartKind[][] = [
-    ['wing_rib'],
+    ['wing_rib', 'wing_tip'],
     ['firewall', 'former', 'fuse_keel'],
     ['battery_tray', 'wing_joiner', 'hardpoint', 'wing_servo'],
     ['wing_aileron', 'wing_flap', 'winglet', 'tail_stab', 'tail_elevator', 'tail_fin', 'tail_rudder'],

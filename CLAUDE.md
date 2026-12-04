@@ -76,6 +76,9 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             elevator 2 belahan + kawat U (music wire, cut list); body berakhir di tail post (getTailPostX); Cessna v2: fin + rudder
                             swept back 15° termasuk garis engsel (getFinSweepTan/finSweepShift, pivot di bidang stab); LE fin
                             membulat sampai garis engsel (menyambung ke atas rudder), lattice ber-bingkai rata (latticeOpeningsEven)
+  wingTip.ts                ujung sayap membulat Built-up (kit laser balsa, bahan rib): pelat datar di bawah sayap seluas planform
+                            ujung (tipBlendStation) dengan bukaan peringan + 3 sirip (web) tegak setinggi kulit atas, ditempel ke
+                            muka luar rib terakhir; kind 'wing_tip', kode TIP / TIP n; tidak ada bila ujung kotak atau winglet di ujung
   sticks.ts                 strip yang dibeli jadi: LE/TE stock (TE berhenti di rib batas aileron/flap), hinge spar
                             & stock baji aileron/flap (Built-up), longeron, wing strut V (cut list, bukan laser)
   builtupStock.ts           ukuran strip & posisi longeron; clipU
