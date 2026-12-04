@@ -73,20 +73,6 @@ export const FuselageTab: React.FC = () => {
             <SliderControl label="Stringer" value={deck.stringerMm} min={3} max={8} step={1} unit=" mm" onChange={(v) => updateConfig({ turtleDeck: { ...deck, stringerMm: v } })} />
           </>
         )}
-        <div className="select-row">
-          <label>Profil Bodi (Samping)</label>
-          <div className="pill-group" style={{ width: 190 }}>
-            {(['standard', 'cessna_cabin'] as const).map((pf) => (
-              <button
-                key={pf}
-                className={`pill-btn ${(cfg.fuseProfile ?? 'standard') === pf ? 'active' : ''}`}
-                onClick={() => updateConfig({ fuseProfile: pf })}
-              >
-                {pf === 'standard' ? 'Standard' : 'Cessna Cabin'}
-              </button>
-            ))}
-          </div>
-        </div>
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, cursor: 'pointer', marginTop: 4 }}>
           <input
             type="checkbox"
