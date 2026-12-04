@@ -3,6 +3,7 @@ import { getMotorSize } from '../../../core/hardware/componentSizes';
 import { getAutoMotorBoxMm, getCessnaStations, isCessnaKit, setCessnaNoseLength } from '../../../core/geometry/fuselageShape';
 import type { PropulsionMode } from '../../../core/types';
 import { SliderControl } from '../controls';
+import { getBuildStyle } from '../../../core/buildStyle';
 import { usePlaneStore } from '../../../store/usePlaneStore';
 
 export const FuselageTab: React.FC = () => {
@@ -11,6 +12,9 @@ export const FuselageTab: React.FC = () => {
     updateConfig,
     updatePropulsion,
   } = usePlaneStore();
+  // Built-up base plans with a turtle deck: "Chamfer" is the box + deck, "Box" the plain box
+  const deck = getBuildStyle(cfg) === 'builtup' ? cfg.turtleDeck : undefined;
+  const shownShape = deck && cfg.fuseShape === 'box' && deck.enabled ? 'chamfered' : cfg.fuseShape;
 
   return (
     <>
@@ -44,12 +48,30 @@ export const FuselageTab: React.FC = () => {
           <label>Profil Cross-Section</label>
           <div className="pill-group" style={{ width: 190 }}>
             {(['box', 'chamfered', 'oval'] as const).map((sh) => (
-              <button key={sh} className={`pill-btn ${cfg.fuseShape === sh ? 'active' : ''}`} onClick={() => updateConfig({ fuseShape: sh })}>
+              <button
+                key={sh}
+                className={`pill-btn ${shownShape === sh ? 'active' : ''}`}
+                onClick={() =>
+                  deck && sh !== 'oval'
+                    ? updateConfig({ fuseShape: 'box', turtleDeck: { ...deck, enabled: sh === 'chamfered' } })
+                    : updateConfig({ fuseShape: sh })
+                }
+              >
                 {sh === 'box' ? 'Box' : sh === 'chamfered' ? 'Chamfer' : 'Oval'}
               </button>
             ))}
           </div>
         </div>
+        {deck && shownShape === 'chamfered' && (
+          <>
+            <div style={{ fontSize: 10.5, color: 'var(--text-muted)', margin: '2px 0 6px' }}>
+              Chamfer = box + turtle deck: deck former trapesium di atas sheet atas + stringer kiri/kanan, atas rata.
+            </div>
+            <SliderControl label="Tinggi Deck (depan)" value={deck.heightMm} min={8} max={40} step={1} unit=" mm" onChange={(v) => updateConfig({ turtleDeck: { ...deck, heightMm: v } })} />
+            <SliderControl label="Lebar Atas Rata" value={deck.topWidthPct} min={30} max={90} step={1} unit=" %" onChange={(v) => updateConfig({ turtleDeck: { ...deck, topWidthPct: v } })} />
+            <SliderControl label="Stringer" value={deck.stringerMm} min={3} max={8} step={1} unit=" mm" onChange={(v) => updateConfig({ turtleDeck: { ...deck, stringerMm: v } })} />
+          </>
+        )}
         <div className="select-row">
           <label>Profil Bodi (Samping)</label>
           <div className="pill-group" style={{ width: 190 }}>

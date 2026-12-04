@@ -674,7 +674,7 @@ const TRAINER_V2: PresetMeta = {
     ...structuredClone(BASE_PRESETS.trainer.config),
     planeType: 'trainer_v2',
     name: 'BushTrainer 1300 v2',
-    turtleDeck: { enabled: true, heightMm: 22, topWidthPct: 55, stringerMm: 5 },
+    turtleDeck: { enabled: true, heightMm: 17, topWidthPct: 70, stringerMm: 5 },
   },
 };
 

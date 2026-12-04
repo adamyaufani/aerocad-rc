@@ -22,7 +22,8 @@ export function getFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: num
 
 /**
  * Turtle deck (cfg.turtleDeck) on a built-up box tail with no Cessna cabin: from just behind the wing's TE
- * to the fin's root LE. Its height tapers linearly from heightMm to 0 at the fin, so the fin and stab
+ * to the fin's root LE. Its height follows the body's height (heightMm at the front), so the chamfer
+ * stays even as the tail narrows. Over the last DECK_RAMP_MM it runs out to 0, so the fin and stab
  * mount don't change. Taken from the config alone, because the body shape (getFuseDimsAtX) uses it.
  */
 export function getTurtleDeckSpan(cfg: PlaneConfig): { x0: number; x1: number; heightAt: (x: number) => number } | null {
@@ -32,8 +33,17 @@ export function getTurtleDeckSpan(cfg: PlaneConfig): { x0: number; x1: number; h
   const x0 = cfg.wingOffsetX + cfg.rootChord + 3;
   const x1 = Math.min(getFinRootLeX(cfg) - 2, getFuselagePodLength(cfg));
   if (x1 - x0 < 60) return null;
-  return { x0, x1, heightAt: (x) => (x < x0 || x > x1 ? 0 : (td.heightMm * (x1 - x)) / (x1 - x0)) };
+  const h0 = outerFuseDimsAtX(cfg, x0).h;
+  const ramp = Math.min(DECK_RAMP_MM, (x1 - x0) / 3);
+  return {
+    x0,
+    x1,
+    heightAt: (x) => (x < x0 || x > x1 ? 0 : ((td.heightMm * outerFuseDimsAtX(cfg, x).h) / h0) * Math.min(1, (x1 - x) / ramp)),
+  };
 }
+
+/** Length over which the turtle deck runs out in front of the fin (mm). */
+const DECK_RAMP_MM = 60;
 
 /** Body section with no turtle deck cut out of it: the outer line (the deck's top follows it). */
 export function outerFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; zc: number } {

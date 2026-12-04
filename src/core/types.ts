@@ -110,7 +110,7 @@ export interface FlapConfig {
 
 export interface TurtleDeckConfig {
   enabled: boolean;
-  /** Deck height over the top sheet at its front end (mm); it tapers to 0 at the fin. */
+  /** Deck height at its front end (mm); further back it scales with the body height, and runs out at the fin. */
   heightMm: number;
   /** Flat top width between the stringers' outer faces, % of the body width. */
   topWidthPct: number;

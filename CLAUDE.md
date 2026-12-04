@@ -47,7 +47,7 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
   fuseDeck.ts               turtle deck Built-up box (cfg.turtleDeck, mis. Trainer v2): deck former trapesium di atas sheet
                             atas (tab lewat slot sheet ke former di bawahnya) + stringer kiri/kanan (cut list) = chamfer
                             pojok atas, atas rata; getTurtleDeckSpan (fuselageShape) menurunkan atas box setinggi deck
-                            (siluet luar tetap), tinggi meruncing ke 0 di LE sirip; rencana stasiun: getTurtleDeckPlan (fuseSheets)
+                            (siluet luar tetap), tinggi deck sebanding tinggi badan, habis 60 mm sebelum LE sirip; rencana stasiun: getTurtleDeckPlan (fuseSheets)
   batteryHatch.ts           hatch baterai Cessna di dek cowl F1–F2 (tutup ply 1,5 mm + rib crown, 4 magnet di blok sudut) +
                             battery shelf slide-in (tab ke side wall, lewat lubang F2/F3 ke posisi CG); getBatteryCentreY;
                             getBatteryDoorSpanX (v2: pintu kanan di bay kabin, shelf diperpanjang ke bukaan pintu); v2: shelf rendah ~10 mm

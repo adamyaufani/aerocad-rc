@@ -672,7 +672,7 @@ exports[`preset trainer_v2 > style builtup > matches the key-numbers snapshot 1`
     "2x351 Wing Strut",
     "2x355 Wing Strut",
     "2x92 Pin Anti-putar Sayap",
-    "2x293 Stringer Turtle Deck",
+    "2x294 Stringer Turtle Deck",
     "1x153 Kawat U Joiner Elevator (lurus 126 mm, kaki 14 mm)",
     "2x604 Main Spar (per belahan, ujung masuk spar box)",
     "1x1209 Rear Spar",
@@ -680,7 +680,7 @@ exports[`preset trainer_v2 > style builtup > matches the key-numbers snapshot 1`
   "partCopies": {
     "battery_tray": 1,
     "firewall": 1,
-    "former": 9,
+    "former": 10,
     "fuse_sheet": 2,
     "fuse_side": 2,
     "hardpoint": 2,
