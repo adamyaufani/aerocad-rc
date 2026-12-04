@@ -80,11 +80,19 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     // End formers sit fully inside the pod (flush with the nose / tail end), not half outside it.
     const xRaw = rawXs[i];
     const x = Math.min(Math.max(xRaw, x0Body + t / 2), podLen - t / 2);
-    stations.push({ x, t });
+    // Cessna 172 v2: the former behind the rear window only reaches the tail servo tray's top (the
+    // floor of the servo bay), so nothing stands in the rear window; the side walls' truss runs past it
+    const lowTop = (() => {
+      if (cessna?.cabinBack == null || Math.abs(xRaw - cessna.cabinBack) > 0.5) return null;
+      const tray = getServoTrayPlan(cfg);
+      return tray ? tray.yMid + tray.t / 2 : null;
+    })();
+    if (lowTop === null) stations.push({ x, t });
     const dims = getFuseDimsAtX(cfg, x);
     // Between the side walls (when present) the former is narrower than the skin line
     const fw = getFuseInnerWidth(cfg, x);
     let outline = getFormerPoly2D(fw, dims.h, 0, cfg.fuseShape).map(([pz, py]) => [pz, py] as Vec2);
+    if (lowTop !== null) outline = cleanLoop(clipV(outline, -Infinity, lowTop - dims.zc));
     // Cessna kit: the low side wall stops below the deck line; above it the former widens to the full
     // body width (balsa sheeting lands on it), so it stands at the real nose / cabin height
     const wallTopV = getSideWallTopY(cfg, x) - dims.zc;
@@ -202,7 +210,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     } else if (isEdfStation) {
       const ductDia = Math.min(cfg.propulsion.edfDiaMm, fw - 10, dims.h - 10);
       if (ductDia > 16) holes.push({ shape: 'round', cx: 0, cy: 0, w: ductDia, h: ductDia, layer: 'EDF_DUCT' });
-    } else if (bigHole) {
+    } else if (bigHole || lowTop !== null) {
       const h = frameHole(outline);
       if (h) holes.push(h);
     } else if (fw > 38 && dims.h > 38) {
@@ -291,7 +299,9 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     for (const pc of pieces) {
       parts.push({
         id: pc.top ? `former_${i}_top` : `former_${i}`,
-        label: isFirewall ? `F${i + 1} Firewall${layers > 1 ? ` (${layers} lapis, dilaminasi)` : ''}` : `F${i + 1}${pc.top ? ' atas' : ''} @ X=${Math.round(x)}`,
+        label: isFirewall
+          ? `F${i + 1} Firewall${layers > 1 ? ` (${layers} lapis, dilaminasi)` : ''}`
+          : `F${i + 1}${pc.top ? ' atas' : ''} @ X=${Math.round(x)}${lowTop !== null ? ' (rendah, lantai servo)' : ''}`,
         kind: isFirewall ? 'firewall' : 'former',
         material,
         thicknessMm: tPly,

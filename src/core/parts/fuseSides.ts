@@ -20,7 +20,7 @@ import { getSparJoin } from './sparJoin';
 import { getBatteryDoorSpanX, getBatteryShelfPlan } from './batteryHatch';
 import { offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll, unionPolygons } from './clipper';
 import { X, Y, Z, frame } from './frames';
-import { cleanLoop, holeInside, polyAreaCentroid, polyHole, vAt } from './polygon';
+import { cleanLoop, holeInside, pointInside, polyAreaCentroid, polyHole, vAt } from './polygon';
 import { resolvePartSpec } from './overrides';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
@@ -533,7 +533,17 @@ export function buildFuseSides(
         [pa[0] - dx * ext - nx, pa[1] - dy * ext - ny],
       ];
       let pieces = subtractPolygonAll(pts, strut);
-      for (const kz of keep) pieces = pieces.flatMap((pc) => (pc.length >= 3 ? subtractPolygonAll(pc, kz) : []));
+      for (const kz of keep)
+        pieces = pieces.flatMap((pc) => {
+          if (pc.length < 3) return [];
+          // A solid zone wholly inside an opening (a tray slot's surround) would be a loose island: bridge
+          // it down to the opening's bottom edge
+          if (kz.every((p) => pointInside(p, pc))) {
+            const us = kz.map(([u]) => u);
+            return subtractPolygonAll(pc, rectUV(Math.min(...us), Math.max(...us), -1e4, Math.max(...kz.map(([, v]) => v))));
+          }
+          return subtractPolygonAll(pc, kz);
+        });
       for (const pc of pieces) {
         // Skip slivers: a real opening needs some area and some width
         const ys = pc.map((q) => q[1]);
