@@ -10,6 +10,7 @@ import type {
   PlaneType,
   PropulsionConfig,
   SimulationConfig,
+  SketchSheet,
   SparConfig,
   ThemeMode,
   ViewportDisplayMode,
@@ -40,6 +41,17 @@ interface PlaneStore {
   /** Live 3D control surface deflection (-1..+1 for roll, pitch, yaw). */
   controlInput: { roll: number; pitch: number; yaw: number; flap: number };
   cameraCommand: { view: CameraView; seq: number; dir?: [number, number, number] };
+  /** 3D viewport is in "drag a box to sketch" mode (orbit disabled). */
+  sketchPick: boolean;
+  /** Sketch sheet open in the 2D editor (a working copy; saved into config.sketches on save). */
+  sketchDraft: SketchSheet | null;
+
+  setSketchPick: (on: boolean) => void;
+  openSketch: (sheet: SketchSheet) => void;
+  closeSketch: () => void;
+  /** Insert or replace a sheet in config.sketches and close the editor. */
+  saveSketch: (sheet: SketchSheet) => void;
+  deleteSketch: (id: string) => void;
 
   setWorkspaceTab: (tab: WorkspaceTab) => void;
   setInspectorTab: (tab: InspectorTab) => void;
@@ -205,6 +217,27 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
   selectedPartId: null,
   controlInput: { roll: 0, pitch: 0, yaw: 0, flap: 0 },
   cameraCommand: { view: 'iso', seq: 0 },
+  sketchPick: false,
+  sketchDraft: null,
+
+  setSketchPick: (sketchPick) => set({ sketchPick, autoRotate: false }),
+  openSketch: (sheet) => set({ sketchDraft: structuredClone(sheet), sketchPick: false }),
+  closeSketch: () => set({ sketchDraft: null }),
+  saveSketch: (sheet) =>
+    set((s) => {
+      const list = s.config.sketches ?? [];
+      const i = list.findIndex((x) => x.id === sheet.id);
+      const next = i >= 0 ? list.map((x, j) => (j === i ? sheet : x)) : [...list, sheet];
+      return { config: { ...s.config, sketches: next }, sketchDraft: null };
+    }),
+  deleteSketch: (id) =>
+    set((s) => {
+      const next = (s.config.sketches ?? []).filter((x) => x.id !== id);
+      return {
+        config: { ...s.config, sketches: next.length ? next : undefined },
+        sketchDraft: s.sketchDraft?.id === id ? null : s.sketchDraft,
+      };
+    }),
 
   setWorkspaceTab: (workspaceTab) => set({ workspaceTab }),
   setInspectorTab: (inspectorTab) => set({ inspectorTab }),

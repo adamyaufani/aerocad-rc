@@ -1,5 +1,6 @@
 import { generateAirfoil } from '../airfoil/naca';
 import { getBuildStyle } from '../buildStyle';
+import { applySketchCutouts } from '../sketch';
 import { overrideKey, resolvePartSpec } from './overrides';
 import type { PlaneConfig } from '../types';
 import { buildFuselageParts } from './fuselage';
@@ -29,10 +30,13 @@ export function buildStructuralParts(cfg: PlaneConfig, opts: PartBuildOptions = 
   ];
   // Parts with mating slots (ribs, joiner, formers, side walls) already applied their override while
   // being built; this pass covers the rest (trays, hardpoints, tail) and is a no-op for the former.
-  if (!cfg.partOverrides) return raw;
-  return raw.map((part) =>
-    cfg.partOverrides?.[overrideKey(part.id)] ? { ...part, ...resolvePartSpec(cfg, part.id, part.material, part.thicknessMm) } : part
-  );
+  const resolved = !cfg.partOverrides
+    ? raw
+    : raw.map((part) =>
+        cfg.partOverrides?.[overrideKey(part.id)] ? { ...part, ...resolvePartSpec(cfg, part.id, part.material, part.thicknessMm) } : part
+      );
+  // Hand-drawn cutouts (sketch sheets) go last, on the finished parts
+  return applySketchCutouts(cfg, resolved);
 }
 
 export * from './types';

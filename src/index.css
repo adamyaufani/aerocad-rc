@@ -1282,3 +1282,192 @@ input[type='range']::-webkit-slider-thumb:hover {
   width: 100%;
   accent-color: var(--accent);
 }
+
+/* Sketch: area picker over the 3D view */
+.sketch-pick-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  cursor: crosshair;
+  outline: none;
+}
+
+.sketch-pick-hint {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(20, 23, 27, 0.9);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: default;
+  white-space: nowrap;
+}
+
+.sketch-pick-box {
+  position: absolute;
+  border: 1.5px dashed var(--accent);
+  background: var(--accent-soft);
+  pointer-events: none;
+}
+
+.sketch-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 240px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 20;
+}
+
+.sketch-menu-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 12px;
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.sketch-menu-item:hover {
+  background: var(--bg-hover);
+}
+
+/* Sketch: 2D editor */
+.sketch-editor {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: var(--bg-canvas);
+  display: flex;
+  flex-direction: column;
+}
+
+.sketch-topbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-panel);
+}
+
+.sketch-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.sketch-canvas {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+
+.sketch-canvas svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  user-select: none;
+}
+
+.sketch-status {
+  position: absolute;
+  left: 10px;
+  bottom: 8px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  background: rgba(20, 23, 27, 0.85);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+  pointer-events: none;
+  max-width: calc(100% - 20px);
+}
+
+.sketch-side {
+  width: 300px;
+  flex-shrink: 0;
+  border-left: 1px solid var(--border-subtle);
+  background: var(--bg-panel);
+  overflow-y: auto;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.sketch-side h4 {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.sketch-item {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.sketch-item.selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.sketch-item-row {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.sketch-item-row .cad-input,
+.sketch-item-row .cad-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.sketch-comp {
+  display: flex;
+  gap: 8px;
+  padding: 3px 4px;
+  border-radius: 4px;
+  cursor: default;
+  color: var(--text-secondary);
+}
+
+.sketch-comp:hover,
+.sketch-comp.hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.sketch-comp .code {
+  font-family: var(--font-mono);
+  color: var(--accent);
+  min-width: 52px;
+}

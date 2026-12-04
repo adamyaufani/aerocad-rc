@@ -67,9 +67,13 @@ core/geometry/              bentuk luar: fuselageShape, stations (stasiun sayap;
                             aircraftGeometry (mesh 3D: kulit + skeleton dari parts)
 core/aero/                  weightAndBalance (pakai computeModel), aerodynamics, battery
 core/exporters/             layout2d (tata letak template, kerf, label grafir, cut list), svg/dxf/pdf/stl
+core/sketch.ts              sketsa gambar tangan: lembar = tampilan ortho (2 sumbu dunia) + region; item 'cutout' dipetakan
+                            balik ke outline datar part target (Newton, juga part ber-warp) lalu dikurangkan di akhir
+                            buildStructuralParts; item 'note' hanya spek (export SVG/JSON). config.sketches
 core/buildStyle.ts          gaya konstruksi + default bahan; core/balance.ts trim CG via baterai
 core/hardware/              kelas ukuran motor/servo/ESC/VTX dari berat (+ pola mount motor)
-components/                 inspector/tabs/* (satu file per tab), viewport3d/* (scene, kamera, part 3D)
+components/                 inspector/tabs/* (satu file per tab), viewport3d/* (scene, kamera, part 3D; SketchPicker = seret
+                            kotak "✏️ GAMBAR"), sketch/SketchEditor (editor 2D: part + kode grafir/nama, alat gambar, export)
 ```
 
 ## Konvensi penting

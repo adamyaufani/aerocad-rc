@@ -1,9 +1,11 @@
-import React from 'react';
-import { Canvas } from '@react-three/fiber';
+import React, { useRef } from 'react';
+import { Canvas, type RootState } from '@react-three/fiber';
 import { OrthographicCamera, PerspectiveCamera } from '@react-three/drei';
 import { usePlaneStore } from '../../store/usePlaneStore';
 import { AircraftScene, type Viewport3DProps } from './AircraftScene';
 import { PartInspectorCard } from './PartInspectorCard';
+import { SketchMenu, SketchPicker } from './SketchPicker';
+import { SketchEditor } from '../sketch/SketchEditor';
 
 export const Viewport3D: React.FC<Viewport3DProps> = (props) => {
   const {
@@ -24,7 +26,10 @@ export const Viewport3D: React.FC<Viewport3DProps> = (props) => {
     setShowElectronics,
     setSelectedPartId,
     triggerCameraView,
+    sketchPick,
+    sketchDraft,
   } = usePlaneStore();
+  const getThree = useRef<(() => RootState) | null>(null);
 
   return (
     <div className="viewport-wrap">
@@ -32,6 +37,9 @@ export const Viewport3D: React.FC<Viewport3DProps> = (props) => {
         dpr={[1, 2]}
         gl={{ antialias: true, preserveDrawingBuffer: true }}
         onPointerMissed={() => setSelectedPartId(null)}
+        onCreated={(state) => {
+          getThree.current = state.get;
+        }}
       >
         {isOrtho ? (
           <OrthographicCamera makeDefault near={-4000} far={12000} zoom={0.45} />
@@ -40,6 +48,8 @@ export const Viewport3D: React.FC<Viewport3DProps> = (props) => {
         )}
         <AircraftScene {...props} />
       </Canvas>
+
+      {sketchPick && <SketchPicker getThree={getThree} />}
 
       {/* Top-Left Navigation Hint */}
       <div className="hud-top-left">
@@ -87,6 +97,8 @@ export const Viewport3D: React.FC<Viewport3DProps> = (props) => {
         >
           {isOrtho ? 'ORTHO' : 'PERSP'}
         </button>
+        <div className="hud-divider" />
+        <SketchMenu />
       </div>
 
       {/* Stress / Aero Legend HUD */}
@@ -158,6 +170,8 @@ export const Viewport3D: React.FC<Viewport3DProps> = (props) => {
           Grid
         </label>
       </div>
+
+      {sketchDraft && <SketchEditor />}
     </div>
   );
 };

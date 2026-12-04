@@ -13,6 +13,7 @@ export const CameraRig: React.FC<{ centerX: number; span: number }> = ({ centerX
   const cameraCommand = usePlaneStore((s) => s.cameraCommand);
   const isOrtho = usePlaneStore((s) => s.isOrtho);
   const autoRotate = usePlaneStore((s) => s.autoRotate);
+  const sketchPick = usePlaneStore((s) => s.sketchPick);
 
   useEffect(() => {
     // Read the camera imperatively (not a render-time value) so the effect may mutate it.
@@ -65,6 +66,8 @@ export const CameraRig: React.FC<{ centerX: number; span: number }> = ({ centerX
     <OrbitControls
       ref={controlsRef}
       makeDefault
+      // Dragging a sketch box must not orbit the camera
+      enabled={!sketchPick}
       enableDamping
       dampingFactor={0.08}
       autoRotate={autoRotate}

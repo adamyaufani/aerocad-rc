@@ -186,6 +186,46 @@ export interface PartOverride {
   thicknessMm?: number;
 }
 
+/** Signed world axis, used to describe a 2D sketch view. */
+export type AxisName = 'x' | '-x' | 'y' | '-y' | 'z' | '-z';
+
+/**
+ * Orthographic 2D view of the airframe: `right` and `up` are the world axes along the sheet's
+ * horizontal and vertical. The viewer looks from right × up toward the model.
+ */
+export interface SketchView {
+  right: AxisName;
+  up: AxisName;
+}
+
+/**
+ * One drawn item on a sketch sheet, in view coordinates (mm).
+ * rect: 2 corners · circle: centre + a rim point · poly: closed loop · line: open polyline · text: anchor.
+ * 'cutout' items with a target part are subtracted from that part (3D, template, W&B);
+ * 'note' items are spec only (exported for the designer / Claude).
+ */
+export interface SketchItem {
+  id: string;
+  name: string;
+  mode: 'cutout' | 'note';
+  shape: 'rect' | 'circle' | 'poly' | 'line' | 'text';
+  points: [number, number][];
+  text?: string;
+  targetPartId?: string;
+  /** Which physical copy of the target part (index into instances); absent = 0. */
+  targetInstance?: number;
+}
+
+/** A named drawing over a region of one view, picked by dragging a box in the 3D viewport. */
+export interface SketchSheet {
+  id: string;
+  name: string;
+  view: SketchView;
+  /** Picked region in view coordinates: [a0, b0, a1, b1] (a = right, b = up). */
+  region: [number, number, number, number];
+  items: SketchItem[];
+}
+
 export interface PlaneConfig {
   planeType: PlaneType;
   name: string;
@@ -263,4 +303,7 @@ export interface PlaneConfig {
 
   /** Optional per-part overrides keyed by StructuralPart.id (e.g. 'rib_0', 'former_2'). */
   partOverrides?: Record<string, PartOverride>;
+
+  /** Hand-drawn sketch sheets (cutouts applied to parts + notes). */
+  sketches?: SketchSheet[];
 }
