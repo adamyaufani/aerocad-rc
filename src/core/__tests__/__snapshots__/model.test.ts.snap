@@ -158,8 +158,8 @@ exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset cessna172_v2 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 846,
-  "cgPctMac": 28.2,
+  "auwG": 848,
+  "cgPctMac": 27.9,
   "cutList": [
     "2x600 Leading Edge",
     "2x254 Flap Hinge Spar (Sub-TE)",
@@ -178,7 +178,7 @@ exports[`preset cessna172_v2 > style builtup > matches the key-numbers snapshot 
     "battery_tray": 1,
     "firewall": 6,
     "former": 8,
-    "fuse_sheet": 10,
+    "fuse_sheet": 12,
     "fuse_side": 3,
     "hardpoint": 13,
     "tail_elevator": 2,
@@ -191,7 +191,7 @@ exports[`preset cessna172_v2 > style builtup > matches the key-numbers snapshot 
   },
   "sheet": [
     986,
-    1936,
+    1967,
   ],
   "sticks": [
     "le_stock:599/599",

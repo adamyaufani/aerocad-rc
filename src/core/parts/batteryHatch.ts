@@ -323,3 +323,117 @@ export function buildDashCrown(cfg: PlaneConfig): StructuralPart | null {
     instances: [frame(Z, Y, NEG(X), new THREE.Vector3(x, base, 0))],
   };
 }
+
+/** Crown skin: balsa sheet this thick over the cowl crown (a thickness on the balsa sheet stock). */
+const CROWN_SKIN_T_MM = 1;
+/** Sample spacing (mm) along the skin, so its mesh bends smoothly over a crown that changes along X. */
+const CROWN_SKIN_STEP_MM = 5;
+
+type Crown = { hw: number; base: number; rise: number };
+
+/**
+ * A thin balsa skin bent over a superellipse crown (the cowl formers' / crown ribs' top) from x0 to x1.
+ * Developed (as-cut) frame: u = arc length round the crown from its centre line (−Z edge → +Z edge),
+ * v = distance along X from x0, w = outward. The flat blank is a strip whose width follows the crown's
+ * arc length at each station.
+ */
+function crownSkin(
+  cfg: PlaneConfig,
+  id: string,
+  label: string,
+  x0: number,
+  x1: number,
+  crownAt: (x: number) => Crown
+): StructuralPart | null {
+  if (x1 - x0 < 10) return null;
+  const spec = resolvePartSpec(cfg, id, 'balsa_3mm', CROWN_SKIN_T_MM);
+  const t = spec.thicknessMm;
+  const e = 2 / 2.6; // same superellipse as the crown ribs
+  const N = 64;
+  const cache = new Map<number, { z: number[]; y: number[]; s: number[] }>();
+  // Crown section at x, sampled from the −Z edge (θ = π) over the top to the +Z edge (θ = 0)
+  const section = (x: number) => {
+    const key = Math.round(x * 4) / 4;
+    let tab = cache.get(key);
+    if (tab) return tab;
+    const c = crownAt(key);
+    const z: number[] = [];
+    const y: number[] = [];
+    const s: number[] = [0];
+    for (let q = 0; q <= N; q++) {
+      const th = Math.PI * (1 - q / N);
+      const co = Math.cos(th);
+      z.push(c.hw * Math.sign(co) * Math.abs(co) ** e);
+      y.push(c.base + c.rise * Math.abs(Math.sin(th)) ** e);
+      if (q) s.push(s[q - 1] + Math.hypot(z[q] - z[q - 1], y[q] - y[q - 1]));
+    }
+    tab = { z, y, s };
+    cache.set(key, tab);
+    return tab;
+  };
+  const n = Math.max(2, Math.ceil((x1 - x0) / CROWN_SKIN_STEP_MM));
+  const xs = Array.from({ length: n + 1 }, (_, i) => x0 + ((x1 - x0) * i) / n);
+  const halfLen = xs.map((x) => section(x).s[N] / 2);
+  // CCW: up the +u edge, back down the −u edge
+  const outline: Vec2[] = [...xs.map((x, i): Vec2 => [halfLen[i], x - x0]), ...xs.map((x, i): Vec2 => [-halfLen[i], x - x0]).reverse()];
+  const warp = (p: THREE.Vector3) => {
+    const x = Math.min(x1, Math.max(x0, x0 + p.y));
+    const { z, y, s } = section(x);
+    const target = Math.min(s[N], Math.max(0, p.x + s[N] / 2));
+    let k = 1;
+    while (k < N && s[k] < target) k++;
+    const f = (target - s[k - 1]) / Math.max(1e-9, s[k] - s[k - 1]);
+    const pz = z[k - 1] + (z[k] - z[k - 1]) * f;
+    const py = y[k - 1] + (y[k] - y[k - 1]) * f;
+    const tl = Math.hypot(z[k] - z[k - 1], y[k] - y[k - 1]) || 1;
+    // Outward normal: the tangent (toward +Z) turned +90° in the (z, y) plane
+    const nz = -(y[k] - y[k - 1]) / tl;
+    const ny = (z[k] - z[k - 1]) / tl;
+    const off = t / 2 + p.z;
+    return new THREE.Vector3(x0 + p.y, py + ny * off, pz + nz * off);
+  };
+  const top = crownAt(x0);
+  return {
+    id,
+    label,
+    kind: 'fuse_sheet',
+    material: spec.material,
+    thicknessMm: t,
+    outline,
+    holes: [],
+    // Nominal flat placement (qty); the real, bent placement is `warp`. u = +Z, v = +X, w = +Y
+    instances: [frame(Z, X, Y, new THREE.Vector3(x0, top.base + top.rise, 0))],
+    warp: (p) => warp(p),
+  };
+}
+
+/**
+ * Cessna 172 v2: 1 mm balsa skin over the cowl crown, from the firewall to the windshield post (F3).
+ * The front piece is glued to the hatch lid's crown ribs and comes off with the lid; the back piece
+ * spans F2's crown and the dashboard crown rib to F3, the deck under the windshield.
+ */
+export function buildCrownSkins(cfg: PlaneConfig): StructuralPart[] {
+  if (cfg.planeType !== 'cessna172_v2') return [];
+  const hp = getBatteryHatchPlan(cfg);
+  if (!hp || !buildDashCrown(cfg)) return [];
+  const st = getCessnaStations(cfg);
+  const out: StructuralPart[] = [];
+  const tl = hp.lid.thicknessMm;
+  const lidBase = hp.deckY + tl;
+  const hatch = crownSkin(cfg, 'crown_skin_hatch', 'Battery Hatch: Kulit Crown (balsa 1 mm, lem ke BHR)', hp.xa, hp.xb, (x) => {
+    const d = getFuseDimsAtX(cfg, x);
+    return { hw: d.w / 2, base: lidBase, rise: Math.max(1, d.zc + d.h / 2 - lidBase) };
+  });
+  if (hatch) out.push(hatch);
+  // Back piece: from F2's front face (covers its crown) to F3's front face
+  const fx = getFormerStationsX(cfg);
+  const i3 = fx.findIndex((x) => Math.abs(x - st.wingStart) < 3);
+  if (i3 < 0) return out;
+  const t3 = resolvePartSpec(cfg, `former_${i3}`, cfg.materials.fuselage, getMaterial(cfg.materials.fuselage).thicknessMm).thicknessMm;
+  const deck = crownSkin(cfg, 'crown_skin_deck', 'Kulit Dek Kaca Depan (balsa 1 mm, F2 → DASH → F3)', hp.xb + 0.5, fx[i3] - t3 / 2, (x) => {
+    const base = getSideWallTopY(cfg, Math.min(x, st.wingStart - 8));
+    return { hw: getFuseDimsAtX(cfg, x).w / 2, base, rise: Math.max(1, st.cowlTop - base) };
+  });
+  if (deck) out.push(deck);
+  return out;
+}
