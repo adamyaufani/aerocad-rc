@@ -73,7 +73,8 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
   tail.ts                   ekor rangka built-up (stab/elevator, fin/rudder); getTailMountPlan: stab tembus slot
                             side wall (TE dipotong mundur dari former ekor), fin duduk di atas body + tab ke stab,
                             elevator 2 belahan + kawat U (music wire, cut list); body berakhir di tail post (getTailPostX); Cessna v2: fin + rudder
-                            swept back 15° termasuk garis engsel (getFinSweepTan/finSweepShift, pivot di bidang stab)
+                            swept back 15° termasuk garis engsel (getFinSweepTan/finSweepShift, pivot di bidang stab); LE fin
+                            membulat sampai garis engsel (menyambung ke atas rudder), lattice ber-bingkai rata (latticeOpeningsEven)
   sticks.ts                 strip yang dibeli jadi: LE/TE stock (TE berhenti di rib batas aileron/flap), hinge spar
                             & stock baji aileron/flap (Built-up), longeron, wing strut V (cut list, bukan laser)
   builtupStock.ts           ukuran strip & posisi longeron; clipU
