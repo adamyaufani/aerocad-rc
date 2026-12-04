@@ -144,14 +144,14 @@ export const ControlSurfaces3D: React.FC<{ stress: WingStressResult; applyFlex: 
       finZs.forEach((zOff, idx) => {
         addHingesAlong(
           `hinge_rud_${idx}`,
-          new THREE.Vector3(rudHingeX, rudHingeY0, zOff),
-          new THREE.Vector3(rudHingeX, tail.hZ + cfg.vStabHeight - 4, zOff),
+          new THREE.Vector3(hinges.rudHingeAt(rudHingeY0 - tail.hZ), rudHingeY0, zOff),
+          new THREE.Vector3(hinges.rudHingeAt(cfg.vStabHeight - 4), tail.hZ + cfg.vStabHeight - 4, zOff),
           aft
         );
       });
     }
     return items;
-  }, [ailerons, tail, cfg.vStabHeight, elevHingeX, elevSpans, rudHingeX, rudHingeY0, finZs]);
+  }, [ailerons, tail, cfg.vStabHeight, elevHingeX, elevSpans, hinges, rudHingeY0, finZs]);
 
   return (
     <group>
@@ -200,8 +200,8 @@ export const ControlSurfaces3D: React.FC<{ stress: WingStressResult; applyFlex: 
         finZs.map((zOff, idx) => (
           <HingedFlap
             key={`rud_${idx}`}
-            h0={new THREE.Vector3(rudHingeX, rudY0, zOff)}
-            h1={new THREE.Vector3(rudHingeX, tail.hZ + cfg.vStabHeight - 4, zOff)}
+            h0={new THREE.Vector3(hinges.rudHingeAt(rudY0 - tail.hZ), rudY0, zOff)}
+            h1={new THREE.Vector3(hinges.rudHingeAt(cfg.vStabHeight - 4), tail.hZ + cfg.vStabHeight - 4, zOff)}
             aftDir={new THREE.Vector3(1, 0, 0)}
             chordMm={rudChord}
             thickMm={4.5}

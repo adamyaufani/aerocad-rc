@@ -6,7 +6,8 @@ import { getTwinBoomZ } from './stations';
 /**
  * Empennage planform shared by the 3D loft (hybrid), the built-up lattice parts and W&B.
  * Horizontal stab: tapered, rounded tips, straight elevator hinge line.
- * Fin: vertical rudder hinge line, dorsal fillet at the root, rounded top.
+ * Fin: vertical rudder hinge line (Cessna 172 v2: fin and rudder swept back, getFinSweepTan), dorsal
+ * fillet at the root, rounded top.
  */
 
 export const STAB_TIP_ROUND_U = 0.78;
@@ -71,13 +72,27 @@ export function stabStation(tf: TailFrame, u: number): { xLE: number; chord: num
   return { xLE: xBase + cBase * (1 - f) * 0.75, chord: cBase * f };
 }
 
+/** Cessna 172 v2: fin and rudder swept back 15°, hinge line included (tan of the angle); 0 = upright. */
+export function getFinSweepTan(cfg: PlaneConfig): number {
+  return cfg.planeType === 'cessna172_v2' ? Math.tan((15 * Math.PI) / 180) : 0;
+}
+
 /**
- * Fin section at height fraction t: world LE x, chord (TE is always the tail post L) and the
- * reference chord used for thickness (excludes the dorsal fillet).
+ * Aft shift (mm) of the swept fin and rudder at height v above the fin root. They lean back about the
+ * stab plane, so the fin root, the stab and the elevator joiner (on the hinge line there) stay put.
+ */
+export function finSweepShift(cfg: PlaneConfig, tf: TailFrame, v: number): number {
+  const k = getFinSweepTan(cfg);
+  return k ? k * (v - (tf.hY - tf.hZ)) : 0;
+}
+
+/**
+ * Fin section at height fraction t: world LE x, chord (TE is the tail post L, shifted aft by the
+ * sweep) and the reference chord used for thickness (excludes the dorsal fillet).
  */
 export function finStation(cfg: PlaneConfig, tf: TailFrame, t: number): { xLE: number; chord: number; thickRef: number } {
   const { chord, thickRef } = finChord(cfg, t);
-  return { xLE: tf.L - chord, chord, thickRef };
+  return { xLE: tf.L - chord + finSweepShift(cfg, tf, t * cfg.vStabHeight), chord, thickRef };
 }
 
 function finChord(cfg: PlaneConfig, t: number): { chord: number; thickRef: number } {
@@ -111,6 +126,8 @@ export function getTailHinges(cfg: PlaneConfig) {
     gap,
     xElev,
     xRud,
+    /** Rudder hinge X at height v above the fin root (leans back with the sweep) */
+    rudHingeAt: (v: number) => xRud + finSweepShift(cfg, tf, v),
     single,
     /** Half-width of the gap between the elevator halves at the root TE (rudder swings ±25°); 0 = one piece */
     notchHalf: single ? t / 2 + (tf.L - xRud) * sin + 1.5 : 0,

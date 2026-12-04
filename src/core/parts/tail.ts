@@ -6,6 +6,7 @@ import {
   FIN_DORSAL_T,
   FIN_TOP_ROUND_T,
   STAB_TIP_ROUND_U,
+  finSweepShift,
   finStation,
   getTailFrame,
   getTailHinges,
@@ -232,12 +233,15 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     const fw = Math.min(8, Math.max(5, cfg.vStabRoot * 0.05));
     const H = cfg.vStabHeight;
     const xr = hg.xRud - tf.L;
+    // Sweep: hinge line and TE lean back by sw(y) (0 on an upright fin)
+    const sw = (y: number) => finSweepShift(cfg, tf, y);
+    const hingeU = (y: number) => xr + sw(y);
     const ts = [0, 0.05, 0.1, 0.15, 0.2, 0.25, ...spanStations(10, FIN_TOP_ROUND_T, 10).filter((x) => x >= FIN_DORSAL_T)];
     const le = (y: number) => finStation(cfg, tf, Math.min(1, Math.max(0, y / H))).xLE - tf.L;
-    const finBack = (y: number) => Math.max(le(y) + 1, xr);
-    const ys = ts.map((x) => x * H).filter((y) => le(y) < xr - 2);
+    const finBack = (y: number) => Math.max(le(y) + 1, hingeU(y));
+    const ys = ts.map((x) => x * H).filter((y) => le(y) < hingeU(y) - 2);
     const yTopFin = ys[ys.length - 1];
-    let finOutline = cleanLoop([...ys.map((y) => [le(y), y] as Vec2), [xr, yTopFin], [xr, 0]]);
+    let finOutline = cleanLoop([...ys.map((y) => [le(y), y] as Vec2), [hingeU(yTopFin), yTopFin], [hingeU(0), 0]]);
     let finFloor = 0;
     if (mp) {
       // The fin sits on the fuselage top (its root follows the top line), keyed by tabs into the stab
@@ -261,12 +265,14 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     const ribY: number[] = [];
     const n = Math.max(1, Math.round(H / 45));
     for (let k = 1; k <= n; k++) ribY.push(finFloor + (k / (n + 1)) * (yTopFin - finFloor));
-    const rudFront = (y: number) => Math.max(xr + hingeGap, le(y));
+    // Below the stab a swept hinge line runs forward of the tail post: there the rudder's front edge
+    // stays behind the post (it is aft of the axis, so it swings clear)
+    const rudFront = (y: number) => Math.max(Math.max(hingeU(y), xr) + hingeGap, le(y));
     // Single-fin tail: down to the bottom of the tail post, notched where the elevator wire crosses
     const yr = [...new Set([hg.rudBottom, hg.rudBottom / 2, ...ts.map((x) => x * H)])]
-      .filter((y) => y >= hg.rudBottom && -rudFront(y) > 4)
+      .filter((y) => y >= hg.rudBottom && sw(y) - rudFront(y) > 4)
       .sort((a, b) => a - b);
-    let rudOutline = cleanLoop([...yr.map((y) => [rudFront(y), y] as Vec2), ...yr.slice().reverse().map((y) => [0, y] as Vec2)]);
+    let rudOutline = cleanLoop([...yr.map((y) => [rudFront(y), y] as Vec2), ...yr.slice().reverse().map((y) => [sw(y), y] as Vec2)]);
     let rudFloor = yr[0];
     if (mp) {
       const vw = tf.hY - tf.hZ;
@@ -296,7 +302,7 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
           material,
           thicknessMm: t,
           outline: rudOutline,
-          holes: latticeOpenings(rudFloor, yr[yr.length - 1], rudFront, () => 0, ribY, Math.max(4, fw * 0.8), (u, y) => [u, y]),
+          holes: latticeOpenings(rudFloor, yr[yr.length - 1], rudFront, sw, ribY, Math.max(4, fw * 0.8), (u, y) => [u, y]),
           instances: [fFrame],
         });
     });
