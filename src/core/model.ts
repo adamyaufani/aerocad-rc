@@ -1,5 +1,6 @@
 import type { PlaneConfig } from './types';
 import { buildStickParts, buildStructuralParts, type StickPart, type StructuralPart } from './parts/structuralParts';
+import { wingletPinSticks } from './parts/winglet';
 
 /**
  * Shared, memoised airframe model for one config.
@@ -18,7 +19,9 @@ const cache = new WeakMap<PlaneConfig, AirframeModel>();
 export function computeModel(cfg: PlaneConfig): AirframeModel {
   let m = cache.get(cfg);
   if (!m) {
-    m = { parts: buildStructuralParts(cfg), sticks: buildStickParts(cfg) };
+    const parts = buildStructuralParts(cfg);
+    // Winglet dowel pins follow the pin holes in the parts
+    m = { parts, sticks: [...buildStickParts(cfg), ...wingletPinSticks(cfg, parts)] };
     cache.set(cfg, m);
   }
   return m;

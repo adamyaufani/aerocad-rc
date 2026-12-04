@@ -4,6 +4,7 @@ import { SPAR_MATERIALS } from '../../../core/materials/materials';
 import { getBuildStyle } from '../../../core/buildStyle';
 import { getWingStock } from '../../../core/parts/builtupStock';
 import { AIRFOIL_META } from '../../../core/airfoil/naca';
+import { getWingletStation } from '../../../core/geometry/stations';
 import type { MaterialId } from '../../../core/types';
 import { SliderControl, MiniAirfoilThumb, AirfoilMiniPreview } from '../controls';
 import type { WeightBalanceResult } from '../../../core/aero/weightAndBalance';
@@ -244,6 +245,22 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
               ))}
             </div>
           </div>
+        )}
+        {cfg.hasWinglets && cfg.wingletPos === 'root' && (
+          <>
+            <SliderControl
+              label="Jarak dari Body"
+              value={cfg.wingletGapMm ?? 20}
+              min={0}
+              max={Math.round(cfg.wingspan * 0.25)}
+              step={5}
+              unit=" mm"
+              onChange={(v) => updateConfig({ wingletGapMm: v })}
+            />
+            <div className="select-row" style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+              Menempel di rib R{getWingletStation(cfg).ribIndex} — {Math.round(getWingletStation(cfg).gap)} mm dari sisi body (dikunci 2 pin Ø3)
+            </div>
+          </>
         )}
         {cfg.hasWinglets && (
           <SliderControl label="Tinggi Winglet" value={cfg.wingletHeight} min={40} max={180} step={5} unit=" mm" onChange={(v) => updateConfig({ wingletHeight: v })} />

@@ -271,8 +271,10 @@ export function buildAircraftMeshes(
       const st = getWingStation3D(cfg, wl.u, side, stress, applyFlex);
       const t = getMaterial(cfg.materials.tail).thicknessMm;
       const [[x0, y0], [x1], [xTop1, y1], [xTop0]] = wingletProfile(cfg, st);
-      const zA = st.z - t / 2;
-      const zB = st.z + t / 2;
+      // Mid-plane against the rib's outer face (getWingletStation), as the kit part
+      const zW = side * wl.planeZ;
+      const zA = zW - t / 2;
+      const zB = zW + t / 2;
       const a0: [number, number, number] = [x0, y0, zA];
       const a1: [number, number, number] = [x1, y0, zA];
       const a2: [number, number, number] = [xTop1, y1, zA];

@@ -1,5 +1,6 @@
 import type { PlaneConfig } from '../types';
 import type { WingStressResult } from '../structure/wingStress';
+import { getMaterial } from '../materials/materials';
 import { getFuseDimsAtX, getFuselagePodLength, getWingBaseZ } from './fuselageShape';
 
 /** Shared wing/fuselage station math used by 3D meshes, structural parts and templates. */
@@ -145,7 +146,7 @@ export function getControlSurfaceSpanU(cfg: PlaneConfig): { u0: number; u1: numb
   return snapSpanToRibs(cfg, cfg.controlSurface.spanStartPct, cfg.controlSurface.spanEndPct);
 }
 
-function wingRibUs(cfg: PlaneConfig): number[] {
+export function wingRibUs(cfg: PlaneConfig): number[] {
   const halfRibs = Math.max(1, Math.floor((cfg.ribCount - 1) / 2));
   return Array.from({ length: halfRibs + 1 }, (_, i) => getWingRibU(cfg, i, halfRibs));
 }
@@ -182,14 +183,24 @@ export function getWingSurfaceZones(cfg: PlaneConfig): { kind: WingSurfaceKind; 
 }
 
 /**
- * Winglet station: span fraction u and the winglet's base chord. At the tips (default) it spans the tip
- * chord; near the body (twin fins) it stands just outside the pod, aligned with the trailing edge and
- * no longer than 1.4× the tip chord.
+ * Winglet station: the rib it seats on (face-glued to that rib's outer face, keyed by dowel pins). At the
+ * tips it is the tip rib; near the body it is the rib closest to the fuselage side + wingletGapMm (R1
+ * outward). planeZ = |z| of the winglet's mid-plane, gap = its distance from the fuselage side.
  */
-export function getWingletStation(cfg: PlaneConfig): { u: number; root: boolean } {
-  if ((cfg.wingletPos ?? 'tip') !== 'root') return { u: 1, root: false };
+export function getWingletStation(cfg: PlaneConfig): { u: number; root: boolean; ribIndex: number; planeZ: number; gap: number } {
   const half = Math.max(1, cfg.wingspan / 2);
-  return { u: Math.min(0.6, (cfg.fuseWidth / 2 + 20) / half), root: true };
+  const us = wingRibUs(cfg);
+  const root = (cfg.wingletPos ?? 'tip') === 'root';
+  let i = us.length - 1;
+  if (root && us.length > 2) {
+    const want = cfg.fuseWidth / 2 + (cfg.wingletGapMm ?? 20);
+    i = 1;
+    for (let k = 1; k < us.length - 1; k++) if (Math.abs(us[k] * half - want) < Math.abs(us[i] * half - want)) i = k;
+  }
+  const u = us[i];
+  const tW = getMaterial(cfg.materials.tail).thicknessMm;
+  const planeZ = u * half + cfg.ribThickness / 2 + tW / 2;
+  return { u, root, ribIndex: i, planeZ, gap: planeZ - tW / 2 - cfg.fuseWidth / 2 };
 }
 
 /**
@@ -201,7 +212,8 @@ export function wingletProfile(cfg: PlaneConfig, st: { xLE: number; chord: numbe
   const wl = getWingletStation(cfg);
   const c = wl.root ? Math.min(st.chord, cfg.tipChord * 1.4) : st.chord;
   const xs = st.xLE + st.chord - c;
-  const y0 = st.yBase - c * 0.06;
+  // Base on the chord line: below it the kit part follows the rib it is glued to (flush with the wing)
+  const y0 = st.yBase;
   const y1 = st.yBase + cfg.wingletHeight;
   return [
     [xs + c * 0.08, y0],

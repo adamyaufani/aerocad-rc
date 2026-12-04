@@ -17,8 +17,10 @@ import { buildWingParts } from './wing';
 export function buildStructuralParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): StructuralPart[] {
   const foil = generateAirfoil(cfg.airfoil, RIB_FOIL_POINTS);
   const wing = buildWingParts(cfg, foil, opts.stress ?? null, opts.applyFlex ?? false);
+  // Winglets seat on a rib: they add their dowel-pin holes to it
+  const wl = buildWinglets(cfg, wing.ribs);
   const raw: StructuralPart[] = [
-    ...wing.ribs,
+    ...wl.ribs,
     ...wing.servo,
     ...buildFuselageParts(cfg, foil),
     ...buildHardpoints(cfg),
@@ -27,7 +29,7 @@ export function buildStructuralParts(cfg: PlaneConfig, opts: PartBuildOptions = 
     ...(wing.aileron ? [wing.aileron] : []),
     ...(wing.flap ? [wing.flap] : []),
     ...buildTailParts(cfg),
-    ...buildWinglets(cfg),
+    ...wl.winglets,
   ];
   // Parts with mating slots (ribs, joiner, formers, side walls) already applied their override while
   // being built; this pass covers the rest (trays, hardpoints, tail) and is a no-op for the former.

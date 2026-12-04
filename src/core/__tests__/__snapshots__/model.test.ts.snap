@@ -313,8 +313,8 @@ exports[`preset delta > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 625,
-  "cgPctMac": 27,
+  "auwG": 624,
+  "cgPctMac": 26.9,
   "cutList": [
     "2x596 Leading Edge",
     "2x94 Trailing Edge (segitiga)",
@@ -323,6 +323,7 @@ exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1
     "2x444 Longeron Fuselage",
     "2x446 Longeron Fuselage",
     "2x105 Pin Anti-putar Sayap",
+    "4x6 Pin Winglet",
     "1x1176 Main Spar",
     "1x1176 Rear Spar",
   ],
@@ -337,8 +338,8 @@ exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1
     "winglet": 2,
   },
   "sheet": [
-    1225,
-    649,
+    1228,
+    655,
   ],
   "sticks": [
     "le_stock:596/596",
@@ -357,6 +358,7 @@ exports[`preset flying_wing > style hybrid > matches the key-numbers snapshot 1`
   "cgPctMac": 21.7,
   "cutList": [
     "2x107 Pin Anti-putar Sayap",
+    "4x10 Pin Winglet",
     "1x1176 Main Spar",
     "1x1176 Rear Spar",
   ],
@@ -371,7 +373,7 @@ exports[`preset flying_wing > style hybrid > matches the key-numbers snapshot 1`
   },
   "sheet": [
     1243,
-    515,
+    521,
   ],
   "sticks": [
     "wing_pin:106/106",
@@ -524,8 +526,8 @@ exports[`preset jet_edf > style hybrid > matches the key-numbers snapshot 1`] = 
 
 exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 475,
-  "cgPctMac": 19.5,
+  "auwG": 474,
+  "cgPctMac": 19.3,
   "cutList": [
     "2x460 Leading Edge",
     "2x457 Aileron Hinge Spar (Sub-TE)",
@@ -533,6 +535,7 @@ exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
     "2x443 Longeron Fuselage",
     "2x444 Longeron Fuselage",
     "2x101 Pin Anti-putar Sayap",
+    "4x6 Pin Winglet",
     "1x980 Main Spar",
     "1x980 Rear Spar",
   ],
@@ -549,8 +552,8 @@ exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
     "winglet": 2,
   },
   "sheet": [
-    1254,
-    638,
+    1259,
+    643,
   ],
   "sticks": [
     "le_stock:460/460",
@@ -565,9 +568,10 @@ exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
 exports[`preset plank > style hybrid > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 429,
-  "cgPctMac": 15,
+  "cgPctMac": 14.9,
   "cutList": [
     "2x103 Pin Anti-putar Sayap",
+    "4x10 Pin Winglet",
     "1x980 Main Spar",
     "1x980 Rear Spar",
   ],
@@ -582,7 +586,7 @@ exports[`preset plank > style hybrid > matches the key-numbers snapshot 1`] = `
   },
   "sheet": [
     1184,
-    513,
+    519,
   ],
   "sticks": [
     "wing_pin:103/103",

@@ -274,6 +274,8 @@ export interface PlaneConfig {
   wingletHeight: number;
   /** Where the winglets stand: wing tips (default) or inboard near the body (twin fins). */
   wingletPos?: 'tip' | 'root';
+  /** Near-body winglets: gap from the fuselage side to the winglet (mm); it seats on the nearest rib. Default 20. */
+  wingletGapMm?: number;
   /** Bush-plane V-struts from the fuselage bottom to the wing (high wing only). */
   wingStruts?: boolean;
   /** Built-up style: include LE/TE balsa strips (uncheck for folded foam/sheeted wings without LE sanding). Default true. */

@@ -135,6 +135,9 @@ components/                 StartScreen ("Mulai Desain": base model → bahan �
   Flying wing tanpa opsi H-Stab; sirip tengah built-up: puncak fin menyambung ke rudder + lattice rata. Winglet: cfg.wingletPos
   'tip' | 'root' (getWingletStation; 'root' = sirip kembar dekat pod, chord ≤ 1,4× tip chord, rata TE); winglet = part kit
   (parts/winglet.ts, kind 'winglet', kode WLET, bahan ekor) dengan profil yang sama dengan kulit 3D (wingletProfile), ditimbang dari part.
+  Winglet menempel muka-ke-muka di sisi luar rib (tip: rib ujung; dekat body: rib terdekat dari sisi body + wingletGapMm, mulai R1):
+  di bawah chord line bentuknya = rib (rata dengan sayap, bebas spar), 2 pin Ø3 menembus winglet + rib (lubang WINGLET_PIN di rib,
+  pin di cut list lewat wingletPinSticks di model.ts).
 - Default CG preset harus SAFE: `balanceBattery()` dijalankan saat load preset / ganti gaya.
 
 ## Test
