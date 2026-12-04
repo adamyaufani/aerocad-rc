@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { selectIsDirty, usePlaneStore } from '../../store/usePlaneStore';
-import { PLANE_PRESETS } from '../../store/presets';
+import { PLANE_PRESETS, WING_VARIANTS } from '../../store/presets';
+import { computeModel } from '../model';
+import { computeWeightAndBalance } from '../aero/weightAndBalance';
+import { setWingNoseReach } from '../geometry/fuselageShape';
 
 // New design → customise → reset to base / copy in the other material (store only; no localStorage in node)
 describe('design flow', () => {
@@ -40,5 +43,30 @@ describe('design flow', () => {
     const orig = s.savedDesigns.find((x) => x.id === origId)!;
     expect(orig.config.buildStyle).toBe('hybrid');
     expect(orig.config.wingspan).toBe(PLANE_PRESETS.cessna172_v2.config.wingspan);
+  });
+});
+
+describe('flying wing variants', () => {
+  for (const style of ['builtup', 'hybrid'] as const)
+    it(`${style}: every variant builds a balanced airframe and keeps name and material`, () => {
+      usePlaneStore.getState().newDesign('flying_wing', style, `FW ${style}`);
+      for (const v of WING_VARIANTS) {
+        usePlaneStore.getState().applyWingVariant(v.id);
+        const cfg = usePlaneStore.getState().config;
+        expect(cfg.name).toBe(`FW ${style}`);
+        expect(cfg.buildStyle).toBe(style);
+        expect(cfg.wingspan, v.id).toBe(v.config.wingspan);
+        const { parts } = computeModel(cfg);
+        expect(parts.length, v.id).toBeGreaterThan(5);
+        expect(computeWeightAndBalance(cfg).cgStatus, v.id).toBe('SAFE');
+      }
+    });
+
+  it('nose reach moves the wing and pod back, camera stays at the nose', () => {
+    const cfg = usePlaneStore.getState().config;
+    const out = setWingNoseReach(cfg, cfg.wingOffsetX + 100);
+    expect(out.fuseLength).toBe(cfg.fuseLength + 100);
+    expect(out.battery.posX).toBe(cfg.battery.posX + 100);
+    expect(out.electronics.fpvCam.posX).toBe(cfg.electronics.fpvCam.posX);
   });
 });

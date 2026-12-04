@@ -550,3 +550,25 @@ export function setCessnaNoseLength(cfg: PlaneConfig, noseLength: number): Plane
     battery: { ...cfg.battery, posX: cfg.battery.posX + d },
   };
 }
+
+/**
+ * Flying wing: set the nose reach (nose tip → wing LE) by moving the wing and everything behind it
+ * (pod length, ESC/servos, battery); the camera stays at the nose tip. A long nose puts the pod well
+ * ahead of a swept wing.
+ */
+export function setWingNoseReach(cfg: PlaneConfig, reach: number): PlaneConfig {
+  const d = reach - cfg.wingOffsetX;
+  const e = cfg.electronics;
+  return {
+    ...cfg,
+    wingOffsetX: reach,
+    fuseLength: cfg.fuseLength + d,
+    electronics: {
+      ...e,
+      tailServos: { ...e.tailServos, posX: e.tailServos.posX + d },
+      esc: { ...e.esc, posX: e.esc.posX + d },
+      vtx: { ...e.vtx, posX: e.vtx.posX + d },
+    },
+    battery: { ...cfg.battery, posX: cfg.battery.posX + d },
+  };
+}

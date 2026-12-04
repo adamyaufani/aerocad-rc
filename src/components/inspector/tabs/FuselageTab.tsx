@@ -1,6 +1,7 @@
 import React from 'react';
 import { getMotorSize } from '../../../core/hardware/componentSizes';
-import { getAutoMotorBoxMm, getCessnaStations, isCessnaKit, setCessnaNoseLength } from '../../../core/geometry/fuselageShape';
+import { getAutoMotorBoxMm, getCessnaStations, isCessnaKit, setCessnaNoseLength, setWingNoseReach } from '../../../core/geometry/fuselageShape';
+import { isTaillessWing } from '../../../store/presets';
 import type { PropulsionMode } from '../../../core/types';
 import { SliderControl } from '../controls';
 import { getBuildStyle } from '../../../core/buildStyle';
@@ -30,6 +31,17 @@ export const FuselageTab: React.FC = () => {
             cfg.fuseProfile === 'cessna_cabin' ? updateConfig(setCessnaNoseLength(cfg, v)) : updateConfig({ noseLength: v })
           }
         />
+        {isTaillessWing(cfg.planeType) && (
+          <SliderControl
+            label="Moncong (ujung hidung → LE sayap)"
+            value={cfg.wingOffsetX}
+            min={40}
+            max={450}
+            step={5}
+            unit=" mm"
+            onChange={(v) => updateConfig(setWingNoseReach(cfg, v))}
+          />
+        )}
         {isCessnaKit(cfg) && cfg.propulsion.mode === 'single_tractor' && (
           <SliderControl
             label={cfg.planeType === 'cessna172_v2' ? 'Ruang Motor (ujung hidung → firewall; 0 = tanpa)' : 'Motor Box (untuk cowl custom; 0 = tanpa)'}

@@ -1,4 +1,3 @@
-import { getWingMountOptions } from '../../../store/presets';
 import React, { useState } from 'react';
 import { Plus, Scissors, Trash2 } from 'lucide-react';
 import { SPAR_MATERIALS } from '../../../core/materials/materials';
@@ -9,6 +8,7 @@ import type { MaterialId } from '../../../core/types';
 import { SliderControl, MiniAirfoilThumb, AirfoilMiniPreview } from '../controls';
 import type { WeightBalanceResult } from '../../../core/aero/weightAndBalance';
 import { usePlaneStore } from '../../../store/usePlaneStore';
+import { WING_VARIANTS, getWingMountOptions, isTaillessWing } from '../../../store/presets';
 
 export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
   const {
@@ -18,6 +18,7 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
     updateSpar,
     addSpar,
     removeSpar,
+    applyWingVariant,
   } = usePlaneStore();
   const [afFilter, setAfFilter] = useState<string>('ALL');
   const allAirfoils = Object.values(AIRFOIL_META);
@@ -25,6 +26,30 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
 
   return (
     <>
+      {isTaillessWing(cfg.planeType) && (
+        <div className="panel-section">
+          <div className="section-header">
+            <span className="section-title">Variasi Flying Wing</span>
+            <span className="section-sub">Titik awal sayap & pod</span>
+          </div>
+          <div className="preset-grid">
+            {WING_VARIANTS.map((v) => (
+              <button
+                key={v.id}
+                className="preset-card"
+                title={`Ganti sayap & pod ke variasi ${v.title}`}
+                onClick={() =>
+                  window.confirm(`Ganti sayap & pod ke variasi "${v.title}"? Ukuran sayap, pod, motor dan elektronik sekarang akan diganti.`) &&
+                  applyWingVariant(v.id)
+                }
+              >
+                <span className="preset-card-title">{v.title}</span>
+                <span className="preset-card-desc">{v.desc}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="panel-section">
         <div className="section-header">
           <span className="section-title">Airfoil Library (KFm / MH60 / NACA)</span>

@@ -15,7 +15,7 @@ import type {
   ThemeMode,
   ViewportDisplayMode,
 } from '../core/types';
-import { PLANE_PRESETS } from './presets';
+import { PLANE_PRESETS, WING_VARIANTS, type WingVariantId } from './presets';
 import { applyBuildStyle, getBuildStyle } from '../core/buildStyle';
 import { overrideKey } from '../core/parts/structuralParts';
 import { balanceBattery } from '../core/balance';
@@ -80,6 +80,8 @@ interface PlaneStore {
   newDesign: (type: PlaneType, style: BuildStyle, name: string) => SavedDesign;
   /** Throw away the customisation: back to the base model's values (same material, name and saved slot). */
   resetToBase: () => void;
+  /** Flying wing: replace the wing and pod with a starting variant (keeps name, material and saved slot). */
+  applyWingVariant: (id: WingVariantId) => void;
   /** Save a copy of the current design in the other material style as a new design, and open it. */
   duplicateAsStyle: (style: BuildStyle, name: string) => SavedDesign;
   /** Switch construction style; re-applies that style's default materials to the current design. */
@@ -319,6 +321,14 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
       const base = PLANE_PRESETS[s.config.planeType]?.config ?? PLANE_PRESETS.trainer_v2.config;
       const config = { ...balanceBattery(applyBuildStyle(cloneConfig(base), getBuildStyle(s.config))), name: s.config.name };
       return { config, selectedPartId: null };
+    }),
+
+  applyWingVariant: (id) =>
+    set((s) => {
+      const v = WING_VARIANTS.find((w) => w.id === id);
+      if (!v) return {};
+      const next = { ...cloneConfig(v.config), planeType: s.config.planeType, name: s.config.name, materials: s.config.materials };
+      return { config: balanceBattery(applyBuildStyle(next, getBuildStyle(s.config))), selectedPartId: null };
     }),
 
   duplicateAsStyle: (style, name) => {

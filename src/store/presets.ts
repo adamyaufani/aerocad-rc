@@ -722,3 +722,56 @@ const WING_MOUNTS: Record<PlaneType, WingMount[]> = {
 export function getWingMountOptions(type: PlaneType): WingMount[] {
   return WING_MOUNTS[type] ?? ['low', 'mid', 'high'];
 }
+
+/** Tailless flying wings (plank / swept / delta / slope wing are one model with different wing settings). */
+export function isTaillessWing(type: PlaneType): boolean {
+  return type === 'flying_wing' || type === 'plank' || type === 'delta';
+}
+
+export type WingVariantId = 'plank' | 'swept' | 'delta' | 'slope';
+
+/**
+ * Slope wing: a light swept tailless glider with a long forward pod (hand-launched, slope or thermal),
+ * small pusher for the climb, no FPV gear.
+ */
+const SLOPE_WING: PlaneConfig = {
+  ...structuredClone(BASE_PRESETS.flying_wing.config),
+  name: 'Slope Wing 1000',
+  airfoil: 's5010_reflex',
+  wingspan: 1000,
+  rootChord: 230,
+  tipChord: 115,
+  ribCount: 13,
+  dihedralDeg: 2,
+  sweepMm: 190,
+  washoutDeg: -3,
+  wingOffsetX: 220,
+  hasWinglets: true,
+  wingletHeight: 70,
+  controlSurface: { enabled: true, spanStartPct: 22, spanEndPct: 95, chordPct: 20 },
+  fuseLength: 470,
+  fuseWidth: 60,
+  fuseHeight: 58,
+  noseLength: 150,
+  battery: {
+    chemistry: 'lipo', cellsS: 3, parallelP: 1, mah: 1000,
+    posX: 120, posZ: 0, manualOverride: false,
+    customLengthMm: 70, customWidthMm: 31, customHeightMm: 20, customWeightG: 85,
+  },
+  propulsion: {
+    mode: 'single_pusher', motorWeightG: 38, motorThrustG: 650, propDiaMm: 152,
+    twinSpanRatio: 0.34, edfDiaMm: 64, escWeightG: 20, avgCruisePowerW: 45,
+  },
+  electronics: makeElec({ tail: false, escX: 400, escW: 20, ailSpan: 44 }),
+  servoWeightG: 9,
+  rxWeightG: 10,
+  sim: { ...DEFAULT_SIM, airspeedKmh: 42 },
+};
+
+/** Starting points for the flying wing, applied from the Wing tab (they replace the wing and the pod). */
+export const WING_VARIANTS: { id: WingVariantId; title: string; desc: string; config: PlaneConfig }[] = [
+  { id: 'plank', title: 'Plank', desc: 'Sayap lurus, chord besar, airfoil reflex KFm4', config: BASE_PRESETS.plank.config },
+  { id: 'swept', title: 'Swept', desc: 'Sweep sedang + winglet, FPV jarak jauh', config: BASE_PRESETS.flying_wing.config },
+  { id: 'delta', title: 'Delta', desc: 'Sweep ekstrem, chord akar besar, cepat', config: BASE_PRESETS.delta.config },
+  { id: 'slope', title: 'Slope Wing', desc: 'Glider swept ringan, moncong panjang, motor kecil', config: SLOPE_WING },
+];
