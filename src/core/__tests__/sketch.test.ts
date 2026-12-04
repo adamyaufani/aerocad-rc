@@ -3,7 +3,7 @@ import { PLANE_PRESETS } from '../../store/presets';
 import { applyBuildStyle } from '../buildStyle';
 import type { PlaneConfig, SketchSheet } from '../types';
 import { buildStructuralParts, partsMass } from '../parts/structuralParts';
-import { partLocalToWorld, projectPart, toView, viewToLocal } from '../sketch';
+import { dimMeasure, partLocalToWorld, projectPart, snapToParts, toView, viewToLocal, type ProjectedPart } from '../sketch';
 
 /** Hand-drawn sketch cutouts map from a 2D view back onto the target part's flat outline. */
 
@@ -88,5 +88,33 @@ describe('sketch cutouts', () => {
     expect(walls.length).toBe(2);
     expect(walls[0].facing).toBeGreaterThan(0.95);
     for (const p of proj) expect(p.bbox.every(Number.isFinite)).toBe(true);
+  });
+
+  it('measures dimensions along the nearest sheet axis', () => {
+    const dim = (a: [number, number], b: [number, number]) => dimMeasure({ id: 'd', name: 'd', mode: 'note', shape: 'dim', points: [a, b] });
+    expect(dimMeasure({ id: 'd', name: 'd', mode: 'note', shape: 'dim', points: [[0, 0], [30, 4]] })).toEqual({ axis: 'h', value: 30 });
+    expect(dim([0, 0], [2, -15])).toEqual({ axis: 'v', value: 15 });
+    expect(dim([0, 0], [3, 4])).toEqual({ axis: 'a', value: 5 });
+  });
+
+  it('snaps to a part corner before its edge', () => {
+    const square: ProjectedPart = {
+      partId: 'p',
+      instance: 0,
+      label: 'P',
+      kind: 'former',
+      outline: [[0, 0], [10, 0], [10, 2], [10, 4], [10, 10], [0, 10]],
+      holes: [],
+      depth: 0,
+      facing: 1,
+      bbox: [0, 0, 10, 10],
+    };
+    expect(snapToParts([square], [9.5, 0.4], 1)).toMatchObject({ point: [10, 0], anchor: { kind: 'corner' } });
+    // A sample point along a straight edge is not a corner: the edge snap projects onto it
+    const e = snapToParts([square], [10.5, 3.9], 1)!;
+    expect(e.anchor.kind).toBe('edge');
+    expect(e.point[0]).toBeCloseTo(10, 6);
+    expect(e.point[1]).toBeCloseTo(3.9, 6);
+    expect(snapToParts([square], [30, 30], 1)).toBeNull();
   });
 });

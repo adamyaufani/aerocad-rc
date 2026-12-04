@@ -4,8 +4,8 @@ import { computeModel } from '../../core/model';
 import { partCode } from '../../core/exporters/layout2d';
 import { pointInside } from '../../core/parts/polygon';
 import type { StructuralPart, Vec2 } from '../../core/parts/types';
-import { CUTOUT_MIN_FACING, cutoutLocalPolygon, itemPolygon, projectPart, viewLabel, type ProjectedPart } from '../../core/sketch';
-import type { SketchItem, SketchSheet } from '../../core/types';
+import { CUTOUT_MIN_FACING, cutoutLocalPolygon, dimMeasure, itemPolygon, projectPart, snapToParts, viewLabel, type ProjectedPart, type SnapHit } from '../../core/sketch';
+import type { SketchAnchor, SketchItem, SketchSheet } from '../../core/types';
 
 type Tool = 'select' | SketchItem['shape'];
 type Shown = ProjectedPart & { code: string; key: string };
@@ -18,8 +18,11 @@ const TOOLS: [Tool, string, string][] = [
   ['poly', 'Poligon', 'P'],
   ['line', 'Garis', 'L'],
   ['text', 'Teks', 'T'],
+  ['dim', 'Ukur', 'D'],
 ];
-const SHAPE_NAME: Record<SketchItem['shape'], string> = { rect: 'Persegi', circle: 'Lingkaran', poly: 'Poligon', line: 'Garis', text: 'Teks' };
+const SHAPE_NAME: Record<SketchItem['shape'], string> = { rect: 'Persegi', circle: 'Lingkaran', poly: 'Poligon', line: 'Garis', text: 'Teks', dim: 'Ukur' };
+const NOTE_ONLY: SketchItem['shape'][] = ['line', 'text', 'dim'];
+const AXIS_NAME = { h: 'horizontal', v: 'vertikal', a: 'miring' } as const;
 
 // Concrete colours (not CSS vars) so an exported SVG renders the same on its own
 const C = {
@@ -35,6 +38,8 @@ const C = {
   cut: '#e47e25',
   note: '#60a5fa',
   sel: '#ffffff',
+  dim: '#a7f3d0',
+  snap: '#facc15',
   warn: '#f59e0b',
 };
 
@@ -45,6 +50,10 @@ const pathOf = (loops: Vec2[][]) =>
 
 function itemSize(it: SketchItem): string {
   const p = it.points;
+  if (it.shape === 'dim') {
+    const m = dimMeasure(it);
+    return `${fmt(m.value)} mm ${AXIS_NAME[m.axis]}${it.targetMm != null ? ` → maunya ${fmt(it.targetMm)} mm` : ''}`;
+  }
   if (it.shape === 'rect' && p.length >= 2) return `${fmt(Math.abs(p[1][0] - p[0][0]))} × ${fmt(Math.abs(p[1][1] - p[0][1]))} mm`;
   if (it.shape === 'circle' && p.length >= 2) return `Ø ${fmt(2 * Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]))} mm`;
   if (it.shape === 'line' && p.length >= 2) {
@@ -96,7 +105,8 @@ export const SketchEditor: React.FC = () => {
   const [tool, setTool] = useState<Tool>('rect');
   const [mode, setMode] = useState<SketchItem['mode']>('cutout');
   const [selected, setSelected] = useState<string | null>(null);
-  const [pending, setPending] = useState<{ shape: SketchItem['shape']; points: Vec2[] } | null>(null);
+  const [pending, setPending] = useState<{ shape: SketchItem['shape']; points: Vec2[]; anchors: (SketchAnchor | null)[] } | null>(null);
+  const [snap, setSnap] = useState<SnapHit | null>(null);
   const [cursor, setCursor] = useState<Vec2 | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -168,6 +178,17 @@ export const SketchEditor: React.FC = () => {
     return snap ? [Math.round(a), Math.round(b)] : [a, b];
   }, []);
 
+  /** Pointer → sheet point: snapped to a part corner/edge within ~10 px, else to the 1 mm grid (Alt: free). */
+  const pick = (e: { clientX: number; clientY: number; altKey: boolean }): { p: Vec2; anchor: SketchAnchor | null; hit: SnapHit | null } => {
+    if (e.altKey) return { p: toView(e, false), anchor: null, hit: null };
+    const raw = toView(e, false);
+    const px = svgRef.current!.getBoundingClientRect();
+    const mmPerPx = Math.max(vb.w / px.width, vb.h / px.height);
+    const hit = snapToParts(shown, raw, 10 * mmPerPx);
+    if (hit) return { p: [+hit.point[0].toFixed(2), +hit.point[1].toFixed(2)], anchor: hit.anchor, hit };
+    return { p: [Math.round(raw[0]), Math.round(raw[1])], anchor: null, hit: null };
+  };
+
   // Wheel zoom around the cursor (non-passive so the page doesn't scroll)
   useEffect(() => {
     const svg = svgRef.current;
@@ -205,17 +226,18 @@ export const SketchEditor: React.FC = () => {
     return pool.reduce<Shown | undefined>((best, s) => (!best || s.depth > best.depth ? s : best), undefined);
   };
 
-  const addItem = (shape: SketchItem['shape'], points: Vec2[], text?: string) => {
+  const addItem = (shape: SketchItem['shape'], points: Vec2[], text?: string, anchors?: (SketchAnchor | null)[]) => {
     const n = sheet.items.length + 1;
     const item: SketchItem = {
       id: `it_${Date.now().toString(36)}_${n}`,
       name: `${SHAPE_NAME[shape]} ${n}`,
-      mode: shape === 'line' || shape === 'text' ? 'note' : mode,
+      mode: NOTE_ONLY.includes(shape) ? 'note' : mode,
       shape,
       points: points.map(([a, b]) => [a, b]),
       text,
     };
-    const t = defaultTarget(item);
+    if (anchors?.some(Boolean)) item.anchors = anchors.map((a) => a ?? null);
+    const t = shape === 'dim' ? undefined : defaultTarget(item);
     if (t) {
       item.targetPartId = t.partId;
       item.targetInstance = t.instance;
@@ -228,9 +250,11 @@ export const SketchEditor: React.FC = () => {
     const p = pending;
     setPending(null);
     if (!p) return;
-    const pts = p.points.filter((q, i) => i === 0 || q[0] !== p.points[i - 1][0] || q[1] !== p.points[i - 1][1]);
-    if (p.shape === 'poly' && pts.length >= 3) addItem('poly', pts);
-    if (p.shape === 'line' && pts.length >= 2) addItem('line', pts);
+    const keep = p.points.map((q, i) => i === 0 || q[0] !== p.points[i - 1][0] || q[1] !== p.points[i - 1][1]);
+    const pts = p.points.filter((_, i) => keep[i]);
+    const anchors = p.anchors.filter((_, i) => keep[i]);
+    if (p.shape === 'poly' && pts.length >= 3) addItem('poly', pts, undefined, anchors);
+    if (p.shape === 'line' && pts.length >= 2) addItem('line', pts, undefined, anchors);
   };
 
   // ---- keyboard ----
@@ -249,7 +273,9 @@ export const SketchEditor: React.FC = () => {
         const [da, db] = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, d], ArrowDown: [0, -d] }[e.key] ?? [0, 0];
         setSheet((s) => ({
           ...s,
-          items: s.items.map((it) => (it.id === selected ? { ...it, points: it.points.map(([a, b]) => [a + da, b + db]) } : it)),
+          items: s.items.map((it) =>
+            it.id === selected ? { ...it, points: it.points.map(([a, b]) => [a + da, b + db]), anchors: undefined } : it
+          ),
         }));
       } else {
         const t = TOOLS.find(([, , k]) => k.toLowerCase() === e.key.toLowerCase());
@@ -272,13 +298,13 @@ export const SketchEditor: React.FC = () => {
       return;
     }
     if (e.button !== 0) return;
-    const p = toView(e, !e.altKey);
+    const { p, anchor } = pick(e);
     if (tool === 'select') {
       setSelected(null);
       return;
     }
-    if (tool === 'rect' || tool === 'circle') {
-      setPending({ shape: tool, points: [p, p] });
+    if (tool === 'rect' || tool === 'circle' || tool === 'dim') {
+      setPending({ shape: tool, points: [p, p], anchors: [anchor, null] });
       drag.current = { kind: 'shape' };
       svgRef.current!.setPointerCapture(e.pointerId);
     } else if (tool === 'poly' || tool === 'line') {
@@ -290,17 +316,22 @@ export const SketchEditor: React.FC = () => {
           return;
         }
       }
-      setPending((cur) => (cur ? { ...cur, points: [...cur.points, p] } : { shape: tool, points: [p] }));
+      setPending((cur) =>
+        cur ? { ...cur, points: [...cur.points, p], anchors: [...cur.anchors, anchor] } : { shape: tool, points: [p], anchors: [anchor] }
+      );
     } else if (tool === 'text') {
       const text = window.prompt('Teks catatan:');
-      if (text?.trim()) addItem('text', [p], text.trim());
+      if (text?.trim()) addItem('text', [p], text.trim(), [anchor]);
     }
   };
 
   const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    const p = toView(e, !e.altKey);
-    setCursor(p);
     const d = drag.current;
+    const drawing = tool !== 'select' && d?.kind !== 'pan' && d?.kind !== 'move';
+    const picked = drawing ? pick(e) : { p: toView(e, !e.altKey), anchor: null, hit: null };
+    const p = picked.p;
+    setCursor(p);
+    setSnap(picked.hit);
     if (!d) return;
     if (d.kind === 'pan') {
       const svg = svgRef.current!;
@@ -309,11 +340,11 @@ export const SketchEditor: React.FC = () => {
       const s = Math.max(scale, d.vb.h / svg.getBoundingClientRect().height);
       setVb({ ...d.vb, x: d.vb.x - (e.clientX - d.x) * s, y: d.vb.y - (e.clientY - d.y) * s });
     } else if (d.kind === 'shape') {
-      setPending((cur) => (cur ? { ...cur, points: [cur.points[0], p] } : cur));
+      setPending((cur) => (cur ? { ...cur, points: [cur.points[0], p], anchors: [cur.anchors[0], picked.anchor] } : cur));
     } else if (d.kind === 'move') {
       const da = p[0] - d.start[0];
       const db = p[1] - d.start[1];
-      updateItem(d.id, { points: d.orig.map(([a, b]) => [a + da, b + db]) });
+      updateItem(d.id, { points: d.orig.map(([a, b]) => [a + da, b + db]), anchors: undefined });
     }
   };
 
@@ -322,7 +353,9 @@ export const SketchEditor: React.FC = () => {
     drag.current = null;
     if (d?.kind === 'shape' && pending) {
       const it: SketchItem = { id: '', name: '', mode, shape: pending.shape, points: pending.points };
-      if (itemPolygon(it)) addItem(pending.shape, pending.points);
+      const [q0, q1] = pending.points;
+      const ok = pending.shape === 'dim' ? Math.hypot(q1[0] - q0[0], q1[1] - q0[1]) > 0.5 : !!itemPolygon(it);
+      if (ok) addItem(pending.shape, pending.points, undefined, pending.anchors);
       setPending(null);
     }
   };
@@ -336,7 +369,28 @@ export const SketchEditor: React.FC = () => {
   };
 
   // ---- export ----
-  const exportJSON = () => {
+  const codeOf = (id: string) => {
+    const part = partById.get(id);
+    return part ? partCode(part) : id;
+  };
+  const anchorText = (a?: SketchAnchor | null) => (a ? `${codeOf(a.partId)} (${a.kind === 'corner' ? 'sudut' : 'tepi'})` : 'titik bebas');
+  /** One plain line per item, the way you'd say it to the builder. */
+  const describe = (it: SketchItem): string => {
+    if (it.shape === 'dim') {
+      const m = dimMeasure(it);
+      const want = it.targetMm != null ? `; MAUNYA ${fmt(it.targetMm)} mm` : '';
+      return `UKUR ${it.name}: ${fmt(m.value)} mm ${AXIS_NAME[m.axis]}, dari ${anchorText(it.anchors?.[0])} ke ${anchorText(it.anchors?.[1])}${want}`;
+    }
+    const part = it.targetPartId ? partById.get(it.targetPartId) : undefined;
+    const tgt = part ? ` → ${partCode(part)} ${part.label}` : '';
+    const what = it.mode === 'cutout' ? 'POTONG' : 'CATATAN';
+    const snapped = it.anchors?.filter(Boolean).length
+      ? ` (titik nempel ke ${[...new Set(it.anchors.filter(Boolean).map((a) => anchorText(a)))].join(', ')})`
+      : '';
+    return `${what} ${SHAPE_NAME[it.shape]} "${it.name}"${it.text ? ` "${it.text}"` : ''} ${itemSize(it)}${tgt}${snapped}`;
+  };
+
+  const specData = () => {
     const comp = (id?: string, inst?: number) => {
       if (!id) return null;
       const s = shown.find((x) => x.partId === id && x.instance === (inst ?? 0)) ?? shown.find((x) => x.partId === id);
@@ -356,17 +410,38 @@ export const SketchEditor: React.FC = () => {
       region: sheet.region,
       items: sheet.items.map((it) => ({
         name: it.name,
+        spec: describe(it),
         mode: it.mode === 'cutout' ? 'cutout (dipotong dari part)' : 'note (catatan/spek)',
         shape: it.shape,
-        points: it.points,
+        points: it.points.map(([a, b], i) => {
+          const an = it.anchors?.[i];
+          return an ? { a, b, snap: { ...comp(an.partId, an.instance), at: an.kind === 'corner' ? 'sudut' : 'tepi' } } : { a, b };
+        }),
         size: itemSize(it) || undefined,
+        dimension: it.shape === 'dim' ? { ...dimMeasure(it), axisName: AXIS_NAME[dimMeasure(it).axis], targetMm: it.targetMm } : undefined,
         text: it.text,
         target: comp(it.targetPartId, it.targetInstance),
         mapped: it.mode === 'cutout' ? !unmapped.has(it.id) : undefined,
       })),
       components: components.map((s) => ({ id: s.partId, code: s.code, label: s.label, kind: s.kind, bbox: s.bbox.map((v) => +v.toFixed(1)) })),
     };
-    download(JSON.stringify(data, null, 2), `${safeName(sheet.name)}.json`, 'application/json');
+    return data;
+  };
+  const exportJSON = () => download(JSON.stringify(specData(), null, 2), `${safeName(sheet.name)}.json`, 'application/json');
+
+  const [copied, setCopied] = useState(false);
+  const copyForClaude = async () => {
+    const text = [
+      `Sketsa "${sheet.name}" — ${config.name} (${config.planeType}), tampilan ${viewLabel(sheet.view)}`,
+      ...sheet.items.map((it) => `- ${describe(it)}`),
+      '',
+      '```json',
+      JSON.stringify(specData(), null, 1),
+      '```',
+    ].join('\n');
+    await navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
   };
 
   const exportSVG = () => {
@@ -394,12 +469,7 @@ export const SketchEditor: React.FC = () => {
     legend.setAttribute('font-size', lfs.toFixed(2));
     const lines: [string, string][] = [
       [C.label, `${sheet.name} — ${viewLabel(sheet.view)} (mm, 1:1)`],
-      ...sheet.items.map((it): [string, string] => {
-        const part = it.targetPartId ? partById.get(it.targetPartId) : undefined;
-        const tgt = part ? ` → ${partCode(part)} ${part.label}` : '';
-        const what = it.mode === 'cutout' ? 'POTONG' : 'CATATAN';
-        return [it.mode === 'cutout' ? C.cut : C.note, `${what}: ${it.name}${it.text ? ` "${it.text}"` : ''} ${itemSize(it)}${tgt}`];
-      }),
+      ...sheet.items.map((it): [string, string] => [it.shape === 'dim' ? C.dim : it.mode === 'cutout' ? C.cut : C.note, describe(it)]),
       ...components.map((c): [string, string] => [C.code, `${c.code}  ${c.label}`]),
     ];
     lines.forEach(([fill, text], i) => {
@@ -492,6 +562,7 @@ export const SketchEditor: React.FC = () => {
       style: { cursor: tool === 'select' ? 'move' : undefined },
     };
     let shape: React.ReactNode = null;
+    if (it.shape === 'dim') return drawDim(it, isPending, isSel);
     if (it.shape === 'text') {
       const [a, b] = it.points[0] ?? [0, 0];
       shape = (
@@ -535,11 +606,75 @@ export const SketchEditor: React.FC = () => {
     );
   };
 
+  /** Linear dimension: extension line(s), the dimension line with ticks, and the value. */
+  function drawDim(it: SketchItem, isPending: boolean, isSel: boolean) {
+    const [p, q] = it.points;
+    if (!p || !q) return null;
+    const m = dimMeasure(it);
+    // Dimension line ends: horizontal/vertical dims run level with the first point
+    const e0: Vec2 = p;
+    const e1: Vec2 = m.axis === 'h' ? [q[0], p[1]] : m.axis === 'v' ? [p[0], q[1]] : q;
+    const col = isSel ? C.sel : C.dim;
+    const dx = e1[0] - e0[0];
+    const dy = e1[1] - e0[1];
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len;
+    const ny = dx / len;
+    const tk = fs * 0.45;
+    const tick = (c: Vec2, k: number) => (
+      <line
+        key={k}
+        x1={c[0] - (nx + dx / len) * tk}
+        y1={-(c[1] - (ny + dy / len) * tk)}
+        x2={c[0] + (nx + dx / len) * tk}
+        y2={-(c[1] + (ny + dy / len) * tk)}
+        stroke={col}
+        strokeWidth={1.6}
+        vectorEffect="non-scaling-stroke"
+      />
+    );
+    const mid: Vec2 = [(e0[0] + e1[0]) / 2 + nx * fs * 0.7, (e0[1] + e1[1]) / 2 + ny * fs * 0.7];
+    const label = `${fmt(m.value)}${it.targetMm != null ? ` → ${fmt(it.targetMm)}` : ''}`;
+    const angle = m.axis === 'v' ? -90 : m.axis === 'a' ? (-Math.atan2(dy, dx) * 180) / Math.PI : 0;
+    const upright = angle > 90 || angle < -90 ? angle + 180 : angle;
+    return (
+      <g
+        key={isPending ? 'pending' : it.id}
+        onPointerDown={isPending ? undefined : (e) => startMove(e, it)}
+        style={{ cursor: tool === 'select' ? 'move' : undefined }}
+      >
+        <line x1={e0[0]} y1={-e0[1]} x2={e1[0]} y2={-e1[1]} stroke="transparent" strokeWidth={12} vectorEffect="non-scaling-stroke" />
+        {(e1[0] !== q[0] || e1[1] !== q[1]) && (
+          <line x1={q[0]} y1={-q[1]} x2={e1[0]} y2={-e1[1]} stroke={col} strokeOpacity={0.6} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
+        )}
+        <line x1={e0[0]} y1={-e0[1]} x2={e1[0]} y2={-e1[1]} stroke={col} strokeWidth={isSel ? 2 : 1.3} vectorEffect="non-scaling-stroke" />
+        {tick(e0, 0)}
+        {tick(e1, 1)}
+        <text
+          x={mid[0]}
+          y={-mid[1]}
+          fontSize={fs * 0.95}
+          fill={it.targetMm != null ? C.snap : col}
+          fontWeight={600}
+          textAnchor="middle"
+          dominantBaseline="middle"
+          fontFamily="Inter, sans-serif"
+          stroke={C.bg}
+          strokeWidth={fs * 0.25}
+          paintOrder="stroke"
+          transform={upright ? `rotate(${upright} ${mid[0]} ${-mid[1]})` : undefined}
+        >
+          {label}
+        </text>
+      </g>
+    );
+  }
+
   const pendingItem: SketchItem | null = pending
     ? {
         id: 'pending',
         name: '',
-        mode: pending.shape === 'line' ? 'note' : mode,
+        mode: NOTE_ONLY.includes(pending.shape) ? 'note' : mode,
         shape: pending.shape,
         points: (pending.shape === 'poly' || pending.shape === 'line') && cursor ? [...pending.points, cursor] : pending.points,
       }
@@ -550,8 +685,9 @@ export const SketchEditor: React.FC = () => {
     cursor ? `a ${fmt(cursor[0])}  b ${fmt(cursor[1])} mm` : '',
     `grid ${grid.step} mm`,
     pendingItem ? itemSize(pendingItem) : selItem ? `${selItem.name}: ${itemSize(selItem)}` : '',
-    hoverPart ? `${hoverPart.code} · ${hoverPart.label}` : '',
+    snap ? `nempel: ${anchorText(snap.anchor)} · ${partById.get(snap.anchor.partId)?.label ?? ''}` : hoverPart ? `${hoverPart.code} · ${hoverPart.label}` : '',
     tool === 'poly' || tool === 'line' ? 'klik titik · Enter/klik dobel selesai · Esc batal' : '',
+    tool === 'dim' ? 'seret dari titik ke titik (nempel ke sudut/tepi part) · Alt: lepas' : '',
   ]
     .filter(Boolean)
     .join('   •   ');
@@ -590,6 +726,9 @@ export const SketchEditor: React.FC = () => {
           📝 Catatan
         </button>
         <div style={{ flex: 1 }} />
+        <button className="btn btn-sm" onClick={copyForClaude} title="Salin spesifikasi (teks + JSON) ke clipboard, tinggal tempel di chat Claude">
+          {copied ? '✓ Tersalin' : '📋 Salin untuk Claude'}
+        </button>
         <button className="btn btn-sm" onClick={exportSVG} title="Gambar 1:1 (mm) dengan nama komponen">
           Export SVG
         </button>
@@ -703,6 +842,42 @@ export const SketchEditor: React.FC = () => {
               {sheet.items.map((it) => drawItem(it))}
               {pendingItem && drawItem(pendingItem, true)}
             </g>
+            {/* Snap marker: square on a corner, cross on an edge */}
+            {snap && tool !== 'select' && (
+              <g pointerEvents="none">
+                {snap.anchor.kind === 'corner' ? (
+                  <rect
+                    x={snap.point[0] - fs * 0.35}
+                    y={-snap.point[1] - fs * 0.35}
+                    width={fs * 0.7}
+                    height={fs * 0.7}
+                    fill="none"
+                    stroke={C.snap}
+                    strokeWidth={1.8}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                ) : (
+                  <path
+                    d={`M${snap.point[0] - fs * 0.3} ${-snap.point[1] - fs * 0.3}L${snap.point[0] + fs * 0.3} ${-snap.point[1] + fs * 0.3}M${snap.point[0] - fs * 0.3} ${-snap.point[1] + fs * 0.3}L${snap.point[0] + fs * 0.3} ${-snap.point[1] - fs * 0.3}`}
+                    stroke={C.snap}
+                    strokeWidth={1.8}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                )}
+                <text
+                  x={snap.point[0] + fs * 0.6}
+                  y={-snap.point[1] - fs * 0.6}
+                  fontSize={fs * 0.75}
+                  fill={C.snap}
+                  fontFamily="Inter, sans-serif"
+                  stroke={C.bg}
+                  strokeWidth={fs * 0.2}
+                  paintOrder="stroke"
+                >
+                  {codeOf(snap.anchor.partId)} {snap.anchor.kind === 'corner' ? 'sudut' : 'tepi'}
+                </text>
+              </g>
+            )}
           </svg>
           <div className="sketch-status">{status || 'Scroll: zoom · klik kanan/tengah + seret: geser · Alt: tanpa snap'}</div>
         </div>
@@ -730,7 +905,7 @@ export const SketchEditor: React.FC = () => {
                   <select
                     className="cad-select"
                     value={it.mode}
-                    disabled={it.shape === 'line' || it.shape === 'text'}
+                    disabled={NOTE_ONLY.includes(it.shape)}
                     onChange={(e) => updateItem(it.id, { mode: e.target.value as SketchItem['mode'] })}
                   >
                     <option value="cutout">✂ Potong</option>
@@ -740,6 +915,7 @@ export const SketchEditor: React.FC = () => {
                     {itemSize(it)}
                   </span>
                 </div>
+                {it.shape !== 'dim' && (
                 <div className="sketch-item-row">
                   <select
                     className="cad-select"
@@ -759,6 +935,25 @@ export const SketchEditor: React.FC = () => {
                     ))}
                   </select>
                 </div>
+                )}
+                {it.shape === 'dim' && (
+                  <>
+                    <div className="sketch-item-row">
+                      <span style={{ color: 'var(--text-muted)', fontSize: 11, whiteSpace: 'nowrap' }}>Maunya (mm)</span>
+                      <input
+                        className="cad-input"
+                        type="number"
+                        step="0.5"
+                        placeholder={fmt(dimMeasure(it).value)}
+                        value={it.targetMm ?? ''}
+                        onChange={(e) => updateItem(it.id, { targetMm: e.target.value === '' ? undefined : Number(e.target.value) })}
+                      />
+                    </div>
+                    <div style={{ color: 'var(--text-muted)', fontSize: 11 }}>
+                      dari {anchorText(it.anchors?.[0])} ke {anchorText(it.anchors?.[1])}
+                    </div>
+                  </>
+                )}
                 {it.shape === 'text' && (
                   <div className="sketch-item-row">
                     <input className="cad-input" value={it.text ?? ''} onChange={(e) => updateItem(it.id, { text: e.target.value })} />

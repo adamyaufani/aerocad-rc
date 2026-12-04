@@ -329,3 +329,79 @@ export function applySketchCutouts(cfg: PlaneConfig, parts: StructuralPart[]): S
     return p;
   });
 }
+
+/**
+ * A dimension's direction and value: horizontal or vertical when the two points are mostly along one
+ * sheet axis (like a Fusion sketch dimension), else aligned.
+ */
+export function dimMeasure(item: SketchItem): { axis: 'h' | 'v' | 'a'; value: number } {
+  const [p, q] = item.points;
+  if (!p || !q) return { axis: 'a', value: 0 };
+  const dx = Math.abs(q[0] - p[0]);
+  const dy = Math.abs(q[1] - p[1]);
+  if (dx >= 3 * dy) return { axis: 'h', value: dx };
+  if (dy >= 3 * dx) return { axis: 'v', value: dy };
+  return { axis: 'a', value: Math.hypot(dx, dy) };
+}
+
+export interface SnapHit {
+  point: Vec2;
+  anchor: { partId: string; instance: number; kind: 'corner' | 'edge' };
+}
+
+/**
+ * Nearest part corner (preferred) or edge to `p` within `tol` (view mm), over projected parts drawn
+ * nearest-last. Corners win over edges when both are in reach, like sketch snapping in a CAD tool.
+ */
+export function snapToParts(parts: ProjectedPart[], p: Vec2, tol: number): SnapHit | null {
+  let corner: SnapHit | null = null;
+  let cornerD = tol;
+  let edge: SnapHit | null = null;
+  let edgeD = tol;
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const pp = parts[i];
+    const [a0, b0, a1, b1] = pp.bbox;
+    if (p[0] < a0 - tol || p[0] > a1 + tol || p[1] < b0 - tol || p[1] > b1 + tol) continue;
+    for (const loop of [pp.outline, ...pp.holes]) {
+      const n = loop.length;
+      for (let k = 0; k < n; k++) {
+        const s = loop[k];
+        const t = loop[(k + 1) % n];
+        const dc = Math.hypot(s[0] - p[0], s[1] - p[1]);
+        // A real corner only: bent parts are sampled every few mm along straight-ish edges
+        if (dc < cornerD && isCorner(loop, k)) {
+          cornerD = dc;
+          corner = { point: [s[0], s[1]], anchor: { partId: pp.partId, instance: pp.instance, kind: 'corner' } };
+        }
+        const ex = t[0] - s[0];
+        const ey = t[1] - s[1];
+        const len2 = ex * ex + ey * ey;
+        if (len2 < 1e-9) continue;
+        const u = Math.max(0, Math.min(1, ((p[0] - s[0]) * ex + (p[1] - s[1]) * ey) / len2));
+        const q: Vec2 = [s[0] + ex * u, s[1] + ey * u];
+        const de = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        if (de < edgeD) {
+          edgeD = de;
+          edge = { point: q, anchor: { partId: pp.partId, instance: pp.instance, kind: 'edge' } };
+        }
+      }
+    }
+  }
+  return corner ?? edge;
+}
+
+/** Whether vertex k of a loop turns by more than ~20°. */
+function isCorner(loop: Vec2[], k: number): boolean {
+  const n = loop.length;
+  const a = loop[(k - 1 + n) % n];
+  const b = loop[k];
+  const c = loop[(k + 1) % n];
+  const ux = b[0] - a[0];
+  const uy = b[1] - a[1];
+  const vx = c[0] - b[0];
+  const vy = c[1] - b[1];
+  const lu = Math.hypot(ux, uy);
+  const lv = Math.hypot(vx, vy);
+  if (lu < 1e-6 || lv < 1e-6) return false;
+  return (ux * vx + uy * vy) / (lu * lv) < Math.cos((20 * Math.PI) / 180);
+}

@@ -198,9 +198,17 @@ export interface SketchView {
   up: AxisName;
 }
 
+/** What a sketch point was snapped to: a corner or an edge of a part (as projected in the sheet's view). */
+export interface SketchAnchor {
+  partId: string;
+  instance: number;
+  kind: 'corner' | 'edge';
+}
+
 /**
  * One drawn item on a sketch sheet, in view coordinates (mm).
- * rect: 2 corners · circle: centre + a rim point · poly: closed loop · line: open polyline · text: anchor.
+ * rect: 2 corners · circle: centre + a rim point · poly: closed loop · line: open polyline · text: anchor ·
+ * dim: the two measured points (always a note).
  * 'cutout' items with a target part are subtracted from that part (3D, template, W&B);
  * 'note' items are spec only (exported for the designer / Claude).
  */
@@ -208,8 +216,12 @@ export interface SketchItem {
   id: string;
   name: string;
   mode: 'cutout' | 'note';
-  shape: 'rect' | 'circle' | 'poly' | 'line' | 'text';
+  shape: 'rect' | 'circle' | 'poly' | 'line' | 'text' | 'dim';
   points: [number, number][];
+  /** Per point (same index): the part feature it was snapped to, if any. */
+  anchors?: (SketchAnchor | null)[];
+  /** dim: the distance the designer wants (the drawn one is only what's there now). */
+  targetMm?: number;
   text?: string;
   targetPartId?: string;
   /** Which physical copy of the target part (index into instances); absent = 0. */
