@@ -86,6 +86,7 @@ export function partCode(part: StructuralPart): string {
       return `R${n}`;
     case 'former':
     case 'firewall': {
+      if (part.id === 'nose_ring') return 'NR';
       if (part.id.startsWith('motor_box')) return part.id === 'motor_box_plate' ? 'MB' : part.id === 'motor_box_tb' ? 'MBT' : 'MBS';
       const m = part.id.match(/former_(\d+)(_top)?/);
       return m ? `F${Number(m[1]) + 1}${m[2] ? 'T' : ''}` : `F${n + 1}`;
@@ -97,6 +98,7 @@ export function partCode(part: StructuralPart): string {
       if (part.id.startsWith('battery_hatch_rib')) return `BHR${Number(part.id.slice(-1)) + 1}`;
       if (part.id === 'dash_crown') return 'DASH';
       if (part.id === 'crown_skin_hatch') return 'BSKIN';
+      if (part.id === 'crown_skin_nose') return 'NSKIN';
       if (part.id === 'battery_hatch') return 'BHATCH';
       if (part.id === 'rear_window_hatch') return 'RWIN';
       return part.id === 'fuse_top' ? 'TOP' : part.id === 'fuse_bottom_cabin' ? 'BOTC' : part.id === 'fuse_bottom_nose' ? 'BOTN' : 'BOT';

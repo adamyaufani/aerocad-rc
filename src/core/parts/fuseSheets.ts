@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
-import { getCessnaStations, getFormerStationsX, getFuseDimsAtX, getFuselagePodLength, getFuselageStartX, getTurtleDeckSpan, isCessnaKit } from '../geometry/fuselageShape';
+import { getCessnaStations, getFormerStationsX, getFuseDimsAtX, getFuselagePodLength, getFirewallX, getTurtleDeckSpan, isCessnaKit } from '../geometry/fuselageShape';
 import { getLandingGear } from './hardpoints';
 import { offsetPolygonRobust, roundCorners } from './clipper';
 import { polyHole } from './polygon';
@@ -121,7 +121,7 @@ export function buildTailSheets(cfg: PlaneConfig, finTabs: number[], tabLen: num
   // gear's hard point (leg hole) and a floor for the steering hardware.
   const rw = getRearWindowHatchPlan(cfg);
   if (rw) segs.unshift({ which: 'top', id: 'rear_window_hatch', label: 'Rear Window Hatch: Frame Mika (4 magnet Ø6)', x0: rw.x0, x1: rw.x1 });
-  const xNose = getFuselageStartX(cfg);
+  const xNose = getFirewallX(cfg);
   if (isCessnaKit(cfg) && sp.x0Bot - xNose > 30)
     segs.unshift({ which: 'bot', id: 'fuse_bottom_nose', label: 'Nose Bottom Plate (Ply)', x0: xNose, x1: sp.x0Bot });
   const gear = getLandingGear(cfg);

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { computeBatteryMetrics } from '../aero/battery';
-import { getCessnaDeckY, getCessnaStations, getCessnaV2WindowXs, getFormerStationsX, getFuseDimsAtX, getFuselageStartX, getSideWallTopY, isCessnaKit } from '../geometry/fuselageShape';
+import { getCessnaDeckY, getCessnaStations, getCessnaV2WindowXs, getFormerStationsX, getFirewallLayers, getFirewallX, getFuseDimsAtX, getFuselageStartX, getMotorBayLen, getSideWallTopY, isCessnaKit } from '../geometry/fuselageShape';
 import { getMaterial } from '../materials/materials';
 import { getEscSize } from '../hardware/componentSizes';
 import { getFuseInnerWidth, getFuseSideThickness, type FormerSlot } from './fuseSides';
@@ -39,9 +39,9 @@ export function getBatteryHatchPlan(cfg: PlaneConfig) {
   if (!ts) return null;
   const fx = getFormerStationsX(cfg);
   if (fx.length < 3) return null;
-  const tFw = resolvePartSpec(cfg, 'former_0', cfg.materials.firewall, getMaterial(cfg.materials.firewall).thicknessMm).thicknessMm;
+  const tFw = resolvePartSpec(cfg, 'former_0', cfg.materials.firewall, getMaterial(cfg.materials.firewall).thicknessMm).thicknessMm * getFirewallLayers(cfg);
   const tF2 = resolvePartSpec(cfg, 'former_1', cfg.materials.fuselage, getMaterial(cfg.materials.fuselage).thicknessMm).thicknessMm;
-  const xFw = Math.max(fx[0], getFuselageStartX(cfg) + tFw / 2);
+  const xFw = Math.max(fx[0], getFirewallX(cfg) + tFw / 2);
   const xF2 = fx[1];
   const xa = xFw + tFw / 2 + 0.5;
   const xb = xF2 - tF2 / 2 - 0.5;
@@ -444,5 +444,15 @@ export function buildCrownSkins(cfg: PlaneConfig): StructuralPart[] {
     const d = getFuseDimsAtX(cfg, x);
     return { hw: d.w / 2, base: lidBase, rise: Math.max(1, d.zc + d.h / 2 - lidBase) };
   });
-  return hatch ? [hatch] : [];
+  // Over the motor bay: from the nose ring to the firewall, on the walls' top edges (the deck line)
+  const x0 = getFuselageStartX(cfg) + resolvePartSpec(cfg, 'nose_ring', cfg.materials.firewall, getMaterial(cfg.materials.firewall).thicknessMm).thicknessMm;
+  const x1 = getFirewallX(cfg);
+  const nose =
+    getMotorBayLen(cfg) > 0
+      ? crownSkin(cfg, 'crown_skin_nose', 'Ruang Motor: Kulit Atas (balsa 1 mm)', x0, x1, (x) => {
+          const d = getFuseDimsAtX(cfg, x);
+          return { hw: d.w / 2, base: hp.deckY, rise: Math.max(1, d.zc + d.h / 2 - hp.deckY) };
+        })
+      : null;
+  return [hatch, nose].filter((p): p is StructuralPart => !!p);
 }

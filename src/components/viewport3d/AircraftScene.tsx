@@ -11,6 +11,7 @@ import {
   getWingBaseZ,
   type WeightBalanceResult,
 } from '../../core/aero/weightAndBalance';
+import { getMotorMountX, getThrustLineY } from '../../core/geometry/fuselageShape';
 import type { WingStressResult } from '../../core/structure/wingStress';
 import type { AeroSimResult } from '../../core/aero/aerodynamics';
 import {
@@ -605,7 +606,7 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
 
       {/* === PROPULSION === */}
       {cfg.propulsion.mode === 'single_tractor' && (
-        <Propeller3D position={[0, getFuseDimsAtX(cfg, 0).zc, 0]} diaMm={cfg.propulsion.propDiaMm} motor={motorSize} />
+        <Propeller3D position={[getMotorMountX(cfg), getThrustLineY(cfg), 0]} diaMm={cfg.propulsion.propDiaMm} motor={motorSize} />
       )}
 
       {cfg.propulsion.mode === 'single_pusher' && (() => {

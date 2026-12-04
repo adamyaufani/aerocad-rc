@@ -18,7 +18,7 @@ import { airfoilPointToWorld, getWingRibU, getWingRootU, getWingStation3D } from
 import { getWingLockTab, getWingPin, planJoiner } from './wing';
 import { getSparJoin } from './sparJoin';
 import { getBatteryDoorSpanX, getBatteryShelfPlan } from './batteryHatch';
-import { offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll } from './clipper';
+import { offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll, unionPolygons } from './clipper';
 import { X, Y, Z, frame } from './frames';
 import { cleanLoop, holeInside, polyAreaCentroid, polyHole, vAt } from './polygon';
 import { resolvePartSpec } from './overrides';
@@ -97,6 +97,8 @@ const rectUV = (u0: number, u1: number, v0: number, v1: number): Vec2[] => [[u0,
 
 /** Cessna 172 v2: solid wall kept round the battery door's opening (its frame and magnet blocks). */
 const DOOR_WEB_MM = 8;
+/** Cessna 172 v2: fillet radius of the windshield notch's corners at the window post. */
+const V2_NOTCH_R_MM = 8;
 /** Cessna 172 v2: solid band between the cabin windows' sill and the openings below them. */
 const V2_SILL_WEB_MM = 11;
 
@@ -279,6 +281,35 @@ export function buildFuseSides(
       if (pc.length < 3 || polyAreaCentroid(pc).area < 1) continue;
       const res = subtractPolygon(outline, pc);
       if (res.outline.length >= 3) outline = res.outline;
+    }
+    // Rounded inside corners at the post: under the roof lip and at the deck line
+    const r = V2_NOTCH_R_MM;
+    const u1 = v2Cabin.uPost;
+    const lipAt = (u: number) => {
+      const vs: number[] = [];
+      const k = v2Cabin.rootKeep;
+      for (let i = 0; i < k.length; i++) {
+        const [ua, va] = k[i];
+        const [ub, vb] = k[(i + 1) % k.length];
+        if ((ua - u) * (ub - u) <= 0 && ua !== ub) vs.push(va + ((u - ua) / (ub - ua)) * (vb - va));
+      }
+      return vs.length ? Math.min(...vs) : null;
+    };
+    /** Material filling the corner at (u1, cv) between the post and an edge running forward (sv: side the notch is on). */
+    const fillet = (cv: number, sv: 1 | -1): Vec2[] => [
+      [u1 + 0.5, cv - sv * 0.5],
+      ...Array.from({ length: 9 }, (_, j): Vec2 => {
+        const a = (Math.PI / 2) * (j / 8);
+        return [u1 - r + r * Math.cos(a), cv + sv * r - sv * r * Math.sin(a)];
+      }),
+      [u1 - r, cv - sv * 0.5],
+    ];
+    const lips = [lipAt(u1 - r), lipAt(u1)].filter((v): v is number => v !== null);
+    const corners: Vec2[][] = [fillet(v2Cabin.deckY, 1)];
+    if (lips.length) corners.push(fillet(Math.max(...lips), -1));
+    for (const f of corners) {
+      const loop = cleanLoop(f);
+      if (loop.length >= 3) outline = unionPolygons(outline, [loop]);
     }
   }
 

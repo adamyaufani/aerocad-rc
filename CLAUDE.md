@@ -34,7 +34,8 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
   sparJoin.ts               sambungan sayap colok ber-strut (Built-up, side wall, main spar tube carbon): spar tiap belahan
                             masuk sampai garis tengah, ditahan spar box ply (plat depan/belakang + cap, terowongan V
                             mengikuti dihedral, tab ke side wall); menggantikan joiner ply (getSparJoin)
-  fuselage.ts               former (mount motor, takikan longeron, wing saddle, dowel, tab side wall) + battery tray
+  fuselage.ts               former (mount motor, takikan longeron, wing saddle, dowel, tab side wall) + battery tray;
+                            motor box ply (Cessna asli); v2: firewall laminasi (getFirewallLayers) + nose ring (buildNoseRing)
   fuseSides.ts              side wall fuselage box Built-up (dibentang/ditekuk via `warp`, slot tab former,
                             saddle sayap, bukaan truss Warren di bay belakang; Cessna v2 (ikut sisi C182, getV2CabinPlan):
                             jendela depan persegi + tiang + jendela belakang teardrop sampai former cabinBack, bukaan besar
@@ -58,7 +59,8 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             getBatteryDoorSpanX (v2: pintu kanan di bay kabin, shelf diperpanjang ke bukaan pintu); v2: shelf rendah ~10 mm
                             di atas lantai (≥ tebal ESC + 2 bila ESC di bawahnya), mulai di belakang servo steering;
                             buildDashCrown (v2: rib crown dashboard rendah 20 mm di depan F3, setinggi dek cowl);
-                            buildCrownSkins (v2: kulit balsa 1 mm ditekuk di atas crown tutup hatch = BSKIN; dek F2→DASH→F3 tanpa kulit)
+                            buildCrownSkins (v2: kulit balsa 1 mm ditekuk di atas crown tutup hatch = BSKIN, di atas ruang motor nose ring →
+                            firewall = NSKIN (penampang mengecil → STEP pakai irisan pelat); dek F2→DASH→F3 tanpa kulit)
   hardpoints.ts             servo tray (tab ke slot side wall; getServoTrayPlan; getTailServoX menggeser servo ekor agar bebas former), servo steering roda hidung tricycle
                             (getSteeringServoPlan: tray + pushrod), landing gear plate (getLandingGear: x kaki utama, noseX)
   wingServo.ts              bay servo sayap (aileron + flap: getWingServoBays; part flap ber-prefix flap_): snap ke tengah bay rib, geser chord agar bebas spar, bearer hatch
@@ -107,7 +109,7 @@ components/                 inspector/tabs/* (satu file per tab), viewport3d/* (
 - Part yang menembus part lain (joiner/spar ↔ side wall, keel ↔ former) harus dipotong di **kedua** sisi; `subtractPolygon` mengubah potongan yang kena tepi jadi takikan terbuka.
 - Part/strip baru wajib masuk W&B (`weightAndBalance.ts` menjumlah per kind).
 - **Sayap selalu dua potong (colok)** bila ada fuselage: R0 di tiap sisi fuselage, joiner menembus side wall (atau spar box carbon bila sayap ber-strut, lihat sparJoin.ts), pin anti-putar. Pada high/low wing, `getFuseDimsAtX` menaikkan atas (high) / menurunkan bawah (low) badan mengikuti airfoil akar supaya side wall menopang seluruh R0.
-- **Preset `cessna172_v2` (Cessna 172 v2, Eksperimen)** = salinan Cessna 172. Modifikasi rangka baru untuk Cessna dikerjakan di salinan ini (dipicu `cfg.planeType === 'cessna172_v2'`), Cessna 172 asli tidak diubah. Cek yang menyebut `'cessna172'` harus ikut mencakup `'cessna172_v2'`. Di v2 atas badan dari firewall sampai F2 tetap (dek cowl; cowl terpisah menutup motor + mount). Profil samping v2 (Built-up) ikut Cessna asli: dagu (bawah firewall −0,364H naik dari perut), perut kabin −0,558H, atap kabin sampai dekat TE lalu satu garis miring panjang ke spine (getCessnaStations: cabinEnd/rearStepEnd/cabinBack dalam fraksi root chord; getCessnaV2WindowXs); servo ekor di belakang former cabinBack, tray steering mengikuti lantai dagu.
+- **Preset `cessna172_v2` (Cessna 172 v2, Eksperimen)** = salinan Cessna 172. Modifikasi rangka baru untuk Cessna dikerjakan di salinan ini (dipicu `cfg.planeType === 'cessna172_v2'`), Cessna 172 asli tidak diubah. Cek yang menyebut `'cessna172'` harus ikut mencakup `'cessna172_v2'`. Di v2 atas badan dari firewall sampai F2 tetap (dek cowl). v2 tanpa motor box/cowl custom: side wall memanjang ke depan (x = 0) mengelilingi motor (ruang motor = getMotorBayLen, slider "Ruang Motor"), motor dibaut langsung ke depan firewall ply 2 lapis (getFirewallX, getMotorMountX; garis dorong getThrustLineY), nose ring di ujung depan, bawah ruang motor terbuka (udara keluar). Profil samping v2 (Built-up) ikut Cessna asli: dagu dari ujung hidung (−0,235H) melengkung ke perut, perut kabin −0,558H, atap kabin sampai dekat TE lalu satu garis miring panjang ke spine (getCessnaStations: cabinEnd/rearStepEnd/cabinBack dalam fraksi root chord; getCessnaV2WindowXs); servo ekor di belakang former cabinBack, tray steering mengikuti lantai dagu.
 - **Preset `trainer_v2` (Trainer v2, Eksperimen)** = salinan Trainer dengan `turtleDeck` aktif. Chamfer Built-up dibuat sebagai
   elemen tersendiri (deck former + stringer di atas box), bukan former segi delapan; Trainer asli tetap box polos.
 - Default CG preset harus SAFE: `balanceBattery()` dijalankan saat load preset / ganti gaya.

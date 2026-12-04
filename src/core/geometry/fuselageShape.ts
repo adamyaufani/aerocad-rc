@@ -157,14 +157,24 @@ function baseFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; z
     let yBot: number;
     let wScale: number;
 
-    // Cessna 172 v2 kit: a separate cowl covers the motor and its mount, so the body from the firewall
-    // to the windshield base keeps the windshield-base section (equal crown ribs, an even deck skin).
-    // Ahead of the firewall (motor box, prop / thrust line) the profile is unchanged.
-    const uniformNose = cfg.planeType === 'cessna172_v2' && isCessnaKit(cfg) && x >= getFuselageStartX(cfg) - 1e-6;
-    if (x <= cowlEnd && uniformNose) {
+    // Cessna 172 v2 kit: the body from the firewall to the windshield base keeps the windshield-base
+    // section (equal crown ribs, an even deck skin). Ahead of the firewall the side walls run on round
+    // the motor (the cowl): top and plan width ease in to the nose, the chin is cessnaV2BottomY.
+    const v2Kit = cfg.planeType === 'cessna172_v2' && isCessnaKit(cfg);
+    const xFw = v2Kit ? getFirewallX(cfg) : 0;
+    if (x <= cowlEnd && v2Kit && x >= xFw - 1e-6) {
       yTop = cowlTop;
       yBot = -H * 0.48;
       wScale = 0.94;
+    } else if (v2Kit && x < xFw) {
+      // Ease-out (level at the firewall), so the walls bend smoothly into the bay
+      const k = Math.max(0, x) / Math.max(xFw, 1);
+      const e = 1 - (1 - k) * (1 - k);
+      const deck = getCessnaDeckY(cfg);
+      const frontTop = deck + 0.35 * (cowlTop - deck);
+      yTop = frontTop + (cowlTop - frontTop) * e;
+      yBot = -H * 0.48;
+      wScale = V2_NOSE_W + (0.94 - V2_NOSE_W) * e;
     } else if (x <= cowlEnd) {
       const k = Math.min(1, Math.max(0, x / Math.max(cowlEnd, 1)));
       const ell = Math.sqrt(1 - (1 - k) * (1 - k));
@@ -282,8 +292,8 @@ export function getFormerStationsX(cfg: PlaneConfig): number[] {
     return xs.sort((a, b) => a - b);
   }
   const { wingStart, cowlEnd, cabinEnd, rearStepEnd, cabinBack } = getCessnaStations(cfg);
-  // With a motor box the body (and its firewall) starts behind the box
-  const x0 = getFuselageStartX(cfg);
+  // With a motor box (or the v2 motor bay) the firewall stands behind it
+  const x0 = getFirewallX(cfg);
   const anchors = [x0, ...(cowlEnd > x0 + 20 ? [cowlEnd] : []), wingStart, cabinEnd, ...(cabinBack !== null ? [cabinBack] : []), rearStepEnd, podLen]
     .filter((x) => x >= 0 && x <= podLen)
     .sort((a, b) => a - b);
@@ -338,6 +348,9 @@ export function getCessnaV2WindowXs(cfg: PlaneConfig) {
   return { post: wingStart + 0.053 * c, front0: wingStart + 0.12 * c, front1: wingStart + 0.537 * c };
 }
 
+/** Cessna 172 v2: plan width at the nose (fraction of the body width) where the walls end round the motor. */
+const V2_NOSE_W = 0.8;
+
 /** Cessna 172 v2 kit (experimental copy): the reshaped side view (chin, deeper belly, long rear slope). */
 export function isCessnaV2(cfg: PlaneConfig): boolean {
   return cfg.planeType === 'cessna172_v2' && isCessnaKit(cfg);
@@ -353,11 +366,12 @@ function cessnaV2BottomY(cfg: PlaneConfig, x: number, xEnd: number, tailBot: num
   const H = cfg.fuseHeight;
   const { wingStart, cowlEnd, cabinEnd } = getCessnaStations(cfg);
   const belly = -H * 0.558;
-  const x0 = getFuselageStartX(cfg);
   const xChin = cowlEnd + 0.4 * (wingStart - cowlEnd);
   if (x <= xChin) {
-    const chin = -H * 0.364;
-    return chin + (belly - chin) * smoothstep((x - x0) / Math.max(xChin - x0, 1));
+    // From the nose (under the motor) down to the belly: steepest at the nose, level at the belly
+    const chin = -H * 0.235;
+    const k = Math.max(0, x) / Math.max(xChin, 1);
+    return chin + (belly - chin) * (1 - (1 - k) * (1 - k));
   }
   // Rear line: from just above the belly at the cabin end to the tail bottom at the tail post
   const yA = -H * 0.53;
@@ -388,14 +402,48 @@ export function getAutoMotorBoxMm(cfg: PlaneConfig): number {
  * motor where they were); the body and its firewall start this far aft, and the box bridges the gap.
  */
 export function getMotorBoxLen(cfg: PlaneConfig): number {
+  if (cfg.planeType === 'cessna172_v2') return 0;
+  return motorSetback(cfg);
+}
+
+function motorSetback(cfg: PlaneConfig): number {
   if (!isCessnaKit(cfg) || cfg.propulsion.mode !== 'single_tractor') return 0;
   const len = cfg.motorBoxMm ?? getAutoMotorBoxMm(cfg);
   return Math.max(0, Math.min(len, getCessnaStations(cfg).cowlEnd - 20));
 }
 
-/** X (mm from nose) where the fuselage body starts: behind the motor box, else 0. */
+/**
+ * Cessna 172 v2: length of the motor bay (mm) ahead of the firewall, 0 for other kits. There is no motor
+ * box: the side walls run on forward round the motor (their nose is the cowl's side), and the motor
+ * bolts straight onto the laminated firewall's front face.
+ */
+export function getMotorBayLen(cfg: PlaneConfig): number {
+  return cfg.planeType === 'cessna172_v2' ? motorSetback(cfg) : 0;
+}
+
+/** X (mm from nose) where the fuselage body (side walls, skin) starts: behind the motor box, else 0. */
 export function getFuselageStartX(cfg: PlaneConfig): number {
   return getMotorBoxLen(cfg);
+}
+
+/** X of the firewall's front face: behind the motor box or the v2 motor bay, else 0. */
+export function getFirewallX(cfg: PlaneConfig): number {
+  return getMotorBoxLen(cfg) + getMotorBayLen(cfg);
+}
+
+/** Plies laminated into the firewall: two on the Cessna 172 v2 (the motor bolts straight onto it), else one. */
+export function getFirewallLayers(cfg: PlaneConfig): number {
+  return getMotorBayLen(cfg) > 0 ? 2 : 1;
+}
+
+/** Thrust line (world Y): the prop axis, at the nose's mid-height. */
+export function getThrustLineY(cfg: PlaneConfig): number {
+  return getFuseDimsAtX(cfg, 0).zc;
+}
+
+/** X of the motor's mount face (its back plate): the firewall's front in the v2 motor bay, else 0. */
+export function getMotorMountX(cfg: PlaneConfig): number {
+  return getMotorBayLen(cfg);
 }
 
 /** World Y of the side wall's top edge at station x (the body top, except the Cessna kit's low wall). */

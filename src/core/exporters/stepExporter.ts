@@ -943,12 +943,12 @@ function rigidPlacement(m: THREE.Matrix4): { o: V3; z: V3; x: V3 } | null {
 
 export interface StepExport {
   text: string;
-  stats: { components: number; instances: number; solids: number; surfaces: number; /** bent copies as smooth solids (rest: slabs) */ smooth: number; slabs: number; /** strip pieces left as facets */ stripFacets: number };
+  stats: { components: number; instances: number; solids: number; surfaces: number; /** bent copies as smooth solids (rest: slabs) */ smooth: number; slabs: number; /** ids of the parts built from slabs */ slabParts: string[]; /** strip pieces left as facets */ stripFacets: number };
 }
 
 export function generateStep(cfg: PlaneConfig, fileName = 'aerocad.step'): StepExport {
   const w = new Writer();
-  const stats = { components: 0, instances: 0, solids: 0, surfaces: 0, smooth: 0, slabs: 0, stripFacets: 0 };
+  const stats = { components: 0, instances: 0, solids: 0, surfaces: 0, smooth: 0, slabs: 0, slabParts: [] as string[], stripFacets: 0 };
   const app = w.add(`APPLICATION_CONTEXT('automotive design')`);
   w.add(`APPLICATION_PROTOCOL_DEFINITION('international standard','automotive_design',2000,${ref(app)})`);
   const pc = w.add(`PRODUCT_CONTEXT('',${ref(app)},'mechanical')`);
@@ -1031,6 +1031,7 @@ export function generateStep(cfg: PlaneConfig, fileName = 'aerocad.step'): StepE
           return body;
         }
         stats.slabs++;
+        if (!stats.slabParts.includes(part.id)) stats.slabParts.push(part.id);
         return bentSolid(w, part, k, inst);
       });
       out.push({ node: leaf(name, bodies), at: AT_ORIGIN, name });

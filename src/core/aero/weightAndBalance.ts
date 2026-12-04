@@ -2,7 +2,7 @@ import type { PlaneConfig } from '../types';
 import { getMaterial } from '../materials/materials';
 import { computeBatteryMetrics, type BatteryMetrics } from './battery';
 import { generateAirfoil } from '../airfoil/naca';
-import { getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
+import { getFuseDimsAtX, getFuselagePodLength, getMotorMountX } from '../geometry/fuselageShape';
 import { getMotorSize } from '../hardware/componentSizes';
 import { computeModel } from '../model';
 import {
@@ -249,7 +249,8 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
 
   // Motor mass centre sits half a motor length ahead of (tractor) or behind (pusher) its mount face
   const motorHalfLen = getMotorSize(cfg.propulsion.motorWeightG).lengthMm / 2;
-  let motorX = -motorHalfLen;
+  // (Cessna 172 v2: the mount face is the firewall's front, the motor inside the walls' nose)
+  let motorX = getMotorMountX(cfg) - motorHalfLen;
   if (cfg.propulsion.mode === 'single_pusher') {
     motorX = cfg.hasTail && !cfg.hasTwinBoom
       ? cfg.wingOffsetX + cfg.rootChord + 4 + motorHalfLen

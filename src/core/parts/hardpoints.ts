@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { getMaterial } from '../materials/materials';
-import { getCessnaStations, getFormerStationsX, getFuseDimsAtX, getFuselageStartX, isCessnaKit } from '../geometry/fuselageShape';
+import { getCessnaStations, getFormerStationsX, getFirewallX, getFuseDimsAtX, isCessnaKit } from '../geometry/fuselageShape';
 import { getFuseInnerWidth, getFuseSideThickness } from './fuseSides';
 import { unionPolygons } from './clipper';
 import { getServoSize } from '../hardware/componentSizes';
@@ -33,7 +33,7 @@ export function getLandingGear(cfg: PlaneConfig) {
   return {
     x,
     /** Tricycle nose leg station (behind the firewall when a motor box sits ahead of it) */
-    noseX: Math.max(26, getFuselageStartX(cfg) + 15, Math.min(cfg.noseLength * 0.32, cfg.wingOffsetX - 45)),
+    noseX: Math.max(26, getFirewallX(cfg) + 15, Math.min(cfg.noseLength * 0.32, cfg.wingOffsetX - 45)),
     bottomY,
     plateW: Math.max(20, getFuseInnerWidth(cfg, x) - 4),
     wheelDia,
