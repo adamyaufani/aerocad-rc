@@ -300,9 +300,11 @@ export function getFormerStationsX(cfg: PlaneConfig): number[] {
     .filter((x) => x >= 0 && x <= podLen)
     .sort((a, b) => a - b);
 
-  // Fill remaining former budget by subdividing the longest gaps between anchors
+  // Fill remaining former budget by subdividing the longest gaps between anchors. The v2 bulkhead behind
+  // the rear window comes on top of the budget, so the tail keeps its formers (truss posts).
   const pts = [...anchors];
-  while (pts.length < n) {
+  const budget = n + (cabinBack !== null ? 1 : 0);
+  while (pts.length < budget) {
     let bestIdx = 0;
     let bestGap = -1;
     for (let i = 0; i < pts.length - 1; i++) {
