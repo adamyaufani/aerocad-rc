@@ -138,6 +138,11 @@ function flatGeometry(part: StructuralPart): FlatGeometry {
   return entry;
 }
 
+/** Empty the flat-geometry cache (tests: start from a known size, below the LRU cap). */
+export function clearPartGeometryCache(): void {
+  FLAT_CACHE.clear();
+}
+
 /** Number of cached flat part geometries (for tests). */
 export function partGeometryCacheSize(): number {
   return FLAT_CACHE.size;

@@ -158,8 +158,8 @@ exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset cessna172_v2 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 848,
-  "cgPctMac": 27.9,
+  "auwG": 853,
+  "cgPctMac": 27.2,
   "cutList": [
     "2x600 Leading Edge",
     "2x254 Flap Hinge Spar (Sub-TE)",
@@ -191,7 +191,7 @@ exports[`preset cessna172_v2 > style builtup > matches the key-numbers snapshot 
   },
   "sheet": [
     986,
-    1967,
+    1971,
   ],
   "sticks": [
     "le_stock:599/599",

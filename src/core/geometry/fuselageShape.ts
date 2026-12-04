@@ -117,7 +117,15 @@ function baseFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; z
     let yBot: number;
     let wScale: number;
 
-    if (x <= cowlEnd) {
+    // Cessna 172 v2 kit: a separate cowl covers the motor and its mount, so the body from the firewall
+    // to the windshield base keeps the windshield-base section (equal crown ribs, an even deck skin).
+    // Ahead of the firewall (motor box, prop / thrust line) the profile is unchanged.
+    const uniformNose = cfg.planeType === 'cessna172_v2' && isCessnaKit(cfg) && x >= getFuselageStartX(cfg) - 1e-6;
+    if (x <= cowlEnd && uniformNose) {
+      yTop = cowlTop;
+      yBot = -H * 0.48;
+      wScale = 0.94;
+    } else if (x <= cowlEnd) {
       const k = Math.min(1, Math.max(0, x / Math.max(cowlEnd, 1)));
       const ell = Math.sqrt(1 - (1 - k) * (1 - k));
       // Rounded cowling nose: front spinner sits near cowl centreline, swells smoothly to cowl deck & belly

@@ -7,7 +7,7 @@ import { SLOT_CLEARANCE_MM, buildStickParts, buildStructuralParts, getFuseInnerW
 import { computeWeightAndBalance } from '../aero/weightAndBalance';
 import { build2DCuttingLayout, offsetPolygon } from '../exporters/layout2d';
 import { buildAircraftMeshes } from '../geometry/aircraftGeometry';
-import { buildPartsGeometry, partGeometryCacheSize } from '../parts/partGeometry';
+import { buildPartsGeometry, clearPartGeometryCache, partGeometryCacheSize } from '../parts/partGeometry';
 import { computeModel } from '../model';
 import { clipU, getWingStock, notchedBoxOutline } from '../parts/builtupStock';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
@@ -413,6 +413,8 @@ describe('part mesh cache', () => {
     const cfg = configFor(PRESET_LIST.find((p) => p.type === 'cessna172')!.config, 'builtup');
     const side = computeModel(cfg).parts.find((p) => p.id === 'fuse_side')!;
     const rib = computeModel(cfg).parts.find((p) => p.id === 'rib_1')!;
+    // Earlier tests may have filled the LRU to its cap, where a new entry evicts one and the size stays
+    clearPartGeometryCache();
     const first = [buildPartsGeometry([side]), buildPartsGeometry([rib])].map(posOf);
     const size = partGeometryCacheSize();
     // Same shape again: a cache hit, identical result
