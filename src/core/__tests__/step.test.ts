@@ -47,5 +47,7 @@ describe('STEP export', () => {
       const bentCopies = parts.filter((p) => p.warp).reduce((n, p) => n + p.instances.length, 0);
       expect(stats.smooth).toBe(bentCopies - stats.slabs);
       expect(stats.slabs).toBe(parts.some((p) => p.id === 'crown_skin_deck') ? 1 : 0);
+      // Strips: one face per side, none left as facets
+      expect(stats.stripFacets).toBe(0);
     });
 });

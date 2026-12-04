@@ -17,7 +17,8 @@ import { partCode } from './layout2d';
  * - Bent parts (side walls, sheets, hatch skins) are smooth solids in world coordinates, one component
  *   per part: each face one extruded spline surface (smoothBentSolid). A bend of another shape (the
  *   Cessna v2 dash skin) falls back to flat slabs (bentSolid).
- * - Bought strips (LE/TE, longerons, stringers, struts) are faceted solids (planar faces).
+ * - Bought strips (LE/TE, aileron stock, stringers, struts, wire) have one face per side of their section,
+ *   ruled along the whole length (stickSolid).
  * - Components are grouped under Sayap / Badan / Ekor / Strip (cut list).
  * Units mm; CAD Z-up, the same axes as the STL export: (x, y, z) three.js → (x, −z, y).
  */
@@ -620,6 +621,71 @@ function stickFaces(rings: THREE.Vector3[][]): V3[][][] {
   return faces;
 }
 
+/**
+ * A strip piece as a solid with one face per side of its section: each side runs the whole length as
+ * one ruled surface, linear between the section rings (exactly the strip as modelled), or a plane when
+ * it is flat. Rings that only continue a straight, linear taper are dropped first, so a plain tapered
+ * strip has one bilinear face per side. Falls back to facets if it doesn't close.
+ */
+function stickSolid(w: Writer, rings: THREE.Vector3[][], name: string, onFacets: () => void) {
+  const facets = () => {
+    onFacets();
+    return facetedSolid(w, stickFaces(rings), name);
+  };
+  let R = rings.map((r) => r.map((p) => toCad(p.x, p.y, p.z)));
+  // Turned outward first: the facets' volume tells which way the section runs
+  if (signedVolume(stickFaces(rings)) < 0) R = R.map((r) => r.slice().reverse());
+  const keep = [R[0]];
+  for (let i = 1; i + 1 < R.length; i++) {
+    const [a, b, c] = [keep[keep.length - 1], R[i], R[i + 1]];
+    const ac = sub(c[0], a[0]);
+    const t = dot(sub(b[0], a[0]), ac) / (dot(ac, ac) || 1);
+    const onLine = b.every((p, k) => len(sub(p, [0, 1, 2].map((d) => a[k][d] + (c[k][d] - a[k][d]) * t) as V3)) < 1e-4);
+    if (!onLine) keep.push(b);
+  }
+  keep.push(R[R.length - 1]);
+  R = keep;
+  const K = R[0].length;
+  const n = R.length;
+  const sh = new Shell(w);
+  // Along each corner: a line, or a degree-1 spline through the rings (shared knots, from the centroid path)
+  const centre = R.map((r) => scale(r.reduce((s, p) => [s[0] + p[0], s[1] + p[1], s[2] + p[2]] as V3, [0, 0, 0] as V3), 1 / K));
+  const prm = chordParams(centre);
+  const U = [prm[0], ...prm, prm[n - 1]];
+  const along = R[0].map((_, k): { s: BSpline; edge: number | null } => {
+    const s: BSpline = { p: 1, ctrl: R.map((r) => r[k]), U };
+    if (n === 2) return { s, edge: null };
+    return { s, edge: sh.curveEdge(w.curve(s, (c) => c as V3), R[0][k], R[n - 1][k]) };
+  });
+  const run = (k: number, forward: boolean): number => {
+    const e = along[k].edge;
+    if (e === null) return (forward ? sh.line(R[0][k], R[n - 1][k]) : sh.line(R[n - 1][k], R[0][k]))!;
+    return sh.oriented(e, forward);
+  };
+  for (let k = 0; k < K; k++) {
+    const kn = (k + 1) % K;
+    const loop = [sh.line(R[0][k], R[0][kn]), run(kn, true), sh.line(R[n - 1][kn], R[n - 1][k]), run(k, false)];
+    if (loop.some((e) => e === null)) return facets();
+    const pts = R.flatMap((r) => [r[k], r[kn]]);
+    if (planar(pts)) {
+      const o = R[0][k];
+      // Normal from the side's outline: across the section, then along the strip
+      const nrm = newell([R[0][k], R[0][kn], R[n - 1][kn], R[n - 1][k]]);
+      sh.face(w.plane(o, nrm, sub(R[0][kn], o)), [loop as number[]]);
+    } else sh.face(w.ruled(along[k].s, along[kn].s), [loop as number[]], false);
+  }
+  for (const [ring, rev] of [
+    [R[0], true],
+    [R[n - 1], false],
+  ] as const) {
+    const pts = rev ? ring.slice().reverse() : ring;
+    if (!planar(pts)) return facets();
+    sh.polygon([pts]);
+  }
+  const body = sh.finish(name);
+  return body.solid ? body : facets();
+}
+
 // ---------------------------------------------------------------------------
 // Bent parts: flat slabs along u
 // ---------------------------------------------------------------------------
@@ -863,12 +929,12 @@ function rigidPlacement(m: THREE.Matrix4): { o: V3; z: V3; x: V3 } | null {
 
 export interface StepExport {
   text: string;
-  stats: { components: number; instances: number; solids: number; surfaces: number; /** bent copies as smooth solids (rest: slabs) */ smooth: number; slabs: number };
+  stats: { components: number; instances: number; solids: number; surfaces: number; /** bent copies as smooth solids (rest: slabs) */ smooth: number; slabs: number; /** strip pieces left as facets */ stripFacets: number };
 }
 
 export function generateStep(cfg: PlaneConfig, fileName = 'aerocad.step'): StepExport {
   const w = new Writer();
-  const stats = { components: 0, instances: 0, solids: 0, surfaces: 0, smooth: 0, slabs: 0 };
+  const stats = { components: 0, instances: 0, solids: 0, surfaces: 0, smooth: 0, slabs: 0, stripFacets: 0 };
   const app = w.add(`APPLICATION_CONTEXT('automotive design')`);
   w.add(`APPLICATION_PROTOCOL_DEFINITION('international standard','automotive_design',2000,${ref(app)})`);
   const pc = w.add(`PRODUCT_CONTEXT('',${ref(app)},'mechanical')`);
@@ -975,7 +1041,7 @@ export function generateStep(cfg: PlaneConfig, fileName = 'aerocad.step'): StepE
   };
   const stickNode = (st: StickPart) => {
     const name = `${st.label} (${st.sectionLabel})`;
-    const bodies = st.pieces.filter((r) => r.length >= 2).map((rings, k) => facetedSolid(w, stickFaces(rings), `${name} #${k + 1}`));
+    const bodies = st.pieces.filter((r) => r.length >= 2).map((rings, k) => stickSolid(w, rings, `${name} #${k + 1}`, () => stats.stripFacets++));
     return bodies.length ? { node: leaf(name, bodies), at: AT_ORIGIN, name } : null;
   };
 
