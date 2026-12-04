@@ -3,6 +3,7 @@ import { PLANE_PRESETS } from '../../store/presets';
 import { applyBuildStyle } from '../buildStyle';
 import { computeModel } from '../model';
 import { generateStep } from '../exporters/stepExporter';
+import { misorientedFaces } from './stepOrient';
 import type { PlaneType } from '../types';
 
 const cases: [PlaneType, 'builtup' | 'hybrid'][] = [
@@ -37,5 +38,14 @@ describe('STEP export', () => {
       expect(groups).toBeLessThanOrEqual(5);
       // Text stays plain ASCII (names with × etc. are \X2\-encoded)
       expect(/^[\x20-\x7e\n]*$/.test(text)).toBe(true);
+      // Every face's outer loop runs counter-clockwise about its outward normal
+      const orient = misorientedFaces(text);
+      expect(orient.total).toBeGreaterThan(100);
+      expect(orient.bad).toEqual([]);
+      // Curved outlines are splines; bent parts are smooth (only the Cessna v2 dash skin is built from slabs)
+      expect(text).toContain('B_SPLINE_CURVE_WITH_KNOTS');
+      const bentCopies = parts.filter((p) => p.warp).reduce((n, p) => n + p.instances.length, 0);
+      expect(stats.smooth).toBe(bentCopies - stats.slabs);
+      expect(stats.slabs).toBe(parts.some((p) => p.id === 'crown_skin_deck') ? 1 : 0);
     });
 });

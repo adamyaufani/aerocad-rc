@@ -9,11 +9,15 @@ import { partCode } from './layout2d';
 /**
  * STEP AP214 export of the kit as an assembly, for editing in Fusion 360 / other CAD.
  *
- * - Flat laser parts are exact B-rep solids: the outline and holes extruded to thickness, with round
- *   holes as real cylinders. Each part is one component, defined in its own (u, v, w) frame, and each
- *   physical copy is an instance of it placed by the part's matrix (edit one rib, every copy follows).
- * - Bent parts (side walls, sheets, crown skins) and bought strips (LE/TE, longerons, stringers,
- *   struts) are faceted solids (planar faces) in world coordinates, one component per part.
+ * - Flat laser parts are exact B-rep solids: the outline and holes extruded to thickness. Smooth runs of
+ *   the outline (airfoils, rounded corners) become one spline edge with one smooth side face, round
+ *   holes real cylinders, everything else straight edges with planar sides. Each part is one component,
+ *   defined in its own (u, v, w) frame, and each physical copy is an instance of it placed by the part's
+ *   matrix (edit one rib, every copy follows).
+ * - Bent parts (side walls, sheets, hatch skins) are smooth solids in world coordinates, one component
+ *   per part: each face one extruded spline surface (smoothBentSolid). A bend of another shape (the
+ *   Cessna v2 dash skin) falls back to flat slabs (bentSolid).
+ * - Bought strips (LE/TE, longerons, stringers, struts) are faceted solids (planar faces).
  * - Components are grouped under Sayap / Badan / Ekor / Strip (cut list).
  * Units mm; CAD Z-up, the same axes as the STL export: (x, y, z) three.js → (x, −z, y).
  */
@@ -94,6 +98,233 @@ class Writer {
   plane(o: V3, n: V3, xRef: V3): number {
     return this.add(`PLANE('',${ref(this.axis(o, n, xRef))})`);
   }
+  vector(v: V3): number {
+    return this.add(`VECTOR('',${ref(this.dir(v))},${fmt(len(v))})`);
+  }
+  /** B_SPLINE_CURVE_WITH_KNOTS of a spline whose control points `at` maps into CAD space. */
+  curve(s: BSpline, at: (c: number[]) => V3): number {
+    const { mults, knots } = knotLists(s.U);
+    const pts = s.ctrl.map((c) => this.point(at(c)));
+    return this.add(`B_SPLINE_CURVE_WITH_KNOTS('',${s.p},${list(pts)},.UNSPECIFIED.,.F.,.F.,${mults},${knots},.UNSPECIFIED.)`);
+  }
+  /** Ruled B-spline surface between two splines on the same knots: v = 0 on `a`, v = 1 on `b`. */
+  ruled(a: BSpline, b: BSpline): number {
+    const { mults, knots } = knotLists(a.U);
+    const rows = a.ctrl.map((c, i) => `(${ref(this.point(c as V3))},${ref(this.point(b.ctrl[i] as V3))})`);
+    return this.add(
+      `B_SPLINE_SURFACE_WITH_KNOTS('',${a.p},1,(${rows.join(',')}),.UNSPECIFIED.,.F.,.F.,.F.,${mults},(2,2),${knots},(0.,1.),.UNSPECIFIED.)`,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Cubic B-spline interpolation (Piegl & Tiller, The NURBS Book, A2.1/A2.2/A9.1)
+// ---------------------------------------------------------------------------
+
+/** A clamped B-spline: degree p, control points (any dimension), full knot vector U. */
+interface BSpline {
+  p: number;
+  ctrl: number[][];
+  U: number[];
+}
+
+/** Distinct knots and their multiplicities as STEP lists (knots equal as written are merged). */
+function knotLists(U: number[]): { mults: string; knots: string } {
+  const ks: string[] = [];
+  const ms: number[] = [];
+  for (const u of U) {
+    const s = fmt(u);
+    if (ks[ks.length - 1] === s) ms[ms.length - 1]++;
+    else {
+      ks.push(s);
+      ms.push(1);
+    }
+  }
+  return { mults: `(${ms.join(',')})`, knots: `(${ks.join(',')})` };
+}
+
+function findSpan(n: number, p: number, u: number, U: number[]): number {
+  if (u >= U[n + 1]) return n;
+  if (u <= U[p]) return p;
+  let lo = p;
+  let hi = n + 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (u < U[mid]) hi = mid;
+    else lo = mid;
+  }
+  return lo;
+}
+
+function basisFuns(i: number, u: number, p: number, U: number[]): number[] {
+  const N = [1];
+  const left = [0];
+  const right = [0];
+  for (let j = 1; j <= p; j++) {
+    left[j] = u - U[i + 1 - j];
+    right[j] = U[i + j] - u;
+    let saved = 0;
+    for (let r = 0; r < j; r++) {
+      const tmp = N[r] / (right[r + 1] + left[j - r]);
+      N[r] = saved + right[r + 1] * tmp;
+      saved = left[j - r] * tmp;
+    }
+    N[j] = saved;
+  }
+  return N;
+}
+
+function evalSpline(s: BSpline, u: number): number[] {
+  const n = s.ctrl.length - 1;
+  const span = findSpan(n, s.p, u, s.U);
+  const N = basisFuns(span, u, s.p, s.U);
+  const out = new Array<number>(s.ctrl[0].length).fill(0);
+  for (let j = 0; j <= s.p; j++) {
+    const c = s.ctrl[span - s.p + j];
+    for (let d = 0; d < out.length; d++) out[d] += N[j] * c[d];
+  }
+  return out;
+}
+
+/** Cumulative chord length of a point run (its interpolation parameters). */
+function chordParams(pts: number[][]): number[] {
+  const out = [0];
+  for (let i = 1; i < pts.length; i++) out.push(out[i - 1] + Math.hypot(...pts[i].map((c, d) => c - pts[i - 1][d])));
+  return out;
+}
+
+/**
+ * The cubic (lower degree for under 4 points) B-spline through every point at the given increasing
+ * parameters, knots averaged. The collocation matrix is banded and totally positive, so it is solved
+ * without pivoting.
+ */
+function interpolate(pts: number[][], params: number[]): BSpline {
+  const n = pts.length - 1;
+  const p = Math.min(3, n);
+  const U: number[] = [];
+  for (let i = 0; i <= p; i++) U.push(params[0]);
+  for (let j = 1; j <= n - p; j++) {
+    let s = 0;
+    for (let i = j; i < j + p; i++) s += params[i];
+    U.push(s / p);
+  }
+  for (let i = 0; i <= p; i++) U.push(params[n]);
+  const K = 4;
+  const A = Array.from({ length: n + 1 }, () => new Float64Array(2 * K + 1));
+  const b = pts.map((q) => q.slice());
+  for (let k = 0; k <= n; k++) {
+    const span = findSpan(n, p, params[k], U);
+    const N = basisFuns(span, params[k], p, U);
+    for (let j = 0; j <= p; j++) {
+      const c = span - p + j - k + K;
+      if (c < 0 || c > 2 * K) throw new Error('B-spline interpolation: row outside the band');
+      A[k][c] = N[j];
+    }
+  }
+  const D = b[0].length;
+  for (let i = 0; i <= n; i++) {
+    const piv = A[i][K];
+    for (let r = i + 1; r <= Math.min(n, i + K); r++) {
+      const f = A[r][i - r + K] / piv;
+      if (!f) continue;
+      for (let c = i; c <= Math.min(n, i + K); c++) A[r][c - r + K] -= f * A[i][c - i + K];
+      for (let d = 0; d < D; d++) b[r][d] -= f * b[i][d];
+    }
+  }
+  const x = b.map((q) => q.slice());
+  for (let i = n; i >= 0; i--) {
+    for (let d = 0; d < D; d++) {
+      let s = b[i][d];
+      for (let c = i + 1; c <= Math.min(n, i + K); c++) s -= A[i][c - i + K] * x[c][d];
+      x[i][d] = s / A[i][K];
+    }
+  }
+  // Clamped ends pass through the end points exactly
+  x[0] = pts[0].slice();
+  x[n] = pts[n].slice();
+  return { p, ctrl: x, U };
+}
+
+/**
+ * Schoenberg's variation-diminishing cubic spline of f over [u0, u1], knots about h apart: control points
+ * are f at the Greville abscissae, so it never overshoots (jumps and kinks in f are rounded off, not
+ * rung), it is exact wherever f is linear, and its parameter stays u.
+ */
+function approximate(f: (u: number) => number[], u0: number, u1: number, h: number): BSpline {
+  const p = 3;
+  const spans = Math.max(1, Math.ceil((u1 - u0) / h));
+  const U: number[] = [u0, u0, u0, u0];
+  for (let i = 1; i < spans; i++) U.push(u0 + ((u1 - u0) * i) / spans);
+  U.push(u1, u1, u1, u1);
+  const ctrl = Array.from({ length: spans + p }, (_, i) => f((U[i + 1] + U[i + 2] + U[i + 3]) / 3));
+  return { p, ctrl, U };
+}
+
+// ---------------------------------------------------------------------------
+// Outline loops → straight edges and smooth runs
+// ---------------------------------------------------------------------------
+
+type Elem = { line: [Vec2, Vec2] } | { curve: Vec2[] };
+
+/** A corner sharper than this (degrees) ends a smooth run. */
+const RUN_TURN_DEG = 35;
+/** Neighbouring corners both sharper than this (degrees) but turning opposite ways are a jog (a step), not a curve. */
+const RUN_JOG_DEG = 12;
+/** Neighbouring segments differing in length by more than this ratio end a smooth run. */
+const RUN_RATIO = 2.5;
+/** Segments longer than this (mm) are straight edges, never part of a curve. */
+const RUN_LONG_MM = 15;
+
+/**
+ * A closed 2D loop split into edges: runs of three or more short segments joined at gentle corners
+ * (airfoils, rounded corners, ellipses) become one curve, everything else stays straight (slots,
+ * notches, long edges). Every loop gets at least two elements, so no edge closes on itself.
+ */
+function loopElements(pts: Vec2[]): Elem[] {
+  const n = pts.length;
+  const L = pts.map((p, i) => Math.hypot(pts[(i + 1) % n][0] - p[0], pts[(i + 1) % n][1] - p[1]));
+  // Signed turn at each vertex (degrees, + to the left)
+  const turn = pts.map((p1, i) => {
+    const p0 = pts[(i + n - 1) % n];
+    const p2 = pts[(i + 1) % n];
+    const ax = p1[0] - p0[0];
+    const ay = p1[1] - p0[1];
+    const bx = p2[0] - p1[0];
+    const by = p2[1] - p1[1];
+    return (Math.atan2(ax * by - ay * bx, ax * bx + ay * by) * 180) / Math.PI;
+  });
+  const jog = (i: number, j: number) => Math.abs(turn[i]) > RUN_JOG_DEG && Math.abs(turn[j]) > RUN_JOG_DEG && Math.sign(turn[i]) !== Math.sign(turn[j]);
+  const brk: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i + n - 1) % n;
+    if (
+      Math.abs(turn[i]) > RUN_TURN_DEG ||
+      jog(a, i) ||
+      jog(i, (i + 1) % n) ||
+      Math.max(L[a], L[i]) > RUN_RATIO * Math.min(L[a], L[i]) ||
+      L[a] > RUN_LONG_MM ||
+      L[i] > RUN_LONG_MM
+    )
+      brk.push(i);
+  }
+  if (brk.length === 0) brk.push(0, n >> 1);
+  else if (brk.length === 1) brk.push((brk[0] + (n >> 1)) % n);
+  brk.sort((a, b) => a - b);
+  const out: Elem[] = [];
+  for (let j = 0; j < brk.length; j++) {
+    const s = brk[j];
+    const e = j + 1 < brk.length ? brk[j + 1] : brk[0] + n;
+    if (e - s >= 3) {
+      const run = Array.from({ length: e - s + 1 }, (_, i) => pts[(s + i) % n]);
+      const a = run[0];
+      const b = run[run.length - 1];
+      const ab = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const off = (q: Vec2) => Math.abs((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])) / ab;
+      if (ab > 1e-6 && run.every((q) => off(q) < 1e-4)) out.push({ line: [a, b] });
+      else out.push(...fitRun(run, (Math.abs(turn[s % n]) * Math.PI) / 180, (Math.abs(turn[e % n]) * Math.PI) / 180));
+    } else for (let i = s; i < e; i++) out.push({ line: [pts[i % n], pts[(i + 1) % n]] });
+  }
+  return out;
 }
 
 /**
@@ -181,17 +412,65 @@ class Shell {
   }
 }
 
+/**
+ * A smooth run as one curve, unless the spline strays from a segment by more than that segment's own
+ * arc would (its sagitta, L·θ/8 for the mean turn θ at its ends, plus a margin): that happens where an
+ * arc runs into a straight edge. The worst such segment is then kept straight and the pieces either side refitted.
+ */
+function fitRun(run: Vec2[], turnStart: number, turnEnd: number): Elem[] {
+  const m = run.length - 1;
+  if (m < 3) return run.slice(1).map((b, i) => ({ line: [run[i], b] }));
+  const prm = chordParams(run);
+  const s = interpolate(run, prm);
+  // Turn (radians) at each vertex; at the ends no more than at the next one in (a real corner there
+  // says nothing about the curve)
+  const turn = (i: number): number => {
+    if (i <= 0) return Math.min(turnStart, turn(1));
+    if (i >= m) return Math.min(turnEnd, turn(m - 1));
+    const [p0, p1, p2] = [run[i - 1], run[i], run[i + 1]];
+    const ax = p1[0] - p0[0];
+    const ay = p1[1] - p0[1];
+    const bx = p2[0] - p1[0];
+    const by = p2[1] - p1[1];
+    return Math.abs(Math.atan2(ax * by - ay * bx, ax * bx + ay * by));
+  };
+  let worst = -1;
+  let excess = 0;
+  for (let i = 0; i < m; i++) {
+    const [a, b] = [run[i], run[i + 1]];
+    const L = prm[i + 1] - prm[i];
+    const allowed = (1.25 * L * (turn(i) + turn(i + 1))) / 16 + 0.02;
+    for (const f of [0.25, 0.5, 0.75]) {
+      const q = evalSpline(s, prm[i] + L * f);
+      const d = Math.abs((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])) / L - allowed;
+      if (d > excess) {
+        excess = d;
+        worst = i;
+      }
+    }
+  }
+  if (worst < 0) return [{ curve: run }];
+  return [
+    ...fitRun(run.slice(0, worst + 1), turnStart, turn(worst)),
+    { line: [run[worst], run[worst + 1]] },
+    ...fitRun(run.slice(worst + 1), turn(worst + 1), turnEnd),
+  ];
+}
+
 // ---------------------------------------------------------------------------
 // Flat parts: exact extrusion
 // ---------------------------------------------------------------------------
+
+/** Vertices closer than this (mm) are merged: clipping leaves such slivers, and they would cut smooth runs apart. */
+const MERGE_MM = 0.05;
 
 function cleanLoop2(pts: Vec2[]): Vec2[] {
   const out: Vec2[] = [];
   for (const p of pts) {
     const q = out[out.length - 1];
-    if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-3) out.push(p);
+    if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) > MERGE_MM) out.push(p);
   }
-  while (out.length > 2 && Math.hypot(out[0][0] - out[out.length - 1][0], out[0][1] - out[out.length - 1][1]) <= 1e-3) out.pop();
+  while (out.length > 2 && Math.hypot(out[0][0] - out[out.length - 1][0], out[0][1] - out[out.length - 1][1]) <= MERGE_MM) out.pop();
   return out;
 }
 
@@ -224,19 +503,38 @@ function extrudedSolid(w: Writer, part: StructuralPart, name: string) {
   const sh = new Shell(w);
   const top: number[][] = [];
   const bot: number[][] = [];
+  const up = w.vector([0, 0, z1 - z0]);
   const polyLoop = (pts: Vec2[]) => {
-    const n = pts.length;
-    const at = (i: number, z: number): V3 => [pts[(i + n) % n][0], pts[(i + n) % n][1], z];
-    top.push(pts.map((_, i) => sh.line(at(i, z1), at(i + 1, z1))).filter((e): e is number => e !== null));
-    bot.push(pts.map((_, j) => sh.line(at(-j, z0), at(-j - 1, z0))).filter((e): e is number => e !== null));
+    const at = (p: Vec2, z: number): V3 => [p[0], p[1], z];
+    const topL: (number | null)[] = [];
+    const botL: (number | null)[] = [];
     // Side walls: outward normal is to the right of each edge (outline CCW, holes CW)
-    for (let i = 0; i < n; i++) {
-      const a = pts[i];
-      const b = pts[(i + 1) % n];
-      const loop = [sh.line(at(i, z0), at(i + 1, z0)), sh.line(at(i + 1, z0), at(i + 1, z1)), sh.line(at(i + 1, z1), at(i, z1)), sh.line(at(i, z1), at(i, z0))];
-      const pl = w.plane([a[0], a[1], z0], [b[1] - a[1], a[0] - b[0], 0], [b[0] - a[0], b[1] - a[1], 0]);
-      sh.face(pl, [loop.filter((e): e is number => e !== null)]);
+    for (const el of loopElements(pts)) {
+      if ('line' in el) {
+        const [a, b] = el.line;
+        topL.push(sh.line(at(a, z1), at(b, z1)));
+        botL.push(sh.line(at(b, z0), at(a, z0)));
+        const loop = [sh.line(at(a, z0), at(b, z0)), sh.line(at(b, z0), at(b, z1)), sh.line(at(b, z1), at(a, z1)), sh.line(at(a, z1), at(a, z0))];
+        const pl = w.plane([a[0], a[1], z0], [b[1] - a[1], a[0] - b[0], 0], [b[0] - a[0], b[1] - a[1], 0]);
+        sh.face(pl, [loop.filter((e): e is number => e !== null)]);
+      } else {
+        // One smooth run: a spline edge top and bottom and one extruded side face between them
+        const run = el.curve;
+        const s = interpolate(run, chordParams(run));
+        const ct = w.curve(s, (c) => [c[0], c[1], z1]);
+        const cb = w.curve(s, (c) => [c[0], c[1], z0]);
+        const a = run[0];
+        const b = run[run.length - 1];
+        const et = sh.curveEdge(ct, at(a, z1), at(b, z1));
+        const eb = sh.curveEdge(cb, at(a, z0), at(b, z0));
+        topL.push(sh.oriented(et, true));
+        botL.push(sh.oriented(eb, false));
+        const side = w.add(`SURFACE_OF_LINEAR_EXTRUSION('',${ref(cb)},${ref(up)})`);
+        sh.face(side, [[sh.oriented(eb, true), sh.line(at(b, z0), at(b, z1))!, sh.oriented(et, false), sh.line(at(a, z1), at(a, z0))!]]);
+      }
     }
+    top.push(topL.filter((e): e is number => e !== null));
+    bot.push(botL.reverse().filter((e): e is number => e !== null));
   };
   const circleLoop = (cx: number, cy: number, r: number) => {
     const circ = (z: number) => w.add(`CIRCLE('',${ref(w.axis([cx, cy, z], [0, 0, 1], [1, 0, 0]))},${fmt(r)})`);
@@ -404,6 +702,142 @@ function bentSolid(w: Writer, part: StructuralPart, k: number, name: string) {
   return facetedSolid(w, faces, name);
 }
 
+/** Knot spacing (mm) of a bent part's face splines along its bend. */
+const BEND_KNOT_MM = 4;
+/** Sample spacing (mm) along a bent part's edges, halved locally until the edge keeps to its face within the tolerance. */
+const BEND_SAMPLE_MM = 5;
+const BEND_EDGE_TOL_MM = 1e-3;
+
+/**
+ * Copy k of a bent part as a smooth solid, when its bend has the shape of the side walls, tail sheets
+ * and hatch skins: W(u, v, w) = C(u) + v·V + w·N(u), a curve C swept along one straight direction V,
+ * with straight lines through the thickness. Then both faces are linear extrusions (along V) of one
+ * spline each, C(u) ± t/2·N(u) interpolated against u; every edge is sampled on those splines, so it
+ * lies on its face, and each side face is ruled between its top and bottom edge. Edges along v are
+ * straight lines with a planar side. Returns null for any other bend (it is then built from slabs).
+ */
+function smoothBentSolid(w: Writer, part: StructuralPart, k: number, name: string) {
+  const outer = wind(cleanLoop2(part.outline), 1);
+  const holes = part.holes.map((h) => wind(cleanLoop2(holePolygon(h)), -1)).filter((h) => h.length >= 3);
+  const all = [outer, ...holes].flat();
+  const uMin = Math.min(...all.map((p) => p[0]));
+  const uMax = Math.max(...all.map((p) => p[0]));
+  const vMin = Math.min(...all.map((p) => p[1]));
+  const vMax = Math.max(...all.map((p) => p[1]));
+  const t2 = part.thicknessMm / 2;
+  const q = new THREE.Vector3();
+  const W = (u: number, v: number, z: number): V3 => {
+    const r = part.warp!(q.set(u, v, z), k);
+    return toCad(r.x, r.y, r.z);
+  };
+  const V = sub(W(uMin, 1, 0), W(uMin, 0, 0));
+  const nu = Math.max(4, Math.ceil((uMax - uMin) / 5));
+  for (let i = 0; i <= nu; i++) {
+    const u = uMin + ((uMax - uMin) * i) / nu;
+    const c = W(u, 0, 0);
+    const N = scale(sub(W(u, 0, t2), W(u, 0, -t2)), 1 / (2 * t2));
+    for (const v of [vMin, vMax])
+      for (const z of [-t2, 0, t2]) {
+        const pred: V3 = [c[0] + v * V[0] + z * N[0], c[1] + v * V[1] + z * N[1], c[2] + v * V[2] + z * N[2]];
+        if (len(sub(W(u, v, z), pred)) > 1e-3) return null;
+      }
+    // Kept right-handed (a mirrored copy would turn the solid inside out)
+    const dC = sub(W(Math.min(u + 0.5, uMax), 0, 0), W(Math.max(u - 0.5, uMin), 0, 0));
+    if (dot(cross(dC, V), N) <= 0) return null;
+  }
+
+  const sh = new Shell(w);
+  // The two faces' generating splines, parametrised by u itself
+  // A warp is only meant for the part's own u range: the 1 mm margin is extended straight from the ends
+  const Wx = (u: number, z: number): V3 => {
+    const e = Math.min(Math.max(u, uMin), uMax);
+    if (e === u) return W(u, 0, z);
+    const d = u < uMin ? 0.5 : -0.5;
+    const p0 = W(e, 0, z);
+    return [0, 1, 2].map((i) => p0[i] + ((p0[i] - W(e + d, 0, z)[i]) * Math.abs(u - e)) / 0.5) as V3;
+  };
+  const C = (z: number) => approximate((u) => Wx(u, z), uMin - 1, uMax + 1, BEND_KNOT_MM);
+  const Ct = C(t2);
+  const Cb = C(-t2);
+  const P = (s: BSpline, [u, v]: Vec2): V3 => {
+    const c = evalSpline(s, u);
+    return [c[0] + v * V[0], c[1] + v * V[1], c[2] + v * V[2]];
+  };
+  const along = w.vector(V);
+  const topSurf = w.add(`SURFACE_OF_LINEAR_EXTRUSION('',${ref(w.curve(Ct, (c) => c as V3))},${ref(along)})`);
+  const botSurf = w.add(`SURFACE_OF_LINEAR_EXTRUSION('',${ref(w.curve(Cb, (c) => c as V3))},${ref(along)})`);
+
+  const top: number[][] = [];
+  const bot: number[][] = [];
+  for (const loop of [outer, ...holes]) {
+    const topL: (number | null)[] = [];
+    const botL: (number | null)[] = [];
+    for (const el of loopElements(loop)) {
+      const a = 'line' in el ? el.line[0] : el.curve[0];
+      const b = 'line' in el ? el.line[1] : el.curve[el.curve.length - 1];
+      if ('line' in el && Math.abs(a[0] - b[0]) < 1e-9) {
+        // Straight along v: a ruling line on both faces, with a planar side
+        topL.push(sh.line(P(Ct, a), P(Ct, b)));
+        botL.push(sh.line(P(Cb, b), P(Cb, a)));
+        sh.polygon([[P(Cb, a), P(Cb, b), P(Ct, b), P(Ct, a)]]);
+        continue;
+      }
+      // The element in 2D at t ∈ [0, 1] (on its own spline when curved), ends exact
+      let at2: (t: number) => Vec2;
+      let ts: number[];
+      if ('line' in el) {
+        at2 = (t) => (t <= 0 ? a : t >= 1 ? b : [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+        const m = Math.max(3, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / BEND_SAMPLE_MM));
+        ts = Array.from({ length: m + 1 }, (_, i) => i / m);
+      } else {
+        const prm = chordParams(el.curve);
+        const L = prm[prm.length - 1];
+        const s2 = interpolate(el.curve, prm.map((x) => x / L));
+        at2 = (t) => (t <= 0 ? a : t >= 1 ? b : (evalSpline(s2, t) as Vec2));
+        ts = [0];
+        for (let j = 0; j + 1 < prm.length; j++) {
+          const m = Math.max(1, Math.ceil((prm[j + 1] - prm[j]) / BEND_SAMPLE_MM));
+          for (let i = 1; i <= m; i++) ts.push((prm[j] + ((prm[j + 1] - prm[j]) * i) / m) / L);
+        }
+      }
+      // Edge splines through samples on the face splines, refined where they stray from the face
+      const off = (sp: BSpline, X: V3, [u, v]: Vec2) => {
+        const n = unit(cross(sub(evalSpline(sp, u + 0.01) as V3, evalSpline(sp, u - 0.01) as V3), V));
+        return Math.abs(dot(sub(X, P(sp, [u, v])), n));
+      };
+      let T: BSpline;
+      let B: BSpline;
+      for (let round = 0; ; round++) {
+        const q2 = ts.map(at2);
+        const prm = chordParams(q2);
+        T = interpolate(q2.map((p) => P(Ct, p)), prm);
+        B = interpolate(q2.map((p) => P(Cb, p)), prm);
+        if (round === 5) break;
+        const next = [ts[0]];
+        for (let i = 0; i + 1 < ts.length; i++) {
+          const tm = (ts[i] + ts[i + 1]) / 2;
+          const pm = (prm[i] + prm[i + 1]) / 2;
+          const qm = at2(tm);
+          if (off(Ct, evalSpline(T, pm) as V3, qm) > BEND_EDGE_TOL_MM || off(Cb, evalSpline(B, pm) as V3, qm) > BEND_EDGE_TOL_MM) next.push(tm);
+          next.push(ts[i + 1]);
+        }
+        if (next.length === ts.length) break;
+        ts = next;
+      }
+      const et = sh.curveEdge(w.curve(T, (c) => c as V3), P(Ct, a), P(Ct, b));
+      const eb = sh.curveEdge(w.curve(B, (c) => c as V3), P(Cb, a), P(Cb, b));
+      topL.push(sh.oriented(et, true));
+      botL.push(sh.oriented(eb, false));
+      sh.face(w.ruled(B, T), [[sh.oriented(eb, true), sh.line(P(Cb, b), P(Ct, b))!, sh.oriented(et, false), sh.line(P(Ct, a), P(Cb, a))!]]);
+    }
+    top.push(topL.filter((e): e is number => e !== null));
+    bot.push(botL.reverse().filter((e): e is number => e !== null));
+  }
+  sh.face(topSurf, top, true);
+  sh.face(botSurf, bot, false);
+  return sh.finish(name);
+}
+
 // ---------------------------------------------------------------------------
 // Assembly
 // ---------------------------------------------------------------------------
@@ -429,12 +863,12 @@ function rigidPlacement(m: THREE.Matrix4): { o: V3; z: V3; x: V3 } | null {
 
 export interface StepExport {
   text: string;
-  stats: { components: number; instances: number; solids: number; surfaces: number };
+  stats: { components: number; instances: number; solids: number; surfaces: number; /** bent copies as smooth solids (rest: slabs) */ smooth: number; slabs: number };
 }
 
 export function generateStep(cfg: PlaneConfig, fileName = 'aerocad.step'): StepExport {
   const w = new Writer();
-  const stats = { components: 0, instances: 0, solids: 0, surfaces: 0 };
+  const stats = { components: 0, instances: 0, solids: 0, surfaces: 0, smooth: 0, slabs: 0 };
   const app = w.add(`APPLICATION_CONTEXT('automotive design')`);
   w.add(`APPLICATION_PROTOCOL_DEFINITION('international standard','automotive_design',2000,${ref(app)})`);
   const pc = w.add(`PRODUCT_CONTEXT('',${ref(app)},'mechanical')`);
@@ -504,7 +938,21 @@ export function generateStep(cfg: PlaneConfig, fileName = 'aerocad.step'): StepE
     const name = `${partCode(part)} ${part.label}`;
     const out: { node: Node; at: { o: V3; z: V3; x: V3 }; name: string }[] = [];
     if (part.warp) {
-      const bodies = part.instances.map((_, k) => bentSolid(w, part, k, `${name}${part.instances.length > 1 ? ` #${k + 1}` : ''}`));
+      const bodies = part.instances.map((_, k) => {
+        const inst = `${name}${part.instances.length > 1 ? ` #${k + 1}` : ''}`;
+        let body: { id: number; solid: boolean } | null = null;
+        try {
+          body = smoothBentSolid(w, part, k, inst);
+        } catch {
+          body = null;
+        }
+        if (body?.solid) {
+          stats.smooth++;
+          return body;
+        }
+        stats.slabs++;
+        return bentSolid(w, part, k, inst);
+      });
       out.push({ node: leaf(name, bodies), at: AT_ORIGIN, name });
       return out;
     }
