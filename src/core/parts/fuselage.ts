@@ -272,7 +272,27 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     const pieces: { outline: Vec2[]; holes: PartHole[]; top: boolean }[] = [];
     const top = Math.max(...outline.map((p) => p[1]));
     const bot = Math.min(...outline.map((p) => p[1]));
-    if (band && band.low - dims.zc < top && band.high - dims.zc > bot) {
+    if (band && slimRim && band.low - dims.zc < top && band.high - dims.zc > bot) {
+      // Cessna 172 v2 F3: between the walls it runs on up through the wing band to the root airfoil's
+      // top (the windshield's rear edge lands on it); the band part stays solid with three round holes
+      // in a row, the slim frame stays below it
+      const vLow = band.low - dims.zc;
+      const vTop = Math.min(top, band.high - dims.zc);
+      const full = cleanLoop(clipV(outline, -Infinity, vTop));
+      const kept = holes.filter((h) => h.layer !== 'LIGHTENING_HOLES' && holeInside(h, full));
+      const lowerFrame = frameHole(cleanLoop(clipV(outline, -Infinity, vLow)));
+      if (lowerFrame) kept.push(lowerFrame);
+      const us = full.map(([u]) => u);
+      const span = Math.max(...us) - Math.min(...us);
+      // 4 mm land at the top edge; below, the band merges with the frame's 6 mm top bar
+      const d = Math.min(12, vTop - vLow - 6, span / 3 - V2_TAIL_RIM_MM);
+      if (d >= 5)
+        for (const k of [-1, 0, 1]) {
+          const h: PartHole = { shape: 'round', cx: (k * span) / 3.2, cy: vTop - 4 - d / 2, w: d, h: d, layer: 'LIGHTENING_HOLES' };
+          if (holeInside(h, full)) kept.push(h);
+        }
+      pieces.push({ outline: full, holes: kept, top: false });
+    } else if (band && band.low - dims.zc < top && band.high - dims.zc > bot) {
       const lower = cleanLoop(clipV(outline, -Infinity, band.low - dims.zc - 0.5));
       const upper = cleanLoop(clipV(outline, band.high - dims.zc + 0.5, Infinity));
       for (const [pc, isTop] of [
