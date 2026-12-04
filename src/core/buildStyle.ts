@@ -49,6 +49,7 @@ export function applyBuildStyle(cfg: PlaneConfig, style: BuildStyle): PlaneConfi
       ...rest,
       wingSkin: foamy(cfg.materials.wingSkin) ? 'polyfoam_5mm' : cfg.materials.wingSkin,
       fuselage: foamy(cfg.materials.fuselage) ? 'polyfoam_5mm' : cfg.materials.fuselage,
+      tail: foamy(cfg.materials.tail) ? 'polyfoam_5mm' : cfg.materials.tail,
     },
   };
 }

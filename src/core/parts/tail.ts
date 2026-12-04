@@ -160,6 +160,21 @@ const rect = (u0: number, u1: number, v0: number, v1: number): Vec2[] => [
   [u0, v1],
 ];
 
+/**
+ * Hybrid (foam) Cessna 172 v2: the tail surfaces are flat 5 mm foam sheets, cut whole (no ribs, no
+ * airfoil, no lattice openings) from the same outlines as the built-up tail.
+ */
+export function hasFoamTail(cfg: PlaneConfig): boolean {
+  return getBuildStyle(cfg) === 'hybrid' && cfg.planeType === 'cessna172_v2' && cfg.hasTail;
+}
+
+/** Tail parts: the built-up lattice tail, or the solid foam-sheet tail (hasFoamTail). */
+export function buildTailParts(cfg: PlaneConfig): StructuralPart[] {
+  if (getBuildStyle(cfg) === 'builtup') return buildLatticeTail(cfg);
+  if (!hasFoamTail(cfg)) return [];
+  return buildLatticeTail(cfg).map((p) => ({ ...p, holes: [] }));
+}
+
 export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
   const out: StructuralPart[] = [];
   const tf = getTailFrame(cfg);
@@ -208,22 +223,22 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     const efw = Math.max(4, fw * 0.8);
     const ze = zs.filter((z) => te(z) - (xh + hingeGap) > 6);
     const nh = hg.notchHalf;
-    if (mp && nh > 0) {
+    if ((mp || hasFoamTail(cfg)) && nh > 0) {
       // Two halves (one outline, mirrored copy) either side of the rudder gap, joined by the U-wire:
       // groove along the leading edge for its long leg, slot aft for its bent end. The inner edge is
       // slanted along the rudder's sweep (narrow gap at the hinge, wider at the trailing edge).
       const zR = [0, ...ze.filter((z) => z > 0.5)];
       if (zR.length > 2) {
         let outline = cleanLoop([...zR.map((z) => [front(), z] as Vec2), ...zR.slice().reverse().map((z) => [te(z), z] as Vec2)]);
-        const w = mp.wire;
+        // Foam halves (no mount plan) have no U-wire groove/slot
+        const w = mp?.wire;
         const uF = front();
         const uFar = uF + tf.c0 + 50;
         const zAt = (u: number) => hg.notchAt(u + tf.hX);
         const nhF = zAt(uF);
         for (const c of [
           [[uF - 5, -1], [uF - 5, zAt(uF) - 0.01], [uFar, zAt(uFar)], [uFar, -1]] as Vec2[],
-          rect(uF - 1, uF + w.groove, nhF - 1, w.zRun),
-          rect(uF - 1, uF + w.leg, w.zRun - w.groove, w.zRun),
+          ...(w ? [rect(uF - 1, uF + w.groove, nhF - 1, w.zRun), rect(uF - 1, uF + w.leg, w.zRun - w.groove, w.zRun)] : []),
         ]) {
           const r = subtractPolygon(outline, c);
           if (r.outline.length >= 3) outline = r.outline;
@@ -236,7 +251,7 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
           material,
           thicknessMm: t,
           outline,
-          holes: latticeOpenings(Math.max(w.zRun, nh), zR[zR.length - 1], front, te, ribZ, efw, (u, z) => [u, z]),
+          holes: latticeOpenings(Math.max(w?.zRun ?? 0, nh), zR[zR.length - 1], front, te, ribZ, efw, (u, z) => [u, z]),
           instances: [stabFrame, frame(X, NEG(Z), Y, pos)],
         });
       }

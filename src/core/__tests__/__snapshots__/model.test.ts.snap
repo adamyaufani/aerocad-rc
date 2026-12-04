@@ -209,8 +209,8 @@ exports[`preset cessna172_v2 > style builtup > matches the key-numbers snapshot 
 
 exports[`preset cessna172_v2 > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 706,
-  "cgPctMac": 23.6,
+  "auwG": 704,
+  "cgPctMac": 22.8,
   "cutList": [
     "2x376 Wing Strut",
     "2x379 Wing Strut",
@@ -224,6 +224,10 @@ exports[`preset cessna172_v2 > style hybrid > matches the key-numbers snapshot 1
     "firewall": 1,
     "former": 8,
     "hardpoint": 3,
+    "tail_elevator": 2,
+    "tail_fin": 1,
+    "tail_rudder": 1,
+    "tail_stab": 1,
     "wing_aileron": 2,
     "wing_flap": 2,
     "wing_joiner": 1,
@@ -231,7 +235,7 @@ exports[`preset cessna172_v2 > style hybrid > matches the key-numbers snapshot 1
   },
   "sheet": [
     1058,
-    976,
+    1344,
   ],
   "sticks": [
     "wing_strut:376/378/376/378",

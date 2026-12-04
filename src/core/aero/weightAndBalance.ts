@@ -219,11 +219,11 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
 
   const tailParts = parts.filter((p) => TAIL_KINDS.includes(p.kind));
   if (tailParts.length) {
-    // Built-up lattice tail: weigh the cut parts, plus film on both faces of each outline
+    // Tail cut as flat parts: weigh them, plus film on both faces of each balsa outline (foam sheets bare)
     const lattice = partsMass(tailParts);
     const film = getMaterial('film_covering');
     const filmArealG = film.thicknessMm * film.densityKgM3 * 1e-6; // g/mm²
-    const filmMassG = tailParts.reduce(
+    const filmMassG = tailParts.filter((p) => getMaterial(p.material).process === 'laser').reduce(
       (g, p) => g + 2 * partAreaCentroid({ ...p, holes: [] }).area * filmArealG * p.instances.length,
       0
     );

@@ -48,7 +48,8 @@ export const FuselageTab: React.FC = () => {
         <div className="select-row">
           <label>Profil Cross-Section</label>
           <div className="pill-group" style={{ width: 190 }}>
-            {(['box', 'chamfered'] as const).map((sh) => (
+            {/* Chamfer is a built-up (balsa) option only; the foam hybrid keeps it simple: box */}
+            {(getBuildStyle(cfg) === 'builtup' ? (['box', 'chamfered'] as const) : (['box'] as const)).map((sh) => (
               <button
                 key={sh}
                 className={`pill-btn ${shownShape === sh ? 'active' : ''}`}

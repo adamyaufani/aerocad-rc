@@ -70,7 +70,8 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             (takikan bawah rib, mengikuti dihedral), tutup hatch ply 1,5 mm L/R, blok dudukan,
                             lubang kabel rib root→bay; getWingServoBay()/getWingServoCentres() dipakai 3D & W&B
   fuseKeels.ts              keel atas/bawah (chamfered/oval) + slot half-lap pasangannya di former (getKeelSpec)
-  tail.ts                   ekor rangka built-up (stab/elevator, fin/rudder); getTailMountPlan: stab tembus slot
+  tail.ts                   ekor rangka built-up (stab/elevator, fin/rudder); Hybrid Cessna v2 (hasFoamTail): outline sama tapi
+                            pelat polyfoam 5 mm utuh (tanpa rib/airfoil/lubang), elevator 2 belahan tanpa kawat U; getTailMountPlan: stab tembus slot
                             side wall (TE dipotong mundur dari former ekor), fin duduk di atas body + tab ke stab,
                             elevator 2 belahan + kawat U (music wire, cut list); body berakhir di tail post (getTailPostX); Cessna v2: fin + rudder
                             swept back 15° termasuk garis engsel (getFinSweepTan/finSweepShift, pivot di bidang stab); LE fin

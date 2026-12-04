@@ -346,7 +346,8 @@ export function buildAircraftMeshes(
   const tf = getTailFrame(cfg);
   const { hZ, hY, hX, hHalf, c0, c1 } = tf;
   void lastDims;
-  const builtupTail = getBuildStyle(cfg) === 'builtup';
+  // Tail cut as flat parts (built-up lattice, or foam sheets): no airfoil skin or ribs drawn here
+  const builtupTail = parts.some((p) => TAIL_KINDS.includes(p.kind));
 
   if (tf.hasStab && !builtupTail) {
     const uRh = STAB_TIP_ROUND_U;
