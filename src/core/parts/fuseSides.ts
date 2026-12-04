@@ -99,6 +99,8 @@ const rectUV = (u0: number, u1: number, v0: number, v1: number): Vec2[] => [[u0,
 const DOOR_WEB_MM = 8;
 /** Cessna 172 v2: fillet radius of the windshield notch's corners at the window post. */
 const V2_NOTCH_R_MM = 8;
+/** Cessna 172 v2: corner radius of the side walls' truss openings. */
+const V2_TRUSS_R_MM = 4;
 /** Cessna 172 v2: solid band between the cabin windows' sill and the openings below them. */
 const V2_SILL_WEB_MM = 11;
 
@@ -603,8 +605,11 @@ export function buildFuseSides(
         // Skip slivers: a real opening needs some area and some width
         const ys = pc.map((q) => q[1]);
         const us = pc.map((q) => q[0]);
-        if (pc.length >= 3 && polyAreaCentroid(pc).area > 250 && Math.max(...ys) - Math.min(...ys) > 10 && Math.max(...us) - Math.min(...us) > 10)
-          holes.push(polyHole(pc, 'LIGHTENING_HOLES'));
+        if (pc.length >= 3 && polyAreaCentroid(pc).area > 250 && Math.max(...ys) - Math.min(...ys) > 10 && Math.max(...us) - Math.min(...us) > 10) {
+          // v2: rounded corners like the formers' openings (no sharp notches at the truss joints)
+          const r = v2 ? roundCorners(pc, V2_TRUSS_R_MM) : pc;
+          holes.push(polyHole(r.length >= 3 ? r : pc, 'LIGHTENING_HOLES'));
+        }
       }
     }
 
