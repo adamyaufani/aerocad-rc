@@ -3,6 +3,7 @@ import type { PlaneConfig } from '../types';
 import { computeBatteryMetrics } from '../aero/battery';
 import { getCessnaDeckY, getCessnaStations, getFormerStationsX, getFuseDimsAtX, getFuselageStartX, getSideWallTopY, isCessnaKit } from '../geometry/fuselageShape';
 import { getMaterial } from '../materials/materials';
+import { getEscSize } from '../hardware/componentSizes';
 import { getFuseInnerWidth, getFuseSideThickness, type FormerSlot } from './fuseSides';
 import { getSteeringServoPlan } from './hardpoints';
 import { offsetPolygonRobust, roundCorners, unionPolygons } from './clipper';
@@ -55,6 +56,11 @@ export function getBatteryHatchPlan(cfg: PlaneConfig) {
   return { xFw, tFw, xF2, xa, xb, deckY, ts, lid, keeper, rib, keepers, len: xb - xa };
 }
 
+/** Cessna 172 v2: battery shelf this far over the floor's inner face (more room above the pack). */
+const SHELF_FLOOR_GAP_MM = 10;
+/** Floor sheet under the shelf (the nose bottom plate is the thickest, 3 mm ply). */
+const SHELF_FLOOR_SHEET_MM = 3;
+
 /** Gap (mm) between a cabin former's face and the battery door's edge: room for the door's magnet block. */
 export const DOOR_EDGE_MM = 9;
 
@@ -89,7 +95,7 @@ export function getBatteryShelfPlan(cfg: PlaneConfig) {
   const bat = computeBatteryMetrics(cfg.battery);
   const { thicknessMm: t, material } = resolvePartSpec(cfg, 'battery_tray', cfg.materials.batteryTray, getMaterial(cfg.materials.batteryTray).thicknessMm);
   // From the middle of the hatch opening (the pack goes in tail first) to behind its CG position
-  const x0 = Math.max(hp.xa + 6, hp.xb - bat.lengthMm * 0.6);
+  let x0 = Math.max(hp.xa + 6, hp.xb - bat.lengthMm * 0.6);
   let x1 = Math.max(cfg.battery.posX + bat.lengthMm / 2 + 8, hp.xb + 20);
   // With a side door the pack slides back until it is clear of the cabin former, then lifts out: the
   // shelf carries it there
@@ -98,8 +104,24 @@ export function getBatteryShelfPlan(cfg: PlaneConfig) {
   const d0 = getFuseDimsAtX(cfg, hp.xb);
   const floor = d0.zc - d0.h / 2;
   const steer = getSteeringServoPlan(cfg);
-  // Over the steering servo and its arm, else high enough for the ESC underneath
-  const bottom = Math.max(floor + 28, steer ? steer.armY + 6 : -Infinity);
+  let bottom: number;
+  if (cfg.planeType === 'cessna172_v2') {
+    // Cessna 172 v2: low shelf, ~10 mm over the floor, for more room above the pack. It starts behind
+    // the steering servo (the pack goes in through the hatch tail first, tilted over the servo)
+    if (steer) x0 = Math.max(x0, steer.xc + steer.L / 2 + 3);
+    let floorIn = -Infinity;
+    for (let x = x0; x <= x1; x += 10) {
+      const d = getFuseDimsAtX(cfg, x);
+      floorIn = Math.max(floorIn, d.zc - d.h / 2 + SHELF_FLOOR_SHEET_MM);
+    }
+    // A flat ESC on the floor under the shelf needs its thickness and a little air
+    const esc = getEscSize(cfg.electronics.esc.weightG);
+    const escUnder = cfg.electronics.esc.posX + esc.lengthMm / 2 > x0 && cfg.electronics.esc.posX - esc.lengthMm / 2 < x1;
+    bottom = floorIn + Math.max(SHELF_FLOOR_GAP_MM, escUnder ? esc.thickMm + 2 : 0);
+  } else {
+    // Over the steering servo and its arm, else high enough for the ESC underneath
+    bottom = Math.max(floor + 28, steer ? steer.armY + 6 : -Infinity);
+  }
   const yTop = bottom + t;
   const W = Math.min(bat.widthMm + 16, getFuseInnerWidth(cfg, hp.xF2) - 2 * 10 - 8);
   // One pair of tabs per bay, clear of the formers
