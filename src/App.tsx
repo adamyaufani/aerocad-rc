@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Box,
+  Boxes,
   Download,
   FileCode2,
   FileText,
@@ -137,6 +138,15 @@ export default function App() {
     notify(`Binary STL (${mode === 'skeleton' ? 'Skeleton' : 'Full Assembly'}) berhasil diekspor!`);
   };
 
+  const handleExportSTEP = async () => {
+    notify('Membuat STEP…');
+    const { generateStep } = await import('./core/exporters/stepExporter');
+    const file = `${slug}-assembly.step`;
+    const { text, stats } = generateStep(config, file);
+    downloadFile(text, file, 'model/step');
+    notify(`STEP assembly: ${stats.components} komponen, ${stats.instances} instance — buka di Fusion 360 (Upload / Open).`);
+  };
+
   // Ctrl/⌘+S → save the active design, or save the current one under its toolbar name
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -253,6 +263,9 @@ export default function App() {
           </button>
           <button className="btn" onClick={handleExportDXF} title="Export DXF Sketch (Insert DXF di Fusion 360)">
             <FileCode2 size={13} /> <span className="btn-label">DXF Fusion</span>
+          </button>
+          <button className="btn" onClick={handleExportSTEP} title="Export STEP assembly (solid B-rep per part, bisa diedit di Fusion 360)">
+            <Boxes size={13} /> <span className="btn-label">STEP</span>
           </button>
           <button className="btn btn-primary" onClick={handleExportSTL} title="Export 3D Binary STL">
             <Download size={13} /> STL

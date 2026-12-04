@@ -159,3 +159,28 @@ export function subtractPolygonAll(poly: Vec2[], cut: Vec2[]): Vec2[][] {
   const sign = Math.sign(signedArea(poly));
   return out.map(fromPath).map((p) => (Math.sign(signedArea(p)) === sign ? p : p.reverse()));
 }
+
+/**
+ * The region `outer` minus `holes`, cut to the strip u0 ≤ u ≤ u1: its pieces, each an outer loop
+ * (counter-clockwise) with its holes (clockwise). Islands inside holes come out as pieces of their own.
+ * Neighbouring strips cut at the same u get bit-identical points along that line.
+ */
+export function sliceRegion(outer: Vec2[], holes: Vec2[][], u0: number, u1: number): { outer: Vec2[]; holes: Vec2[][] }[] {
+  const c = new ClipperLib.Clipper();
+  c.AddPaths([outer, ...holes].map(toPath), ClipperLib.PolyType.ptSubject, true);
+  const V = 1e5;
+  c.AddPath(toPath([[u0, -V], [u1, -V], [u1, V], [u0, V]]), ClipperLib.PolyType.ptClip, true);
+  const tree = new ClipperLib.PolyTree();
+  c.Execute(ClipperLib.ClipType.ctIntersection, tree, ClipperLib.PolyFillType.pftEvenOdd, ClipperLib.PolyFillType.pftNonZero);
+  const wound = (p: Vec2[], sign: number) => (Math.sign(signedArea(p)) === sign ? p : p.reverse());
+  const out: { outer: Vec2[]; holes: Vec2[][] }[] = [];
+  const walk = (node: ClipperLib.PolyNode) => {
+    for (const ch of node.Childs()) {
+      if (ch.IsHole()) continue;
+      out.push({ outer: wound(fromPath(ch.Contour()), 1), holes: ch.Childs().map((h) => wound(fromPath(h.Contour()), -1)) });
+      for (const h of ch.Childs()) walk(h);
+    }
+  };
+  walk(tree);
+  return out;
+}

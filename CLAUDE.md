@@ -75,7 +75,10 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
 core/geometry/              bentuk luar: fuselageShape, stations (stasiun sayap; getWingSurfaceZones = aileron + flap, rib ke rib), tailPlanform,
                             aircraftGeometry (mesh 3D: kulit + skeleton dari parts)
 core/aero/                  weightAndBalance (pakai computeModel), aerodynamics, battery
-core/exporters/             layout2d (tata letak template, kerf, label grafir, cut list), svg/dxf/pdf/stl
+core/exporters/             layout2d (tata letak template, kerf, label grafir, cut list), svg/dxf/pdf/stl;
+                            stepExporter: STEP AP214 assembly (grup Sayap/Badan/Ekor/Strip): part datar = B-rep eksak
+                            (ekstrusi, lubang bulat = silinder) 1 komponen + instance per salinan; part ditekuk = irisan
+                            pelat datar per ~10 mm (sliceRegion di clipper.ts); strip = solid faceted
 core/sketch.ts              sketsa gambar tangan: lembar = tampilan ortho (2 sumbu dunia) + region; item 'cutout' dipetakan
                             balik ke outline datar part target (Newton, juga part ber-warp) lalu dikurangkan di akhir
                             buildStructuralParts; item 'note' hanya spek (export SVG/JSON). config.sketches
