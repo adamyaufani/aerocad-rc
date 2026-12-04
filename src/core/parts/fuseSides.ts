@@ -5,7 +5,9 @@ import { getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getBuildStyle } from '../buildStyle';
 import { getMaterial } from '../materials/materials';
 import {
+  getCessnaDeckY,
   getCessnaStations,
+  getCessnaV2WindowXs,
   getFuseDimsAtX,
   getFuselagePodLength,
   getFuselageStartX,
@@ -88,6 +90,52 @@ function developSide(cfg: PlaneConfig, ts: number) {
     xAt: (u: number) => interp(us, xs, u),
     zAt: (x: number) => interp(xs, zm, x),
     slope,
+  };
+}
+
+const rectUV = (u0: number, u1: number, v0: number, v1: number): Vec2[] => [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+
+/** Cessna 172 v2: solid wall kept round the battery door's opening (its frame and magnet blocks). */
+const DOOR_WEB_MM = 8;
+/** Cessna 172 v2: solid band between the cabin windows' sill and the openings below them. */
+const V2_SILL_WEB_MM = 11;
+
+/**
+ * Cessna 172 v2 cabin side (developed u, world Y), after the full-size side view. Stations are fractions
+ * of the root chord from the wing LE, so the layout scales with the wing:
+ * - the windshield wraps round to the front window post (uPost), open ahead of it above the deck line;
+ * - front (door) window uf0…uf1, a post, then the teardrop rear window ur0…ur1 ending ahead of the
+ *   bulkhead behind it (xBack);
+ * - the windows' sill is a fixed height over the thrust line, their head a margin under the root rib.
+ */
+function getV2CabinPlan(cfg: PlaneConfig, dev: ReturnType<typeof developSide>, rootLoop: Vec2[]) {
+  if (!isCessnaKit(cfg) || cfg.planeType !== 'cessna172_v2' || rootLoop.length < 3) return null;
+  const cs = getCessnaStations(cfg);
+  if (cs.cabinBack === null) return null;
+  const wx = getCessnaV2WindowXs(cfg);
+  const tF = getMaterial(cfg.materials.fuselage).thicknessMm;
+  const uf0 = dev.uAt(wx.front0);
+  const uf1 = dev.uAt(wx.front1);
+  const ur0 = uf1 + 15;
+  const ur1 = dev.uAt(cs.cabinBack) - tF / 2 - 7;
+  const sill = cfg.fuseHeight * 0.08;
+  // Head: 4 mm under the root rib's lowest point over the windows (R0 glues to the wall above)
+  const uTE = Math.max(...rootLoop.map(([u]) => u));
+  const under = rootLoop.filter(([u]) => u >= uf0 && u <= Math.min(ur1, uTE)).map(([, v]) => v);
+  const head = (under.length ? Math.min(...under) : sill + 40) - 4;
+  if (ur1 - ur0 < 30 || head - sill < 20) return null;
+  return {
+    uNotch0: Math.min(...rootLoop.map(([u]) => u)) - 6,
+    uPost: dev.uAt(wx.post),
+    deckY: getCessnaDeckY(cfg),
+    uf0,
+    uf1,
+    ur0,
+    ur1,
+    sill,
+    head,
+    xBack: cs.cabinBack,
+    rootKeep: offsetPolygonRobust(rootLoop, 4),
   };
 }
 
@@ -209,6 +257,31 @@ export function buildFuseSides(
       holes.push(wire);
   }
 
+  // Root airfoil section on the wall (developed u, world Y): R0 glues to the wall inside it
+  const rootLoop = (() => {
+    const upper = [...(foil.upper as Vec2[])].sort((a, b) => a[0] - b[0]);
+    const lower = [...(foil.lower as Vec2[])].sort((a, b) => b[0] - a[0]);
+    return cleanLoop(
+      [...upper, ...lower].map(([fx, fy]): Vec2 => {
+        const [wx, wy] = airfoilPointToWorld(fx, fy, sideSt);
+        return [dev.uAt(wx), wy];
+      })
+    );
+  })();
+  const v2Cabin = getV2CabinPlan(cfg, dev, rootLoop);
+  if (v2Cabin) {
+    // Cessna 172 v2: the windshield's clear plastic wraps round to the front window post (as on the full
+    // size), so the wall ahead of the post is open above the deck line. Only R0's patch (plus a margin)
+    // stays, as the roof lip the rib glues to.
+    let notch = [rectUV(v2Cabin.uNotch0 - 5, v2Cabin.uPost, v2Cabin.deckY, 1e3)];
+    if (v2Cabin.rootKeep.length >= 3) notch = notch.flatMap((pc) => subtractPolygonAll(pc, v2Cabin.rootKeep));
+    for (const pc of notch) {
+      if (pc.length < 3 || polyAreaCentroid(pc).area < 1) continue;
+      const res = subtractPolygon(outline, pc);
+      if (res.outline.length >= 3) outline = res.outline;
+    }
+  }
+
   for (const s of slots) {
     // A slot at the wall's end (the firewall's tabs) is an open notch in the edge
     const u0 = dev.uAt(s.x) - (s.t + SLOT_CLEARANCE_MM) / 2;
@@ -233,7 +306,6 @@ export function buildFuseSides(
   // The openings differ per side only where the v2 battery door replaces the right cabin windows, so
   // they are cut by one function run per wall.
   type DoorCut = { du0: number; du1: number; dv0: number; dv1: number; sill: number };
-  const rectUV = (u0: number, u1: number, v0: number, v1: number): Vec2[] => [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
   const shelfPlan = getBatteryShelfPlan(cfg);
   const cutOpenings = (holes: PartHole[], doorSpan: { x0: number; x1: number } | null): DoorCut | null => {
     const shelfTop = shelfPlan ? shelfPlan.yTop : null;
@@ -245,19 +317,8 @@ export function buildFuseSides(
     // Solid where something bears on the wall: the wing root (R0 glues to it, and the joiner, spars,
     // pin and lock tab pass through) and around every tab slot (formers, servo tray).
     const keep: Vec2[][] = [];
-    let rootKeep: Vec2[] = [];
-    {
-      const upper = [...(foil.upper as Vec2[])].sort((a, b) => a[0] - b[0]);
-      const lower = [...(foil.lower as Vec2[])].sort((a, b) => b[0] - a[0]);
-      const root = cleanLoop(
-        [...upper, ...lower].map(([fx, fy]): Vec2 => {
-          const [wx, wy] = airfoilPointToWorld(fx, fy, sideSt);
-          return [dev.uAt(wx), wy];
-        })
-      );
-      if (root.length >= 3) rootKeep = offsetPolygonRobust(root, 6);
-      if (rootKeep.length >= 3) keep.push(rootKeep);
-    }
+    const rootKeep: Vec2[] = v2Cabin ? v2Cabin.rootKeep : rootLoop.length >= 3 ? offsetPolygonRobust(rootLoop, 6) : [];
+    if (rootKeep.length >= 3) keep.push(rootKeep);
     for (const sl of slots) {
       const cu = dev.uAt(sl.x);
       const m = 5;
@@ -315,6 +376,59 @@ export function buildFuseSides(
         panelRegions.push([dev.uAt(xa), dev.uAt(xb), Math.max(...e.map((q) => q.bot)), Math.min(...e.map((q) => q.top))]);
       }
     }
+    if (v2Cabin && cs) {
+      // Cessna 172 v2 cabin, after the full-size side view: a rectangular front (door) window, a post,
+      // then the teardrop rear window running back past the wing TE to the bulkhead behind it; a big
+      // opening under each window, a solid band at the floor. The cabin-end former crosses the rear
+      // window (seen through it like the full size's rear bulkhead); the openings below stop at it.
+      const { uf0, uf1, ur0, ur1, sill, head } = v2Cabin;
+      const doorCut =
+        doorSpan && shelfTop !== null
+          ? { du0: dev.uAt(doorSpan.x0), du1: dev.uAt(doorSpan.x1), dv0: shelfTop + 6, dv1: head, sill }
+          : null;
+      if (doorCut && doorCut.dv1 - doorCut.dv0 > 30 && doorCut.du1 - doorCut.du0 > 60) {
+        // Battery door (right wall): it replaces the windows and openings it overlaps
+        holes.push(polyHole(roundCorners(rectUV(doorCut.du0, doorCut.du1, doorCut.dv0, doorCut.dv1), 3), 'DOOR'));
+        door = doorCut;
+      }
+      // A solid zone that only nicks a rectangle's top or bottom edge (a slot surround a few mm into it)
+      // moves that edge instead, so the opening stays a clean rectangle
+      const fitRect = (u0: number, u1: number, v0: number, v1: number): Vec2[] => {
+        for (const kz of keep) {
+          const us = kz.map(([u]) => u);
+          const vs = kz.map(([, v]) => v);
+          if (Math.max(...us) <= u0 || Math.min(...us) >= u1 || Math.max(...us) - Math.min(...us) > 60) continue;
+          const lo = Math.min(...vs);
+          const hi = Math.max(...vs);
+          if (lo < v1 && lo > v1 - 8 && hi > v1) v1 = lo;
+          if (hi > v0 && hi < v0 + 8 && lo < v0) v0 = hi;
+        }
+        return rectUV(u0, u1, v0, v1);
+      };
+      const clearOf = (pcs: Vec2[][], zones: Vec2[][]) =>
+        zones.reduce((acc, z) => acc.flatMap((pc) => (pc.length >= 3 ? subtractPolygonAll(pc, z) : [])), pcs);
+      const doorZone = door ? [rectUV(door.du0 - DOOR_WEB_MM, door.du1 + DOOR_WEB_MM, door.dv0 - DOOR_WEB_MM, 1e3)] : [];
+      // Front window and teardrop rear window
+      const n = 24;
+      const tipV = sill + 0.4 * (head - sill);
+      const tear: Vec2[] = [
+        ...Array.from({ length: n + 1 }, (_, k): Vec2 => [ur0 + ((ur1 - ur0) * k) / n, sill + (tipV - sill) * (k / n) ** 1.6]),
+        ...Array.from({ length: n }, (_, k): Vec2 => {
+          const t = 1 - (k + 1) / n;
+          return [ur0 + (ur1 - ur0) * t, t <= 0.45 ? head : head - (head - tipV) * ((t - 0.45) / 0.55) ** 2];
+        }),
+      ];
+      for (const w of clearOf([fitRect(uf0, uf1, sill, head), tear], doorZone)) addWindow(w);
+      // Openings under the windows, split at any former they cross
+      const lowTop = sill - V2_SILL_WEB_MM;
+      const lowBot = -cfg.fuseHeight * 0.288;
+      if (lowTop - lowBot > 15) {
+        const posts = stations
+          .filter((st) => dev.uAt(st.x) > uf0 && dev.uAt(st.x) < ur1)
+          .map((st) => rectUV(dev.uAt(st.x) - st.t / 2 - 5, dev.uAt(st.x) + st.t / 2 + 5, -1e3, 1e3));
+        for (const w of clearOf([fitRect(uf0, uf1, lowBot, lowTop), fitRect(ur0, ur1, lowBot, lowTop)], [...posts, ...doorZone])) addWindow(w);
+      }
+    }
     for (let i = 1; i + 2 < sorted.length; i++) {
       const a = sorted[i];
       const b = sorted[i + 1];
@@ -327,6 +441,7 @@ export function buildFuseSides(
       const e = xs.map(edgeAt);
       if (Math.min(...e.map((q) => q.top - q.bot)) < 15) continue;
       const mid = (a.x + b.x) / 2;
+      if (v2Cabin && cs && mid > cs.wingStart && mid < v2Cabin.xBack) continue; // cut above
       if (cs && !v2 && mid > cs.cabinEnd && mid < cs.rearStepEnd) continue; // solid behind the cabin
       if (cs && b.x > cs.cowlEnd + 1 && a.x < cs.wingStart - 1) {
         // Solid under the windshield (cabin front, highly loaded); v2 only cuts lightening windows in it

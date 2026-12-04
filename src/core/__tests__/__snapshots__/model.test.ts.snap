@@ -158,16 +158,16 @@ exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset cessna172_v2 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 851,
-  "cgPctMac": 27.4,
+  "auwG": 859,
+  "cgPctMac": 29.9,
   "cutList": [
     "2x600 Leading Edge",
     "2x254 Flap Hinge Spar (Sub-TE)",
     "2x254 Flap (balsa baji)",
     "2x340 Aileron Hinge Spar (Sub-TE)",
     "2x340 Aileron (balsa baji)",
-    "2x376 Wing Strut",
     "2x379 Wing Strut",
+    "2x381 Wing Strut",
     "2x98 Pin Anti-putar Sayap",
     "1x153 Kawat U Joiner Elevator (lurus 126 mm, kaki 14 mm)",
     "1x36 Pushrod Steering Roda Hidung (incl. Z-bend)",
@@ -191,7 +191,7 @@ exports[`preset cessna172_v2 > style builtup > matches the key-numbers snapshot 
   },
   "sheet": [
     986,
-    1971,
+    1997,
   ],
   "sticks": [
     "le_stock:599/599",
@@ -199,7 +199,7 @@ exports[`preset cessna172_v2 > style builtup > matches the key-numbers snapshot 
     "flap_stock:254/254",
     "ail_hinge_spar:340/340",
     "aileron_stock:340/340",
-    "wing_strut:376/378/376/378",
+    "wing_strut:378/381/378/381",
     "wing_pin:98/98",
     "elev_joiner:153",
     "steer_pushrod:36",

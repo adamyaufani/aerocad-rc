@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { getMaterial } from '../materials/materials';
-import { getFormerStationsX, getFuseDimsAtX, getFuselageStartX } from '../geometry/fuselageShape';
+import { getCessnaStations, getFormerStationsX, getFuseDimsAtX, getFuselageStartX, isCessnaKit } from '../geometry/fuselageShape';
 import { getFuseInnerWidth, getFuseSideThickness } from './fuseSides';
 import { unionPolygons } from './clipper';
 import { getServoSize } from '../hardware/componentSizes';
@@ -63,8 +63,13 @@ export function getTailServoX(cfg: PlaneConfig): number {
   const L = getServoSize(ts.weightG).lengthMm + 16;
   const tF = getMaterial(cfg.materials.fuselage).thicknessMm;
   const formers = getFormerStationsX(cfg);
-  const clear = (xc: number) => formers.every((f) => Math.abs(f - xc) > L / 2 + tF / 2 + 3);
-  for (let d = 0; d <= 120; d += 0.5) for (const xc of [ts.posX - d, ts.posX + d]) if (clear(xc)) return xc;
+  // Cessna 172 v2: the cabin openings run back to the bulkhead behind the rear window, so the tray
+  // sits behind it (in the rear-window hatch bay)
+  const back = cfg.planeType === 'cessna172_v2' && isCessnaKit(cfg) ? getCessnaStations(cfg).cabinBack : null;
+  const xMin = back !== null ? back + L / 2 + tF / 2 + 3 : -Infinity;
+  const clear = (xc: number) => xc >= xMin && formers.every((f) => Math.abs(f - xc) > L / 2 + tF / 2 + 3);
+  const x0 = Math.max(ts.posX, xMin);
+  for (let d = 0; d <= 120; d += 0.5) for (const xc of [x0 - d, x0 + d]) if (clear(xc)) return xc;
   return ts.posX;
 }
 
@@ -113,9 +118,13 @@ export function getSteeringServoPlan(cfg: PlaneConfig) {
   const clear = (xc: number) => formers.every((f) => Math.abs(f - xc) > L / 2 + tF / 2 + 3);
   for (let xc = legX + 10 + L / 2; xc < cfg.wingOffsetX + cfg.rootChord * 0.3; xc += 1) {
     if (!clear(xc)) continue;
-    // Servo body just above the floor (inside of the bottom sheet / longerons)
-    const d = getFuseDimsAtX(cfg, xc);
-    const floor = d.zc - d.h / 2 + (getLongeronSize(cfg) ?? 0) + 3;
+    // Servo body just above the floor (inside of the bottom sheet / longerons), over its whole length
+    // (the floor rises toward the nose under a chin)
+    const floor =
+      Math.max(...[-L / 2, 0, L / 2].map((dx) => {
+        const d = getFuseDimsAtX(cfg, xc + dx);
+        return d.zc - d.h / 2;
+      })) + (getLongeronSize(cfg) ?? 0) + 3;
     const plan = trayPlanAt(cfg, sv, 1, xc, floor + sv.heightMm / 2);
     const armY = plan.yMid + plan.t / 2 + sv.heightMm * 0.27 + 4; // top of the servo, arm just above it
     return { ...plan, xc, legX, armY, servoY: floor + sv.heightMm / 2 };

@@ -201,6 +201,7 @@ function baseFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; z
       yBot = -H * 0.5 + (tailBot + H * 0.5) * s;
       wScale = 1 + (tTaper - 1) * s;
     }
+    if (isCessnaV2(cfg)) yBot = cessnaV2BottomY(cfg, x, xEnd, tailBot);
 
     const h = Math.max(12, yTop - yBot);
     const zc = (yTop + yBot) / 2;
@@ -280,10 +281,10 @@ export function getFormerStationsX(cfg: PlaneConfig): number[] {
     }
     return xs.sort((a, b) => a - b);
   }
-  const { wingStart, cowlEnd, cabinEnd, rearStepEnd } = getCessnaStations(cfg);
+  const { wingStart, cowlEnd, cabinEnd, rearStepEnd, cabinBack } = getCessnaStations(cfg);
   // With a motor box the body (and its firewall) starts behind the box
   const x0 = getFuselageStartX(cfg);
-  const anchors = [x0, ...(cowlEnd > x0 + 20 ? [cowlEnd] : []), wingStart, cabinEnd, rearStepEnd, podLen]
+  const anchors = [x0, ...(cowlEnd > x0 + 20 ? [cowlEnd] : []), wingStart, cabinEnd, ...(cabinBack !== null ? [cabinBack] : []), rearStepEnd, podLen]
     .filter((x) => x >= 0 && x <= podLen)
     .sort((a, b) => a - b);
 
@@ -312,9 +313,60 @@ export function getCessnaStations(cfg: PlaneConfig) {
   // The windshield keeps its own length ahead of the wing, so a shorter nose shortens the cowl
   // (firewall → windshield base), not the windshield. Kept short so the windshield stands fairly upright.
   const cowlEnd = Math.max(24, wingStart - Math.max(34, cfg.rootChord * 0.28));
+  if (isCessnaV2(cfg)) {
+    // v2 follows the full-size side view: the cabin roof runs on to just ahead of the wing TE, then the
+    // rear window slopes down in one long straight line. A bulkhead (cabinBack) stands behind the
+    // teardrop rear side window.
+    const c = cfg.rootChord;
+    const cabinEnd = Math.max(wingStart + 40, Math.min(wingStart + c * 0.97, L * 0.62));
+    const rearStepEnd = Math.max(cabinEnd + 60, Math.min(cabinEnd + c * 0.53, L * 0.8));
+    const cabinBack = cabinEnd + Math.max(30, c * 0.24);
+    return { wingStart, cowlEnd, cabinEnd, rearStepEnd, cabinBack, cowlTop: cfg.fuseHeight * 0.16 };
+  }
   const cabinEnd = Math.max(wingStart + 40, Math.min(wingStart + cfg.rootChord * 0.88, L * 0.62));
   const rearStepEnd = Math.max(cabinEnd + 45, Math.min(cabinEnd + Math.max(68, cfg.rootChord * 0.44), L * 0.78));
-  return { wingStart, cowlEnd, cabinEnd, rearStepEnd, cowlTop: cfg.fuseHeight * 0.16 };
+  return { wingStart, cowlEnd, cabinEnd, rearStepEnd, cabinBack: null as number | null, cowlTop: cfg.fuseHeight * 0.16 };
+}
+
+/**
+ * Cessna 172 v2 cabin side, world X: the front window post (the windshield wraps round to it) and the
+ * front (door) window. Fractions of the root chord from the wing LE, after the full-size side view.
+ */
+export function getCessnaV2WindowXs(cfg: PlaneConfig) {
+  const { wingStart } = getCessnaStations(cfg);
+  const c = cfg.rootChord;
+  return { post: wingStart + 0.053 * c, front0: wingStart + 0.12 * c, front1: wingStart + 0.537 * c };
+}
+
+/** Cessna 172 v2 kit (experimental copy): the reshaped side view (chin, deeper belly, long rear slope). */
+export function isCessnaV2(cfg: PlaneConfig): boolean {
+  return cfg.planeType === 'cessna172_v2' && isCessnaKit(cfg);
+}
+
+/**
+ * Bottom of the Cessna v2 body (world Y) at station x, or null where the old profile applies. A moderate
+ * chin rises from the cabin belly to the firewall (and stays level ahead of it, under the motor box); the
+ * belly sits a little deeper than the v1 cabin; behind it a long parabolic fillet runs into the straight
+ * line to the tail post.
+ */
+function cessnaV2BottomY(cfg: PlaneConfig, x: number, xEnd: number, tailBot: number): number {
+  const H = cfg.fuseHeight;
+  const { wingStart, cowlEnd, cabinEnd } = getCessnaStations(cfg);
+  const belly = -H * 0.558;
+  const x0 = getFuselageStartX(cfg);
+  const xChin = cowlEnd + 0.4 * (wingStart - cowlEnd);
+  if (x <= xChin) {
+    const chin = -H * 0.364;
+    return chin + (belly - chin) * smoothstep((x - x0) / Math.max(xChin - x0, 1));
+  }
+  // Rear line: from just above the belly at the cabin end to the tail bottom at the tail post
+  const yA = -H * 0.53;
+  const m = (tailBot - yA) / Math.max(xEnd - cabinEnd, 1);
+  const xt = cabinEnd - (yA - belly) / m; // where the line meets the belly
+  const d = Math.min(40, Math.max(5, (xt - wingStart) * 0.5));
+  if (x <= xt - d) return belly;
+  if (x >= xt + d) return yA + m * (x - cabinEnd);
+  return belly + (m * (x - (xt - d)) ** 2) / (4 * d);
 }
 
 /**

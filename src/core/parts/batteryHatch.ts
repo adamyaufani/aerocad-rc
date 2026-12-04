@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { computeBatteryMetrics } from '../aero/battery';
-import { getCessnaDeckY, getCessnaStations, getFormerStationsX, getFuseDimsAtX, getFuselageStartX, getSideWallTopY, isCessnaKit } from '../geometry/fuselageShape';
+import { getCessnaDeckY, getCessnaStations, getCessnaV2WindowXs, getFormerStationsX, getFuseDimsAtX, getFuselageStartX, getSideWallTopY, isCessnaKit } from '../geometry/fuselageShape';
 import { getMaterial } from '../materials/materials';
 import { getEscSize } from '../hardware/componentSizes';
 import { getFuseInnerWidth, getFuseSideThickness, type FormerSlot } from './fuseSides';
@@ -76,7 +76,8 @@ export function getBatteryDoorSpanX(cfg: PlaneConfig): { x0: number; x1: number 
   for (let i = 0; i + 1 < fx.length; i++) {
     const mid = (fx[i] + fx[i + 1]) / 2;
     if (mid > cs.wingStart && mid < cs.cabinEnd) {
-      const x0 = fx[i] + tF / 2 + DOOR_EDGE_MM;
+      // Behind the front window post (the windshield wraps round to it)
+      const x0 = Math.max(fx[i] + tF / 2 + DOOR_EDGE_MM, cs.cabinBack !== null ? getCessnaV2WindowXs(cfg).front0 : -Infinity);
       const x1 = fx[i + 1] - tF / 2 - DOOR_EDGE_MM;
       return x1 - x0 > 60 ? { x0, x1 } : null;
     }

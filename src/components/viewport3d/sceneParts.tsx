@@ -4,7 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import { Environment, Lightformer } from '@react-three/drei';
 import { usePlaneStore } from '../../store/usePlaneStore';
 import { getFuseDimsAtX } from '../../core/aero/weightAndBalance';
-import { getCessnaStations } from '../../core/geometry/fuselageShape';
+import { getCessnaStations, getCessnaV2WindowXs } from '../../core/geometry/fuselageShape';
 import { getLandingGear } from '../../core/parts/structuralParts';
 import type { MotorSize } from '../../core/hardware/componentSizes';
 import { buildCanopyGeometry, buildPropellerGeometry, buildSpinnerGeometry } from './partsGeometry';
@@ -173,9 +173,10 @@ export const Canopy3D: React.FC<{ ghost: boolean }> = ({ ghost }) => {
 
     if (isCessna) {
       // Flush wrap-around Cessna 172 front windshield sitting on the stepped cowl-to-roof ramp
-      const { wingStart, cowlEnd } = getCessnaStations(cfg);
+      const { wingStart, cowlEnd, cabinBack } = getCessnaStations(cfg);
       const xStart = cowlEnd - 4;
-      const xEnd = wingStart + 10;
+      // v2: the clear plastic wraps round to the front window post
+      const xEnd = cabinBack !== null ? Math.max(wingStart + 10, getCessnaV2WindowXs(cfg).post) : wingStart + 10;
       const len = Math.max(24, xEnd - xStart);
       return buildCanopyGeometry((t) => {
         const x = xStart + len * t;
@@ -233,11 +234,13 @@ export const Canopy3D: React.FC<{ ghost: boolean }> = ({ ghost }) => {
   if (!geo) return null;
 
   // Side cabin window dimensions (Cessna 172)
-  const { wingStart, cabinEnd } = getCessnaStations(cfg);
-  const sideWinLen = Math.max(36, (cabinEnd - wingStart) * 0.82);
-  const sideWinX = (wingStart + cabinEnd) / 2;
-  const sideWinH = cfg.fuseHeight * 0.34;
-  const sideWinY = cfg.fuseHeight * 0.22;
+  const { wingStart, cabinEnd, cabinBack } = getCessnaStations(cfg);
+  // Cessna 172 v2: front window post → past the wing TE (the teardrop rear window), sill to under the wing
+  const v2Win = cabinBack !== null ? [getCessnaV2WindowXs(cfg).front0, cabinEnd + cfg.rootChord * 0.1] : null;
+  const sideWinLen = v2Win ? v2Win[1] - v2Win[0] : Math.max(36, (cabinEnd - wingStart) * 0.82);
+  const sideWinX = v2Win ? (v2Win[0] + v2Win[1]) / 2 : (wingStart + cabinEnd) / 2;
+  const sideWinH = cfg.fuseHeight * (v2Win ? 0.3 : 0.34);
+  const sideWinY = cfg.fuseHeight * (v2Win ? 0.23 : 0.22);
   const sideWinZ = cfg.fuseWidth / 2 + 0.8;
 
   const glassMat = (
