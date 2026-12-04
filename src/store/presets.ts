@@ -70,7 +70,7 @@ function makeElec(opts: {
 const BASE_PRESETS: Record<Exclude<PlaneType, 'cessna172_v2' | 'trainer_v2'>, PresetMeta> = {
   trainer: {
     type: 'trainer',
-    title: 'Trainer High-Wing',
+    title: 'Trainer High-Wing (lama)',
     subtitle: 'Gaya bush plane: sayap kotak, strut V, ekor membulat',
     config: {
       planeType: 'trainer',
@@ -668,12 +668,12 @@ const CESSNA_V2: PresetMeta = {
  */
 const TRAINER_V2: PresetMeta = {
   type: 'trainer_v2',
-  title: 'Trainer v2 (Eksperimen)',
-  subtitle: 'Salinan Trainer dengan turtle deck (chamfer atas dari former + stringer); Trainer asli tidak berubah',
+  title: 'Trainer High-Wing',
+  subtitle: 'Gaya bush plane: sayap kotak, strut V, ekor membulat, turtle deck (chamfer atas)',
   config: {
     ...structuredClone(BASE_PRESETS.trainer.config),
     planeType: 'trainer_v2',
-    name: 'BushTrainer 1300 v2',
+    name: 'BushTrainer 1300',
     turtleDeck: { enabled: true, heightMm: 17, topWidthPct: 70, stringerMm: 5 },
   },
 };
@@ -691,4 +691,9 @@ export const PLANE_PRESETS = Object.fromEntries(
   }),
 ) as Record<PlaneType, PresetMeta>;
 
-export const PRESET_LIST: PresetMeta[] = Object.values(PLANE_PRESETS);
+/**
+ * Presets offered in the picker. The original Trainer is retired in favour of Trainer v2 (shown as
+ * "Trainer High-Wing"); its config stays in PLANE_PRESETS as the v2 base and for older saved designs.
+ */
+const RETIRED: PlaneType[] = ['trainer'];
+export const PRESET_LIST: PresetMeta[] = Object.values(PLANE_PRESETS).filter((p) => !RETIRED.includes(p.type));

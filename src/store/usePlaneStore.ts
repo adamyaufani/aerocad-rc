@@ -137,7 +137,7 @@ function writeJSON(key: string, value: unknown) {
 /** Fill any fields missing from an older/foreign config with the matching factory preset's values. */
 export function normalizeConfig(parsed: Partial<PlaneConfig>): PlaneConfig | null {
   if (!parsed || typeof parsed !== 'object' || !parsed.wingspan || !parsed.planeType) return null;
-  const base = cloneConfig(PLANE_PRESETS[parsed.planeType]?.config ?? PLANE_PRESETS.trainer.config);
+  const base = cloneConfig(PLANE_PRESETS[parsed.planeType]?.config ?? PLANE_PRESETS.trainer_v2.config);
   const pe = (parsed.electronics ?? {}) as Partial<ElectronicsConfig>;
   return {
     ...base,
@@ -183,7 +183,7 @@ function loadSession(designs: SavedDesign[]): SessionState {
   if (!config)
     return {
       // First visit: start in the laser-kit (built-up) style
-      config: balanceBattery(applyBuildStyle(cloneConfig(PLANE_PRESETS.trainer.config), 'builtup')),
+      config: balanceBattery(applyBuildStyle(cloneConfig(PLANE_PRESETS.trainer_v2.config), 'builtup')),
       activeDesignId: null,
       savedSnapshot: null,
     };

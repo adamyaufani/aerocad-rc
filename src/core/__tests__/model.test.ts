@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { Matrix4, Vector3, type BufferGeometry } from 'three';
-import { PRESET_LIST } from '../../store/presets';
+import { PLANE_PRESETS } from '../../store/presets';
+
+// Every preset config, the retired ones (kept for saved designs) included
+const PRESET_LIST = Object.values(PLANE_PRESETS);
 import { applyBuildStyle } from '../buildStyle';
 import type { BuildStyle, PlaneConfig } from '../types';
 import { SLOT_CLEARANCE_MM, buildStickParts, buildStructuralParts, getFuseInnerWidth, getSideWallU, getWingServoBay, getWingServoBays, getWingServoCentres, partAreaCentroid, stickPieceLength, type Vec2 } from '../parts/structuralParts';
