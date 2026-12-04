@@ -44,12 +44,17 @@ export function getSparJoin(cfg: PlaneConfig) {
   const yc = straight ? ycSpar + riseSpar / 2 : ycSpar;
   const gap = d + SLOT_CLEARANCE_MM + (straight ? riseSpar : 0);
   const core = gap / 2 + t; // stub + cap strip, each side of the centre line
-  const hhBot = core + 8;
+  // v2: only 1 mm under the bottom cap, so its wall slots stay clear above the cabin windows' head
+  // and the windows keep one straight head line
+  const hhBot = straight ? core + 1 : core + 8;
   // The box stays under the wing's top surface (the fuselage top at the root)
   const hhTop = Math.min(core + 8, yUp - yc - 1);
   const tabs: { v0: number; v1: number }[] = [];
-  if (hhTop - core - 1 >= 3) tabs.push({ v0: core + 1, v1: hhTop });
-  tabs.push({ v0: -hhBot, v1: -core - 1 });
+  if (straight) tabs.push({ v0: -hhBot, v1: hhTop }); // one full-height tab at each wall end
+  else {
+    if (hhTop - core - 1 >= 3) tabs.push({ v0: core + 1, v1: hhTop });
+    tabs.push({ v0: -hhBot, v1: -core - 1 });
+  }
   return { x, yc, tanD, d, gap, t, ts, material, zIn, hhTop, hhBot, tabs, plateX: [x - gap / 2 - t / 2, x + gap / 2 + t / 2] };
 }
 
