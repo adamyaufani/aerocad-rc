@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { PlaneConfig, SparConfig } from '../types';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getBuildStyle } from '../buildStyle';
+import { isV2BoxKit } from '../geometry/fuselageShape';
 import { getMaterial } from '../materials/materials';
 import { airfoilPointToWorld, getTipBlendStartU, getWingRootU, getWingStation3D } from '../geometry/stations';
 import { getFuseInnerWidth, getFuseSideThickness, type FormerSlot } from './fuseSides';
@@ -14,7 +15,7 @@ import { RIB_FOIL_POINTS, SLOT_CLEARANCE_MM, type StructuralPart, type Vec2 } fr
  * spar): instead of a ply dihedral joiner, each half's carbon main spar runs on inboard past R0, through
  * the side wall, to the fuselage centreline. Inside, a ply "spar box" holds both stubs: a front and a
  * back plate wall to wall (tabs into the side walls) with cap strips above and below the stubs between
- * them, so the box is a V-shaped tunnel that follows the dihedral (Cessna 172 v2: a straight box). The struts carry most of the lift,
+ * them, so the box is a V-shaped tunnel that follows the dihedral (v2 box kits: a straight box). The struts carry most of the lift,
  * the box carries the rest of the root bending and sets the dihedral; the anti-rotation pin and the
  * M3 wing lock stay as they are. Null when the wing uses the ply joiner.
  */
@@ -35,10 +36,10 @@ export function getSparJoin(cfg: PlaneConfig) {
   const material = cfg.materials.wingJoiner;
   const t = getMaterial(material).thicknessMm;
   const zIn = getFuseInnerWidth(cfg, x) / 2;
-  // Cessna 172 v2: a straight box (flat plates, level caps) instead of the V tunnel. The tunnel is as
+  // v2 box kits: a straight box (flat plates, level caps) instead of the V tunnel. The tunnel is as
   // much taller as the stubs rise from the centre line to the wall, so each stub (still at the wing's
   // dihedral) bears on the top cap at the wall and on the bottom cap at the centre
-  const straight = cfg.planeType === 'cessna172_v2';
+  const straight = isV2BoxKit(cfg);
   const riseSpar = zIn * tanSpar;
   const tanD = straight ? 0 : tanSpar;
   const yc = straight ? ycSpar + riseSpar / 2 : ycSpar;

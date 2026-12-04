@@ -414,6 +414,15 @@ export function isCessnaV2(cfg: PlaneConfig): boolean {
 }
 
 /**
+ * Experimental box-body kit details shared by the v2 presets (Cessna 172 v2, Trainer v2), built-up box
+ * only: slim braced formers, formers up through the wing band, a tail servo tray spanning its bay with a
+ * web along it in the side walls, rounded truss openings, an even fin lattice, a straight spar box.
+ */
+export function isV2BoxKit(cfg: PlaneConfig): boolean {
+  return isCessnaV2(cfg) || (cfg.planeType === 'trainer_v2' && cfg.fuseShape === 'box' && getBuildStyle(cfg) === 'builtup');
+}
+
+/**
  * Bottom of the Cessna v2 body (world Y) at station x, or null where the old profile applies. A moderate
  * chin rises from the cabin belly to the firewall (and stays level ahead of it, under the motor box); the
  * belly sits a little deeper than the v1 cabin; behind it a long parabolic fillet runs into the straight

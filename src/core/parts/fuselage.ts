@@ -3,7 +3,7 @@ import type { PlaneConfig } from '../types';
 import { generateAirfoil } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { computeBatteryMetrics } from '../aero/battery';
-import { cessnaV2PostCentreX, getCessnaStations, getFormerStationsX, getFuseDimsAtX, getCessnaDeckY, getFuselagePodLength, getFuselageStartX, getFirewallLayers, getFirewallX, getMotorBayLen, getMotorBoxLen, getThrustLineY, getSideWallTopY, isCessnaKit } from '../geometry/fuselageShape';
+import { cessnaV2PostCentreX, isV2BoxKit, getCessnaStations, getFormerStationsX, getFuseDimsAtX, getCessnaDeckY, getFuselagePodLength, getFuselageStartX, getFirewallLayers, getFirewallX, getMotorBayLen, getMotorBoxLen, getThrustLineY, getSideWallTopY, isCessnaKit } from '../geometry/fuselageShape';
 import { getFormerPoly2D, getWingStation3D } from '../geometry/stations';
 import { getMotorSize } from '../hardware/componentSizes';
 import { getLongeronCentres, getLongeronSize, notchedBoxOutline } from './builtupStock';
@@ -144,7 +144,11 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     // leaving a 10 mm frame (the side walls and sheeting carry the loads)
     const bigHole = cessnaKit && cessna && !isFirewall && i > 0 && x < (cessna.cabinBack !== null ? cessnaV2PostCentreX(cfg) : cessna.wingStart) + 2;
     // Cessna 172 v2: the cabin-front former F3 (in the window post) gets the tail formers' slim rim
-    const slimRim = cessna?.cabinBack != null && !isFirewall && Math.abs(xRaw - cessnaV2PostCentreX(cfg)) < 0.5;
+    // Trainer v2 (box-kit details without the Cessna cabin): the formers in the wing band get the slim rim
+    // and run up to the airfoil top like Cessna F3; the formers behind the wing get the X brace
+    const trainerKit = isV2BoxKit(cfg) && cessna?.cabinBack == null && !isFirewall;
+    const slimRim =
+      (cessna?.cabinBack != null && !isFirewall && Math.abs(xRaw - cessnaV2PostCentreX(cfg)) < 0.5) || (trainerKit && wingBandAt(x) !== null);
     const frameHole = (pc: Vec2[]): PartHole | null => {
       const inner = roundCorners(offsetPolygonRobust(pc, -(slimRim ? V2_TAIL_RIM_MM : FORMER_FRAME_MM)), 5);
       return inner.length >= 3 && polyAreaCentroid(inner).area > 400 ? polyHole(inner, 'LIGHTENING_HOLES') : null;
@@ -153,7 +157,9 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     // four triangular openings instead of one square hole. The cabin-back former (F4) gets the same slim
     // rim with one horizontal bar across the middle (an H): two openings
     const v2Cabin = cessna?.cabinBack != null && !isFirewall;
-    const xBraced = v2Cabin && xRaw > cessna.cabinBack! - 0.5 && i < n - 1;
+    const xBraced =
+      (v2Cabin && xRaw > cessna.cabinBack! - 0.5 && i < n - 1) ||
+      (trainerKit && i < n - 1 && x > cfg.wingOffsetX + cfg.rootChord && fw > 38 && dims.h > 38);
     const hBraced = v2Cabin && Math.abs(xRaw - cessna.cabinEnd) < 0.5;
     const xFrameHoles = (pc: Vec2[], shape: 'x' | 'h'): PartHole[] => {
       const inner = offsetPolygonRobust(pc, -V2_TAIL_RIM_MM);
@@ -284,7 +290,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
       // F4 stands near the trailing edge, where the airfoil is only a couple of mm deep: its top bar comes
       // down to the cabin windows' head line instead, so it lines up with the side walls' window frames
       const headV = hBraced ? (getV2WindowHeadY(cfg, foil) ?? Infinity) - dims.zc : Infinity;
-      const below = cleanLoop(clipV(outline, -Infinity, Math.min(vLow, vTop - 4, headV) + V2_TAIL_RIM_MM));
+      const below = cleanLoop(clipV(outline, -Infinity, Math.min(vLow, vTop - (trainerKit ? V2_TAIL_RIM_MM : 4), headV) + V2_TAIL_RIM_MM));
       if (hBraced) kept.push(...xFrameHoles(below, 'h'));
       else {
         const lowerFrame = frameHole(below);
@@ -407,7 +413,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   // Cessna 172 v2: the wall keeps a solid band along the tail servo tray from the low former to the
   // next one, so the tray's tab slots sit in one web tied to both posts (no loose islands)
   const bands: SideBand[] = [];
-  const tailTray = lowStations.length ? getServoTrayPlan(cfg) : null;
+  const tailTray = isV2BoxKit(cfg) ? getServoTrayPlan(cfg) : null;
   if (tailTray && tailTray.tabDepth > 0)
     bands.push({ x0: tailTray.x0, x1: tailTray.x0 + tailTray.L, y0: tailTray.yMid - tailTray.t / 2, y1: tailTray.yMid + tailTray.t / 2 });
   const sides = buildFuseSides(cfg, foil, sideSlots, [...stations, ...lowStations], longeron ?? 0, bands);

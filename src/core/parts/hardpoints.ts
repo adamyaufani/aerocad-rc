@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { getMaterial } from '../materials/materials';
-import { getCessnaStations, getFormerStationsX, getFirewallX, getFuseDimsAtX, isCessnaKit } from '../geometry/fuselageShape';
+import { getCessnaStations, getFormerStationsX, getFirewallX, getFuseDimsAtX, isCessnaKit, isV2BoxKit } from '../geometry/fuselageShape';
 import { getFuseInnerWidth, getFuseSideThickness } from './fuseSides';
 import { unionPolygons } from './clipper';
 import { getServoSize } from '../hardware/componentSizes';
@@ -55,14 +55,18 @@ export function getServoTrayPlan(cfg: PlaneConfig) {
   if (!cfg.hasTail || !ts.enabled) return null;
   const xc = getTailServoX(cfg);
   const plan = trayPlanAt(cfg, getServoSize(ts.weightG), ts.count, xc);
-  // Cessna 172 v2: the tray is the floor of the bay behind the rear window, running from the low former
-  // there (it rests on that former's top edge) back to the next former (butted against its front face)
-  const back = cfg.planeType === 'cessna172_v2' && isCessnaKit(cfg) ? getCessnaStations(cfg).cabinBack : null;
-  if (back === null || !plan.tabDepth) return plan;
+  // v2 box kits: the tray spans its whole bay, former to former. Cessna 172 v2: the floor of the bay behind
+  // the rear window, resting on the low former there and butted against the next one's front face.
+  // Trainer v2: butted against both formers' faces.
+  if (!isV2BoxKit(cfg) || !plan.tabDepth) return plan;
   const tF = getMaterial(cfg.materials.fuselage).thicknessMm;
-  const next = getFormerStationsX(cfg).find((f) => f > back + 1);
+  const formers = getFormerStationsX(cfg);
+  const cabinBack = cfg.planeType === 'cessna172_v2' && isCessnaKit(cfg) ? getCessnaStations(cfg).cabinBack : null;
+  const back = cabinBack ?? formers.filter((f) => f < xc - plan.sv.lengthMm / 2).pop() ?? null;
+  if (back === null) return plan;
+  const next = formers.find((f) => f > back + 1);
   if (next === undefined || xc - plan.sv.lengthMm / 2 < back || xc + plan.sv.lengthMm / 2 > next - tF / 2) return plan;
-  const x0 = back - tF / 2;
+  const x0 = cabinBack !== null ? back - tF / 2 : back + tF / 2;
   const L = next - tF / 2 - x0;
   return {
     ...plan,

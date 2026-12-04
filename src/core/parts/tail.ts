@@ -18,7 +18,7 @@ import { NEG, X, Y, Z, frame } from './frames';
 import { cleanLoop, polyAreaCentroid, polyHole } from './polygon';
 import { offsetPolygonRobust, roundCorners, subtractPolygon, unionPolygons } from './clipper';
 import { getBuildStyle } from '../buildStyle';
-import { getFormerStationsX, getFuseDimsAtX } from '../geometry/fuselageShape';
+import { getFormerStationsX, getFuseDimsAtX, isV2BoxKit } from '../geometry/fuselageShape';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
 // ---------------------------------------------------------------------------
@@ -264,7 +264,8 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     const sw = (y: number) => finSweepShift(cfg, tf, y);
     const hingeU = (y: number) => xr + sw(y);
     // Swept fin: denser samples along the dorsal fillet, so its curve meets the straight LE without a corner
-    const dorsalTs = getFinSweepTan(cfg) > 0 ? Array.from({ length: 12 }, (_, k) => (k * FIN_DORSAL_T) / 12) : [0, 0.05, 0.1, 0.15, 0.2, 0.25];
+    const evenLattice = getFinSweepTan(cfg) > 0 || isV2BoxKit(cfg);
+    const dorsalTs = evenLattice ? Array.from({ length: 12 }, (_, k) => (k * FIN_DORSAL_T) / 12) : [0, 0.05, 0.1, 0.15, 0.2, 0.25];
     const ts = [...dorsalTs, ...spanStations(10, FIN_TOP_ROUND_T, 10).filter((x) => x >= FIN_DORSAL_T)];
     const le = (y: number) => finStation(cfg, tf, Math.min(1, Math.max(0, y / H))).xLE - tf.L;
     const finBack = (y: number) => Math.max(le(y) + 1, hingeU(y));
@@ -336,7 +337,7 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
         material,
         thicknessMm: t,
         outline: finOutline,
-        holes: swept ? latticeOpeningsEven(finFloor, yTopFin, le, finBack, ribY, fw) : latticeOpenings(finFloor, yTopFin, le, finBack, ribY, fw, (u, y) => [u, y]),
+        holes: evenLattice ? latticeOpeningsEven(finFloor, yTopFin, le, finBack, ribY, fw) : latticeOpenings(finFloor, yTopFin, le, finBack, ribY, fw, (u, y) => [u, y]),
         instances: [fFrame],
       });
       if (yr.length > 2)
@@ -347,7 +348,7 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
           material,
           thicknessMm: t,
           outline: rudOutline,
-          holes: swept
+          holes: evenLattice
             ? latticeOpeningsEven(rudFloor, yr[yr.length - 1], rudFront, sw, ribY, Math.max(4, fw * 0.8))
             : latticeOpenings(rudFloor, yr[yr.length - 1], rudFront, sw, ribY, Math.max(4, fw * 0.8), (u, y) => [u, y]),
           instances: [fFrame],

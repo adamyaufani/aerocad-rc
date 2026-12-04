@@ -13,6 +13,7 @@ import {
   getFuselageStartX,
   getSideWallTopY,
   isCessnaKit,
+  isV2BoxKit,
 } from '../geometry/fuselageShape';
 import { airfoilPointToWorld, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
 import { getWingLockTab, getWingPin, planJoiner } from './wing';
@@ -607,7 +608,7 @@ export function buildFuseSides(
         const us = pc.map((q) => q[0]);
         if (pc.length >= 3 && polyAreaCentroid(pc).area > 250 && Math.max(...ys) - Math.min(...ys) > 10 && Math.max(...us) - Math.min(...us) > 10) {
           // v2: rounded corners like the formers' openings (no sharp notches at the truss joints)
-          const r = v2 ? roundCorners(pc, V2_TRUSS_R_MM) : pc;
+          const r = isV2BoxKit(cfg) ? roundCorners(pc, V2_TRUSS_R_MM) : pc;
           holes.push(polyHole(r.length >= 3 ? r : pc, 'LIGHTENING_HOLES'));
         }
       }
