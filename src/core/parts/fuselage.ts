@@ -280,15 +280,16 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
       const vTop = Math.min(top, band.high - dims.zc);
       const full = cleanLoop(clipV(outline, -Infinity, vTop));
       const kept = holes.filter((h) => h.layer !== 'LIGHTENING_HOLES' && holeInside(h, full));
-      const lowerFrame = frameHole(cleanLoop(clipV(outline, -Infinity, vLow)));
+      // The frame's opening reaches up to the wing's underside: the solid part is just the airfoil's depth
+      const lowerFrame = frameHole(cleanLoop(clipV(outline, -Infinity, vLow + V2_TAIL_RIM_MM)));
       if (lowerFrame) kept.push(lowerFrame);
       const us = full.map(([u]) => u);
       const span = Math.max(...us) - Math.min(...us);
-      // 4 mm land at the top edge; below, the band merges with the frame's 6 mm top bar
-      const d = Math.min(12, vTop - vLow - 6, span / 3 - V2_TAIL_RIM_MM);
+      // Centred in the band, at least 4 mm of land above and below
+      const d = Math.min(10, vTop - vLow - 8, span / 3 - V2_TAIL_RIM_MM);
       if (d >= 5)
         for (const k of [-1, 0, 1]) {
-          const h: PartHole = { shape: 'round', cx: (k * span) / 3.2, cy: vTop - 4 - d / 2, w: d, h: d, layer: 'LIGHTENING_HOLES' };
+          const h: PartHole = { shape: 'round', cx: (k * span) / 3.2, cy: (vLow + vTop) / 2, w: d, h: d, layer: 'LIGHTENING_HOLES' };
           if (holeInside(h, full)) kept.push(h);
         }
       pieces.push({ outline: full, holes: kept, top: false });
