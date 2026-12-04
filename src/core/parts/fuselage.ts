@@ -9,7 +9,7 @@ import { getMotorSize } from '../hardware/componentSizes';
 import { getLongeronCentres, getLongeronSize, notchedBoxOutline } from './builtupStock';
 import { NEG, X, Y, Z, frame, stationFrame } from './frames';
 import { getServoTrayPlan, getSteeringServoPlan } from './hardpoints';
-import { offsetPolygonRobust, roundCorners, subtractPolygon, unionPolygons } from './clipper';
+import { offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll, unionPolygons } from './clipper';
 import { resolvePartSpec } from './overrides';
 import { buildFuseSides, getFuseInnerWidth, getFuseSideThickness, type FormerSlot, type SideBand } from './fuseSides';
 import { buildFuseKeels, getKeelSpec, keelSlotsForFormer } from './fuseKeels';
@@ -147,6 +147,33 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
       const inner = roundCorners(offsetPolygonRobust(pc, -FORMER_FRAME_MM), 5);
       return inner.length >= 3 && polyAreaCentroid(inner).area > 400 ? polyHole(inner, 'LIGHTENING_HOLES') : null;
     };
+    // Cessna 172 v2 tail formers (behind the rear window): a slim rim braced by an X across the middle,
+    // four triangular openings instead of one square hole
+    const xBraced = cessna?.cabinBack != null && !isFirewall && xRaw > cessna.cabinBack - 0.5 && i < n - 1;
+    const xFrameHoles = (pc: Vec2[]): PartHole[] => {
+      const inner = offsetPolygonRobust(pc, -V2_TAIL_RIM_MM);
+      if (inner.length < 3) return [];
+      const us = inner.map(([u]) => u);
+      const vs = inner.map(([, v]) => v);
+      const [u0, u1, v0, v1] = [Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)];
+      const bar = (a: Vec2, b: Vec2): Vec2[] => {
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const [nx, ny] = [(-(b[1] - a[1]) / len) * (V2_TAIL_X_MM / 2), ((b[0] - a[0]) / len) * (V2_TAIL_X_MM / 2)];
+        const [ex, ey] = [((b[0] - a[0]) / len) * 10, ((b[1] - a[1]) / len) * 10];
+        return [
+          [a[0] - ex + nx, a[1] - ey + ny],
+          [b[0] + ex + nx, b[1] + ey + ny],
+          [b[0] + ex - nx, b[1] + ey - ny],
+          [a[0] - ex - nx, a[1] - ey - ny],
+        ];
+      };
+      let pieces = subtractPolygonAll(inner, bar([u0, v0], [u1, v1]));
+      pieces = pieces.flatMap((pc2) => (pc2.length >= 3 ? subtractPolygonAll(pc2, bar([u0, v1], [u1, v0])) : []));
+      return pieces
+        .map((pc2) => roundCorners(pc2, 2.5))
+        .filter((pc2) => pc2.length >= 3 && polyAreaCentroid(pc2).area > 60)
+        .map((pc2) => polyHole(pc2, 'LIGHTENING_HOLES'));
+    };
     if (isFirewall && box) {
       // Motor box keys into the firewall: four tab slots, and inside the box a big opening for the motor
       // leads that is also the cooling-air inlet to the ESC (air enters the box through its side vents)
@@ -213,6 +240,8 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     } else if (isEdfStation) {
       const ductDia = Math.min(cfg.propulsion.edfDiaMm, fw - 10, dims.h - 10);
       if (ductDia > 16) holes.push({ shape: 'round', cx: 0, cy: 0, w: ductDia, h: ductDia, layer: 'EDF_DUCT' });
+    } else if (xBraced) {
+      holes.push(...xFrameHoles(outline));
     } else if (bigHole || lowTop !== null) {
       const h = frameHole(outline);
       if (h) holes.push(h);
@@ -508,6 +537,9 @@ function buildNoseRing(cfg: PlaneConfig): { part: StructuralPart; slot: FormerSl
 
 /** Frame width left round the big lightening hole of the Cessna nose/cabin-front formers (mm). */
 const FORMER_FRAME_MM = 10;
+/** Cessna 172 v2 tail formers: rim width and X-brace bar width. */
+const V2_TAIL_RIM_MM = 6;
+const V2_TAIL_X_MM = 6;
 
 function buildMotorBox(cfg: PlaneConfig, box: NonNullable<ReturnType<typeof getMotorBoxPlan>>): StructuralPart[] {
   const { len, S, t, tFw, yc, tabW } = box;
