@@ -375,15 +375,15 @@ exports[`preset flying_wing > style hybrid > matches the key-numbers snapshot 1`
 
 exports[`preset glider > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 676,
-  "cgPctMac": 30.5,
+  "auwG": 679,
+  "cgPctMac": 30.6,
   "cutList": [
     "2x805 Leading Edge",
     "2x358 Trailing Edge (segitiga)",
     "2x444 Aileron Hinge Spar (Sub-TE)",
     "2x445 Aileron (balsa baji)",
+    "2x1016 Longeron Fuselage",
     "2x1014 Longeron Fuselage",
-    "2x1013 Longeron Fuselage",
     "2x99 Pin Anti-putar Sayap",
     "1x150 Kawat U Joiner Elevator (lurus 126 mm, kaki 12 mm)",
     "1x1685 Main Spar",
@@ -412,7 +412,7 @@ exports[`preset glider > style builtup > matches the key-numbers snapshot 1`] = 
     "te_stock:358/358",
     "ail_hinge_spar:444/444",
     "aileron_stock:444/444",
-    "longeron:1014/1014/1013/1013",
+    "longeron:1015/1015/1014/1014",
     "wing_pin:98/98",
     "elev_joiner:150",
   ],
@@ -421,7 +421,7 @@ exports[`preset glider > style builtup > matches the key-numbers snapshot 1`] = 
 
 exports[`preset glider > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 673,
+  "auwG": 674,
   "cgPctMac": 25.6,
   "cutList": [
     "2x99 Pin Anti-putar Sayap",
@@ -449,13 +449,13 @@ exports[`preset glider > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset jet_edf > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 899,
+  "auwG": 904,
   "cgPctMac": 34.4,
   "cutList": [
     "2x412 Leading Edge",
     "2x390 Aileron Hinge Spar (Sub-TE)",
     "2x390 Aileron (balsa baji)",
-    "4x928 Longeron Fuselage",
+    "4x929 Longeron Fuselage",
     "2x88 Pin Anti-putar Sayap",
     "1x148 Kawat U Joiner Elevator (lurus 120 mm, kaki 14 mm)",
     "1x893 Main Spar",
@@ -482,7 +482,7 @@ exports[`preset jet_edf > style builtup > matches the key-numbers snapshot 1`] =
     "le_stock:412/412",
     "ail_hinge_spar:390/390",
     "aileron_stock:389/389",
-    "longeron:928/928/927/927",
+    "longeron:929/929/928/928",
     "wing_pin:88/88",
     "elev_joiner:148",
   ],
@@ -491,8 +491,8 @@ exports[`preset jet_edf > style builtup > matches the key-numbers snapshot 1`] =
 
 exports[`preset jet_edf > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 868,
-  "cgPctMac": 29.4,
+  "auwG": 871,
+  "cgPctMac": 29.5,
   "cutList": [
     "2x90 Pin Anti-putar Sayap",
     "1x893 Main Spar",
