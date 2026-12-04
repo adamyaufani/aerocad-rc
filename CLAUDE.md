@@ -126,6 +126,9 @@ components/                 StartScreen ("Mulai Desain": base model → bahan �
   bukaan truss rounded, lattice fin ber-bingkai rata, spar box lurus. Detail kabin/profil Cessna tetap khusus Cessna. Chamfer Built-up dibuat sebagai
   elemen tersendiri (deck former + stringer di atas box), bukan former segi delapan; Trainer asli tetap box polos.
   Trainer v2 tanpa canopy (Canopy3D disembunyikan) dan side wall kabin (LE−40 … TE sayap) full box: tanpa bukaan truss.
+- Pemilih preset (PRESET_LIST) menyembunyikan preset pensiun (RETIRED: trainer, cessna172, plank, delta — plank/delta = flying wing
+  dengan setelan sayap lain); config-nya tetap untuk desain tersimpan lama. Posisi sayap per model: getWingMountOptions (presets.ts);
+  pilihan "Mount Sayap" hanya tampil bila model punya >1 posisi.
 - Default CG preset harus SAFE: `balanceBattery()` dijalankan saat load preset / ganti gaya.
 
 ## Test

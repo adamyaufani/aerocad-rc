@@ -1,3 +1,4 @@
+import { getWingMountOptions } from '../../../store/presets';
 import React, { useState } from 'react';
 import { Plus, Scissors, Trash2 } from 'lucide-react';
 import { SPAR_MATERIALS } from '../../../core/materials/materials';
@@ -94,10 +95,12 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
         <SliderControl label="Washout (Tip Twist)" value={cfg.washoutDeg} min={-5} max={2} step={0.5} unit="°" onChange={(v) => updateConfig({ washoutDeg: v })} />
         <SliderControl label="Posisi X Sayap" value={cfg.wingOffsetX} min={40} max={550} step={5} unit=" mm" onChange={(v) => updateConfig({ wingOffsetX: v })} />
 
+        {/* Only where the model can take more than one wing position */}
+        {getWingMountOptions(cfg.planeType).length > 1 && (
         <div className="select-row">
           <label>Mount Sayap</label>
           <div className="pill-group" style={{ width: 170 }}>
-            {(['high', 'mid', 'low'] as const).map((m) => (
+            {(['high', 'mid', 'low'] as const).filter((m) => getWingMountOptions(cfg.planeType).includes(m)).map((m) => (
               <button
                 key={m}
                 className={`pill-btn ${cfg.wingMount === m ? 'active' : ''}`}
@@ -108,6 +111,7 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
             ))}
           </div>
         </div>
+        )}
 
         {getBuildStyle(cfg) === 'builtup' && (
           <>

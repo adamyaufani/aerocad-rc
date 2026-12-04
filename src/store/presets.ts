@@ -1,4 +1,4 @@
-import type { ElectronicsConfig, PlaneConfig, PlaneType } from '../core/types';
+import type { ElectronicsConfig, PlaneConfig, PlaneType, WingMount } from '../core/types';
 
 export interface PresetMeta {
   type: PlaneType;
@@ -367,8 +367,8 @@ const BASE_PRESETS: Record<Exclude<PlaneType, 'cessna172_v2' | 'trainer_v2'>, Pr
 
   flying_wing: {
     type: 'flying_wing',
-    title: 'Swept Flying Wing',
-    subtitle: 'Sayap sweep MH60 FPV jarak jauh + winglet + pusher',
+    title: 'Flying Wing (Plank / Swept / Delta)',
+    subtitle: 'Tanpa ekor, pusher. Atur sweep & chord di tab Wing: lurus (plank), swept, sampai delta',
     config: {
       planeType: 'flying_wing',
       name: 'FPV-Wing 1200',
@@ -668,8 +668,8 @@ const CESSNA_V2: PresetMeta = {
  */
 const TRAINER_V2: PresetMeta = {
   type: 'trainer_v2',
-  title: 'Trainer High-Wing',
-  subtitle: 'Gaya bush plane: sayap kotak, strut V, ekor membulat, turtle deck (chamfer atas)',
+  title: 'Trainer (L/M/H Wing)',
+  subtitle: 'Sayap kotak, ekor membulat, turtle deck; posisi sayap low / mid / high (high: strut V)',
   config: {
     ...structuredClone(BASE_PRESETS.trainer.config),
     planeType: 'trainer_v2',
@@ -693,8 +693,32 @@ export const PLANE_PRESETS = Object.fromEntries(
 
 /**
  * Presets offered in the picker. The original Trainer and Cessna 172 are retired in favour of their v2
- * copies (shown under the original titles); their configs stay in PLANE_PRESETS as the v2 base and for
- * older saved designs.
+ * copies (shown under the original titles); Plank and Delta are the same tailless model as the flying wing
+ * with other wing settings, so only that one is offered. Retired configs stay in PLANE_PRESETS for older
+ * saved designs (and as the v2 base).
  */
-const RETIRED: PlaneType[] = ['trainer', 'cessna172'];
+const RETIRED: PlaneType[] = ['trainer', 'cessna172', 'plank', 'delta'];
 export const PRESET_LIST: PresetMeta[] = Object.values(PLANE_PRESETS).filter((p) => !RETIRED.includes(p.type));
+
+/**
+ * Wing positions a model can take. The "Mount Sayap" choice shows only where there is more than one
+ * (a scale Cessna stays high-wing; a tailless wing has no fuselage to mount on).
+ */
+const WING_MOUNTS: Record<PlaneType, WingMount[]> = {
+  trainer: ['low', 'mid', 'high'],
+  trainer_v2: ['low', 'mid', 'high'],
+  cessna172: ['high'],
+  cessna172_v2: ['high'],
+  aerobatic: ['low', 'mid'],
+  glider: ['high'],
+  plank: [],
+  flying_wing: [],
+  delta: [],
+  jet_edf: ['low', 'mid'],
+  twin_motor: ['high'],
+  twin_boom: ['high'],
+};
+
+export function getWingMountOptions(type: PlaneType): WingMount[] {
+  return WING_MOUNTS[type] ?? ['low', 'mid', 'high'];
+}
