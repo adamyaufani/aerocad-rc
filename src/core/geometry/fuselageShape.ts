@@ -55,7 +55,16 @@ const DECK_RAMP_MM = 60;
 export function outerFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; zc: number } {
   const d = baseFuseDimsAtX(cfg, x);
   const env = wingRootEnvelope(cfg);
-  if (!env || x < env.x0 || x > env.x1) return d;
+  if (!env) return d;
+  // Cessna 172 v2: one smooth curve from the airfoil's top into the rear-window slope (no flat step
+  // where the airfoil drops under the cabin roof line before the slope starts)
+  const blend = v2RoofBlend(cfg, env);
+  if (blend && x >= blend.xa && x <= blend.xb) {
+    const top = blend.at(x);
+    const bot = d.zc - d.h / 2;
+    return { w: d.w, h: top - bot, zc: (top + bot) / 2 };
+  }
+  if (x < env.x0 || x > env.x1) return d;
   // Plug-in wing: the side wall must back the whole root rib, so the body's top (high wing) or
   // bottom (low wing) follows the root airfoil wherever the airfoil sticks out of the base shape.
   let top = d.zc + d.h / 2;
@@ -63,6 +72,43 @@ export function outerFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: n
   if (env.side === 'top') top = Math.max(top, env.at(x));
   else bot = Math.min(bot, env.at(x));
   return { w: d.w, h: top - bot, zc: (top + bot) / 2 };
+}
+
+const roofBlendCache = new WeakMap<PlaneConfig, { xa: number; xb: number; at: (x: number) => number } | null>();
+
+/**
+ * Cessna 172 v2 roof behind the wing: a cubic (Hermite) from the root airfoil's top 25 mm ahead of its
+ * TE to the straight rear-window slope 30 mm behind the TE, matching height and slope at both ends.
+ */
+function v2RoofBlend(cfg: PlaneConfig, env: RootEnvelope) {
+  if (roofBlendCache.has(cfg)) return roofBlendCache.get(cfg)!;
+  let res: { xa: number; xb: number; at: (x: number) => number } | null = null;
+  if (env.side === 'top' && isCessnaV2(cfg)) {
+    const { rearStepEnd } = getCessnaStations(cfg);
+    const baseTop = (x: number) => {
+      const d = baseFuseDimsAtX(cfg, x);
+      return d.zc + d.h / 2;
+    };
+    const startTop = (x: number) => Math.max(baseTop(x), env.at(x));
+    const xa = env.x1 - 25;
+    const xb = Math.min(env.x1 + 30, rearStepEnd - 5);
+    if (xb - xa > 20) {
+      const L = xb - xa;
+      const p0 = startTop(xa);
+      const m0 = (startTop(xa) - startTop(xa - 2)) / 2;
+      const p1 = baseTop(xb);
+      const m1 = (baseTop(xb + 2) - baseTop(xb)) / 2;
+      const at = (x: number) => {
+        const t = (x - xa) / L;
+        const t2 = t * t;
+        const t3 = t2 * t;
+        return (2 * t3 - 3 * t2 + 1) * p0 + (t3 - 2 * t2 + t) * L * m0 + (-2 * t3 + 3 * t2) * p1 + (t3 - t2) * L * m1;
+      };
+      res = { xa, xb, at };
+    }
+  }
+  roofBlendCache.set(cfg, res);
+  return res;
 }
 
 interface RootEnvelope {
