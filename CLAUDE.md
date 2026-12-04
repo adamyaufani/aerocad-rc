@@ -44,10 +44,12 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             sambungan di former dekat TE); ditekuk via `warp`,
                             slot tab fin di sheet atas; getTailSheetTopY dipakai topAt fin); Cessna: slope jendela belakang = hatch
                             (frame ply 1,5 mm untuk mika + 4 magnet di blok sudut), akses servo ekor
-  fuseDeck.ts               turtle deck Built-up box (cfg.turtleDeck, mis. Trainer v2): deck former trapesium di atas sheet
-                            atas (tab lewat slot sheet ke former di bawahnya) + stringer kiri/kanan (cut list) = chamfer
-                            pojok atas, atas rata; getTurtleDeckSpan (fuselageShape) menurunkan atas box setinggi deck
-                            (siluet luar tetap), tinggi deck sebanding tinggi badan, habis 60 mm sebelum LE sirip; rencana stasiun: getTurtleDeckPlan (fuseSheets)
+  fuseDeck.ts               turtle deck Built-up box (cfg.turtleDeck, mis. Trainer v2): former di bawah deck membawa
+                            puncak trapesium (deckFormerCap, takikan stringer di pojok) + stringer kiri/kanan (cut list)
+                            = chamfer pojok atas, atas terbuka (tanpa sheet atas, ditutup film); sheet atas baru mulai di
+                            former terakhir deck (dudukan sirip); 1 former ekstra di belakang TE (getTurtleDeckFrontX);
+                            getTurtleDeckSpan (fuselageShape) menurunkan atas box setinggi deck (siluet luar tetap), tinggi
+                            sebanding tinggi badan, habis 60 mm sebelum LE sirip; rencana stasiun: getTurtleDeckPlan (fuseSheets)
   batteryHatch.ts           hatch baterai Cessna di dek cowl F1–F2 (tutup ply 1,5 mm + rib crown, 4 magnet di blok sudut) +
                             battery shelf slide-in (tab ke side wall, lewat lubang F2/F3 ke posisi CG); getBatteryCentreY;
                             getBatteryDoorSpanX (v2: pintu kanan di bay kabin, shelf diperpanjang ke bukaan pintu); v2: shelf rendah ~10 mm

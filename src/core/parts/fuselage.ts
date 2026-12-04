@@ -14,8 +14,8 @@ import { resolvePartSpec } from './overrides';
 import { buildFuseSides, getFuseInnerWidth, getFuseSideThickness, type FormerSlot } from './fuseSides';
 import { buildFuseKeels, getKeelSpec, keelSlotsForFormer } from './fuseKeels';
 import { getTailMountPlan } from './tail';
-import { buildTailSheets } from './fuseSheets';
-import { buildTurtleDeck } from './fuseDeck';
+import { buildTailSheets, getTurtleDeckPlan } from './fuseSheets';
+import { deckFormerCap } from './fuseDeck';
 import { buildSparBox, sparBoxSlots } from './sparJoin';
 import { batteryShelfSlots, buildBatteryHatch, buildBatteryShelf, buildCrownSkins, buildDashCrown, getBatteryCentreY } from './batteryHatch';
 import { getTailFrame, stabStation } from '../geometry/tailPlanform';
@@ -68,6 +68,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   const box = getMotorBoxPlan(cfg);
   const cessnaKit = isCessnaKit(cfg);
   const cessna = cfg.fuseProfile === 'cessna_cabin' ? getCessnaStations(cfg) : null;
+  const deck = getTurtleDeckPlan(cfg);
   for (let i = 0; i < n; i++) {
     const isFirewall = i === fwIdx;
     const baseMat = isFirewall ? cfg.materials.firewall : cfg.materials.fuselage;
@@ -201,6 +202,12 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
       if (res.outline.length >= 3) outline = res.outline;
     }
 
+    // Turtle deck: the former carries the deck's trapezoid (stringer notches at its top corners)
+    if (deck?.stations.some((sx) => Math.abs(sx - xRaw) < 0.01)) {
+      const cap = deckFormerCap(deck, x, fw).map(([u, v]): Vec2 => [u, v + dims.h / 2]);
+      outline = unionPolygons(outline, [cap]);
+    }
+
     // Wing saddle: a former inside the wing chord is cut where the wing passes, leaving a lower
     // piece (and an upper "turtle deck" piece when the wing goes through the fuselage).
     const band = isFirewall ? null : bandAt(x);
@@ -302,11 +309,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   sideSlots.push(...sparBoxSlots(cfg));
   const sides = buildFuseSides(cfg, foil, sideSlots, stations, longeron ?? 0);
   parts.push(...sides);
-  if (sides.length) {
-    const sheets = buildTailSheets(cfg, tailMount?.finTabs ?? [], tailMount?.tabLen ?? 0, tailMount?.tS ?? 0);
-    parts.push(...sheets);
-    parts.push(...buildTurtleDeck(cfg, sheets.find((p) => p.id === 'fuse_top')?.thicknessMm ?? 2));
-  }
+  if (sides.length) parts.push(...buildTailSheets(cfg, tailMount?.finTabs ?? [], tailMount?.tabLen ?? 0, tailMount?.tS ?? 0));
   if (box) parts.push(...buildMotorBox(cfg, box));
   parts.push(...buildSparBox(cfg));
   parts.push(...buildFuseKeels(cfg, stations));

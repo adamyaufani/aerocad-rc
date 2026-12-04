@@ -662,8 +662,8 @@ exports[`preset trainer > style hybrid > matches the key-numbers snapshot 1`] = 
 
 exports[`preset trainer_v2 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 708,
-  "cgPctMac": 39.1,
+  "auwG": 709,
+  "cgPctMac": 39,
   "cutList": [
     "2x560 Leading Edge",
     "2x240 Trailing Edge (segitiga)",
@@ -680,7 +680,7 @@ exports[`preset trainer_v2 > style builtup > matches the key-numbers snapshot 1`
   "partCopies": {
     "battery_tray": 1,
     "firewall": 1,
-    "former": 10,
+    "former": 8,
     "fuse_sheet": 2,
     "fuse_side": 2,
     "hardpoint": 2,
@@ -694,7 +694,7 @@ exports[`preset trainer_v2 > style builtup > matches the key-numbers snapshot 1`
   },
   "sheet": [
     890,
-    1585,
+    1477,
   ],
   "sticks": [
     "le_stock:560/560",

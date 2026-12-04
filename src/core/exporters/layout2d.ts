@@ -86,7 +86,6 @@ export function partCode(part: StructuralPart): string {
       return `R${n}`;
     case 'former':
     case 'firewall': {
-      if (part.id.startsWith('deck_former')) return `TD${n + 1}`;
       if (part.id.startsWith('motor_box')) return part.id === 'motor_box_plate' ? 'MB' : part.id === 'motor_box_tb' ? 'MBT' : 'MBS';
       const m = part.id.match(/former_(\d+)(_top)?/);
       return m ? `F${Number(m[1]) + 1}${m[2] ? 'T' : ''}` : `F${n + 1}`;

@@ -3,6 +3,7 @@ import { generateAirfoil } from '../airfoil/naca';
 import { getBuildStyle } from '../buildStyle';
 import { getMotorSize } from '../hardware/componentSizes';
 import { getFinRootLeX } from './tailPlanform';
+import { getMaterial } from '../materials/materials';
 
 function smoothstep(t: number): number {
   const c = Math.max(0, Math.min(1, t));
@@ -40,6 +41,11 @@ export function getTurtleDeckSpan(cfg: PlaneConfig): { x0: number; x1: number; h
     x1,
     heightAt: (x) => (x < x0 || x > x1 ? 0 : ((td.heightMm * outerFuseDimsAtX(cfg, x).h) / h0) * Math.min(1, (x1 - x) / ramp)),
   };
+}
+
+/** X of the former that carries the turtle deck's front end (just behind the wing's TE). */
+export function getTurtleDeckFrontX(cfg: PlaneConfig, x0: number): number {
+  return x0 + getMaterial(cfg.materials.fuselage).thicknessMm / 2 + 0.5;
 }
 
 /** Length over which the turtle deck runs out in front of the fin (mm). */
@@ -265,7 +271,14 @@ export function getFormerStationsX(cfg: PlaneConfig): number[] {
   const podLen = getFuselagePodLength(cfg);
   const n = Math.max(2, cfg.formerCount);
   if (cfg.fuseProfile !== 'cessna_cabin' || n < 6) {
-    return Array.from({ length: n }, (_, i) => (i / (n - 1)) * podLen);
+    const xs = Array.from({ length: n }, (_, i) => (i / (n - 1)) * podLen);
+    // Turtle deck: one more former right behind the wing carries the deck's front end
+    const deck = getTurtleDeckSpan(cfg);
+    if (deck) {
+      const xf = getTurtleDeckFrontX(cfg, deck.x0);
+      if (xs.every((x) => Math.abs(x - xf) > 5)) xs.push(xf);
+    }
+    return xs.sort((a, b) => a - b);
   }
   const { wingStart, cowlEnd, cabinEnd, rearStepEnd } = getCessnaStations(cfg);
   // With a motor box the body (and its firewall) starts behind the box
