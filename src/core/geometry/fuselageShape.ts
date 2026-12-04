@@ -294,7 +294,9 @@ export function getFormerStationsX(cfg: PlaneConfig): number[] {
   const { wingStart, cowlEnd, cabinEnd, rearStepEnd, cabinBack } = getCessnaStations(cfg);
   // With a motor box (or the v2 motor bay) the firewall stands behind it
   const x0 = getFirewallX(cfg);
-  const anchors = [x0, ...(cowlEnd > x0 + 20 ? [cowlEnd] : []), wingStart, cabinEnd, ...(cabinBack !== null ? [cabinBack] : []), rearStepEnd, podLen]
+  // v2: the cabin-front former stands in the front window post (the windshield's rear edge), not at the LE
+  const xCabinFront = cabinBack !== null ? cessnaV2PostCentreX(cfg) : wingStart;
+  const anchors = [x0, ...(cowlEnd > x0 + 20 ? [cowlEnd] : []), xCabinFront, cabinEnd, ...(cabinBack !== null ? [cabinBack] : []), rearStepEnd, podLen]
     .filter((x) => x >= 0 && x <= podLen)
     .sort((a, b) => a - b);
 
@@ -350,6 +352,12 @@ export function getCessnaV2WindowXs(cfg: PlaneConfig) {
 
 /** Cessna 172 v2: plan width at the nose (fraction of the body width) where the walls end round the motor. */
 const V2_NOSE_W = 0.8;
+
+/** Cessna 172 v2: middle of the front window post (between the windshield notch and the front window). */
+export function cessnaV2PostCentreX(cfg: PlaneConfig): number {
+  const w = getCessnaV2WindowXs(cfg);
+  return (w.post + w.front0) / 2;
+}
 
 /** Cessna 172 v2 kit (experimental copy): the reshaped side view (chin, deeper belly, long rear slope). */
 export function isCessnaV2(cfg: PlaneConfig): boolean {

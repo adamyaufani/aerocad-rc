@@ -3,7 +3,7 @@ import type { PlaneConfig } from '../types';
 import { generateAirfoil } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { computeBatteryMetrics } from '../aero/battery';
-import { getCessnaStations, getFormerStationsX, getFuseDimsAtX, getCessnaDeckY, getFuselagePodLength, getFuselageStartX, getFirewallLayers, getFirewallX, getMotorBayLen, getMotorBoxLen, getThrustLineY, getSideWallTopY, isCessnaKit } from '../geometry/fuselageShape';
+import { cessnaV2PostCentreX, getCessnaStations, getFormerStationsX, getFuseDimsAtX, getCessnaDeckY, getFuselagePodLength, getFuselageStartX, getFirewallLayers, getFirewallX, getMotorBayLen, getMotorBoxLen, getThrustLineY, getSideWallTopY, isCessnaKit } from '../geometry/fuselageShape';
 import { getFormerPoly2D, getWingStation3D } from '../geometry/stations';
 import { getMotorSize } from '../hardware/componentSizes';
 import { getLongeronCentres, getLongeronSize, notchedBoxOutline } from './builtupStock';
@@ -131,7 +131,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     const isEdfStation = cfg.propulsion.mode === 'edf' && i >= 2;
     // Cessna kit nose / cabin-front formers (F2, F3): a big lightening hole following the outline,
     // leaving a 10 mm frame (the side walls and sheeting carry the loads)
-    const bigHole = cessnaKit && cessna && !isFirewall && i > 0 && x < cessna.wingStart + 2;
+    const bigHole = cessnaKit && cessna && !isFirewall && i > 0 && x < (cessna.cabinBack !== null ? cessnaV2PostCentreX(cfg) : cessna.wingStart) + 2;
     const frameHole = (pc: Vec2[]): PartHole | null => {
       const inner = roundCorners(offsetPolygonRobust(pc, -FORMER_FRAME_MM), 5);
       return inner.length >= 3 && polyAreaCentroid(inner).area > 400 ? polyHole(inner, 'LIGHTENING_HOLES') : null;
