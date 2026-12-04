@@ -296,15 +296,13 @@ export function getFormerStationsX(cfg: PlaneConfig): number[] {
   const x0 = getFirewallX(cfg);
   // v2: the cabin-front former stands in the front window post (the windshield's rear edge), not at the LE
   const xCabinFront = cabinBack !== null ? cessnaV2PostCentreX(cfg) : wingStart;
-  const anchors = [x0, ...(cowlEnd > x0 + 20 ? [cowlEnd] : []), xCabinFront, cabinEnd, ...(cabinBack !== null ? [cabinBack] : []), rearStepEnd, podLen]
+  const anchors = [x0, ...(cowlEnd > x0 + 20 ? [cowlEnd] : []), xCabinFront, cabinEnd, rearStepEnd, podLen]
     .filter((x) => x >= 0 && x <= podLen)
     .sort((a, b) => a - b);
 
-  // Fill remaining former budget by subdividing the longest gaps between anchors. The v2 bulkhead behind
-  // the rear window comes on top of the budget, so the tail keeps its formers (truss posts).
+  // Fill remaining former budget by subdividing the longest gaps between anchors
   const pts = [...anchors];
-  const budget = n + (cabinBack !== null ? 1 : 0);
-  while (pts.length < budget) {
+  while (pts.length < n) {
     let bestIdx = 0;
     let bestGap = -1;
     for (let i = 0; i < pts.length - 1; i++) {
@@ -329,8 +327,8 @@ export function getCessnaStations(cfg: PlaneConfig) {
   const cowlEnd = Math.max(24, wingStart - Math.max(34, cfg.rootChord * 0.28));
   if (isCessnaV2(cfg)) {
     // v2 follows the full-size side view: the cabin roof runs on to just ahead of the wing TE, then the
-    // rear window slopes down in one long straight line. A bulkhead (cabinBack) stands behind the
-    // teardrop rear side window.
+    // rear window slopes down in one long straight line. The teardrop rear side window ends just ahead
+    // of cabinBack (no former there: the bay behind the cabin runs on to the foot of the slope).
     const c = cfg.rootChord;
     const cabinEnd = Math.max(wingStart + 40, Math.min(wingStart + c * 0.97, L * 0.62));
     const rearStepEnd = Math.max(cabinEnd + 60, Math.min(cabinEnd + c * 0.53, L * 0.8));

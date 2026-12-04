@@ -106,8 +106,8 @@ const V2_SILL_WEB_MM = 11;
  * Cessna 172 v2 cabin side (developed u, world Y), after the full-size side view. Stations are fractions
  * of the root chord from the wing LE, so the layout scales with the wing:
  * - the windshield wraps round to the front window post (uPost), open ahead of it above the deck line;
- * - front (door) window uf0…uf1, a post, then the teardrop rear window ur0…ur1 ending ahead of the
- *   bulkhead behind it (xBack);
+ * - front (door) window uf0…uf1, a post, then the teardrop rear window ur0…ur1 ending just ahead of
+ *   station cabinBack (no former there);
  * - the windows' sill is a fixed height over the thrust line, their head a margin under the root rib.
  */
 function getV2CabinPlan(cfg: PlaneConfig, dev: ReturnType<typeof developSide>, rootLoop: Vec2[]) {
@@ -136,7 +136,6 @@ function getV2CabinPlan(cfg: PlaneConfig, dev: ReturnType<typeof developSide>, r
     ur1,
     sill,
     head,
-    xBack: cs.cabinBack,
     rootKeep: offsetPolygonRobust(rootLoop, 4),
   };
 }
@@ -407,6 +406,7 @@ export function buildFuseSides(
         panelRegions.push([dev.uAt(xa), dev.uAt(xb), Math.max(...e.map((q) => q.bot)), Math.min(...e.map((q) => q.top))]);
       }
     }
+    const nCabin0 = holes.length;
     if (v2Cabin && cs) {
       // Cessna 172 v2 cabin, after the full-size side view: a rectangular front (door) window, a post,
       // then the teardrop rear window running back past the wing TE to the bulkhead behind it; a big
@@ -459,6 +459,8 @@ export function buildFuseSides(
           .map((st) => rectUV(dev.uAt(st.x) - st.t / 2 - 5, dev.uAt(st.x) + st.t / 2 + 5, -1e3, 1e3));
         for (const w of clearOf([fitRect(uf0, uf1, lowBot, lowTop), fitRect(ur0, ur1, lowBot, lowTop)], [...posts, ...doorZone])) addWindow(w);
       }
+      // The truss of the bay behind the cabin keeps a web round the rear window's tip
+      for (const h of holes.slice(nCabin0)) if (h.points) keep.push(offsetPolygonRobust(h.points, 6));
     }
     for (let i = 1; i + 2 < sorted.length; i++) {
       const a = sorted[i];
@@ -472,7 +474,7 @@ export function buildFuseSides(
       const e = xs.map(edgeAt);
       if (Math.min(...e.map((q) => q.top - q.bot)) < 15) continue;
       const mid = (a.x + b.x) / 2;
-      if (v2Cabin && cs && mid > cs.wingStart && mid < v2Cabin.xBack) continue; // cut above
+      if (v2Cabin && cs && mid > cs.wingStart && mid < cs.cabinEnd) continue; // cut above
       if (cs && !v2 && mid > cs.cabinEnd && mid < cs.rearStepEnd) continue; // solid behind the cabin
       if (cs && b.x > cs.cowlEnd + 1 && a.x < cs.wingStart - 1) {
         // Solid under the windshield (cabin front, highly loaded); v2 only cuts lightening windows in it
