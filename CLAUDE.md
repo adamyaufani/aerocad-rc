@@ -97,7 +97,9 @@ core/sketch.ts              sketsa gambar tangan: lembar = tampilan ortho (2 sum
                             buildStructuralParts; item 'note' hanya spek (export SVG/JSON). config.sketches
 core/buildStyle.ts          gaya konstruksi + default bahan; core/balance.ts trim CG via baterai
 core/hardware/              kelas ukuran motor/servo/ESC/VTX dari berat (+ pola mount motor)
-components/                 inspector/tabs/* (satu file per tab), viewport3d/* (scene, kamera, part 3D; SketchPicker = seret
+components/                 StartScreen ("Mulai Desain": base model → bahan → nama, desain langsung disimpan; daftar
+                            desain tersimpan; muncul di kunjungan pertama & tombol "Desain" toolbar), inspector/tabs/* (satu file per tab;
+                            tab Plane = panel "Desain Ini": base, bahan terkunci, Duplikat sebagai bahan lain, Kembalikan ke base), viewport3d/* (scene, kamera, part 3D; SketchPicker = seret
                             kotak "✏️ GAMBAR"), sketch/SketchEditor (editor 2D: part + kode grafir/nama, alat gambar, export)
 ```
 

@@ -4,6 +4,7 @@ import {
   Boxes,
   Download,
   FileCode2,
+  FilePlus2,
   FileText,
   FolderOpen,
   Layers,
@@ -20,6 +21,7 @@ import { solveAerodynamics } from './core/aero/aerodynamics';
 import { buildAircraftMeshes } from './core/geometry/aircraftGeometry';
 import { Viewport3D } from './components/viewport3d/Viewport3D';
 import { InspectorPanel } from './components/inspector/InspectorPanel';
+import { StartScreen } from './components/StartScreen';
 // Template view + exporters are loaded on first use, keeping the initial bundle lean
 const Template2DView = lazy(() =>
   import('./components/template2d/Template2DView').then((m) => ({ default: m.Template2DView }))
@@ -47,6 +49,8 @@ export default function App() {
     toggleTheme,
     updateConfig,
     importJSON,
+    startOpen,
+    setStartOpen,
   } = usePlaneStore();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -205,6 +209,9 @@ export default function App() {
               aria-label="Nama Desain Pesawat"
             />
           </div>
+          <button className="btn" onClick={() => setStartOpen(true)} title="Buat desain baru dari base model, atau buka desain tersimpan">
+            <FilePlus2 size={13} /> <span className="btn-label">Desain</span>
+          </button>
         </div>
 
         <div className="topbar-center">
@@ -334,6 +341,7 @@ export default function App() {
         </main>
       </div>
 
+      {startOpen && <StartScreen />}
       {toastMsg && <div className="toast">{toastMsg}</div>}
     </div>
   );

@@ -1,12 +1,17 @@
 import React, { useState } from 'react';
-import { Check, Copy, FolderOpen, Pencil, Save, Trash2, X } from 'lucide-react';
+import { Check, Copy, FolderOpen, Layers, RotateCcw, Save, X } from 'lucide-react';
 import { selectIsDirty, usePlaneStore } from '../../store/usePlaneStore';
 import { PLANE_PRESETS } from '../../store/presets';
+import { BUILD_STYLE_INFO, getBuildStyle } from '../../core/buildStyle';
+import type { BuildStyle } from '../../core/types';
 
-const fmtDate = (t: number) =>
-  new Date(t).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+const STYLE_SHORT: Record<BuildStyle, string> = { builtup: 'Balsa/Ply', hybrid: 'Polyfoam' };
+const STYLE_SUFFIX: Record<BuildStyle, string> = { builtup: 'Balsa', hybrid: 'Foam' };
 
-/** "Desain Saya": named user presets — Save, Save As, open, rename, delete (stored in this browser). */
+/**
+ * The design being edited: its base model and (locked) material, Save / Save As, a copy in the other
+ * material, and reset to the base model. New designs and the saved list live on the "Mulai Desain" screen.
+ */
 export const SavedDesignsPanel: React.FC = () => {
   const config = usePlaneStore((s) => s.config);
   const savedDesigns = usePlaneStore((s) => s.savedDesigns);
@@ -14,15 +19,17 @@ export const SavedDesignsPanel: React.FC = () => {
   const isDirty = usePlaneStore(selectIsDirty);
   const saveDesign = usePlaneStore((s) => s.saveDesign);
   const saveDesignAs = usePlaneStore((s) => s.saveDesignAs);
-  const loadDesign = usePlaneStore((s) => s.loadDesign);
-  const deleteDesign = usePlaneStore((s) => s.deleteDesign);
-  const renameDesign = usePlaneStore((s) => s.renameDesign);
+  const duplicateAsStyle = usePlaneStore((s) => s.duplicateAsStyle);
+  const resetToBase = usePlaneStore((s) => s.resetToBase);
+  const setStartOpen = usePlaneStore((s) => s.setStartOpen);
 
   const [saveAsName, setSaveAsName] = useState<string | null>(null);
-  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
 
   const active = savedDesigns.find((d) => d.id === activeDesignId) ?? null;
+  const style = getBuildStyle(config);
+  const other: BuildStyle = style === 'builtup' ? 'hybrid' : 'builtup';
+  const baseTitle = PLANE_PRESETS[config.planeType]?.title ?? config.planeType;
   const flash = (m: string) => {
     setMsg(m);
     window.setTimeout(() => setMsg(null), 2200);
@@ -51,39 +58,48 @@ export const SavedDesignsPanel: React.FC = () => {
     flash(`Tersimpan sebagai "${name}"`);
   };
 
-  const handleOpen = (id: string) => {
-    if (id === activeDesignId && !isDirty) return;
-    if (isDirty && activeDesignId && !window.confirm('Perubahan yang belum disimpan akan hilang. Lanjut buka desain lain?')) return;
-    loadDesign(id);
+  const handleDuplicate = () => {
+    if (isDirty && active && !window.confirm('Perubahan yang belum disimpan tidak ikut tersimpan di desain ini, tapi ikut ke salinannya. Lanjut?'))
+      return;
+    const stem = config.name.replace(/\s+(Balsa|Foam)(\s+\d+)?$/i, '');
+    const name = `${stem} ${STYLE_SUFFIX[other]}`;
+    const d = duplicateAsStyle(other, name);
+    flash(`Salinan ${STYLE_SHORT[other]} dibuat: "${d.name}"`);
   };
 
-  const handleDelete = (id: string, name: string) => {
-    if (!window.confirm(`Hapus desain "${name}"? Tindakan ini tidak bisa dibatalkan.`)) return;
-    deleteDesign(id);
-    flash(`"${name}" dihapus`);
+  const handleReset = () => {
+    if (!window.confirm(`Kembalikan semua ukuran dan setelan ke base "${baseTitle}"? Versi yang tersimpan baru ikut berubah setelah kamu klik Simpan.`))
+      return;
+    resetToBase();
+    flash(`Dikembalikan ke base "${baseTitle}"`);
   };
 
   return (
     <div className="panel-section">
       <div className="section-header">
-        <span className="section-title">Desain Saya</span>
-        <span className="mono" style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
-          {savedDesigns.length} tersimpan
-        </span>
+        <span className="section-title">Desain Ini</span>
+        <button className="btn btn-sm" onClick={() => setStartOpen(true)} title="Buat desain baru atau buka desain tersimpan">
+          <FolderOpen size={12} /> Desain lain…
+        </button>
       </div>
 
       <div className="design-status">
         <span className={`design-dot ${isDirty ? 'dirty' : 'clean'}`} />
         <span className="design-status-text">
-          {active ? (
-            <>
-              <strong>{active.name}</strong>
-              {isDirty ? ' • ada perubahan belum disimpan' : ' • tersimpan'}
-            </>
-          ) : (
-            <>Belum disimpan • dari preset {PLANE_PRESETS[config.planeType]?.title ?? config.planeType}</>
-          )}
+          <strong>{active?.name ?? config.name}</strong>
+          {active ? (isDirty ? ' • ada perubahan belum disimpan' : ' • tersimpan') : ' • belum disimpan'}
         </span>
+      </div>
+
+      <div className="design-facts">
+        <div>
+          <span>Base model</span>
+          <strong>{baseTitle}</strong>
+        </div>
+        <div title={BUILD_STYLE_INFO[style].desc}>
+          <span>Bahan</span>
+          <strong>{BUILD_STYLE_INFO[style].title}</strong>
+        </div>
       </div>
 
       <div className="design-actions">
@@ -118,67 +134,16 @@ export const SavedDesignsPanel: React.FC = () => {
         </div>
       )}
 
-      {msg && <div className="design-flash">{msg}</div>}
+      <div className="design-actions">
+        <button className="btn btn-sm" onClick={handleDuplicate} title={`Simpan salinan desain ini dalam bahan ${STYLE_SHORT[other]} sebagai desain baru`}>
+          <Layers size={12} /> Duplikat sebagai {STYLE_SHORT[other]}
+        </button>
+        <button className="btn btn-sm" onClick={handleReset} title={`Kembalikan ke ukuran & setelan awal base "${baseTitle}"`}>
+          <RotateCcw size={12} /> Kembalikan ke base
+        </button>
+      </div>
 
-      {savedDesigns.length > 0 ? (
-        <ul className="design-list">
-          {savedDesigns.map((d) => (
-            <li key={d.id} className={`design-item ${d.id === activeDesignId ? 'active' : ''}`}>
-              {renaming?.id === d.id ? (
-                <div className="design-name-row" style={{ flex: 1, margin: 0 }}>
-                  <input
-                    className="design-name-input"
-                    autoFocus
-                    value={renaming.name}
-                    maxLength={60}
-                    onChange={(e) => setRenaming({ id: d.id, name: e.target.value })}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        renameDesign(d.id, renaming.name);
-                        setRenaming(null);
-                      }
-                      if (e.key === 'Escape') setRenaming(null);
-                    }}
-                  />
-                  <button
-                    className="btn btn-sm btn-icon-only"
-                    title="Simpan nama"
-                    onClick={() => {
-                      renameDesign(d.id, renaming.name);
-                      setRenaming(null);
-                    }}
-                  >
-                    <Check size={13} />
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <button className="design-open" onClick={() => handleOpen(d.id)} title="Buka desain ini">
-                    <span className="design-item-name">{d.name}</span>
-                    <span className="design-item-meta mono">
-                      {PLANE_PRESETS[d.planeType]?.title ?? d.planeType} • WS {d.config.wingspan}mm • {fmtDate(d.updatedAt)}
-                    </span>
-                  </button>
-                  <button className="btn btn-sm btn-icon-only" title="Buka" onClick={() => handleOpen(d.id)}>
-                    <FolderOpen size={12} />
-                  </button>
-                  <button className="btn btn-sm btn-icon-only" title="Ganti nama" onClick={() => setRenaming({ id: d.id, name: d.name })}>
-                    <Pencil size={12} />
-                  </button>
-                  <button className="btn btn-sm btn-icon-only" title="Hapus" onClick={() => handleDelete(d.id, d.name)}>
-                    <Trash2 size={12} />
-                  </button>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div className="design-empty">
-          Belum ada desain tersimpan. Atur pesawatmu, lalu klik <strong>Simpan</strong>. Desain disimpan di browser ini;
-          pakai Export JSON di toolbar untuk backup atau pindah perangkat.
-        </div>
-      )}
+      {msg && <div className="design-flash">{msg}</div>}
     </div>
   );
 };

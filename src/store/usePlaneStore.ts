@@ -73,6 +73,15 @@ interface PlaneStore {
   triggerCameraDirection: (dir: [number, number, number]) => void;
 
   loadPreset: (type: PlaneType) => void;
+  /** "Mulai desain" screen (pick a base model + material, or open a saved design) is showing. */
+  startOpen: boolean;
+  setStartOpen: (open: boolean) => void;
+  /** Start a new design from a base model in a material style, saved under `name` right away. */
+  newDesign: (type: PlaneType, style: BuildStyle, name: string) => SavedDesign;
+  /** Throw away the customisation: back to the base model's values (same material, name and saved slot). */
+  resetToBase: () => void;
+  /** Save a copy of the current design in the other material style as a new design, and open it. */
+  duplicateAsStyle: (style: BuildStyle, name: string) => SavedDesign;
   /** Switch construction style; re-applies that style's default materials to the current design. */
   setBuildStyle: (style: BuildStyle) => void;
   scaleAircraft: (factor: number) => void;
@@ -177,6 +186,9 @@ interface SessionState {
   savedSnapshot: string | null;
 }
 
+/** True when there was no stored session (first visit): open on the "Mulai desain" screen. */
+const firstVisit = !readJSON<SessionState>(SESSION_KEY);
+
 function loadSession(designs: SavedDesign[]): SessionState {
   const raw = readJSON<SessionState>(SESSION_KEY);
   const config = raw ? normalizeConfig(raw.config) : null;
@@ -204,6 +216,7 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
   savedDesigns: initialDesigns,
   activeDesignId: initialSession.activeDesignId,
   savedSnapshot: initialSession.savedSnapshot,
+  startOpen: firstVisit,
   workspaceTab: '3d',
   inspectorTab: 'airframe',
   displayMode: 'xray',
@@ -284,6 +297,34 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
       cameraCommand: { view: s.cameraCommand.view, seq: s.cameraCommand.seq + 1, dir },
       autoRotate: false,
     })),
+
+  setStartOpen: (open) => set({ startOpen: open }),
+
+  newDesign: (type, style, name) => {
+    const base = balanceBattery(applyBuildStyle(cloneConfig(PLANE_PRESETS[type].config), style));
+    set((s) => ({
+      config: base,
+      activeDesignId: null,
+      savedSnapshot: null,
+      selectedPartId: null,
+      startOpen: false,
+      inspectorTab: 'airframe',
+      cameraCommand: { view: 'iso', seq: s.cameraCommand.seq + 1 },
+    }));
+    return get().saveDesignAs(name);
+  },
+
+  resetToBase: () =>
+    set((s) => {
+      const base = PLANE_PRESETS[s.config.planeType]?.config ?? PLANE_PRESETS.trainer_v2.config;
+      const config = { ...balanceBattery(applyBuildStyle(cloneConfig(base), getBuildStyle(s.config))), name: s.config.name };
+      return { config, selectedPartId: null };
+    }),
+
+  duplicateAsStyle: (style, name) => {
+    set((s) => ({ config: balanceBattery(applyBuildStyle(cloneConfig(s.config), style)), selectedPartId: null }));
+    return get().saveDesignAs(name);
+  },
 
   // Switching style changes structure weight a lot, so re-trim the CG with the battery
   setBuildStyle: (style) => set((s) => ({ config: balanceBattery(applyBuildStyle(s.config, style)) })),
@@ -446,6 +487,8 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
       config,
       activeDesignId: d.id,
       savedSnapshot: JSON.stringify(config),
+      startOpen: false,
+      selectedPartId: null,
       cameraCommand: { view: 'iso', seq: s.cameraCommand.seq + 1 },
     }));
   },

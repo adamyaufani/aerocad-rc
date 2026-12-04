@@ -1,17 +1,14 @@
 import React, { useState } from 'react';
 import { Maximize2 } from 'lucide-react';
-import { selectIsDirty, usePlaneStore } from '../../../store/usePlaneStore';
+import { usePlaneStore } from '../../../store/usePlaneStore';
 import { SavedDesignsPanel } from '../SavedDesignsPanel';
-import { PRESET_LIST } from '../../../store/presets';
 import { SHEET_MATERIALS, SKIN_MATERIALS } from '../../../core/materials/materials';
-import { BUILD_STYLE_INFO, getBuildStyle } from '../../../core/buildStyle';
+import { getBuildStyle } from '../../../core/buildStyle';
 import type { MaterialId } from '../../../core/types';
 
 export const AirframeTab: React.FC = () => {
   const {
     config: cfg,
-    loadPreset,
-    setBuildStyle,
     scaleAircraft,
     updateMaterials,
   } = usePlaneStore();
@@ -20,51 +17,6 @@ export const AirframeTab: React.FC = () => {
   return (
     <>
       <SavedDesignsPanel />
-
-      <div className="panel-section">
-        <div className="section-header">
-          <span className="section-title">Gaya Konstruksi</span>
-        </div>
-        <div className="preset-grid">
-          {(['builtup', 'hybrid'] as const).map((st) => (
-            <button
-              key={st}
-              className={`preset-card ${getBuildStyle(cfg) === st ? 'active' : ''}`}
-              onClick={() => setBuildStyle(st)}
-            >
-              <div className="preset-card-title">{BUILD_STYLE_INFO[st].title}</div>
-              <div className="preset-card-desc">{BUILD_STYLE_INFO[st].desc}</div>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="panel-section">
-        <div className="section-header">
-          <span className="section-title">Pilih Tipe Pesawat ({PRESET_LIST.length} Preset)</span>
-        </div>
-        <div className="preset-grid">
-          {PRESET_LIST.map((p) => (
-            <button
-              key={p.type}
-              className={`preset-card ${cfg.planeType === p.type ? 'active' : ''}`}
-              onClick={() => {
-                const st = usePlaneStore.getState();
-                if (
-                  st.activeDesignId &&
-                  selectIsDirty(st) &&
-                  !window.confirm('Perubahan pada desain tersimpan belum disimpan dan akan hilang. Lanjut ganti preset?')
-                )
-                  return;
-                loadPreset(p.type);
-              }}
-            >
-              <span className="preset-card-title">{p.title}</span>
-              <span className="preset-card-desc">{p.subtitle}</span>
-            </button>
-          ))}
-        </div>
-      </div>
 
       {/* GLOBAL SCALE (WingForge SCALE style) */}
       <div className="panel-section">
