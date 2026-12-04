@@ -143,8 +143,10 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     // Cessna kit nose / cabin-front formers (F2, F3): a big lightening hole following the outline,
     // leaving a 10 mm frame (the side walls and sheeting carry the loads)
     const bigHole = cessnaKit && cessna && !isFirewall && i > 0 && x < (cessna.cabinBack !== null ? cessnaV2PostCentreX(cfg) : cessna.wingStart) + 2;
+    // Cessna 172 v2: the cabin-front former F3 (in the window post) gets the tail formers' slim rim
+    const slimRim = cessna?.cabinBack != null && !isFirewall && Math.abs(xRaw - cessnaV2PostCentreX(cfg)) < 0.5;
     const frameHole = (pc: Vec2[]): PartHole | null => {
-      const inner = roundCorners(offsetPolygonRobust(pc, -FORMER_FRAME_MM), 5);
+      const inner = roundCorners(offsetPolygonRobust(pc, -(slimRim ? V2_TAIL_RIM_MM : FORMER_FRAME_MM)), 5);
       return inner.length >= 3 && polyAreaCentroid(inner).area > 400 ? polyHole(inner, 'LIGHTENING_HOLES') : null;
     };
     // Cessna 172 v2 tail formers (behind the rear window): a slim rim braced by an X across the middle,
