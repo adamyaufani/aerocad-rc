@@ -272,22 +272,27 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     const pieces: { outline: Vec2[]; holes: PartHole[]; top: boolean }[] = [];
     const top = Math.max(...outline.map((p) => p[1]));
     const bot = Math.min(...outline.map((p) => p[1]));
-    if (band && slimRim && band.low - dims.zc < top && band.high - dims.zc > bot) {
-      // Cessna 172 v2 F3: between the walls it runs on up through the wing band to the root airfoil's
-      // top (the windshield's rear edge lands on it); the band part stays solid with three round holes
-      // in a row, the slim frame stays below it
+    if (band && (slimRim || hBraced) && band.low - dims.zc < top && band.high - dims.zc > bot) {
+      // Cessna 172 v2 F3 and F4: between the walls they run on up through the wing band to the root
+      // airfoil's top (F3: the windshield's rear edge lands on it); the band part is the frame's solid
+      // top (F3 with three round holes in a row), the slim frame (F4: H-braced) stays below it
       const vLow = band.low - dims.zc;
       const vTop = Math.min(top, band.high - dims.zc);
       const full = cleanLoop(clipV(outline, -Infinity, vTop));
       const kept = holes.filter((h) => h.layer !== 'LIGHTENING_HOLES' && holeInside(h, full));
       // The frame's opening reaches up to the wing's underside: the solid part is just the airfoil's depth
-      const lowerFrame = frameHole(cleanLoop(clipV(outline, -Infinity, vLow + V2_TAIL_RIM_MM)));
-      if (lowerFrame) kept.push(lowerFrame);
+      // (at least 4 mm deep: near the trailing edge the airfoil is only a couple of mm thick)
+      const below = cleanLoop(clipV(outline, -Infinity, Math.min(vLow, vTop - 4) + V2_TAIL_RIM_MM));
+      if (hBraced) kept.push(...xFrameHoles(below, 'h'));
+      else {
+        const lowerFrame = frameHole(below);
+        if (lowerFrame) kept.push(lowerFrame);
+      }
       const us = full.map(([u]) => u);
       const span = Math.max(...us) - Math.min(...us);
       // Centred in the band, at least 4 mm of land above and below
       const d = Math.min(10, vTop - vLow - 8, span / 3 - V2_TAIL_RIM_MM);
-      if (d >= 5)
+      if (slimRim && d >= 5)
         for (const k of [-1, 0, 1]) {
           const h: PartHole = { shape: 'round', cx: (k * span) / 3.2, cy: (vLow + vTop) / 2, w: d, h: d, layer: 'LIGHTENING_HOLES' };
           if (holeInside(h, full)) kept.push(h);
