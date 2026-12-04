@@ -273,3 +273,53 @@ export function buildBatteryHatch(cfg: PlaneConfig): StructuralPart[] {
   });
   return out;
 }
+
+/** Dashboard crown rib: this far ahead of the cabin-front former (the windshield post), centre to centre. */
+const DASH_AHEAD_OF_POST_MM = 20;
+/** Depth of the band glued between the side walls' inner faces, below their top edge. */
+const DASH_BAND_MM = 10;
+const DASH_WEB_MM = 6;
+
+/**
+ * Cessna 172 v2: a low crown rib under the windshield, just ahead of the cabin-front former (the post),
+ * like the full-size glare shield. Its band sits between the low side walls and stiffens them across
+ * the windshield bay; its ears rest on the walls' top edges, and its top carries the cowl's rounded
+ * crown at cowl-deck height into the cabin, below the clear windshield (no wood in the view).
+ */
+export function buildDashCrown(cfg: PlaneConfig): StructuralPart | null {
+  if (cfg.planeType !== 'cessna172_v2' || !isCessnaKit(cfg) || !getFuseSideThickness(cfg)) return null;
+  const st = getCessnaStations(cfg);
+  const x = Math.max(st.cowlEnd + 12, st.wingStart - DASH_AHEAD_OF_POST_MM);
+  if (x > st.wingStart - 6) return null;
+  const base = getSideWallTopY(cfg, x);
+  const rise = st.cowlTop - base;
+  if (rise < 4) return null;
+  const spec = resolvePartSpec(cfg, 'dash_crown', cfg.materials.fuselage, RIB_T_DEFAULT);
+  const hw = getFuseDimsAtX(cfg, x).w / 2;
+  const fw = getFuseInnerWidth(cfg, x) / 2 - 0.25;
+  const e = 2 / 2.6; // same superellipse as the cowl formers' crown
+  const arch = (a: number, r: number, v0 = 0): Vec2[] =>
+    Array.from({ length: 25 }, (_, q): Vec2 => {
+      const th = Math.PI * (q / 24);
+      const c = Math.cos(th);
+      const s = Math.sin(th);
+      return [a * Math.sign(c) * Math.abs(c) ** e, v0 + r * Math.abs(s) ** e];
+    });
+  // u = +Z, v = up from the wall top; arch right → left, then the ears and the band between the walls
+  const outline: Vec2[] = [...arch(hw, rise), [-fw, 0], [-fw, -DASH_BAND_MM], [fw, -DASH_BAND_MM], [fw, 0]];
+  const holes: PartHole[] = [];
+  const a = fw - DASH_WEB_MM;
+  const inner = roundCorners([...arch(a, rise - DASH_WEB_MM), [-a, -DASH_BAND_MM + DASH_WEB_MM], [a, -DASH_BAND_MM + DASH_WEB_MM]], 2);
+  if (inner.length >= 3 && rise - DASH_WEB_MM > 3 && a > 15) holes.push(polyHole(inner, 'LIGHTENING_HOLES'));
+  return {
+    id: 'dash_crown',
+    label: 'Dashboard Rib Crown (di bawah kaca depan)',
+    kind: 'fuse_sheet',
+    material: spec.material,
+    thicknessMm: spec.thicknessMm,
+    outline,
+    holes,
+    // u = +Z, v = +Y, w = −X (as the hatch crown ribs)
+    instances: [frame(Z, Y, NEG(X), new THREE.Vector3(x, base, 0))],
+  };
+}

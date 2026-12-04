@@ -16,7 +16,7 @@ import { buildFuseKeels, getKeelSpec, keelSlotsForFormer } from './fuseKeels';
 import { getTailMountPlan } from './tail';
 import { buildTailSheets } from './fuseSheets';
 import { buildSparBox, sparBoxSlots } from './sparJoin';
-import { batteryShelfSlots, buildBatteryHatch, buildBatteryShelf, getBatteryCentreY } from './batteryHatch';
+import { batteryShelfSlots, buildBatteryHatch, buildBatteryShelf, buildDashCrown, getBatteryCentreY } from './batteryHatch';
 import { getTailFrame, stabStation } from '../geometry/tailPlanform';
 import { cleanLoop, clipV, holeInside, polyAreaCentroid, polyHole, vAt } from './polygon';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
@@ -305,6 +305,10 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   if (box) parts.push(...buildMotorBox(cfg, box));
   parts.push(...buildSparBox(cfg));
   parts.push(...buildFuseKeels(cfg, stations));
+
+  // Cessna 172 v2: low crown rib under the windshield (glare shield)
+  const dash = buildDashCrown(cfg);
+  if (dash) parts.push(dash);
 
   // ---- BATTERY TRAY (horizontal plate directly under the pack) ----
   // Cessna kit: a slide-in shelf under the cowl-deck battery hatch instead

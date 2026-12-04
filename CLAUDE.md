@@ -46,7 +46,8 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             (frame ply 1,5 mm untuk mika + 4 magnet di blok sudut), akses servo ekor
   batteryHatch.ts           hatch baterai Cessna di dek cowl F1–F2 (tutup ply 1,5 mm + rib crown, 4 magnet di blok sudut) +
                             battery shelf slide-in (tab ke side wall, lewat lubang F2/F3 ke posisi CG); getBatteryCentreY;
-                            getBatteryDoorSpanX (v2: pintu kanan di bay kabin, shelf diperpanjang ke bukaan pintu)
+                            getBatteryDoorSpanX (v2: pintu kanan di bay kabin, shelf diperpanjang ke bukaan pintu);
+                            buildDashCrown (v2: rib crown dashboard rendah 20 mm di depan F3, setinggi dek cowl)
   hardpoints.ts             servo tray (tab ke slot side wall; getServoTrayPlan; getTailServoX menggeser servo ekor agar bebas former), servo steering roda hidung tricycle
                             (getSteeringServoPlan: tray + pushrod), landing gear plate (getLandingGear: x kaki utama, noseX)
   wingServo.ts              bay servo sayap (aileron + flap: getWingServoBays; part flap ber-prefix flap_): snap ke tengah bay rib, geser chord agar bebas spar, bearer hatch

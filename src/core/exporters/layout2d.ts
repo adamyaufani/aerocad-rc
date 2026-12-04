@@ -95,6 +95,7 @@ export function partCode(part: StructuralPart): string {
       return part.id === 'fuse_side_r' ? 'SIDE R' : part.instances.length === 1 ? 'SIDE L' : 'SIDE';
     case 'fuse_sheet':
       if (part.id.startsWith('battery_hatch_rib')) return `BHR${Number(part.id.slice(-1)) + 1}`;
+      if (part.id === 'dash_crown') return 'DASH';
       if (part.id === 'battery_hatch') return 'BHATCH';
       if (part.id === 'rear_window_hatch') return 'RWIN';
       return part.id === 'fuse_top' ? 'TOP' : part.id === 'fuse_bottom_cabin' ? 'BOTC' : part.id === 'fuse_bottom_nose' ? 'BOTN' : 'BOT';
