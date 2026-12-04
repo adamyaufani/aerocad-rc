@@ -276,6 +276,8 @@ export interface PlaneConfig {
   wingletPos?: 'tip' | 'root';
   /** Near-body winglets: gap from the fuselage side to the winglet (mm); it seats on the nearest rib. Default 20. */
   wingletGapMm?: number;
+  /** Removable winglets: pins glued in the rib, a magnet pair holds the winglet (cover the wing with it off). */
+  wingletRemovable?: boolean;
   /** Bush-plane V-struts from the fuselage bottom to the wing (high wing only). */
   wingStruts?: boolean;
   /** Built-up style: include LE/TE balsa strips (uncheck for folded foam/sheeted wings without LE sanding). Default true. */

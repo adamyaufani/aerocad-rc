@@ -141,6 +141,9 @@ components/                 StartScreen ("Mulai Desain": base model → bahan �
   Winglet menempel muka-ke-muka di sisi luar rib (tip: rib ujung; dekat body: rib terdekat dari sisi body + wingletGapMm, mulai R1):
   di bawah chord line bentuknya = rib (rata dengan sayap, bebas spar), 2 pin Ø3 menembus winglet + rib (lubang WINGLET_PIN di rib,
   pin di cut list lewat wingletPinSticks di model.ts).
+  Opsi cfg.wingletRemovable: pin dilem di rib saja + sepasang magnet Ø6 (layer MAGNET, winglet + rib) → winglet lepas pasang,
+  sayap bisa dibungkus film tanpa winglet. Winglet bahan laser (balsa) punya lubang peringan di atas permukaan sayap
+  (bingkai 6 mm + batang miring mengikuti LE/TE).
 - Default CG preset harus SAFE: `balanceBattery()` dijalankan saat load preset / ganti gaya.
 
 ## Test

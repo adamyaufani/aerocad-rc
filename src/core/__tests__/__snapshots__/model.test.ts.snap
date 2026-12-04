@@ -317,8 +317,8 @@ exports[`preset delta > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 624,
-  "cgPctMac": 26.9,
+  "auwG": 616,
+  "cgPctMac": 25.8,
   "cutList": [
     "2x596 Leading Edge",
     "2x94 Trailing Edge (segitiga)",
@@ -532,8 +532,8 @@ exports[`preset jet_edf > style hybrid > matches the key-numbers snapshot 1`] = 
 
 exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 474,
-  "cgPctMac": 19.3,
+  "auwG": 463,
+  "cgPctMac": 18.1,
   "cutList": [
     "2x460 Leading Edge",
     "2x457 Aileron Hinge Spar (Sub-TE)",
