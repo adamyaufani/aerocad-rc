@@ -621,12 +621,16 @@ function stickFaces(rings: THREE.Vector3[][]): V3[][][] {
   return faces;
 }
 
+/** Strips whose corners turn no more than this (degrees) at any ring run as one smooth face per side. */
+const STRIP_SMOOTH_DEG = 15;
+
 /**
  * A strip piece as a solid with one face per side of its section: each side runs the whole length as
- * one ruled surface, linear between the section rings (exactly the strip as modelled), or a plane when
- * it is flat. Rings that only continue a straight, linear taper are dropped first, so a plain tapered
- * strip has one bilinear face per side. Falls back to facets if it doesn't close.
+ * one ruled surface through the section rings (cubic along the strip, or linear through sharp bends),
+ * or a plane when it is flat. Rings that only continue a straight, linear taper are dropped first, so a
+ * plain tapered strip has one bilinear face per side. Falls back to facets if it doesn't close.
  */
+
 function stickSolid(w: Writer, rings: THREE.Vector3[][], name: string, onFacets: () => void) {
   const facets = () => {
     onFacets();
@@ -648,12 +652,22 @@ function stickSolid(w: Writer, rings: THREE.Vector3[][], name: string, onFacets:
   const K = R[0].length;
   const n = R.length;
   const sh = new Shell(w);
-  // Along each corner: a line, or a degree-1 spline through the rings (shared knots, from the centroid path)
+  // Along each corner: a line, or a spline through the rings on shared knots (from the centroid path).
+  // Cubic where every corner runs on smoothly (CAD splits a face at each kink of a linear one: a
+  // tapered strip would show a panel per rib bay), linear through real bends (the elevator wire).
   const centre = R.map((r) => scale(r.reduce((s, p) => [s[0] + p[0], s[1] + p[1], s[2] + p[2]] as V3, [0, 0, 0] as V3), 1 / K));
   const prm = chordParams(centre);
-  const U = [prm[0], ...prm, prm[n - 1]];
+  const cosMax = Math.cos((STRIP_SMOOTH_DEG * Math.PI) / 180);
+  const smooth = R.slice(1, -1).every((r, j) =>
+    r.every((p, k) => {
+      const a = sub(p, R[j][k]);
+      const b = sub(R[j + 2][k], p);
+      return dot(a, b) >= cosMax * len(a) * len(b);
+    }),
+  );
   const along = R[0].map((_, k): { s: BSpline; edge: number | null } => {
-    const s: BSpline = { p: 1, ctrl: R.map((r) => r[k]), U };
+    const pts = R.map((r) => r[k]);
+    const s: BSpline = smooth ? interpolate(pts, prm) : { p: 1, ctrl: pts, U: [prm[0], ...prm, prm[n - 1]] };
     if (n === 2) return { s, edge: null };
     return { s, edge: sh.curveEdge(w.curve(s, (c) => c as V3), R[0][k], R[n - 1][k]) };
   });

@@ -80,7 +80,7 @@ core/exporters/             layout2d (tata letak template, kerf, label grafir, c
                             (ekstrusi; lengkungan outline = 1 kurva B-spline + 1 sisi halus, lubang bulat = silinder)
                             1 komponen + instance per salinan; part ditekuk = permukaan halus (ekstrusi spline sepanjang
                             v, bila warp berbentuk C(u)+v·V+w·N(u)), selain itu irisan pelat ~10 mm (sliceRegion);
-                            strip = 1 face per sisi penampang (ruled sepanjang strip). Test orientasi face: __tests__/stepOrient.ts
+                            strip = 1 face per sisi penampang (ruled, kubik sepanjang strip; linear hanya di tekukan tajam). Test orientasi face: __tests__/stepOrient.ts
 core/sketch.ts              sketsa gambar tangan: lembar = tampilan ortho (2 sumbu dunia) + region; item 'cutout' dipetakan
                             balik ke outline datar part target (Newton, juga part ber-warp) lalu dikurangkan di akhir
                             buildStructuralParts; item 'note' hanya spek (export SVG/JSON). config.sketches
