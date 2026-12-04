@@ -131,7 +131,7 @@ const BASE_PRESETS: Record<Exclude<PlaneType, 'cessna172_v2' | 'trainer_v2'>, Pr
 
   cessna172: {
     type: 'cessna172',
-    title: 'Cessna 172 Scale',
+    title: 'Cessna 172 Scale (lama)',
     subtitle: 'High-wing skala: cowling bertingkat, kabin kaca, strut & tricycle gear',
     config: {
       planeType: 'cessna172',
@@ -657,9 +657,9 @@ const BASE_PRESETS: Record<Exclude<PlaneType, 'cessna172_v2' | 'trainer_v2'>, Pr
  */
 const CESSNA_V2: PresetMeta = {
   type: 'cessna172_v2',
-  title: 'Cessna 172 v2 (Eksperimen)',
-  subtitle: 'Salinan Cessna 172 untuk mencoba modifikasi rangka; Cessna asli tidak berubah',
-  config: { ...structuredClone(BASE_PRESETS.cessna172.config), planeType: 'cessna172_v2', name: 'Skyhawk 172 v2 (1400)' },
+  title: 'Cessna 172 Scale',
+  subtitle: 'High-wing skala: kabin berjendela, strut & tricycle gear, rangka box ringan',
+  config: { ...structuredClone(BASE_PRESETS.cessna172.config), planeType: 'cessna172_v2', name: 'Skyhawk 172 (1400)' },
 };
 
 /**
@@ -692,8 +692,9 @@ export const PLANE_PRESETS = Object.fromEntries(
 ) as Record<PlaneType, PresetMeta>;
 
 /**
- * Presets offered in the picker. The original Trainer is retired in favour of Trainer v2 (shown as
- * "Trainer High-Wing"); its config stays in PLANE_PRESETS as the v2 base and for older saved designs.
+ * Presets offered in the picker. The original Trainer and Cessna 172 are retired in favour of their v2
+ * copies (shown under the original titles); their configs stay in PLANE_PRESETS as the v2 base and for
+ * older saved designs.
  */
-const RETIRED: PlaneType[] = ['trainer'];
+const RETIRED: PlaneType[] = ['trainer', 'cessna172'];
 export const PRESET_LIST: PresetMeta[] = Object.values(PLANE_PRESETS).filter((p) => !RETIRED.includes(p.type));
