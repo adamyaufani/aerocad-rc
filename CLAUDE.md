@@ -33,7 +33,7 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             getWingLockTab: tab pengunci ply + baut M3 (R0, R1, side wall; hanya bila ada side wall)
   sparJoin.ts               sambungan sayap colok ber-strut (Built-up, side wall, main spar tube carbon): spar tiap belahan
                             masuk sampai garis tengah, ditahan spar box ply (plat depan/belakang + cap, terowongan V
-                            mengikuti dihedral, tab ke side wall); menggantikan joiner ply (getSparJoin)
+                            mengikuti dihedral — Cessna v2: kotak lurus, terowongan ditinggikan sebesar kenaikan dihedral, tab ke side wall); menggantikan joiner ply (getSparJoin)
   fuselage.ts               former (mount motor, takikan longeron, wing saddle, dowel, tab side wall) + battery tray;
                             motor box ply (Cessna asli); v2: firewall laminasi (getFirewallLayers) + nose ring (buildNoseRing)
   fuseSides.ts              side wall fuselage box Built-up (dibentang/ditekuk via `warp`, slot tab former,

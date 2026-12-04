@@ -14,7 +14,7 @@ import { RIB_FOIL_POINTS, SLOT_CLEARANCE_MM, type StructuralPart, type Vec2 } fr
  * spar): instead of a ply dihedral joiner, each half's carbon main spar runs on inboard past R0, through
  * the side wall, to the fuselage centreline. Inside, a ply "spar box" holds both stubs: a front and a
  * back plate wall to wall (tabs into the side walls) with cap strips above and below the stubs between
- * them, so the box is a V-shaped tunnel that follows the dihedral. The struts carry most of the lift,
+ * them, so the box is a V-shaped tunnel that follows the dihedral (Cessna 172 v2: a straight box). The struts carry most of the lift,
  * the box carries the rest of the root bending and sets the dihedral; the anti-rotation pin and the
  * M3 wing lock stay as they are. Null when the wing uses the ply joiner.
  */
@@ -28,14 +28,21 @@ export function getSparJoin(cfg: PlaneConfig) {
   const fx = main.posPercent / 100;
   const st = getWingStation3D(cfg, 0, 1, null, false);
   const af = getAirfoilMidAndHeightAt(foil, fx);
-  const [x, yc] = airfoilPointToWorld(fx, af.midZ, st);
+  const [x, ycSpar] = airfoilPointToWorld(fx, af.midZ, st);
   const yUp = airfoilPointToWorld(fx, af.zUpper, st)[1];
-  const tanD = Math.tan((cfg.dihedralDeg * Math.PI) / 180);
+  const tanSpar = Math.tan((cfg.dihedralDeg * Math.PI) / 180);
   const d = main.sizeMm;
-  const gap = d + SLOT_CLEARANCE_MM;
   const material = cfg.materials.wingJoiner;
   const t = getMaterial(material).thicknessMm;
   const zIn = getFuseInnerWidth(cfg, x) / 2;
+  // Cessna 172 v2: a straight box (flat plates, level caps) instead of the V tunnel. The tunnel is as
+  // much taller as the stubs rise from the centre line to the wall, so each stub (still at the wing's
+  // dihedral) bears on the top cap at the wall and on the bottom cap at the centre
+  const straight = cfg.planeType === 'cessna172_v2';
+  const riseSpar = zIn * tanSpar;
+  const tanD = straight ? 0 : tanSpar;
+  const yc = straight ? ycSpar + riseSpar / 2 : ycSpar;
+  const gap = d + SLOT_CLEARANCE_MM + (straight ? riseSpar : 0);
   const core = gap / 2 + t; // stub + cap strip, each side of the centre line
   const hhBot = core + 8;
   // The box stays under the wing's top surface (the fuselage top at the root)
