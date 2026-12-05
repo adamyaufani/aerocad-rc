@@ -306,7 +306,10 @@ export interface PlaneConfig {
   noseLength: number;
   /** Built-up Cessna (box): ply motor box length in front of the firewall (mm); 0 = none, unset = auto. */
   motorBoxMm?: number;
+  /** Tail-post width as a fraction of the body width (taper seen from above). */
   tailTaper: number;
+  /** Tail-post height as a fraction of the body height (taper seen from the side). Absent = from tailTaper. */
+  tailTaperSide?: number;
   /** Cross-section scale at the firewall (cowl size). Default 0.48; ~0.8 gives a blunt bush-plane cowl. */
   noseCowlScale?: number;
   /** 0…1: how much of the tail-cone height taper comes from the bottom (1 = level top line). Absent = legacy. */

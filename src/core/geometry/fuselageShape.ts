@@ -278,16 +278,22 @@ function baseFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; z
     hScale = n0 + (1 - n0) * smooth;
     zShift = -H * 0.06 * ((1 - n0) / 0.52) * (1 - smooth);
   } else if (x > wingEnd) {
-    // Smoothstep tail cone: blends tangentially out of the wing section and into the tail post
+    // Tail cone. With a tail: smoothstep, blending tangentially out of the wing section and into the
+    // tail post. Tailless pod: straight lines (a smoothstep there reads as a bottle neck).
     const kl = Math.min(1, (x - wingEnd) / Math.max(xEnd - wingEnd, 1));
-    const k = kl * kl * (3 - 2 * kl);
+    const k = cfg.hasTail ? kl * kl * (3 - 2 * kl) : kl;
     wScale = 1 - (1 - tTaper) * k;
-    hScale = 1 - (1 - Math.max(tTaper * 1.1, 0.26)) * k;
+    hScale = 1 - (1 - getTailTaperSide(cfg)) * k;
     // tailUpsweep 1 keeps the top line level to the tail post (all taper from below); legacy: fixed lift
     zShift = cfg.tailUpsweep != null ? (cfg.tailUpsweep * H * (1 - hScale)) / 2 : H * 0.12 * k;
   }
 
   return { w: W * wScale, h: H * hScale, zc: zShift };
+}
+
+/** Tail-post height / body height (side-view taper); defaults from the plan-view taper. */
+export function getTailTaperSide(cfg: PlaneConfig): number {
+  return cfg.tailTaperSide ?? Math.max(cfg.tailTaper * 1.1, 0.26);
 }
 
 export function getWingBaseZ(cfg: PlaneConfig): number {

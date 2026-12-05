@@ -278,13 +278,13 @@ exports[`preset delta > style builtup > matches the key-numbers snapshot 1`] = `
   },
   "sheet": [
     1377,
-    909,
+    907,
   ],
   "sticks": [
     "le_stock:516/516",
     "ail_hinge_spar:411/411",
     "aileron_stock:408/408",
-    "longeron:593/593/595/595",
+    "longeron:593/593/594/594",
     "wing_pin:92/92",
   ],
 }
@@ -309,7 +309,7 @@ exports[`preset delta > style hybrid > matches the key-numbers snapshot 1`] = `
   },
   "sheet": [
     1271,
-    538,
+    536,
   ],
   "sticks": [
     "wing_pin:94/94",
@@ -345,7 +345,7 @@ exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1
   },
   "sheet": [
     909,
-    852,
+    853,
   ],
   "sticks": [
     "le_stock:596/596",
