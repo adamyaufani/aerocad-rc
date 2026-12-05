@@ -15,6 +15,7 @@ import {
   FC_DB,
   FPV_MAX_WEIGHT_FRACTION_AUW,
   isFpvBuild,
+  MAX_BATTERY_MASS_FRACTION,
   MM_PER_INCH,
   MOTOR_DB,
   RX_DB,
@@ -63,6 +64,11 @@ describe('electronicsDb — catalog consistency with componentSizes.ts', () => {
       expectValidRange(b.cRating, `${b.id}.cRating`);
       expectValidRange(b.weightG, `${b.id}.weightG`);
       expect(b.parallelP, `${b.id}.parallelP`).toBeGreaterThanOrEqual(1);
+      if (b.chemistry !== 'lipo') {
+        expect(['energy', 'high_drain']).toContain(b.liionGrade);
+        expectValidRange(b.cellContinuousA!, `${b.id}.cellContinuousA`);
+        expect(batteryMaxContinuousA(b)).toBe(b.cellContinuousA!.min * b.parallelP);
+      }
     }
     for (const s of SERVO_DB) {
       expectValidRange(s.torqueKgCm, `${s.id}.torqueKgCm`);
@@ -150,8 +156,12 @@ describe('recommendElectronics — all presets × build styles', () => {
         expect(rec.notes.length).toBeGreaterThan(0);
       });
 
-      it('respects cfg battery chemistry and cell count, with ESC and battery headroom', () => {
-        expect(rec.battery.chemistry).toBe(cfg.battery.chemistry);
+      it('respects cfg battery chemistry family and cell count, with ESC and battery headroom', () => {
+        if (cfg.battery.chemistry === 'lipo') {
+          expect(rec.battery.chemistry).toBe('lipo');
+        } else {
+          expect(['liion_18650', 'liion_21700']).toContain(rec.battery.chemistry);
+        }
         expect(rec.battery.cellsS).toBe(cfg.battery.cellsS);
         expect(rec.motor.cellsS).toContain(rec.battery.cellsS);
         expect(rec.esc.cellsS).toContain(rec.battery.cellsS);
@@ -224,18 +234,48 @@ describe('recommendElectronics — all presets × build styles', () => {
 });
 
 describe('recommendElectronics — chemistry, iterative AUW stability, EDF, and overrides', () => {
-  it('gives flying_wing (4S Li-ion 18650) a 4S Li-ion recommendation within the pack current limit', () => {
-    const rec = recommendElectronics(configFor(PLANE_PRESETS.flying_wing.config, 'builtup'));
-    expect(rec.battery.chemistry).toBe('liion_18650');
-    expect(rec.battery.cellsS).toBe(4);
-    expect(rec.motor.cellsS).toContain(4);
-    expect(rec.esc.cellsS).toContain(4);
-    expect(batteryMaxContinuousA(rec.battery)).toBeGreaterThanOrEqual(
-      rec.motor.maxCurrentA.max * BATTERY_DISCHARGE_HEADROOM,
+  it('gives glider and flying_wing 1P high-drain Li-ion packs within per-cell current limit and <= 35% AUW', () => {
+    for (const style of STYLES) {
+      const gliderRec = recommendElectronics(configFor(PLANE_PRESETS.glider.config, style));
+      expect(['liion_18650', 'liion_21700']).toContain(gliderRec.battery.chemistry);
+      expect(gliderRec.battery.cellsS).toBe(3);
+      expect(gliderRec.battery.parallelP).toBe(1);
+      expect(gliderRec.battery.cellContinuousA).toBeDefined();
+      expect(gliderRec.battery.cellContinuousA!.min * gliderRec.battery.parallelP).toBeGreaterThanOrEqual(
+        gliderRec.motor.maxCurrentA.max * BATTERY_DISCHARGE_HEADROOM,
+      );
+      expect(gliderRec.battery.weightG.typical / gliderRec.auwG).toBeLessThanOrEqual(MAX_BATTERY_MASS_FRACTION);
+      expect(gliderRec.notes.some((n) => n.includes('AUW'))).toBe(true);
+    }
+
+    const wingBuiltup = recommendElectronics(configFor(PLANE_PRESETS.flying_wing.config, 'builtup'));
+    expect(wingBuiltup.battery.chemistry).toBe('liion_18650');
+    expect(wingBuiltup.battery.liionGrade).toBe('high_drain');
+    expect(wingBuiltup.battery.cellsS).toBe(4);
+    expect(wingBuiltup.battery.parallelP).toBe(1);
+    expect(wingBuiltup.battery.cellContinuousA!.min * wingBuiltup.battery.parallelP).toBeGreaterThanOrEqual(
+      wingBuiltup.motor.maxCurrentA.max * BATTERY_DISCHARGE_HEADROOM,
     );
-    // Upgraded 1P -> 2P for low-C Li-ion and explained in notes
-    expect(rec.battery.parallelP).toBe(2);
-    expect(rec.notes.some((n) => n.includes('Li-ion'))).toBe(true);
+    expect(wingBuiltup.battery.weightG.typical / wingBuiltup.auwG).toBeLessThanOrEqual(MAX_BATTERY_MASS_FRACTION);
+
+    // On ultra-light foam hybrid, 4S1P 18650 is already the lightest 4S Li-ion pack and emits a >35% trade-off note
+    const wingHybrid = recommendElectronics(configFor(PLANE_PRESETS.flying_wing.config, 'hybrid'));
+    expect(wingHybrid.battery.parallelP).toBe(1);
+    expect(wingHybrid.battery.cellsS).toBe(4);
+    expect(wingHybrid.notes.some((n) => n.includes('35%'))).toBe(true);
+  });
+
+  it('upgrades Li-ion 18650 -> 21700 high-drain 1P before resorting to 2P when current exceeds 15 A', () => {
+    const twin18650 = configFor(PLANE_PRESETS.twin_motor.config, 'builtup');
+    twin18650.battery.chemistry = 'liion_18650';
+    twin18650.battery.cellsS = 4;
+    const rec = recommendElectronics(twin18650);
+    expect(rec.battery.chemistry).toBe('liion_21700');
+    expect(rec.battery.liionGrade).toBe('high_drain');
+    expect(rec.battery.parallelP).toBe(1);
+    expect(batteryMaxContinuousA(rec.battery)).toBeGreaterThanOrEqual(
+      rec.motor.maxCurrentA.max * rec.motorCount * BATTERY_DISCHARGE_HEADROOM,
+    );
   });
 
   it('gives delta (4S) a 4S-compatible motor, ESC, and 4S battery', () => {
@@ -254,12 +294,12 @@ describe('recommendElectronics — chemistry, iterative AUW stability, EDF, and 
     expect(recFree.battery.chemistry).toBe('lipo');
   });
 
-  it('warns in Indonesian when a low-C Li-ion pack cannot cover a high-current EDF draw', () => {
+  it('warns in Indonesian when a Li-ion pack cannot cover a high-current EDF draw', () => {
     const edfLiIon = clone(PLANE_PRESETS.jet_edf.config);
     edfLiIon.battery.chemistry = 'liion_18650';
     edfLiIon.battery.cellsS = 4;
     const rec = recommendElectronics(edfLiIon);
-    expect(rec.battery.chemistry).toBe('liion_18650');
+    expect(['liion_18650', 'liion_21700']).toContain(rec.battery.chemistry);
     expect(rec.notes.some((n) => n.includes('Peringatan arus baterai'))).toBe(true);
   });
 
@@ -369,11 +409,15 @@ describe('recommendElectronics — chemistry, iterative AUW stability, EDF, and 
     expect(aerobaticRec.estThrustToWeight).toBeGreaterThanOrEqual(THRUST_TO_WEIGHT_BY_STYLE.aerobatic.min);
   });
 
-  it('sets motorCount to 2 for twin_wing propulsion and sizes battery for combined current', () => {
-    const twinCfg = clone(PLANE_PRESETS.twin_motor.config);
-    const rec = recommendElectronics(twinCfg);
-    expect(rec.motorCount).toBe(2);
-    expect(rec.notes.some((n) => n.includes('twin-motor'))).toBe(true);
+  it('sets motorCount to 2 for twin_wing propulsion and covers combined current on 1P high-drain Li-ion', () => {
+    const twinBuiltup = recommendElectronics(configFor(PLANE_PRESETS.twin_motor.config, 'builtup'));
+    expect(twinBuiltup.motorCount).toBe(2);
+    expect(twinBuiltup.battery.parallelP).toBe(1);
+    expect(batteryMaxContinuousA(twinBuiltup.battery)).toBeGreaterThanOrEqual(
+      twinBuiltup.motor.maxCurrentA.max * 2 * BATTERY_DISCHARGE_HEADROOM,
+    );
+    expect(twinBuiltup.battery.weightG.typical / twinBuiltup.auwG).toBeLessThanOrEqual(MAX_BATTERY_MASS_FRACTION);
+    expect(twinBuiltup.notes.some((n) => n.includes('twin-motor'))).toBe(true);
   });
 
   it('never recommends a high-KV compact speed pusher motor on a large tractor trainer or Cessna', () => {
@@ -409,7 +453,7 @@ describe('recommendElectronics — chemistry, iterative AUW stability, EDF, and 
     expect(plankRec.fpv?.vtx.sizeClass).toBe('Nano 16×16');
     expect(plankRec.fpv?.camera.id).toBe('cam_nano_14mm');
 
-    const wingRec = recommendElectronics(clone(PLANE_PRESETS.flying_wing.config));
+    const wingRec = recommendElectronics(configFor(PLANE_PRESETS.flying_wing.config, 'builtup'));
     expect(wingRec.fpv?.vtx.sizeClass).toBe('Mini 20×20');
     expect(wingRec.fpv?.rx.band).toBe('2.4 GHz');
 
