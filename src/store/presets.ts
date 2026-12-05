@@ -396,7 +396,7 @@ const BASE_PRESETS: Record<Exclude<PlaneType, 'cessna172_v2' | 'trainer_v2'>, Pr
       noseLength: 120,
       tailTaper: 0.50,
       formerCount: 5,
-      fuseShape: 'chamfered',
+      fuseShape: 'box',
       hasTail: false,
       hasTwinBoom: false,
       hStabSpan: 0,

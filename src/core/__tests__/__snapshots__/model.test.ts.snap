@@ -319,51 +319,47 @@ exports[`preset delta > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 645,
-  "cgPctMac": 24.9,
+  "auwG": 655,
+  "cgPctMac": 24.2,
   "cutList": [
     "2x596 Leading Edge",
     "2x94 Trailing Edge (segitiga)",
     "2x471 Aileron Hinge Spar (Sub-TE)",
     "2x469 Elevon (balsa baji)",
-    "2x444 Longeron Fuselage",
-    "2x446 Longeron Fuselage",
-    "2x105 Pin Anti-putar Sayap",
+    "2x108 Pin Anti-putar Sayap",
     "2x6 Pin Winglet",
-    "1x279 Joiner Spar Sayap (tube)",
-    "2x544 Main Spar (per belahan, R0 sampai ujung)",
-    "2x544 Rear Spar (per belahan, R0 sampai ujung)",
+    "1x1176 Main Spar",
+    "1x1176 Rear Spar",
   ],
   "partCopies": {
     "battery_tray": 1,
     "firewall": 1,
-    "former": 6,
-    "fuse_keel": 2,
+    "former": 7,
     "fuse_sheet": 3,
+    "fuse_side": 2,
     "hardpoint": 4,
-    "wing_joiner": 4,
+    "wing_joiner": 3,
     "wing_rib": 14,
     "wing_servo": 14,
     "winglet": 2,
   },
   "sheet": [
-    1092,
-    928,
+    909,
+    852,
   ],
   "sticks": [
     "le_stock:596/596",
     "te_stock:94/94",
     "ail_hinge_spar:470/470",
     "aileron_stock:469/469",
-    "longeron:444/444/445/445",
-    "wing_pin:104/104",
+    "wing_pin:107/107",
   ],
 }
 `;
 
 exports[`preset flying_wing > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 576,
+  "auwG": 577,
   "cgPctMac": 21.6,
   "cutList": [
     "2x107 Pin Anti-putar Sayap",

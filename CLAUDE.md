@@ -169,7 +169,7 @@ components/                 StartScreen ("Mulai Desain": base model → bahan �
   "Duplikat sebagai" disembunyikan). Mode preview pemilik: buka dengan ?preview=1 (disimpan di localStorage, matikan ?preview=0)
   → model & bahan 'soon' bisa dipilih (label "Segera" tetap tampil, judul StartScreen berlabel MODE PREVIEW). Posisi sayap per model: getWingMountOptions (presets.ts);
   pilihan "Mount Sayap" hanya tampil bila model punya >1 posisi.
-- Flying wing (isTaillessWing): tab Wing punya tombol variasi WING_VARIANTS (Plank / Swept / Delta / Slope Wing = swept forward, sayap lebih mundur di pod; mengganti sayap,
+- Flying wing (isTaillessWing; preset default body box): tab Wing punya tombol variasi WING_VARIANTS (Plank / Swept / Delta / Slope Wing = swept forward, sayap lebih mundur di pod; mengganti sayap,
   pod, motor & elektronik, nama/bahan tetap; applyWingVariant); tab Body punya slider "Moncong" (setWingNoseReach: sayap & isi pod
   di belakangnya mundur, kamera tetap di hidung).
   Flying wing tanpa opsi H-Stab; sirip tengah built-up: puncak fin menyambung ke rudder + lattice rata; akar fin & rudder mengikuti muka luar kulit atas pod (getPodFinPlan, podSheets.ts), 2 tab fin lewat slot FIN_TAB_SLOT di pod_top (pod ber-keel: tab menumpu keel atas; box: masuk 4 mm), rudder 1,5 mm di atas kulit. Winglet: cfg.wingletPos
