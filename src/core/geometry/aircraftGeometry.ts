@@ -14,6 +14,7 @@ import {
   getTwinBoomZ,
   getWingStation3D,
   getWingletStation,
+  tipPointToWorld,
   tipSkinY,
   wingletProfile,
 } from './stations';
@@ -214,7 +215,9 @@ export function buildAircraftMeshes(
   const nUp = foil.upper.length;
   const sectionPts = (k: number, st: ReturnType<typeof getWingStation3D>) =>
     foil.loop.map(([fx, fy], i) =>
-      airfoilPointToWorld(fx, k <= 24 ? fy : tipSkinY(plate, st, tipFrac(k), fx, fy, i < nUp) / st.chord, st)
+      k <= 24
+        ? airfoilPointToWorld(fx, fy, st)
+        : tipPointToWorld(cfg, st, st.xLE + fx * st.chord, tipSkinY(plate, st, tipFrac(k), fx, fy, i < nUp))
     );
   for (const side of [-1, 1] as const) {
     for (let s = 0; s < 24 + tipSegs; s++) {
@@ -242,9 +245,12 @@ export function buildAircraftMeshes(
     const colTip = stressToRGB(stTip.stressRatio);
     const N = foil.upper.length - 1;
     const kEnd = 24 + tipSegs;
-    const yEnd = (fx: number, fy: number, upper: boolean) => (kEnd <= 24 ? fy : tipSkinY(plate, stTip, 1, fx, fy, upper) / stTip.chord);
-    const up = foil.upper.map(([fx, fy]) => airfoilPointToWorld(fx, yEnd(fx, fy, true), stTip));
-    const lo = foil.lower.map(([fx, fy]) => airfoilPointToWorld(fx, yEnd(fx, fy, false), stTip));
+    const ptEnd = (fx: number, fy: number, upper: boolean) =>
+      kEnd <= 24
+        ? airfoilPointToWorld(fx, fy, stTip)
+        : tipPointToWorld(cfg, stTip, stTip.xLE + fx * stTip.chord, tipSkinY(plate, stTip, 1, fx, fy, upper));
+    const up = foil.upper.map(([fx, fy]) => ptEnd(fx, fy, true));
+    const lo = foil.lower.map(([fx, fy]) => ptEnd(fx, fy, false));
     for (let i = 0; i < N; i++) {
       if (side === 1) {
         if (i === 0) pushTriCol(wingSkinPos, wingSkinCol, up[0], lo[1], up[1], colTip, colTip, colTip);

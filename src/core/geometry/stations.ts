@@ -128,27 +128,40 @@ export function getTipStation(
 
 /**
  * Built-up rounded tip: the base plate's mid-plane, as a height above the tip station's chord line
- * (yBase) at world x. The plate runs straight through the centres of the two foremost through-spars
- * in the tip rib (one spar: level at its centre; none: on the chord line). Null for other styles.
+ * (yBase) at world x. The plate is straight and parallel to the chord (level from LE to TE in the
+ * rib's own frame), at the mean height of the centres of the two foremost through-spars in the tip
+ * rib (one spar: its centre; none: the chord line). Null for other styles.
  */
 export function getTipPlateLine(cfg: PlaneConfig): { at: (x: number) => number; t: number } | null {
   if (getBuildStyle(cfg) !== 'builtup' || getTipExtMm(cfg) <= 0) return null;
   const st = getWingStation3D(cfg, 1, 1, null, false);
   const foil = generateAirfoil(cfg.airfoil, 60);
-  const sp = cfg.spars
+  const ys = cfg.spars
     .filter((p) => p.enabled && (p.mount ?? 'through') === 'through')
     .map((p) => p.posPercent / 100)
     .sort((a, b) => a - b)
-    .slice(0, 2);
-  const pts = sp.map((f) => [st.xLE + f * st.chord, getAirfoilMidAndHeightAt(foil, f).midZ * st.chord] as const);
-  const t = getMaterial(cfg.materials.wingRibs).thicknessMm;
-  if (pts.length < 2) {
-    const y = pts.length ? pts[0][1] : 0;
-    return { at: () => y, t };
-  }
-  const [[x1, y1], [x2, y2]] = pts;
-  const k = (y2 - y1) / Math.max(1e-6, x2 - x1);
-  return { at: (x) => y1 + k * (x - x1), t };
+    .slice(0, 2)
+    .map((f) => getAirfoilMidAndHeightAt(foil, f).midZ * st.chord);
+  const y = ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : 0;
+  return { at: () => y, t: getMaterial(cfg.materials.wingRibs).thicknessMm };
+}
+
+/**
+ * World point of the rounded tip at untwisted x and height yRel above the tip section's chord line:
+ * every tip section keeps the tip rib's washout, twisted about the tip rib's quarter chord, so the tip
+ * (and its kit plate) stays in line with the tip rib.
+ */
+export function tipPointToWorld(
+  cfg: PlaneConfig,
+  st: { yBase: number; z: number; twistRad: number },
+  x: number,
+  yRel: number
+): [number, number, number] {
+  const px = cfg.wingOffsetX + cfg.sweepMm + 0.25 * cfg.tipChord;
+  const dx = x - px;
+  const c = Math.cos(st.twistRad);
+  const sn = Math.sin(st.twistRad);
+  return [px + dx * c + yRel * sn, st.yBase - dx * sn + yRel * c, st.z];
 }
 
 /**

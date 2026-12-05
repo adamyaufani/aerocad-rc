@@ -3,7 +3,7 @@ import type { PlaneConfig } from '../types';
 import { getBuildStyle } from '../buildStyle';
 import { getMaterial } from '../materials/materials';
 import { generateAirfoil } from '../airfoil/naca';
-import { getTipExtMm, getTipPlateLine, getTipStation, getWingStation3D, tipSkinY } from '../geometry/stations';
+import { getTipExtMm, getTipPlateLine, getTipStation, getWingStation3D, tipPointToWorld, tipSkinY } from '../geometry/stations';
 import { offsetPolygonRobust, roundCorners, subtractPolygonAll } from './clipper';
 import { cleanLoop, polyAreaCentroid, polyHole, vAt } from './polygon';
 import { RIB_FOIL_POINTS, type PartHole, type StructuralPart, type Vec2 } from './types';
@@ -13,7 +13,7 @@ const TIP_FRAME_MM = 6;
 
 /**
  * Built-up rounded wingtip (laser kit), an add-on outboard of the tip rib (getTipExtMm): a flat base
- * plate running straight through the centres of the two spars (getTipPlateLine), shaped like the
+ * plate parallel to the chord at the height of the spar centres (getTipPlateLine), shaped like the
  * rounded tip in plan view (TE straight on from the wing's TE / aileron), with lightening openings
  * between bars; on the bars stand 3–4 small tip ribs running parallel to the main spar, each as tall
  * as the covering above the plate. Plate and tip ribs are butt-glued to the tip rib's outer face.
@@ -36,23 +36,27 @@ export function buildWingTipParts(cfg: PlaneConfig): StructuralPart[] {
   const sAt = (v: number) => Math.min(1, (zFace + v * Math.cos(dih)) / ext);
   const station = (v: number) => getTipStation(cfg, sAt(v), 1);
   const st0 = station(0);
-  // Plate mid-plane: height p(x) above the tip sections' chord line (which follows the dihedral)
-  const yBase0 = st0.yBase;
-  const k = plate.at(1) - plate.at(0); // chordwise slope (plate.at is linear in x)
+  // Plate mid-plane: level at height plate.at() above the tip rib's chord line, in the tip rib's own
+  // (washout-twisted) frame, following the dihedral outward
+  const yc = plate.at(0);
+  const twist = getWingStation3D(cfg, 1, 1, null, false).twistRad;
   const z0 = getWingStation3D(cfg, 1, 1, null, false).z + zFace;
-  // Plate axes: v along the span in the dihedral plane, u chordwise along the spar-centre line
-  // (orthogonalised against v), up = the plate normal pointing up
+  const uRaw = new THREE.Vector3(Math.cos(twist), -Math.sin(twist), 0); // the tip rib's chord direction
+  // Plate axes: v along the span in the dihedral plane, u along the rib's chord (orthogonalised
+  // against v), up = the plate normal pointing up
   const axes = (side: -1 | 1) => {
     const v = new THREE.Vector3(0, Math.sin(dih), side * Math.cos(dih));
-    const u = new THREE.Vector3(1, k, 0);
-    u.addScaledVector(v, -u.dot(v)).normalize();
+    const u = uRaw.clone().addScaledVector(v, -uRaw.dot(v)).normalize();
     const w = new THREE.Vector3().crossVectors(u, v);
     const up = w.y >= 0 ? w.clone() : w.clone().negate();
     return { u, v, w, up };
   };
-  const ux = axes(1).u.x; // world x per unit of the plate's u (u = x / ux)
-  // Point on the plate's mid-plane at world x on the tip rib's face
-  const onPlate = (x: number, side: -1 | 1) => new THREE.Vector3(x, yBase0 + plate.at(x), side * z0);
+  const ux = axes(1).u.dot(uRaw); // plate u per unit of untwisted x (u = x * ux)
+  // Point on the plate's mid-plane at untwisted x on the tip rib's face
+  const onPlate = (x: number, side: -1 | 1) => {
+    const [wx, wy] = tipPointToWorld(cfg, { ...st0, z: 0 }, x, yc);
+    return new THREE.Vector3(wx, wy, side * z0);
+  };
 
   const plateFrame = (side: -1 | 1) => {
     const { u, v, w } = axes(side);
@@ -63,8 +67,8 @@ export function buildWingTipParts(cfg: PlaneConfig): StructuralPart[] {
   // Plan outline in plate coordinates (u = world x, v = along the span from the rib face)
   const n = 16;
   const vs = Array.from({ length: n + 1 }, (_, k) => len * Math.sin((k / n) * (Math.PI / 2)));
-  const le = vs.map((v): Vec2 => [station(v).xLE / ux, v]);
-  const te = vs.map((v): Vec2 => [(station(v).xLE + station(v).chord) / ux, v]);
+  const le = vs.map((v): Vec2 => [station(v).xLE * ux, v]);
+  const te = vs.map((v): Vec2 => [(station(v).xLE + station(v).chord) * ux, v]);
   const outline = cleanLoop([...te, ...le.slice().reverse()]);
 
   // Tip ribs parallel to the main spar (its x moves by `slope` per mm of span), evenly over the chord
@@ -84,7 +88,7 @@ export function buildWingTipParts(cfg: PlaneConfig): StructuralPart[] {
       const x = xa + dirU * v;
       const fx = (x - st.xLE) / Math.max(st.chord, 1e-6);
       if (fx < 0.01 || fx > 0.99) break;
-      const h = tipSkinY(plate, st, sAt(v), fx, vAt(upper, fx), true) - (plate.at(x) + t / 2);
+      const h = tipSkinY(plate, st, sAt(v), fx, vAt(upper, fx), true) - (yc + t / 2);
       if (h < 1.5) break;
       prof.push([v, h]);
       vEnd = v;
@@ -97,8 +101,8 @@ export function buildWingTipParts(cfg: PlaneConfig): StructuralPart[] {
   let pieces: Vec2[][] = [offsetPolygonRobust(outline, -TIP_FRAME_MM)].filter((p) => p.length >= 3);
   for (const w of webs) {
     const hw = TIP_FRAME_MM / 2;
-    const x0 = (w.xa - w.dirU * 5) / ux;
-    const x1 = (w.xa + w.dirU * (len + 5)) / ux;
+    const x0 = (w.xa - w.dirU * 5) * ux;
+    const x1 = (w.xa + w.dirU * (len + 5)) * ux;
     const bar: Vec2[] = [
       [x0 - hw, -5],
       [x1 - hw, len + 5],
