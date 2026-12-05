@@ -4,7 +4,6 @@ import { getMaterial } from '../materials/materials';
 import { getBuildStyle } from '../buildStyle';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getFuseDimsAtX, getFuselagePodLength, getWingBaseZ } from './fuselageShape';
-import { SLOT_CLEARANCE_MM } from '../parts/types';
 
 /** Shared wing/fuselage station math used by 3D meshes, structural parts and templates. */
 
@@ -269,21 +268,12 @@ export function getWingSurfaceZones(cfg: PlaneConfig): { kind: WingSurfaceKind; 
 }
 
 /**
- * Winglet station: the rib it seats on (its base slotted between that rib's outer face and a short keeper
- * rib, locked by dowel pins through all three). At the tips it is the tip rib; near the body it is the rib
- * closest to the fuselage side + wingletGapMm (R1 outward). planeZ = |z| of the winglet's mid-plane,
- * keeperZ = |z| of the keeper rib's mid-plane, slot = the gap between the two ribs, gap = the winglet's
- * distance from the fuselage side.
+ * Winglet station: the rib it seats on (face-glued to that rib's outer face, keyed by dowel pins; near the
+ * body the spars run through its tab, so it stays on for good). At the tips it is the tip rib; near the
+ * body it is the rib closest to the fuselage side + wingletGapMm (R1 outward). planeZ = |z| of the
+ * winglet's mid-plane, gap = its distance from the fuselage side.
  */
-export function getWingletStation(cfg: PlaneConfig): {
-  u: number;
-  root: boolean;
-  ribIndex: number;
-  planeZ: number;
-  gap: number;
-  slot: number;
-  keeperZ: number;
-} {
+export function getWingletStation(cfg: PlaneConfig): { u: number; root: boolean; ribIndex: number; planeZ: number; gap: number } {
   const half = Math.max(1, cfg.wingspan / 2);
   const us = wingRibUs(cfg);
   const root = (cfg.wingletPos ?? 'tip') === 'root';
@@ -295,11 +285,8 @@ export function getWingletStation(cfg: PlaneConfig): {
   }
   const u = us[i];
   const tW = getMaterial(cfg.materials.tail).thicknessMm;
-  // The winglet's base sits in a slot between the rib's outer face and a short keeper rib outboard of it
-  const slot = tW + SLOT_CLEARANCE_MM;
-  const planeZ = u * half + cfg.ribThickness / 2 + slot / 2;
-  const keeperZ = planeZ + slot / 2 + cfg.ribThickness / 2;
-  return { u, root, ribIndex: i, planeZ, gap: planeZ - tW / 2 - cfg.fuseWidth / 2, slot, keeperZ };
+  const planeZ = u * half + cfg.ribThickness / 2 + tW / 2;
+  return { u, root, ribIndex: i, planeZ, gap: planeZ - tW / 2 - cfg.fuseWidth / 2 };
 }
 
 /**

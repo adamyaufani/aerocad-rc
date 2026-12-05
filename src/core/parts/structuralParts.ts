@@ -31,7 +31,6 @@ export function buildStructuralParts(cfg: PlaneConfig, opts: PartBuildOptions = 
     ...(wing.flap ? [wing.flap] : []),
     ...buildTailParts(cfg),
     ...wl.winglets,
-    ...(wl.keeper ? [wl.keeper] : []),
     ...buildWingTipParts(cfg),
   ];
   // Parts with mating slots (ribs, joiner, formers, side walls) already applied their override while
