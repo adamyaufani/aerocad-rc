@@ -147,7 +147,10 @@ components/                 StartScreen ("Mulai Desain": base model → bahan �
 - Status rilis per model: MODEL_STATUS (presets.ts) 'ready' | 'soon' | 'hidden'. Ready = bisa dipilih (sekarang Cessna 172 v2
   + Flying Wing); soon = tampil abu-abu berlabel "Segera" di StartScreen, tidak bisa dipilih; hidden = pensiun (trainer, cessna172,
   plank, delta — plank/delta = flying wing dengan setelan sayap lain). PRESET_LIST = ready dulu lalu soon; kunjungan pertama membuka
-  DEFAULT_PRESET_TYPE (model ready pertama). Config semua model tetap di PLANE_PRESETS (desain tersimpan tetap terbuka, tetap dites). Posisi sayap per model: getWingMountOptions (presets.ts);
+  DEFAULT_PRESET_TYPE (model ready pertama). Config semua model tetap di PLANE_PRESETS (desain tersimpan tetap terbuka, tetap dites).
+  Bahan juga: STYLE_STATUS (store/release.ts) — builtup 'ready', hybrid 'soon' (pilihan bahan di StartScreen abu-abu, tombol
+  "Duplikat sebagai" disembunyikan). Mode preview pemilik: buka dengan ?preview=1 (disimpan di localStorage, matikan ?preview=0)
+  → model & bahan 'soon' bisa dipilih (label "Segera" tetap tampil, judul StartScreen berlabel MODE PREVIEW). Posisi sayap per model: getWingMountOptions (presets.ts);
   pilihan "Mount Sayap" hanya tampil bila model punya >1 posisi.
 - Flying wing (isTaillessWing): tab Wing punya tombol variasi WING_VARIANTS (Plank / Swept / Delta / Slope Wing = swept forward, sayap lebih mundur di pod; mengganti sayap,
   pod, motor & elektronik, nama/bahan tetap; applyWingVariant); tab Body punya slider "Moncong" (setWingNoseReach: sayap & isi pod

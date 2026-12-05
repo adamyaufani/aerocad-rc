@@ -3,6 +3,7 @@ import { Check, Copy, FolderOpen, Layers, RotateCcw, Save, X } from 'lucide-reac
 import { selectIsDirty, usePlaneStore } from '../../store/usePlaneStore';
 import { PLANE_PRESETS } from '../../store/presets';
 import { BUILD_STYLE_INFO, getBuildStyle } from '../../core/buildStyle';
+import { isStyleSelectable } from '../../store/release';
 import type { BuildStyle } from '../../core/types';
 
 const STYLE_SHORT: Record<BuildStyle, string> = { builtup: 'Balsa/Ply', hybrid: 'Polyfoam' };
@@ -135,9 +136,11 @@ export const SavedDesignsPanel: React.FC = () => {
       )}
 
       <div className="design-actions">
-        <button className="btn btn-sm" onClick={handleDuplicate} title={`Simpan salinan desain ini dalam bahan ${STYLE_SHORT[other]} sebagai desain baru`}>
-          <Layers size={12} /> Duplikat sebagai {STYLE_SHORT[other]}
-        </button>
+        {isStyleSelectable(other) && (
+          <button className="btn btn-sm" onClick={handleDuplicate} title={`Simpan salinan desain ini dalam bahan ${STYLE_SHORT[other]} sebagai desain baru`}>
+            <Layers size={12} /> Duplikat sebagai {STYLE_SHORT[other]}
+          </button>
+        )}
         <button className="btn btn-sm" onClick={handleReset} title={`Kembalikan ke ukuran & setelan awal base "${baseTitle}"`}>
           <RotateCcw size={12} /> Kembalikan ke base
         </button>

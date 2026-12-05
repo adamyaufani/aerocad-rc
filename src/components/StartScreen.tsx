@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { FolderOpen, Plus, Trash2, X } from 'lucide-react';
 import { selectIsDirty, usePlaneStore } from '../store/usePlaneStore';
 import { MODEL_STATUS, PLANE_PRESETS, PRESET_LIST } from '../store/presets';
+import { STYLE_STATUS, isModelSelectable, isPreviewMode, isStyleSelectable } from '../store/release';
 import { BUILD_STYLE_INFO } from '../core/buildStyle';
 import type { BuildStyle, PlaneType } from '../core/types';
 
@@ -54,6 +55,7 @@ export const StartScreen: React.FC = () => {
   const deleteDesign = usePlaneStore((s) => s.deleteDesign);
   const setStartOpen = usePlaneStore((s) => s.setStartOpen);
 
+  const preview = useMemo(() => isPreviewMode(), []);
   const [type, setType] = useState<PlaneType | null>(null);
   const [style, setStyle] = useState<BuildStyle | null>(null);
   const [name, setName] = useState('');
@@ -87,7 +89,14 @@ export const StartScreen: React.FC = () => {
       <div className="start-panel">
         <div className="start-head">
           <div>
-            <h2>Mulai Desain</h2>
+            <h2>
+              Mulai Desain
+              {preview && (
+                <span className="preset-card-soon" title="Mode preview: model & bahan berlabel Segera bisa dipilih (matikan dengan ?preview=0)">
+                  Mode preview
+                </span>
+              )}
+            </h2>
             <p>Pilih base model dan bahan, beri nama, lalu kustom sesukamu. Atau buka desain yang sudah disimpan.</p>
           </div>
           <button className="btn btn-icon-only" onClick={() => setStartOpen(false)} title="Kembali ke desain yang sedang dibuka">
@@ -107,7 +116,7 @@ export const StartScreen: React.FC = () => {
                   <button
                     key={p.type}
                     className={`preset-card ${type === p.type ? 'active' : ''}`}
-                    disabled={soon}
+                    disabled={!isModelSelectable(p.type, preview)}
                     title={soon ? `${p.title}: segera hadir` : undefined}
                     onClick={() => setType(p.type)}
                   >
@@ -126,17 +135,24 @@ export const StartScreen: React.FC = () => {
               <span className="start-step-no">2</span> Pilih bahan
             </div>
             <div className="preset-grid">
-              {(['builtup', 'hybrid'] as const).map((st) => (
-                <button
-                  key={st}
-                  disabled={!type}
-                  className={`preset-card ${style === st ? 'active' : ''}`}
-                  onClick={() => setStyle(st)}
-                >
-                  <span className="preset-card-title">{BUILD_STYLE_INFO[st].title}</span>
-                  <span className="preset-card-desc">{BUILD_STYLE_INFO[st].desc}</span>
-                </button>
-              ))}
+              {(['builtup', 'hybrid'] as const).map((st) => {
+                const soon = STYLE_STATUS[st] === 'soon';
+                return (
+                  <button
+                    key={st}
+                    disabled={!type || !isStyleSelectable(st, preview)}
+                    className={`preset-card ${style === st ? 'active' : ''}`}
+                    title={soon ? `${BUILD_STYLE_INFO[st].title}: segera hadir` : undefined}
+                    onClick={() => setStyle(st)}
+                  >
+                    <span className="preset-card-title">
+                      {BUILD_STYLE_INFO[st].title}
+                      {soon && <span className="preset-card-soon">Segera</span>}
+                    </span>
+                    <span className="preset-card-desc">{BUILD_STYLE_INFO[st].desc}</span>
+                  </button>
+                );
+              })}
             </div>
 
             <div className={`start-step ${type && style ? '' : 'disabled'}`}>
@@ -159,7 +175,10 @@ export const StartScreen: React.FC = () => {
                 <Plus size={13} /> Mulai Desain
               </button>
             </div>
-            <div className="start-note">Bahan dikunci setelah desain dibuat. Untuk versi bahan lain, pakai "Duplikat sebagai…" di tab Plane.</div>
+            <div className="start-note">
+              Bahan dikunci setelah desain dibuat.
+              {(['builtup', 'hybrid'] as const).every((st) => isStyleSelectable(st, preview)) && ' Untuk versi bahan lain, pakai "Duplikat sebagai…" di tab Plane.'}
+            </div>
           </div>
 
           <div className="start-open">
