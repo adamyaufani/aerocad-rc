@@ -30,7 +30,7 @@ exports[`preset aerobatic > style builtup > matches the key-numbers snapshot 1`]
     "wing_tip": 8,
   },
   "sheet": [
-    1651,
+    1677,
     1186,
   ],
   "sticks": [
@@ -74,7 +74,7 @@ exports[`preset aerobatic > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 860,
+  "auwG": 861,
   "cgPctMac": 28.6,
   "cutList": [
     "2x649 Leading Edge",
@@ -275,7 +275,7 @@ exports[`preset delta > style builtup > matches the key-numbers snapshot 1`] = `
     "wing_tip": 8,
   },
   "sheet": [
-    1571,
+    1588,
     669,
   ],
   "sticks": [
@@ -342,7 +342,7 @@ exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1
     "winglet": 2,
   },
   "sheet": [
-    1228,
+    1258,
     655,
   ],
   "sticks": [
@@ -417,7 +417,7 @@ exports[`preset glider > style builtup > matches the key-numbers snapshot 1`] = 
     "wing_tip": 8,
   },
   "sheet": [
-    1698,
+    1718,
     1237,
   ],
   "sticks": [
@@ -489,7 +489,7 @@ exports[`preset jet_edf > style builtup > matches the key-numbers snapshot 1`] =
     "wing_tip": 8,
   },
   "sheet": [
-    1737,
+    1760,
     1187,
   ],
   "sticks": [
@@ -558,7 +558,7 @@ exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
     "winglet": 2,
   },
   "sheet": [
-    1259,
+    1285,
     643,
   ],
   "sticks": [
@@ -602,7 +602,7 @@ exports[`preset plank > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 723,
+  "auwG": 724,
   "cgPctMac": 39.5,
   "cutList": [
     "2x606 Leading Edge",
@@ -791,7 +791,7 @@ exports[`preset twin_boom > style builtup > matches the key-numbers snapshot 1`]
     "wing_tip": 8,
   },
   "sheet": [
-    1259,
+    1283,
     1730,
   ],
   "sticks": [
@@ -864,7 +864,7 @@ exports[`preset twin_motor > style builtup > matches the key-numbers snapshot 1`
     "wing_tip": 8,
   },
   "sheet": [
-    1699,
+    1724,
     1328,
   ],
   "sticks": [

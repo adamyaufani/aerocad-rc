@@ -268,9 +268,9 @@ export function buildWingParts(
     // Each zone runs rib to rib (same bounding ribs as the hinge spar / surface stock in sticks.ts)
     const zone = zones.find((z) => u > z.u0 + 1e-6 && u < z.u1 - 1e-6);
     const ribU0 = stock ? stock.leMm : 0;
-    // The tip rib in front of a rounded tip runs to a sharp TE: it is the reference the tip plate's
-    // solid TE is sanded to (the TE stock and aileron butt against its inner face)
-    const fullTE = i === halfRibs && getTipExtMm(cfg) > 0;
+    // The root rib and the tip rib in front of a rounded tip run to a sharp TE, as the references the
+    // TE is lined up / sanded to (the TE stock, flaps and ailerons butt against their faces)
+    const fullTE = i === 0 || (i === halfRibs && getTipExtMm(cfg) > 0);
     const defaultU1 = stock && !fullTE ? chord - Math.min(stock.teWidthMm, chord * 0.3) : chord;
     const ribU1 = zone ? Math.min(defaultU1, chord * (1 - zone.chordPct / 100) - 3) : defaultU1;
     if (stock || zone) {
