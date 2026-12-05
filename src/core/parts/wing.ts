@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
-import { getWingJoinTube } from '../geometry/joinTube';
+import { getTubeLock, getWingJoinTube } from '../geometry/joinTube';
 import { airfoilPointToWorld, getTipExtMm, getWingRibU, getWingRootU, getWingStation3D, getWingSurfaceZones } from '../geometry/stations';
 import type { WingStressResult } from '../structure/wingStress';
 import { clipU, getWingStock } from './builtupStock';
@@ -11,6 +11,7 @@ import { cleanLoop, holeInside, notchSurface, splitAtLE, vAt } from './polygon';
 import { resolvePartSpec } from './overrides';
 import { getFuseInnerWidth, getFuseSideThickness } from './fuseSides';
 import { getSparJoin } from './sparJoin';
+import { roundCorners, unionPolygons } from './clipper';
 import { HATCH_BEARER_W, buildWingServoParts, getHatchNotches, getServoLeadHole, getWingServoBays } from './wingServo';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
@@ -250,6 +251,7 @@ export function buildWingParts(
   const sparJoin = getSparJoin(cfg) != null;
   // Built-up flying wing: a short carbon tube through the pod joins the halves (no ply joiner)
   const tube = getWingJoinTube(cfg);
+  const tubeLock = getTubeLock(cfg);
   const enabledSpars = cfg.spars.filter((sp) => sp.enabled);
   const stock = getWingStock(cfg);
   const jigBoardY = jigBoardLevel(cfg, foil, ribUs, throughFuse);
@@ -318,6 +320,12 @@ export function buildWingParts(
     if (lock && i <= 1) {
       const c = new THREE.Vector3(lock.x, lock.yAt(st0.z), st0.z).applyMatrix4(ribMatrix(st0).invert());
       holes.push({ shape: 'square', cx: c.x, cy: c.y, w: lock.thickness + SLOT_CLEARANCE_MM, h: lock.height + SLOT_CLEARANCE_MM, layer: 'LOCK_TAB_SLOT' });
+    }
+
+    // Flying wing: the wing-lock tab on the joiner tube is glued through R0 and R1
+    if (tubeLock && i <= 1) {
+      const c = new THREE.Vector3(tubeLock.x, tubeLock.yc, st0.z).applyMatrix4(ribMatrix(st0).invert());
+      holes.push({ shape: 'square', cx: c.x, cy: c.y, w: tubeLock.t + SLOT_CLEARANCE_MM, h: tubeLock.h + SLOT_CLEARANCE_MM, layer: 'LOCK_TAB_SLOT' });
     }
 
     // Flying wing: the joiner tube runs level through the inner ribs (its line in this rib's frame)
@@ -488,6 +496,32 @@ export function buildWingParts(
     });
   }
 
+  // Flying wing: lock tab against the spar box's back former, bolted into a T-nut below the tunnel
+  if (tubeLock) {
+    const L = tubeLock;
+    const yTop = L.yc + L.h / 2;
+    const yLow = L.yc - L.h / 2;
+    const rect = (u0: number, u1: number, v0: number, v1: number): Vec2[] => [
+      [u0, v0],
+      [u1, v0],
+      [u1, v1],
+      [u0, v1],
+    ];
+    let outline = unionPolygons(rect(L.zIn, L.zOut, yLow, yTop), [rect(L.zIn, L.zPod - 2, L.yBolt - L.bossR, yTop)]);
+    const r = roundCorners(outline, 2);
+    if (r.length >= 3) outline = r;
+    parts.push({
+      id: 'wing_lock_tab',
+      label: 'Wing Lock Tab (baut M3 ke spar box)',
+      kind: 'wing_joiner',
+      material: L.material,
+      thicknessMm: L.t,
+      outline,
+      holes: [{ shape: 'round', cx: L.zBolt, cy: L.yBolt, w: L.boltDia, h: L.boltDia, layer: 'WING_BOLT' }],
+      instances: [frame(Z, Y, NEG(X), new THREE.Vector3(L.x, 0, 0)), frame(NEG(Z), Y, X, new THREE.Vector3(L.x, 0, 0))],
+    });
+  }
+
   // ---- AILERON / ELEVON and FLAP (2× separate cuttable trapezoidal sheet panels each) ----
   // Built-up kits use tapered surface stock (cut list, sticks.ts); the flat sheet panel is for the
   // other styles, where the control surface is cut from the wing panel material.
@@ -555,5 +589,5 @@ export function buildWingParts(
   const aileron = ailZone ? surfacePanel(ailZone) : null;
   const flap = flapZone ? surfacePanel(flapZone) : null;
 
-  return { ribs, joiner: sparJoin ? null : parts[0], lockTab: lock ? parts[sparJoin ? 0 : 1] : null, aileron, flap, servo: servoBays.flatMap((b) => buildWingServoParts(cfg, b)) };
+  return { ribs, joiner: sparJoin || tube ? null : parts[0], lockTab: lock ? parts[sparJoin ? 0 : 1] : tubeLock ? parts[0] : null, aileron, flap, servo: servoBays.flatMap((b) => buildWingServoParts(cfg, b)) };
 }

@@ -5,7 +5,7 @@ import { getMaterial } from '../materials/materials';
 import { computeBatteryMetrics } from '../aero/battery';
 import { cessnaV2PostCentreX, isV2BoxKit, getCessnaStations, getFormerStationsX, getFuseDimsAtX, getCessnaDeckY, getFuselagePodLength, getFuselageStartX, getFirewallLayers, getFirewallX, getMotorBayLen, getMotorBoxLen, getThrustLineY, getSideWallTopY, isCessnaKit } from '../geometry/fuselageShape';
 import { getFormerPoly2D, getWingStation3D } from '../geometry/stations';
-import { getWingJoinTube } from '../geometry/joinTube';
+import { getTubeLock, getWingJoinTube } from '../geometry/joinTube';
 import { getMotorSize } from '../hardware/componentSizes';
 import { getLongeronCentres, getLongeronSize, notchedBoxOutline } from './builtupStock';
 import { NEG, X, Y, Z, frame, stationFrame } from './frames';
@@ -278,21 +278,28 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
       outline = unionPolygons(outline, [cap]);
     }
 
-    // Flying wing spar box former: solid across the joiner tube's tunnel (the cap strips glue there),
-    // lightening openings above and below it
-    if (isTubeBox) {
-      const vb = tube!.yc - dims.zc;
-      const hb = tube!.bandH / 2;
-      const fixed = holes.filter((h) => h.layer !== 'LIGHTENING_HOLES');
+    // Flying wing pod on the joiner tube: slim 6 mm rims with big openings so the pod stays roomy. The
+    // spar box formers stay solid across the tube's tunnel (the cap strips glue there); the back one
+    // carries the wing locks' T-nuts below it
+    if (tube && !isFirewall) {
       const rect = (u0: number, u1: number, v0: number, v1: number): Vec2[] => [
         [u0, v0],
         [u1, v0],
         [u1, v1],
         [u0, v1],
       ];
-      let open = [offsetPolygonRobust(outline, -FORMER_FRAME_MM)].filter((pc) => pc.length >= 3);
-      for (const cut of [rect(-1e4, 1e4, vb - hb, vb + hb), ...fixed.map((h) => rect(h.cx - h.w / 2 - 4, h.cx + h.w / 2 + 4, h.cy - h.h / 2 - 4, h.cy + h.h / 2 + 4))])
-        open = open.flatMap((pc) => subtractPolygonAll(pc, cut));
+      const lock = Math.abs(rawXs[i] - tube.plateXs[1]) < 0.01 ? getTubeLock(cfg) : null;
+      if (lock)
+        for (const s of [-1, 1])
+          holes.push({ shape: 'round', cx: s * lock.zBolt, cy: lock.yBolt - dims.zc, w: lock.tnutDia, h: lock.tnutDia, layer: 'WING_BOLT' });
+      const fixed = holes.filter((h) => h.layer !== 'LIGHTENING_HOLES');
+      const cuts = fixed.map((h) => {
+        const m = h.layer === 'WING_BOLT' && lock ? lock.bossR - h.w / 2 : 3;
+        return rect(h.cx - h.w / 2 - m, h.cx + h.w / 2 + m, h.cy - h.h / 2 - m, h.cy + h.h / 2 + m);
+      });
+      if (isTubeBox) cuts.push(rect(-1e4, 1e4, tube.yc - dims.zc - tube.bandH / 2, tube.yc - dims.zc + tube.bandH / 2));
+      let open = [offsetPolygonRobust(outline, -V2_TAIL_RIM_MM)].filter((pc) => pc.length >= 3);
+      for (const cut of cuts) open = open.flatMap((pc) => subtractPolygonAll(pc, cut));
       holes.splice(0, holes.length, ...fixed);
       for (const pc of open) {
         const r = roundCorners(pc, 3);

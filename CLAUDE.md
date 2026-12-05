@@ -38,7 +38,9 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             (Ø main spar) menembus R0–R1(+) kiri, pod, kanan, di jendela bebas spar (antara main & rear spar);
                             spar berhenti di R0 (getSparCut perHalf), former pod utuh (tanpa belahan sayap) + 2 former ply spar box
                             (getFormerStationsX menambah stasiun, pita solid di tube) + cap atas/bawah (buildJoinTubeBox), tube di
-                            cut list (joinTubeSticks, kind 'spar_joiner'); joiner ply tidak dipakai
+                            cut list (joinTubeSticks, kind 'spar_joiner'); joiner ply tidak dipakai. Hanya pod tanpa side wall
+                            (box pod tetap joiner ply + lock side wall). getTubeLock: tab ply di R0/R1 menempel muka belakang
+                            former spar box belakang, turun di bawah terowongan, baut M3 ke T-nut di former; former pod rim 6 mm
   fuselage.ts               former (mount motor, takikan longeron, wing saddle, dowel, tab side wall) + battery tray;
                             motor box ply (Cessna asli); v2: firewall laminasi (getFirewallLayers) + nose ring (buildNoseRing)
   fuseSides.ts              side wall fuselage box Built-up (dibentang/ditekuk via `warp`, slot tab former,
