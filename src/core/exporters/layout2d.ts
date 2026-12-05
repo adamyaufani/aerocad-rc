@@ -118,7 +118,7 @@ export function partCode(part: StructuralPart): string {
     case 'winglet':
       return 'WLET';
     case 'wing_tip':
-      return part.id === 'wing_tip_plate' ? 'TIP' : `TIP ${Number(part.id.slice(-1)) + 1}`;
+      return part.id === 'wing_tip_plate' ? 'TIP' : part.id === 'winglet_keeper' ? 'WKEY' : `TIP ${Number(part.id.slice(-1)) + 1}`;
     case 'tail_elevator':
       return 'ELEV';
     case 'tail_fin':

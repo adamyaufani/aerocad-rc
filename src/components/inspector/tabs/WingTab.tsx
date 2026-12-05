@@ -258,7 +258,7 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
               onChange={(v) => updateConfig({ wingletGapMm: v })}
             />
             <div className="select-row" style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
-              Menempel di rib R{getWingletStation(cfg).ribIndex} — {Math.round(getWingletStation(cfg).gap)} mm dari sisi body ({cfg.wingletRemovable ? '2 pin Ø3 + magnet, lepas pasang' : 'dilem, dikunci 2 pin Ø3'})
+              Menempel di rib R{getWingletStation(cfg).ribIndex} — {Math.round(getWingletStation(cfg).gap)} mm dari sisi body ({cfg.wingletRemovable ? 'slot + 2 pin Ø3 + magnet, lepas pasang' : 'slot rib + rib pengunci, 2 pin Ø3'})
             </div>
           </>
         )}
@@ -266,7 +266,7 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
           <div className="select-row">
             <label
               style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
-              title="Pin Ø3 dilem di rib, winglet ditahan sepasang magnet Ø6: sayap bisa dibungkus film dengan winglet dilepas"
+              title="Pin Ø3 dilem di rib & rib pengunci, winglet dimasukkan ke slot dari atas dan ditahan sepasang magnet Ø6: sayap bisa dibungkus film dengan winglet dilepas"
             >
               <input
                 type="checkbox"
@@ -279,7 +279,18 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
           </div>
         )}
         {cfg.hasWinglets && (
-          <SliderControl label="Tinggi Winglet" value={cfg.wingletHeight} min={40} max={180} step={5} unit=" mm" onChange={(v) => updateConfig({ wingletHeight: v })} />
+          <>
+            <SliderControl label="Tinggi Winglet" value={cfg.wingletHeight} min={40} max={180} step={5} unit=" mm" onChange={(v) => updateConfig({ wingletHeight: v })} />
+            <SliderControl
+              label="Sweep Winglet"
+              value={cfg.wingletSweepDeg ?? 0}
+              min={0}
+              max={35}
+              step={1}
+              unit="°"
+              onChange={(v) => updateConfig({ wingletSweepDeg: v })}
+            />
+          </>
         )}
       </div>
 

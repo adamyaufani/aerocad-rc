@@ -4,6 +4,7 @@ import { getMaterial } from '../materials/materials';
 import { getBuildStyle } from '../buildStyle';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getFuseDimsAtX, getFuselagePodLength, getWingBaseZ } from './fuselageShape';
+import { SLOT_CLEARANCE_MM } from '../parts/types';
 
 /** Shared wing/fuselage station math used by 3D meshes, structural parts and templates. */
 
@@ -268,11 +269,21 @@ export function getWingSurfaceZones(cfg: PlaneConfig): { kind: WingSurfaceKind; 
 }
 
 /**
- * Winglet station: the rib it seats on (face-glued to that rib's outer face, keyed by dowel pins). At the
- * tips it is the tip rib; near the body it is the rib closest to the fuselage side + wingletGapMm (R1
- * outward). planeZ = |z| of the winglet's mid-plane, gap = its distance from the fuselage side.
+ * Winglet station: the rib it seats on (its base slotted between that rib's outer face and a short keeper
+ * rib, locked by dowel pins through all three). At the tips it is the tip rib; near the body it is the rib
+ * closest to the fuselage side + wingletGapMm (R1 outward). planeZ = |z| of the winglet's mid-plane,
+ * keeperZ = |z| of the keeper rib's mid-plane, slot = the gap between the two ribs, gap = the winglet's
+ * distance from the fuselage side.
  */
-export function getWingletStation(cfg: PlaneConfig): { u: number; root: boolean; ribIndex: number; planeZ: number; gap: number } {
+export function getWingletStation(cfg: PlaneConfig): {
+  u: number;
+  root: boolean;
+  ribIndex: number;
+  planeZ: number;
+  gap: number;
+  slot: number;
+  keeperZ: number;
+} {
   const half = Math.max(1, cfg.wingspan / 2);
   const us = wingRibUs(cfg);
   const root = (cfg.wingletPos ?? 'tip') === 'root';
@@ -284,13 +295,16 @@ export function getWingletStation(cfg: PlaneConfig): { u: number; root: boolean;
   }
   const u = us[i];
   const tW = getMaterial(cfg.materials.tail).thicknessMm;
-  const planeZ = u * half + cfg.ribThickness / 2 + tW / 2;
-  return { u, root, ribIndex: i, planeZ, gap: planeZ - tW / 2 - cfg.fuseWidth / 2 };
+  // The winglet's base sits in a slot between the rib's outer face and a short keeper rib outboard of it
+  const slot = tW + SLOT_CLEARANCE_MM;
+  const planeZ = u * half + cfg.ribThickness / 2 + slot / 2;
+  const keeperZ = planeZ + slot / 2 + cfg.ribThickness / 2;
+  return { u, root, ribIndex: i, planeZ, gap: planeZ - tW / 2 - cfg.fuseWidth / 2, slot, keeperZ };
 }
 
 /**
  * Winglet side corners (world x, y), from the wing station it stands on: LE base, TE base, TE top, LE
- * top; base along the wing's chord line, top raked back. Near the body the chord is capped at 1.4× the
+ * top; base along the wing's chord line, top raked back (plus cfg.wingletSweepDeg). Near the body the chord is capped at 1.4× the
  * tip chord and kept at the trailing edge.
  */
 export function wingletCorners(cfg: PlaneConfig, st: { xLE: number; chord: number; yBase: number }): [number, number][] {
@@ -300,11 +314,13 @@ export function wingletCorners(cfg: PlaneConfig, st: { xLE: number; chord: numbe
   // Base on the chord line: below it the kit part follows the rib it is glued to (flush with the wing)
   const y0 = st.yBase;
   const y1 = st.yBase + cfg.wingletHeight;
+  // Optional extra sweep back: the top edge moves aft
+  const dx = cfg.wingletHeight * Math.tan(((cfg.wingletSweepDeg ?? 0) * Math.PI) / 180);
   return [
     [xs + c * 0.08, y0],
     [xs + c * 1.05, y0],
-    [xs + c * 1.08, y1],
-    [xs + c * 0.48, y1],
+    [xs + c * 1.08 + dx, y1],
+    [xs + c * 0.48 + dx, y1],
   ];
 }
 
@@ -345,7 +361,7 @@ function filletCorner(poly: [number, number][], k: number, r: number, segs = 14,
 
 /**
  * Winglet side profile (world x, y): wingletCorners with a big sweeping radius where the leading edge
- * meets the top and a smaller one at the top of the trailing edge, for a sleek look. Shared by the 3D
+ * meets the top and a small one (~5% of the height) at the top of the trailing edge, for a sleek look. Shared by the 3D
  * skin and the kit part so both match.
  */
 export function wingletProfile(cfg: PlaneConfig, st: { xLE: number; chord: number; yBase: number }): [number, number][] {
@@ -353,7 +369,7 @@ export function wingletProfile(cfg: PlaneConfig, st: { xLE: number; chord: numbe
   const topLen = Math.hypot(c[2][0] - c[3][0], c[2][1] - c[3][1]);
   const h = cfg.wingletHeight;
   // Top TE first (index 2), then the top LE (still index 3: the arc was inserted before it)
-  const rTE = Math.min(0.16 * h, 0.2 * topLen);
+  const rTE = Math.min(0.05 * h, 0.1 * topLen);
   let p = filletCorner(c, 2, rTE);
   const kLE = p.length - 1;
   // Leading edge: one long sweep from about half way up the LE over most of the top

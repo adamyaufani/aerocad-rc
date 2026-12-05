@@ -150,11 +150,14 @@ components/                 StartScreen ("Mulai Desain": base model → bahan �
   'tip' | 'root' (getWingletStation; 'root' = sirip kembar dekat pod, chord ≤ 1,4× tip chord, rata TE); winglet = part kit
   (parts/winglet.ts, kind 'winglet', kode WLET, bahan ekor) dengan profil yang sama dengan kulit 3D (wingletProfile: sudut wingletCorners + sapuan radius besar LE→atas, radius kecil di atas TE; 3D = ekstrusi
   profil yang sama), ditimbang dari part.
-  Winglet menempel muka-ke-muka di sisi luar rib (tip: rib ujung; dekat body: rib terdekat dari sisi body + wingletGapMm, mulai R1):
-  di bawah chord line bentuknya = rib (rata dengan sayap, bebas spar), 2 pin Ø3 menembus winglet + rib (lubang WINGLET_PIN di rib,
-  pin di cut list lewat wingletPinSticks di model.ts).
-  Opsi cfg.wingletRemovable: pin dilem di rib saja + sepasang magnet Ø6 (layer MAGNET, winglet + rib) → winglet lepas pasang,
-  sayap bisa dibungkus film tanpa winglet. Winglet bahan laser (balsa) punya lubang peringan di atas permukaan sayap
+  Winglet duduk di slot di sisi luar rib (tip: rib ujung; dekat body: rib terdekat dari sisi body + wingletGapMm, mulai R1):
+  slot = tebal winglet + SLOT_CLEARANCE_MM antara muka luar rib dan rib pengunci pendek (part 'winglet_keeper', kind 'wing_tip',
+  kode WKEY: penampang rib di atas pin ±12 mm, spar lewat bila dekat body; getWingletStation: planeZ/keeperZ/slot).
+  Di bawah chord line bentuk winglet = rib (rata dengan sayap, bebas spar), 2 pin Ø3 (jarak ±35% chord dasar) menembus
+  rib + winglet + rib pengunci (lubang WINGLET_PIN, pin di cut list lewat wingletPinSticks di model.ts).
+  Opsi cfg.wingletRemovable: pin dilem di rib + rib pengunci, lubang pin winglet jadi slot terbuka ke bawah (winglet dimasukkan
+  dari atas) + sepasang magnet Ø6 (layer MAGNET, winglet + rib) → winglet lepas pasang, sayap bisa dibungkus film tanpa winglet.
+  cfg.wingletSweepDeg: sweep back tambahan tepi atas winglet (slider "Sweep Winglet"); radius TE atas ~5% tinggi. Winglet bahan laser (balsa) punya lubang peringan di atas permukaan sayap
   (bingkai 6 mm + batang miring mengikuti LE/TE; winglet dekat body + 1 penguat horizontal).
 - Default CG preset harus SAFE: `balanceBattery()` dijalankan saat load preset / ganti gaya.
 
