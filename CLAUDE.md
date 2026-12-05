@@ -42,9 +42,11 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             (box pod tetap joiner ply + lock side wall). getTubeLock: tab ply di R0/R1 menempel muka belakang
                             former spar box belakang, turun di bawah terowongan, baut M3 ke T-nut di former; former pod di belakang spar box
                             rim 6 mm, di depannya solid (hanya bukaan baterai+tray bila dilewati baterai, selain itu lubang kabel bulat)
-  podSheets.ts              pod flying wing (tube, chamfered): kulit balsa 2 mm solid di atas & bawah (flat top/bottom, ditekuk via warp);
-                            atas depan = hatch baterai (PHATCH) sampai former di belakang baterai, 4 magnet Ø6 di blok ply (PMAG:
-                            belakang di muka former, depan di samping keel atas); kode PTOP/PBOT
+  podSheets.ts              pod flying wing Built-up (semua bentuk): kulit balsa 2 mm solid di atas & bawah, ditekuk via warp sepanjang pod;
+                            melintang: chamfered = bagian datar, box = selebar badan (di atas side wall), oval = membungkus ±50° dari
+                            sumbu (v = panjang busur elips); atas depan = hatch baterai (PHATCH) sampai former di belakang baterai
+                            (tube: di depan spar box), 4 magnet Ø6 di blok ply 12 mm (PMAG) dekat kedua ujung hatch: box menempel
+                            side wall, chamfered di sudut datar, selain itu di samping keel atas; kode PTOP/PBOT
   fuselage.ts               former (mount motor, takikan longeron, wing saddle, dowel, tab side wall) + battery tray;
                             motor box ply (Cessna asli); v2: firewall laminasi (getFirewallLayers) + nose ring (buildNoseRing)
   fuseSides.ts              side wall fuselage box Built-up (dibentang/ditekuk via `warp`, slot tab former,

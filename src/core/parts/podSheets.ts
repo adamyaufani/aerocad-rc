@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
+import { getBuildStyle } from '../buildStyle';
 import { getMaterial } from '../materials/materials';
 import { computeBatteryMetrics } from '../aero/battery';
 import { getFormerStationsX, getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
 import { getWingJoinTube } from '../geometry/joinTube';
+import { getFuseSideThickness } from './fuseSides';
 import { NEG, X, Y, Z, frame } from './frames';
 import { resolvePartSpec } from './overrides';
 import type { PartHole, StructuralPart, Vec2 } from './types';
@@ -12,29 +14,76 @@ import type { PartHole, StructuralPart, Vec2 } from './types';
 const SHEET_T_MM = 2;
 /** Chamfered section: the flat top / bottom spans this fraction of the width (getFormerPoly2D). */
 const FLAT_FRAC = 1 - 0.28;
-/** Hatch magnets: disc diameter, and the ply keeper block glued to a former face under each one. */
+/** Oval section: the sheet wraps the top / bottom out to this angle from the centre line. */
+const OVAL_WRAP_RAD = (50 * Math.PI) / 180;
+/** Hatch magnets: disc diameter, and the ply keeper block glued under each one. */
 const MAGNET_DIA_MM = 6;
-const KEEPER_MM = 14;
+const KEEPER_MM = 12;
+
+/** Arc length along an ellipse (half axes a across, b up) from its top out to angle phi. */
+function ellipseArc(a: number, b: number, phi: number): number {
+  const n = 24;
+  let s = 0;
+  for (let k = 0; k < n; k++) {
+    const p = ((k + 0.5) / n) * phi;
+    s += Math.hypot(a * Math.cos(p), b * Math.sin(p)) * (phi / n);
+  }
+  return s;
+}
+
+/** Angle on the ellipse whose arc length from the top is s (signed). */
+function ellipseAngleAt(a: number, b: number, s: number): number {
+  const sg = Math.sign(s) || 1;
+  let lo = 0;
+  let hi = Math.PI / 2;
+  for (let k = 0; k < 30; k++) {
+    const m = (lo + hi) / 2;
+    if (ellipseArc(a, b, m) < Math.abs(s)) lo = m;
+    else hi = m;
+  }
+  return sg * (lo + hi) / 2;
+}
 
 /**
- * Flying wing pod (built-up, chamfered, on the joiner tube): solid balsa sheets over the flat top and
- * bottom of the formers, bent along the pod's top / bottom line, nose to tail. The top sheet ahead of the
- * battery bay's aft former is a removable battery hatch held by four disc magnets over ply keeper
- * blocks (aft pair on the former's face, front pair beside the top keel); the rest is glued on.
+ * Flying wing pod (built-up): solid balsa sheets over the top and bottom of the formers, bent along the
+ * pod's top / bottom line, nose to tail. Across the pod they cover the flat top of a chamfered pod, the
+ * full width of a box pod (over the side walls' edges), or wrap ±50° round the top of an oval pod. The
+ * top sheet ahead of the former behind the battery is a removable battery hatch held by four disc
+ * magnets over ply keeper blocks near its ends (box: against the side walls; else at the flat's corners
+ * where there is room, or beside the top keel); the rest is glued on.
  */
 export function buildPodSheets(cfg: PlaneConfig): StructuralPart[] {
+  if (getBuildStyle(cfg) !== 'builtup' || cfg.hasTail !== false) return [];
+  const shape = cfg.fuseShape;
   const tube = getWingJoinTube(cfg);
-  if (!tube || cfg.fuseShape !== 'chamfered') return [];
   const podLen = getFuselagePodLength(cfg);
   const tF = getMaterial(cfg.materials.fuselage).thicknessMm;
+  const sideT = getFuseSideThickness(cfg) ?? 0;
   const formers = getFormerStationsX(cfg).sort((a, b) => a - b);
   if (formers.length < 3 || podLen < 80) return [];
-  const flatHalf = (x: number) => (getFuseDimsAtX(cfg, x).w / 2) * FLAT_FRAC;
+  const dimsAt = (x: number) => getFuseDimsAtX(cfg, x);
+  // Sheet half width across the pod (developed) at x
+  const sheetHalf = (x: number) => {
+    const d = dimsAt(x);
+    if (shape === 'box') return d.w / 2;
+    if (shape === 'chamfered') return (d.w / 2) * FLAT_FRAC;
+    return ellipseArc(d.w / 2, d.h / 2, OVAL_WRAP_RAD);
+  };
+  // Room inside the pod under the sheet's edge (keeper blocks must stay inside the walls / flats)
+  const innerHalf = (x: number) => {
+    const d = dimsAt(x);
+    if (shape === 'box') return d.w / 2 - sideT;
+    if (shape === 'chamfered') return (d.w / 2) * FLAT_FRAC;
+    return (d.w / 2) * Math.sin(OVAL_WRAP_RAD * 0.7); // the flatter part of the oval's top
+  };
+  const hasTopKeel = shape !== 'box';
 
-  // Hatch: from the nose to the first former behind the battery (ahead of the spar box)
+  // Hatch: from the nose to the first former behind the battery, ahead of the wing's joiner
   const bat = computeBatteryMetrics(cfg.battery);
   const batEnd = cfg.battery.posX + bat.lengthMm / 2 + 4;
-  const hatchEnd = formers.find((f) => f >= batEnd && f > 40 && f < tube.plateXs[0] - 5 && f < podLen - 40);
+  // (box pods: the wing runs through the side walls below the top, so the hatch may reach over it)
+  const wingFront = tube ? tube.plateXs[0] : podLen;
+  const hatchEnd = formers.find((f) => f >= batEnd && f > 40 && f < wingFront - 5 && f < podLen - 40);
   const segs: { which: 'top' | 'bot'; id: string; label: string; x0: number; x1: number }[] = [
     { which: 'bot', id: 'pod_bottom', label: 'Pod Bottom Sheet', x0: 0, x1: podLen },
   ];
@@ -43,20 +92,35 @@ export function buildPodSheets(cfg: PlaneConfig): StructuralPart[] {
     segs.push({ which: 'top', id: 'pod_top', label: 'Pod Top Sheet', x0: hatchEnd, x1: podLen });
   } else segs.push({ which: 'top', id: 'pod_top', label: 'Pod Top Sheet', x0: 0, x1: podLen });
 
-  // Keeper blocks under the hatch: at its aft end against the former's front face (out at the
-  // corners); at its front, where the nose is narrow, against both sides of the top keel, as far
-  // forward as the flat top is wide enough
+  // Keeper blocks under the hatch, one pair near each end: from the end former inward, the first spot
+  // where a block fits out at the sheet's edge (box: glued against the side wall; chamfered: under the
+  // flat's corner, against the former), else on a keeled pod beside the top keel
   const kT = getMaterial(cfg.materials.batteryTray).thicknessMm;
   const keepers: { xc: number; v: number }[] = [];
   if (hatchEnd != null) {
-    const xa = hatchEnd - tF / 2 - KEEPER_MM / 2 - 0.3;
-    const va = flatHalf(xa) - KEEPER_MM / 2 - 1.5;
-    if (va - KEEPER_MM / 2 > tF / 2 + 2) keepers.push({ xc: xa, v: va });
-    const vf = tF / 2 + 0.3 + KEEPER_MM / 2;
-    for (let xc = Math.max(formers[0], 0) + tF + KEEPER_MM / 2; xc < xa - KEEPER_MM - 20; xc += 2)
-      if (Math.min(flatHalf(xc - KEEPER_MM / 2), flatHalf(xc + KEEPER_MM / 2)) - 1.5 >= vf + KEEPER_MM / 2) {
-        keepers.unshift({ xc, v: vf });
-        break;
+    const kr = KEEPER_MM / 2;
+    const minV = (hasTopKeel ? tF / 2 + 2 : 4) + kr;
+    const vk = tF / 2 + 0.3 + kr;
+    const place = (xc: number): number | null => {
+      const room = Math.min(innerHalf(xc - kr), innerHalf(xc + kr)) - (shape === 'box' ? 0.3 : 1.5);
+      if (room - kr >= minV) return room - kr;
+      if (hasTopKeel && room >= vk + kr) return vk;
+      return null;
+    };
+    const x0 = Math.max(formers[0], 0) + tF / 2 + kr + 0.3;
+    const x1 = hatchEnd - tF / 2 - kr - 0.3;
+    const reach = (x1 - x0) * 0.5;
+    for (const [from, dir] of [
+      [x0, 1],
+      [x1, -1],
+    ] as const)
+      for (let d = 0; d <= reach; d += 2) {
+        const xc = from + dir * d;
+        const v = place(xc);
+        if (v !== null) {
+          keepers.push({ xc, v });
+          break;
+        }
       }
   }
 
@@ -65,7 +129,7 @@ export function buildPodSheets(cfg: PlaneConfig): StructuralPart[] {
     const { material, thicknessMm: t } = resolvePartSpec(cfg, id, cfg.materials.fuselage, SHEET_T_MM);
     const sgn = which === 'top' ? 1 : -1;
     const yAt = (x: number) => {
-      const d = getFuseDimsAtX(cfg, x);
+      const d = dimsAt(x);
       return d.zc + (sgn * d.h) / 2;
     };
     const n = Math.max(8, Math.ceil((x1 - x0) / 4));
@@ -81,12 +145,18 @@ export function buildPodSheets(cfg: PlaneConfig): StructuralPart[] {
     };
     const uAt = (x: number) => interp(xs, us, x);
     const xAt = (u: number) => interp(us, xs, u);
-    const half = xs.map(flatHalf);
+    const half = xs.map(sheetHalf);
     const outline: Vec2[] = [...us.map((u, i): Vec2 => [u, -half[i]]), ...us.map((u, i): Vec2 => [u, half[i]]).reverse()];
     const md = MAGNET_DIA_MM + 0.2;
+    // Magnet over each keeper: across the sheet at the developed distance of the keeper's centre
+    const across = (x: number, z: number) => {
+      if (shape !== 'oval') return z;
+      const d = dimsAt(x);
+      return ellipseArc(d.w / 2, d.h / 2, Math.asin(Math.min(1, z / (d.w / 2))));
+    };
     const holes: PartHole[] =
       id === 'pod_hatch'
-        ? keepers.flatMap((k) => [-k.v, k.v].map((v): PartHole => ({ shape: 'round', cx: uAt(k.xc), cy: v, w: md, h: md, layer: 'MAGNET' })))
+        ? keepers.flatMap((k) => [-1, 1].map((s): PartHole => ({ shape: 'round', cx: uAt(k.xc), cy: s * across(k.xc, k.v), w: md, h: md, layer: 'MAGNET' })))
         : [];
     out.push({
       id,
@@ -101,19 +171,33 @@ export function buildPodSheets(cfg: PlaneConfig): StructuralPart[] {
       warp: (p) => {
         // u along the line, v across (−z on top, +z below), w outward from the body
         const x = xAt(p.x);
+        const off = t / 2 + p.z;
+        if (shape === 'oval') {
+          // Wrapped round the oval: v is the arc length from the centre line
+          const d = dimsAt(x);
+          const a = d.w / 2;
+          const b = d.h / 2;
+          const phi = ellipseAngleAt(a, b, p.y);
+          const pz = a * Math.sin(phi);
+          const py = b * Math.cos(phi);
+          const nl = Math.hypot(pz / (a * a), py / (b * b)) || 1;
+          return new THREE.Vector3(x, d.zc + sgn * (py + ((py / (b * b)) / nl) * off), sgn * -(pz + ((pz / (a * a)) / nl) * off));
+        }
         const e = 0.5;
         const slope = (yAt(x + e) - yAt(x - e)) / (2 * e);
         const len = Math.hypot(1, slope);
-        const off = t / 2 + p.z;
         return new THREE.Vector3(x + (-slope / len) * sgn * off, yAt(x) + (1 / len) * sgn * off, sgn * -p.y);
       },
     });
   }
 
   if (keepers.length) {
-    const yTop = (x: number) => {
-      const d = getFuseDimsAtX(cfg, x);
-      return d.zc + d.h / 2;
+    // Block top face against the sheet's underside above it (on an oval, at the block's outer edge)
+    const yUnder = (x: number, z: number) => {
+      const d = dimsAt(x);
+      if (shape !== 'oval') return d.zc + d.h / 2;
+      const zz = Math.min(d.w / 2 - 0.1, Math.abs(z) + KEEPER_MM / 2);
+      return d.zc + (d.h / 2) * Math.sqrt(1 - (zz / (d.w / 2)) ** 2);
     };
     const r = KEEPER_MM / 2;
     out.push({
@@ -129,8 +213,8 @@ export function buildPodSheets(cfg: PlaneConfig): StructuralPart[] {
         [-r, r],
       ],
       holes: [{ shape: 'round', cx: 0, cy: 0, w: MAGNET_DIA_MM + 0.2, h: MAGNET_DIA_MM + 0.2, layer: 'MAGNET' }],
-      // Flat under the hatch: u = +X, v = −Z, w = +Y; top face against the hatch's underside
-      instances: keepers.flatMap((k) => [-k.v, k.v].map((v) => frame(X, NEG(Z), Y, new THREE.Vector3(k.xc, yTop(k.xc) - kT / 2, -v)))),
+      // Flat under the hatch: u = +X, v = −Z, w = +Y
+      instances: keepers.flatMap((k) => [-k.v, k.v].map((v) => frame(X, NEG(Z), Y, new THREE.Vector3(k.xc, yUnder(k.xc, v) - kT / 2, -v)))),
     });
   }
   return out;

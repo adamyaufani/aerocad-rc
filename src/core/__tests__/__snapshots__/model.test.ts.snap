@@ -538,7 +538,7 @@ exports[`preset jet_edf > style hybrid > matches the key-numbers snapshot 1`] = 
 exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 492,
-  "cgPctMac": 18.3,
+  "cgPctMac": 18.4,
   "cutList": [
     "2x460 Leading Edge",
     "2x457 Aileron Hinge Spar (Sub-TE)",
