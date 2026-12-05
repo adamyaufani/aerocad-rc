@@ -74,8 +74,8 @@ exports[`preset aerobatic > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 860,
-  "cgPctMac": 28.3,
+  "auwG": 856,
+  "cgPctMac": 28.8,
   "cutList": [
     "2x649 Leading Edge",
     "2x275 Flap Hinge Spar (Sub-TE)",
@@ -319,8 +319,8 @@ exports[`preset delta > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 668,
-  "cgPctMac": 24.2,
+  "auwG": 666,
+  "cgPctMac": 24.4,
   "cutList": [
     "2x596 Leading Edge",
     "2x94 Trailing Edge (segitiga)",
@@ -607,8 +607,8 @@ exports[`preset plank > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 722,
-  "cgPctMac": 39.5,
+  "auwG": 714,
+  "cgPctMac": 40.3,
   "cutList": [
     "2x606 Leading Edge",
     "2x173 Trailing Edge (segitiga)",
@@ -686,8 +686,8 @@ exports[`preset trainer > style hybrid > matches the key-numbers snapshot 1`] = 
 
 exports[`preset trainer_v2 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 747,
-  "cgPctMac": 40.9,
+  "auwG": 740,
+  "cgPctMac": 41.7,
   "cutList": [
     "2x606 Leading Edge",
     "2x173 Trailing Edge (segitiga)",

@@ -537,10 +537,14 @@ export function buildFuseSides(
       // The truss of the bay behind the cabin keeps a web round the rear window's tip
       for (const h of holes.slice(nCabin0)) if (h.points) keep.push(offsetPolygonRobust(h.points, 6));
     }
-    for (let i = 1; i + 2 < sorted.length; i++) {
+    // Start at i = 0 (nose bay) unless v2 && cs already cuts rounded lightening windows there.
+    // On single_tractor, keep a 20 mm solid band behind the front firewall for motor & nose-gear loads.
+    const startBay = v2 && cs ? 1 : 0;
+    for (let i = startBay; i + 2 < sorted.length; i++) {
       const a = sorted[i];
       const b = sorted[i + 1];
-      const x0 = dev.xAt(dev.uAt(a.x) + a.t / 2 + 7);
+      const frontMargin = i === 0 && cfg.propulsion.mode === 'single_tractor' ? 20 : 7;
+      const x0 = dev.xAt(dev.uAt(a.x) + a.t / 2 + frontMargin);
       const x1 = dev.xAt(dev.uAt(b.x) - b.t / 2 - 7);
       if (x1 - x0 < 15) continue;
       // Follow the (tapering) top and bottom edges with a few intermediate points

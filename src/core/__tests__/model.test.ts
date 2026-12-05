@@ -463,4 +463,14 @@ describe('part mesh cache', () => {
     buildPartsGeometry([{ ...rib, thicknessMm: rib.thicknessMm + 1 }]);
     expect(partGeometryCacheSize()).toBe(size + 1);
   });
+
+  it('cuts lightening holes in the nose bay of box-fuselage side walls', () => {
+    for (const preset of [PLANE_PRESETS.flying_wing.config, PLANE_PRESETS.trainer_v2.config, PLANE_PRESETS.cessna172_v2.config]) {
+      const cfg = configFor(preset, 'builtup');
+      const parts = buildStructuralParts(cfg);
+      const side = parts.find((p) => p.kind === 'fuse_side')!;
+      const noseHoles = side.holes.filter((h) => h.layer === 'LIGHTENING_HOLES' && h.cx < cfg.noseLength + 25);
+      expect(noseHoles.length, cfg.planeType).toBeGreaterThan(0);
+    }
+  });
 });
