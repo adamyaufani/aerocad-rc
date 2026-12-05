@@ -361,7 +361,7 @@ exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1
 exports[`preset flying_wing > style hybrid > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 577,
-  "cgPctMac": 21.7,
+  "cgPctMac": 21.6,
   "cutList": [
     "2x107 Pin Anti-putar Sayap",
     "4x10 Pin Winglet",
@@ -561,7 +561,7 @@ exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
     "winglet": 2,
   },
   "sheet": [
-    1131,
+    1130,
     828,
   ],
   "sticks": [

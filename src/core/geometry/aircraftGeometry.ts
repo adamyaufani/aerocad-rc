@@ -282,25 +282,23 @@ export function buildAircraftMeshes(
       const wl = getWingletStation(cfg);
       const st = getWingStation3D(cfg, wl.u, side, stress, applyFlex);
       const t = getMaterial(cfg.materials.tail).thicknessMm;
-      const [[x0, y0], [x1], [xTop1, y1], [xTop0]] = wingletProfile(cfg, st);
+      const prof = wingletProfile(cfg, st); // counter-clockwise in (x, y)
       // Mid-plane against the rib's outer face (getWingletStation), as the kit part
       const zW = side * wl.planeZ;
       const zA = zW - t / 2;
       const zB = zW + t / 2;
-      const a0: [number, number, number] = [x0, y0, zA];
-      const a1: [number, number, number] = [x1, y0, zA];
-      const a2: [number, number, number] = [xTop1, y1, zA];
-      const a3: [number, number, number] = [xTop0, y1, zA];
-      const b0: [number, number, number] = [x0, y0, zB];
-      const b1: [number, number, number] = [x1, y0, zB];
-      const b2: [number, number, number] = [xTop1, y1, zB];
-      const b3: [number, number, number] = [xTop0, y1, zB];
-      pushQuad(wingletPos, a0, a1, a2, a3);
-      pushQuad(wingletPos, b0, b3, b2, b1);
-      pushQuad(wingletPos, a0, b0, b1, a1);
-      pushQuad(wingletPos, a1, b1, b2, a2);
-      pushQuad(wingletPos, a2, b2, b3, a3);
-      pushQuad(wingletPos, a3, b3, b0, a0);
+      const A = prof.map(([x, y]): [number, number, number] => [x, y, zA]);
+      const Bv = prof.map(([x, y]): [number, number, number] => [x, y, zB]);
+      for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(prof.map(([x, y]) => new THREE.Vector2(x, y)), [])) {
+        const ccw = (prof[j][0] - prof[i][0]) * (prof[k][1] - prof[i][1]) - (prof[j][1] - prof[i][1]) * (prof[k][0] - prof[i][0]) > 0;
+        const [p, q] = ccw ? [j, k] : [k, j];
+        pushTri(wingletPos, A[i], A[p], A[q]);
+        pushTri(wingletPos, Bv[i], Bv[q], Bv[p]);
+      }
+      for (let i = 0; i < prof.length; i++) {
+        const n = (i + 1) % prof.length;
+        pushQuad(wingletPos, A[i], Bv[i], Bv[n], A[n]);
+      }
     }
   }
 

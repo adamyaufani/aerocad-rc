@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { getMaterial } from '../materials/materials';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
-import { getWingStation3D, getWingletStation, wingletProfile } from '../geometry/stations';
+import { getWingStation3D, getWingletStation, wingletCorners, wingletProfile } from '../geometry/stations';
 import { X, Y, Z, frame } from './frames';
 import { clipToBox, offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll, unionPolygons } from './clipper';
 import { holeInside, polyAreaCentroid, polyHole } from './polygon';
@@ -116,7 +116,7 @@ export function buildWinglets(cfg: PlaneConfig, ribs: StructuralPart[]): { wingl
     const yTop = st.yBase + Math.max(...foil.upper.map(([, y]) => y)) * st.chord + LIGHT_FRAME_MM;
     const yMax = Math.max(...profile.map(([, y]) => y));
     let pieces: Vec2[][] = [clipToBox(offsetPolygonRobust(profile, -LIGHT_FRAME_MM), -1e4, 1e4, yTop, 1e4)].filter((p) => p.length >= 3);
-    const [a0, b0, b1, a1] = profile; // LE base, TE base, TE top, LE top
+    const [a0, b0, b1, a1] = wingletCorners(cfg, st) as Vec2[]; // LE base, TE base, TE top, LE top
     const lerp = (p: Vec2, q: Vec2, f: number): Vec2 => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
     const midW = Math.hypot(...([0, 1].map((i) => lerp(b0, b1, 0.5)[i] - lerp(a0, a1, 0.5)[i]) as [number, number]));
     const n = yMax - yTop > 20 ? Math.max(1, Math.round(midW / 45)) : 1;

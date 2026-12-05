@@ -289,11 +289,11 @@ export function getWingletStation(cfg: PlaneConfig): { u: number; root: boolean;
 }
 
 /**
- * Winglet side profile (world x, y), from the wing station it stands on: base along the wing a little
- * into the surface, top raked back. Near the body the chord is capped at 1.4× the tip chord and kept at
- * the trailing edge. Shared by the 3D skin and the kit part so both match.
+ * Winglet side corners (world x, y), from the wing station it stands on: LE base, TE base, TE top, LE
+ * top; base along the wing's chord line, top raked back. Near the body the chord is capped at 1.4× the
+ * tip chord and kept at the trailing edge.
  */
-export function wingletProfile(cfg: PlaneConfig, st: { xLE: number; chord: number; yBase: number }): [number, number][] {
+export function wingletCorners(cfg: PlaneConfig, st: { xLE: number; chord: number; yBase: number }): [number, number][] {
   const wl = getWingletStation(cfg);
   const c = wl.root ? Math.min(st.chord, cfg.tipChord * 1.4) : st.chord;
   const xs = st.xLE + st.chord - c;
@@ -306,4 +306,58 @@ export function wingletProfile(cfg: PlaneConfig, st: { xLE: number; chord: numbe
     [xs + c * 1.08, y1],
     [xs + c * 0.48, y1],
   ];
+}
+
+/**
+ * Round polygon corner k: the corner replaced by an arc of radius r (shrunk to fit its edges), or, with
+ * tangentLen, by the arc that leaves each edge tangentLen from the corner.
+ */
+function filletCorner(poly: [number, number][], k: number, r: number, segs = 14, tangentLen?: number): [number, number][] {
+  const n = poly.length;
+  const P = poly[k];
+  const A = poly[(k - 1 + n) % n];
+  const B = poly[(k + 1) % n];
+  const la = Math.hypot(A[0] - P[0], A[1] - P[1]);
+  const lb = Math.hypot(B[0] - P[0], B[1] - P[1]);
+  const ua = [(A[0] - P[0]) / la, (A[1] - P[1]) / la];
+  const ub = [(B[0] - P[0]) / lb, (B[1] - P[1]) / lb];
+  const th = Math.acos(Math.max(-1, Math.min(1, ua[0] * ub[0] + ua[1] * ub[1])));
+  if (th < 1e-3 || th > Math.PI - 1e-3) return poly;
+  const tanH = Math.tan(th / 2);
+  const d = Math.min(tangentLen ?? r / tanH, 0.92 * la, 0.92 * lb);
+  const rr = d * tanH;
+  const bis = [ua[0] + ub[0], ua[1] + ub[1]];
+  const bl = Math.hypot(bis[0], bis[1]);
+  const cDist = rr / Math.sin(th / 2);
+  const C = [P[0] + (bis[0] / bl) * cDist, P[1] + (bis[1] / bl) * cDist];
+  const T1 = [P[0] + ua[0] * d, P[1] + ua[1] * d];
+  const T2 = [P[0] + ub[0] * d, P[1] + ub[1] * d];
+  const a1 = Math.atan2(T1[1] - C[1], T1[0] - C[0]);
+  let a2 = Math.atan2(T2[1] - C[1], T2[0] - C[0]);
+  while (a2 - a1 > Math.PI) a2 -= 2 * Math.PI;
+  while (a2 - a1 < -Math.PI) a2 += 2 * Math.PI;
+  const arc = Array.from({ length: segs + 1 }, (_, i): [number, number] => {
+    const a = a1 + ((a2 - a1) * i) / segs;
+    return [C[0] + rr * Math.cos(a), C[1] + rr * Math.sin(a)];
+  });
+  return [...poly.slice(0, k), ...arc, ...poly.slice(k + 1)];
+}
+
+/**
+ * Winglet side profile (world x, y): wingletCorners with a big sweeping radius where the leading edge
+ * meets the top and a smaller one at the top of the trailing edge, for a sleek look. Shared by the 3D
+ * skin and the kit part so both match.
+ */
+export function wingletProfile(cfg: PlaneConfig, st: { xLE: number; chord: number; yBase: number }): [number, number][] {
+  const c = wingletCorners(cfg, st);
+  const topLen = Math.hypot(c[2][0] - c[3][0], c[2][1] - c[3][1]);
+  const h = cfg.wingletHeight;
+  // Top TE first (index 2), then the top LE (still index 3: the arc was inserted before it)
+  const rTE = Math.min(0.16 * h, 0.2 * topLen);
+  let p = filletCorner(c, 2, rTE);
+  const kLE = p.length - 1;
+  // Leading edge: one long sweep from about half way up the LE over most of the top
+  const leLen = Math.hypot(c[3][0] - c[0][0], c[3][1] - c[0][1]);
+  p = filletCorner(p, kLE, 0, 24, Math.min(0.55 * leLen, 0.6 * topLen));
+  return p;
 }
