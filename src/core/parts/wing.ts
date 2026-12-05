@@ -217,7 +217,15 @@ export function addJigTabs(
   const clear = (a: number, b: number) => a >= uMin && b <= uMax && avoid.every(([n0, n1]) => b + 2 < n0 || a - 2 > n1);
   for (const target of [0.1, 0.86]) {
     // Nudge the tab off any bottom spar-cap notch
-    const fc = [0, 0.04, -0.04, 0.08, -0.08].map((d) => target + d).find((f) => clear(f * chord - w / 2, f * chord + w / 2));
+    let fc = [0, 0.04, -0.04, 0.08, -0.08].map((d) => target + d).find((f) => clear(f * chord - w / 2, f * chord + w / 2));
+    // Rear tab on a rib cut short (TE stock, aileron/flap hinge spar): the rearmost clear spot ahead of
+    // the rib's end, so every rib stands on two tabs
+    if (fc === undefined && target > 0.5)
+      for (let b = Math.min(uMax, chord) - 1; b - w > 0.45 * chord; b -= 1)
+        if (clear(b - w, b)) {
+          fc = (b - w / 2) / chord;
+          break;
+        }
     if (fc === undefined) continue;
     const a = fc * chord - w / 2;
     const b = fc * chord + w / 2;
