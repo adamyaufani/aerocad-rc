@@ -6,7 +6,7 @@ import { getMaterial } from '../materials/materials';
 import { getMotorSize } from '../hardware/componentSizes';
 import { getWingRootU, getWingStation3D, getWingSurfaceZones, wingRibUs } from '../geometry/stations';
 import { getWingStock } from './builtupStock';
-import { roundCorners, subtractPolygon } from './clipper';
+import { offsetPolygonRobust, roundCorners, subtractPolygon } from './clipper';
 import { NEG, X, Y, Z, frame, ribMatrix } from './frames';
 import { motorMountHoles } from './fuselage';
 import { resolvePartSpec } from './overrides';
@@ -157,9 +157,15 @@ export function buildNacelleParts(cfg: PlaneConfig, foil: ReturnType<typeof gene
     }
     // The LE stock runs on through both plates
     if (stock) {
-      const vs = getAirfoilMidAndHeightAt(foil, stock.leMm / 2 / c).midZ * c;
-      const cl = SLOT_CLEARANCE_MM;
-      holes.push({ shape: 'square', cx: stock.leMm / 2, cy: vs, w: stock.leMm + cl, h: stock.leHeightMm + cl, layer: 'LE_STOCK' });
+      // Hole = the finished LE (strip sanded to the airfoil nose, as in sticks.ts) plus clearance
+      const NOSE_N = 12;
+      const nu = Array.from({ length: NOSE_N + 1 }, (_, k) => stock.leMm * (1 - Math.cos((Math.PI / 2) * (k / NOSE_N))));
+      const nose: Vec2[] = [
+        ...nu.slice().reverse().map((q): Vec2 => [q, vAt(upper, q)]),
+        ...nu.slice(1).map((q): Vec2 => [q, vAt(lower, q)]),
+      ];
+      const hole = offsetPolygonRobust(nose, SLOT_CLEARANCE_MM / 2);
+      if (hole.length >= 3) holes.push(polyHole(hole, 'LE_STOCK'));
     }
     // Firewall tab slots, open at the front edge
     for (const sg of [-1, 1]) {
