@@ -19,6 +19,7 @@ import { DEFAULT_PRESET_TYPE, PLANE_PRESETS, WING_VARIANTS, type WingVariantId }
 import { applyBuildStyle, getBuildStyle } from '../core/buildStyle';
 import { overrideKey } from '../core/parts/structuralParts';
 import { balanceBattery } from '../core/balance';
+import { keepWingPanels } from '../core/geometry/panelLock';
 
 export type CameraView = 'iso' | 'top' | 'front' | 'right' | 'rear';
 export type WorkspaceTab = '3d' | 'template';
@@ -394,8 +395,9 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
       };
     }),
 
+  // A plug-in wing keeps its panels when the body changes (keepWingPanels)
   updateConfig: (patch) =>
-    set((s) => ({ config: { ...s.config, ...patch } })),
+    set((s) => ({ config: keepWingPanels(s.config, { ...s.config, ...patch }, patch) })),
 
   updateControlSurface: (patch) =>
     set((s) => ({
