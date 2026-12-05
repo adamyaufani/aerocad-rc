@@ -7,13 +7,12 @@ import { recommendElectronics } from '../hardware/recommend';
 import {
   BATTERY_DB,
   BATTERY_DISCHARGE_HEADROOM,
+  computeHingeMomentKgCm,
   ESC_CURRENT_HEADROOM,
   ESC_DB,
-  MIN_SERVO_TORQUE_BY_WINGSPAN,
   MM_PER_INCH,
   MOTOR_DB,
   SERVO_DB,
-  SERVO_TORQUE_PER_KG_AUW,
   THRUST_TO_WEIGHT_BY_STYLE,
   type Range,
 } from '../hardware/electronicsDb';
@@ -78,6 +77,24 @@ describe('electronicsDb — catalog consistency with componentSizes.ts', () => {
   });
 });
 
+describe('computeHingeMomentKgCm — aerodynamic scaling laws', () => {
+  it('scales quadratically with airspeed, linearly with span, and quadratically with chord', () => {
+    const base = computeHingeMomentKgCm(300, 50, 50, 25);
+    expect(base).toBeGreaterThan(0);
+
+    // 2× speed -> 4× hinge moment (q ~ V^2)
+    expect(computeHingeMomentKgCm(300, 50, 100, 25)).toBeCloseTo(base * 4, 6);
+    // 2× span -> 2× hinge moment
+    expect(computeHingeMomentKgCm(600, 50, 50, 25)).toBeCloseTo(base * 2, 6);
+    // 2× chord -> 4× hinge moment (area * moment arm ~ c^2)
+    expect(computeHingeMomentKgCm(300, 100, 50, 25)).toBeCloseTo(base * 4, 6);
+    // Larger deflection -> larger hinge moment
+    expect(computeHingeMomentKgCm(300, 50, 50, 40)).toBeGreaterThan(base);
+    // Zero inputs -> 0
+    expect(computeHingeMomentKgCm(0, 50, 50, 25)).toBe(0);
+  });
+});
+
 describe('recommendElectronics — all presets × build styles', () => {
   describe.each(PRESET_LIST.map((p) => [p.type, p.config] as const))('preset %s', (_type, base) => {
     describe.each(STYLES)('style %s', (style) => {
@@ -95,6 +112,10 @@ describe('recommendElectronics — all presets × build styles', () => {
         expect(rec.battery).toBeDefined();
         expect(rec.prop).toBeDefined();
         expect(rec.servos).toBeDefined();
+        expect(rec.servoBreakdown.length).toBeGreaterThan(0);
+        expect(rec.totalServoCount).toBe(
+          rec.servoBreakdown.reduce((sum, s) => sum + s.servoCount, 0),
+        );
         expect(rec.notes.length).toBeGreaterThan(0);
       });
 
@@ -128,17 +149,61 @@ describe('recommendElectronics — all presets × build styles', () => {
         expect(rec.estThrustToWeight).toBeLessThanOrEqual(twrRange.max);
       });
 
-      it('picks a servo class with enough torque for the airframe and wingspan', () => {
-        const auwTorque = (rec.auwG / 1000) * SERVO_TORQUE_PER_KG_AUW[rec.flyingStyle];
-        const spanFloor =
-          MIN_SERVO_TORQUE_BY_WINGSPAN.find((r) => cfg.wingspan >= r.minSpanMm)?.minTorqueKgCm ?? 0.5;
-        expect(rec.servos.torqueKgCm.typical).toBeGreaterThanOrEqual(Math.max(auwTorque, spanFloor));
+      it('sizes every control surface servo to exceed required hinge-moment torque and gear spec', () => {
+        let maxRequired = 0;
+        for (const s of rec.servoBreakdown) {
+          expect(s.servo.torqueKgCm.typical, s.role).toBeGreaterThanOrEqual(s.requiredTorqueKgCm);
+          if (s.requireMetalGears) {
+            expect(s.servo.gears, `${s.role} metal gears`).toBe('metal');
+          }
+          if (s.role !== 'steering') {
+            expect(s.areaCm2, `${s.role} area`).toBeGreaterThan(0);
+            expect(s.hingeMomentKgCm, `${s.role} hinge moment`).toBeGreaterThan(0);
+          }
+          maxRequired = Math.max(maxRequired, s.requiredTorqueKgCm);
+        }
+        expect(rec.servos.torqueKgCm.typical).toBeGreaterThanOrEqual(maxRequired);
       });
     });
   });
 });
 
-describe('recommendElectronics — overrides, variants, and edge cases', () => {
+describe('recommendElectronics — Stage 2 servo breakdown, overrides, and edge cases', () => {
+  it('breaks down ailerons, flaps, elevator, rudder, and metal-gear steering for Cessna 172 v2', () => {
+    const rec = recommendElectronics(configFor(PLANE_PRESETS.cessna172_v2.config, 'builtup'));
+    const roles = rec.servoBreakdown.map((s) => s.role);
+    expect(roles).toEqual(['aileron', 'flap', 'elevator', 'rudder', 'steering']);
+    expect(rec.totalServoCount).toBe(7);
+    const steering = rec.servoBreakdown.find((s) => s.role === 'steering')!;
+    expect(steering.servo.gears).toBe('metal');
+  });
+
+  it('uses 2 elevon servos only for tailless flying wings', () => {
+    for (const type of ['flying_wing', 'plank', 'delta'] as const) {
+      const rec = recommendElectronics(clone(PLANE_PRESETS[type].config));
+      expect(rec.servoBreakdown.map((s) => s.role)).toEqual(['elevon']);
+      expect(rec.totalServoCount).toBe(2);
+    }
+  });
+
+  it('requires metal-gear servos for aerobatic 3D and high-speed delta/EDF aircraft', () => {
+    for (const type of ['aerobatic', 'delta', 'jet_edf'] as const) {
+      const rec = recommendElectronics(configFor(PLANE_PRESETS[type].config, 'builtup'));
+      expect(rec.servos.gears, type).toBe('metal');
+    }
+  });
+
+  it('scales servo class up to Midi/Standard when surface size and airspeed grow', () => {
+    const giant = clone(PLANE_PRESETS.aerobatic.config);
+    giant.wingspan = 2200;
+    giant.rootChord = 380;
+    giant.tipChord = 280;
+    giant.sim.airspeedKmh = 95;
+    const rec = recommendElectronics(giant);
+    expect(rec.servos.torqueKgCm.typical).toBeGreaterThanOrEqual(4.0);
+    expect(['Midi 25g', 'Standard 40g+']).toContain(rec.servos.sizeClass);
+  });
+
   it('allows overriding the derived flying style', () => {
     const trainerCfg = clone(PLANE_PRESETS.trainer_v2.config);
     const defaultRec = recommendElectronics(trainerCfg);
