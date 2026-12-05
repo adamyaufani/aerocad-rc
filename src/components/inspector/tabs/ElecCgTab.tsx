@@ -7,6 +7,7 @@ import type { BatteryChemistry } from '../../../core/types';
 import { SliderControl } from '../controls';
 import type { WeightBalanceResult } from '../../../core/aero/weightAndBalance';
 import { usePlaneStore } from '../../../store/usePlaneStore';
+import { ElectronicsRecCard } from './ElectronicsRecCard';
 
 export const ElecCgTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
   const {
@@ -25,6 +26,8 @@ export const ElecCgTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
 
   return (
     <>
+      <ElectronicsRecCard />
+
       <div className="panel-section">
         <div className="section-header">
           <span className="section-title">Battery Bay (LiPo / Li-Ion)</span>
