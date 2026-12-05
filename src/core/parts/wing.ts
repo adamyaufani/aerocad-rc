@@ -122,7 +122,8 @@ export function getWingPin(cfg: PlaneConfig, foil: ReturnType<typeof generateAir
  * clear of the spars, joiner, anti-rotation pin and the wall's servo-lead hole.
  */
 export function getWingLockTab(cfg: PlaneConfig, foil: ReturnType<typeof generateAirfoil>) {
-  if (getWingRootU(cfg) <= 0 || !getFuseSideThickness(cfg)) return null;
+  // A flying wing on the joiner tube is held by the tube lock instead (getTubeLock)
+  if (getWingRootU(cfg) <= 0 || !getFuseSideThickness(cfg) || getWingJoinTube(cfg)) return null;
   const halfRibs = Math.max(1, Math.floor((cfg.ribCount - 1) / 2));
   const ribZs = Array.from({ length: halfRibs + 1 }, (_, i) => getWingStation3D(cfg, getWingRibU(cfg, i, halfRibs), 1, null, false).z);
   const st0 = getWingStation3D(cfg, getWingRibU(cfg, 0, halfRibs), 1, null, false);
@@ -605,7 +606,7 @@ export function buildWingParts(
       [u1, v1],
       [u0, v1],
     ];
-    let outline = unionPolygons(rect(L.zIn, L.zOut, yLow, yTop), [rect(L.zIn, L.zPod - 2, L.yBolt - L.bossR, yTop)]);
+    let outline = unionPolygons(rect(L.zIn, L.zOut, yLow, yTop), [rect(L.zIn, L.zInner - 2, L.yBolt - L.bossR, yTop)]);
     const r = roundCorners(outline, 2);
     if (r.length >= 3) outline = r;
     parts.push({

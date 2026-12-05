@@ -17,6 +17,7 @@ import {
 } from '../geometry/fuselageShape';
 import { airfoilPointToWorld, getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
 import { getWingLockTab, getWingPin, planJoiner } from './wing';
+import { getTubeLock, getWingJoinTube } from '../geometry/joinTube';
 import { getSparJoin } from './sparJoin';
 import { getBatteryDoorSpanX, getBatteryShelfPlan } from './batteryHatch';
 import { offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll, unionPolygons } from './clipper';
@@ -270,7 +271,14 @@ export function buildFuseSides(
           ];
     const upperC = foil.upper as Vec2[];
     const lowerC = foil.lower as Vec2[];
-    for (const sp of cfg.spars) {
+    // Flying wing on the joiner tube: the spars stop at R0; the tube and the lock tab cross the wall
+    const jt = getWingJoinTube(cfg);
+    if (jt) {
+      cuts.push(ring(dev.uAt(jt.x), jt.yc, jt.hole, jt.hole, true));
+      const tl = getTubeLock(cfg);
+      if (tl) cuts.push(ring(dev.uAt(tl.x), tl.yc, tl.t + SLOT_CLEARANCE_MM, tl.h + SLOT_CLEARANCE_MM, false));
+    }
+    for (const sp of jt ? [] : cfg.spars) {
       if (!sp.enabled) continue;
       const fx = sp.posPercent / 100;
       const sh = sp.shape === 'round' ? sp.sizeMm : sp.heightMm;
@@ -291,7 +299,7 @@ export function buildFuseSides(
     const joiner = planJoiner(cfg, foil, ribZs);
     const jd = getFuseDimsAtX(cfg, joiner.x);
     const zWall = jd.w / 2 - ts / 2;
-    if (joiner.halfL > zWall && !getSparJoin(cfg)) {
+    if (joiner.halfL > zWall && !getSparJoin(cfg) && !jt) {
       cuts.push(ring(dev.uAt(joiner.x), joiner.yAt(zWall), joiner.thickness + SLOT_CLEARANCE_MM, joiner.height + SLOT_CLEARANCE_MM, false));
     }
     // Wing-lock tab slot (the tab runs inboard through the wall to its M3 bolt)

@@ -2,6 +2,7 @@ import type { PlaneConfig } from '../types';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getBuildStyle } from '../buildStyle';
 import { getMaterial } from '../materials/materials';
+import { resolvePartSpec } from '../parts/overrides';
 import { getFuseDimsAtX } from './fuselageShape';
 import { getWingRootU, getWingStation3D, wingRibUs } from './stations';
 
@@ -22,8 +23,8 @@ const SPAR_WEB_MM = 4;
  * main spar, or no room for the tube.
  */
 export function getWingJoinTube(cfg: PlaneConfig) {
-  // Pods without side walls (a box pod keeps the ply joiner and the side-wall wing lock)
-  if (getBuildStyle(cfg) !== 'builtup' || cfg.hasTail !== false || cfg.fuseShape === 'box') return null;
+  // Box pods too: the tube and the lock tab pass through the side walls (fuseSides.ts)
+  if (getBuildStyle(cfg) !== 'builtup' || cfg.hasTail !== false) return null;
   const uRoot = getWingRootU(cfg);
   if (uRoot <= 0) return null;
   const through = cfg.spars.filter((s) => s.enabled && (s.mount ?? 'through') === 'through');
@@ -87,7 +88,9 @@ export function getWingJoinTube(cfg: PlaneConfig) {
   const t = getMaterial(material).thicknessMm;
   const gap = hole;
   const zPod = ribs[0] - cfg.ribThickness / 2; // pod side (R0's inner face)
-  const capHalf = Math.min(getFuseDimsAtX(cfg, x).w / 2, zPod) - 0.5;
+  // Caps span the pod inside: between the side walls on a box pod
+  const wall = cfg.fuseShape === 'box' ? resolvePartSpec(cfg, 'fuse_side', cfg.materials.fuselage, getMaterial(cfg.materials.fuselage).thicknessMm).thicknessMm : 0;
+  const capHalf = Math.min(getFuseDimsAtX(cfg, x).w / 2 - wall, zPod) - 0.5;
   return {
     x,
     yc,
@@ -96,6 +99,8 @@ export function getWingJoinTube(cfg: PlaneConfig) {
     halfL,
     ribCount: ribs.length,
     zPod,
+    /** Side wall thickness on a box pod (0 without side walls). */
+    wall,
     capHalf,
     t,
     material,
@@ -137,7 +142,9 @@ export function getTubeLock(cfg: PlaneConfig) {
   }
   const h = Math.min(14, hMax - 0.4);
   if (h < 8) return null;
-  const zBolt = jt.zPod - 10;
+  // Inner face of the pod side (the side wall's inner face on a box pod)
+  const zInner = jt.zPod - jt.wall;
+  const zBolt = zInner - 10;
   const yBolt = jt.yc - jt.bandH / 2 - 7;
   return {
     x,
@@ -147,6 +154,7 @@ export function getTubeLock(cfg: PlaneConfig) {
     h,
     zOut: ribZs[1] + cfg.ribThickness / 2,
     zPod: jt.zPod,
+    zInner,
     zIn: zBolt - 8,
     zBolt,
     yBolt,

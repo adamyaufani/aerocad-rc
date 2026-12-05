@@ -40,8 +40,8 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             (Ø main spar) menembus R0–R1(+) kiri, pod, kanan, di jendela bebas spar (antara main & rear spar);
                             spar berhenti di R0 (getSparCut perHalf), former pod utuh (tanpa belahan sayap) + 2 former ply spar box
                             (getFormerStationsX menambah stasiun, pita solid di tube) + cap atas/bawah (buildJoinTubeBox), tube di
-                            cut list (joinTubeSticks, kind 'spar_joiner'); joiner ply tidak dipakai. Hanya pod tanpa side wall
-                            (box pod tetap joiner ply + lock side wall). getTubeLock: tab ply di R0/R1 menempel muka belakang
+                            cut list (joinTubeSticks, kind 'spar_joiner'); joiner ply tidak dipakai. Juga pod box: tube & tab pengunci
+                            menembus side wall (lubang + slot), tanpa joiner ply / lock side wall; cap di antara dinding dalam. getTubeLock: tab ply di R0/R1 menempel muka belakang
                             former spar box belakang, turun di bawah terowongan, baut M3 ke T-nut di former; former pod di belakang spar box
                             rim 6 mm, di depannya solid (hanya bukaan baterai+tray bila dilewati baterai, selain itu lubang kabel bulat)
   podSheets.ts              pod flying wing Built-up (semua bentuk): kulit balsa 2 mm di atas & bawah (slot peringan kecil per bay: sepasang di kiri-kanan keel, 1 di tengah pada box; hatch, bay hidung bawah & spar box tetap solid), ditekuk via warp sepanjang pod;

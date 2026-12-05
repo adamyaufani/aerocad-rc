@@ -18,6 +18,7 @@ import { getMaterial } from '../materials/materials';
 import { balanceBattery } from '../balance';
 import { getFuseDimsAtX } from '../geometry/fuselageShape';
 import { getControlSurfaceSpanU, getWingRibU } from '../geometry/stations';
+import { getTubeLock, getWingJoinTube } from '../geometry/joinTube';
 
 /**
  * Regression net for the geometry core: every preset in every build style must produce valid,
@@ -346,7 +347,7 @@ describe('plug-in wing halves', () => {
     }
   );
 
-  it.each(PRESET_LIST.map((p) => [p.type, p.config] as const))(
+  it.each(PRESET_LIST.filter((p) => p.config.hasTail !== false).map((p) => [p.type, p.config] as const))(
     '%s (box side walls): wing-lock tab keyed through R0, R1 and the wall, bolt just inside the wall',
     (_t, base) => {
       const cfg = applyBuildStyle(clone(base), 'builtup');
@@ -382,6 +383,28 @@ describe('plug-in wing halves', () => {
       const y = (Math.min(...ys) + Math.max(...ys)) / 2;
       const inSlot = withLock.holes.some((h) => Math.abs(h.cx - u) < h.w / 2 && Math.abs(h.cy - y) < h.h / 2) || !pointInPoly([u, y], withLock.outline);
       expect(inSlot).toBe(true);
+    }
+  );
+
+  it.each(PRESET_LIST.filter((p) => p.config.hasTail === false).map((p) => [p.type, p.config] as const))(
+    '%s (box pod): joiner tube and its lock tab pass the side walls, no ply joiner',
+    (_t, base) => {
+      const cfg = applyBuildStyle(clone(base), 'builtup');
+      cfg.fuseShape = 'box';
+      const jt = getWingJoinTube(cfg)!;
+      const tl = getTubeLock(cfg)!;
+      expect(jt).not.toBeNull();
+      expect(tl).not.toBeNull();
+      const parts = buildStructuralParts(cfg);
+      expect(parts.some((p) => p.id === 'wing_joiner')).toBe(false);
+      const wall = parts.find((p) => p.id === 'fuse_side')!;
+      const cut = (u: number, y: number) =>
+        wall.holes.some((h) => Math.abs(h.cx - u) < h.w / 2 && Math.abs(h.cy - y) < h.h / 2) || !pointInPoly([u, y], wall.outline);
+      expect(cut(getSideWallU(cfg, jt.x)!, jt.yc)).toBe(true);
+      expect(cut(getSideWallU(cfg, tl.x)!, tl.yc)).toBe(true);
+      // The lock tab stays clear of the wall below its slot (boss ends inside the wall's inner face)
+      expect(tl.zInner).toBeCloseTo(jt.zPod - jt.wall, 6);
+      expect(tl.zBolt + tl.bossR).toBeLessThan(tl.zInner);
     }
   );
 

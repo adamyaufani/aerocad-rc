@@ -319,8 +319,8 @@ exports[`preset delta > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 656,
-  "cgPctMac": 24.3,
+  "auwG": 668,
+  "cgPctMac": 24.2,
   "cutList": [
     "2x596 Leading Edge",
     "2x94 Trailing Edge (segitiga)",
@@ -328,24 +328,25 @@ exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1
     "2x469 Elevon (balsa baji)",
     "2x108 Pin Anti-putar Sayap",
     "2x6 Pin Winglet",
-    "1x1176 Main Spar",
-    "1x1176 Rear Spar",
+    "1x279 Joiner Spar Sayap (tube)",
+    "2x544 Main Spar (per belahan, R0 sampai ujung)",
+    "2x544 Rear Spar (per belahan, R0 sampai ujung)",
   ],
   "partCopies": {
     "battery_tray": 1,
     "firewall": 1,
-    "former": 7,
+    "former": 6,
     "fuse_sheet": 3,
     "fuse_side": 2,
     "hardpoint": 4,
-    "wing_joiner": 3,
+    "wing_joiner": 4,
     "wing_rib": 14,
     "wing_servo": 14,
     "winglet": 2,
   },
   "sheet": [
-    909,
-    853,
+    746,
+    1043,
   ],
   "sticks": [
     "le_stock:596/596",
