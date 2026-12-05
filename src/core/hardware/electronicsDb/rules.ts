@@ -48,6 +48,13 @@ export const TARGET_BATTERY_MASS_FRACTION: Record<FlyingStyle, number> = {
 };
 
 /**
+ * Soft upper limit on battery mass as a fraction of estimated AUW (35%).
+ * If a recommended battery exceeds this ratio after AUW convergence, the engine tries
+ * a smaller pack / lower-current motor and emits an Indonesian trade-off note.
+ */
+export const MAX_BATTERY_MASS_FRACTION = 0.35;
+
+/**
  * Maximum iterations for the airframe -> power-system -> AUW convergence loop.
  * Starts from structural + avionics mass (excluding existing motor/prop/ESC/battery)
  * and re-runs selection with the recommended gear weights until picks stabilize.

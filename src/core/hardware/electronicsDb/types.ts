@@ -67,21 +67,28 @@ export interface EscClass {
   weightG: Range;
 }
 
+/** Li-ion cylindrical cell grade: high-capacity energy vs high-drain FPV cells. */
+export type LiIonCellGrade = 'energy' | 'high_drain';
+
 /** Generic battery pack class (LiPo pouch or cylindrical Li-ion 18650 / 21700). */
 export interface BatteryClass {
   id: string;
-  /** Human-readable generic label (e.g. '3S 1800–2200 mAh 25C+' or '4S1P Li-ion 18650 3000 mAh'). */
+  /** Human-readable generic label (no brand names). */
   label: string;
   /** Cell chemistry matching BatteryConfig.chemistry. */
   chemistry: BatteryChemistry;
+  /** Li-ion cell discharge grade ('energy' ≈ 2C vs 'high_drain' 15 A 18650 / 30–45 A 21700). */
+  liionGrade?: LiIonCellGrade;
   /** Series cell count (S). */
   cellsS: number;
-  /** Parallel cell strings (P); 1 for standard single-pack LiPo/1P Li-ion, 2 for 2P Li-ion. */
+  /** Parallel cell strings (P); 1 for single-string packs, 2 for 2P parallel packs. */
   parallelP: number;
   /** Nominal pack capacity (mAh). */
   capacityMah: Range;
-  /** Continuous discharge C-rating (high 25–60C for LiPo; low ~2–3C for typical Li-ion). */
+  /** Continuous discharge C-rating (used for LiPo; informational for Li-ion). */
   cRating: Range;
+  /** Continuous discharge current per cell in amps (used for Li-ion: pack limit = min × parallelP). */
+  cellContinuousA?: Range;
   /** Pack mass including leads/shrink (grams). */
   weightG: Range;
 }
