@@ -538,7 +538,7 @@ export function getBatteryTrayPlan(cfg: PlaneConfig): { t: number; L: number; W:
   return { t, L, W, x0, yTop: getBatteryCentreY(cfg) - bat.heightMm / 2 };
 }
 
-function motorMountHoles(cfg: PlaneConfig): PartHole[] {
+export function motorMountHoles(cfg: PlaneConfig): PartHole[] {
   const mm = getMotorSize(cfg.propulsion.motorWeightG).mount;
   const holes: PartHole[] = [{ shape: 'round', cx: 0, cy: 0, w: mm.shaftClearMm, h: mm.shaftClearMm, layer: 'MOTOR_MOUNT' }];
   const d = Math.SQRT1_2;

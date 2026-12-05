@@ -132,7 +132,7 @@ export function partCode(part: StructuralPart): string {
       return f + (part.id.endsWith('servo_bearer') ? 'BRG' : part.id.endsWith('servo_block') ? 'SBLK' : part.id.endsWith('_L') ? 'HATCH L' : 'HATCH R');
     }
     case 'hardpoint':
-      return part.id === 'hp_servo_tray' ? 'SERVO' : part.id === 'hp_steer_tray' ? 'STEER' : part.id === 'battery_hatch_keeper' ? 'BMAG' : part.id === 'rear_window_keeper' ? 'RMAG' : part.id === 'battery_door_keeper' ? 'DMAG' : part.id === 'pod_hatch_keeper' ? 'PMAG' : 'GEAR';
+      return part.id === 'hp_servo_tray' ? 'SERVO' : part.id === 'hp_steer_tray' ? 'STEER' : part.id === 'battery_hatch_keeper' ? 'BMAG' : part.id === 'rear_window_keeper' ? 'RMAG' : part.id === 'battery_door_keeper' ? 'DMAG' : part.id === 'pod_hatch_keeper' ? 'PMAG' : part.id === 'nacelle_firewall' ? 'NFW' : part.id === 'nacelle_side_in' ? 'NAC-I' : part.id === 'nacelle_side_out' ? 'NAC-O' : 'GEAR';
   }
 }
 

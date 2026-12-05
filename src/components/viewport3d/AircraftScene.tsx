@@ -24,6 +24,7 @@ import {
 } from '../../core/geometry/aircraftGeometry';
 import { RIB_FOIL_POINTS, getBatteryCentreY, getFuseInnerWidth, getBatteryShelfPlan, getLandingGear, getSteeringServoPlan, getTailServoX, getWingServoBays, getWingServoCentres } from '../../core/parts/structuralParts';
 import { getBuildStyle } from '../../core/buildStyle';
+import { getTwinMotorMount } from '../../core/parts/nacelle';
 import { getLiIonCellLayout } from '../../core/aero/battery';
 import {
   getEscSize,
@@ -278,11 +279,11 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
 
   const twinNacelles = useMemo(() => {
     if (cfg.propulsion.mode !== 'twin_wing') return [];
-    return ([-1, 1] as const).map((side) => {
-      const st = getWingStation3D(cfg, cfg.propulsion.twinSpanRatio, side, stress, applyFlex);
-      return { side, x: st.xLE - 24, y: st.yBase - 4, z: st.z };
-    });
-  }, [cfg, stress, applyFlex]);
+    // Motor mount face on the nacelle firewall (built-up: the ply nacelle box is drawn from the parts)
+    const m = getTwinMotorMount(cfg);
+    if (!m) return [];
+    return ([-1, 1] as const).map((side) => ({ side, x: m.x, y: m.y, z: side * m.z }));
+  }, [cfg]);
 
 
   const cgColor =
@@ -645,11 +646,13 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
       {cfg.propulsion.mode === 'twin_wing' &&
         twinNacelles.map((nac) => (
           <group key={nac.side} position={[nac.x, nac.y, nac.z]}>
-            <mesh rotation={[0, 0, Math.PI / 2]} position={[38, 0, 0]}>
-              <cylinderGeometry args={[16, 14, 76, 16]} />
-              <meshStandardMaterial color={fuseMatSpec.colorHex} roughness={0.5} />
-              <Edges threshold={25} color="#475569" />
-            </mesh>
+            {getBuildStyle(cfg) !== 'builtup' && (
+              <mesh rotation={[0, 0, Math.PI / 2]} position={[38, 0, 0]}>
+                <cylinderGeometry args={[16, 14, 76, 16]} />
+                <meshStandardMaterial color={fuseMatSpec.colorHex} roughness={0.5} />
+                <Edges threshold={25} color="#475569" />
+              </mesh>
+            )}
             <Propeller3D position={[0, 0, 0]} diaMm={cfg.propulsion.propDiaMm} motor={motorSize} direction={nac.side} />
           </group>
         ))}

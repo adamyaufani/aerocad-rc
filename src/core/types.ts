@@ -167,6 +167,10 @@ export interface PropulsionConfig {
   motorThrustG: number;
   propDiaMm: number;
   twinSpanRatio: number;
+  /** Twin wing motors: nacelle centre distance from the body side (mm); default from twinSpanRatio. */
+  twinBodyGapMm?: number;
+  /** Twin wing motors: firewall (motor mount face) distance ahead of the wing LE (mm). */
+  twinLeadMm?: number;
   edfDiaMm: number;
   escWeightG: number;
   avgCruisePowerW: number;

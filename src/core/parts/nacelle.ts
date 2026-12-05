@@ -1,0 +1,217 @@
+import * as THREE from 'three';
+import type { PlaneConfig } from '../types';
+import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
+import { getBuildStyle } from '../buildStyle';
+import { getMaterial } from '../materials/materials';
+import { getMotorSize } from '../hardware/componentSizes';
+import { getWingRootU, getWingStation3D, getWingSurfaceZones, wingRibUs } from '../geometry/stations';
+import { clipU, getWingStock } from './builtupStock';
+import { roundCorners, subtractPolygon, unionPolygons } from './clipper';
+import { NEG, X, Y, Z, frame, ribMatrix } from './frames';
+import { motorMountHoles } from './fuselage';
+import { cleanLoop, holeInside, notchSurface, polyHole, splitAtLE, vAt } from './polygon';
+import { RIB_FOIL_POINTS, SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
+
+/** Prop tip clearance from the body side (mm). */
+const PROP_BODY_CLEAR_MM = 12;
+
+/**
+ * Twin wing motors (built-up): where each nacelle sits and how big its ply box is. The box is two ply
+ * side plates (rib-like: the airfoil from the LE back past the rearmost spar, plus a beam running forward
+ * to the firewall) and a ply firewall carrying the motor's bolt pattern. Its width and height follow the
+ * motor's size class (from the motor weight), so a bigger airframe with a bigger motor gets a bigger box.
+ *
+ * Position: the nacelle centre is `twinBodyGapMm` out from the body side (default from twinSpanRatio),
+ * never so close that the prop tip reaches the body; the firewall's front face is `twinLeadMm` ahead of
+ * the LE. Both plates are nudged spanwise clear of the regular ribs. z values are for the right wing.
+ */
+export function getTwinNacelle(cfg: PlaneConfig) {
+  if (cfg.propulsion.mode !== 'twin_wing') return null;
+  const halfSpan = cfg.wingspan / 2;
+  const motor = getMotorSize(cfg.propulsion.motorWeightG);
+  const zRoot = getWingRootU(cfg) * halfSpan;
+  const propR = cfg.propulsion.propDiaMm / 2;
+  const tS = getMaterial(cfg.materials.firewall).thicknessMm;
+  const tFw = tS;
+  const tRib = getMaterial(cfg.materials.wingRibs).thicknessMm;
+  const mm = motor.mount;
+  // Inner width between the plates: the firewall must carry the bolt pattern (holes on the diagonals)
+  const gap = Math.round(Math.max(0.71 * Math.max(mm.spacingA, mm.spacingB) + mm.holeMm + 10, motor.diaMm * 0.85));
+  const minGapBody = propR + PROP_BODY_CLEAR_MM;
+  const bodyGap = Math.max(minGapBody, cfg.propulsion.twinBodyGapMm ?? cfg.propulsion.twinSpanRatio * halfSpan - zRoot);
+  let zc = Math.min(zRoot + bodyGap, halfSpan * 0.85);
+  // Nudge spanwise so neither plate lands on a rib
+  const ribZs = wingRibUs(cfg).map((u) => u * halfSpan);
+  const half = gap / 2 + tS / 2;
+  const clearOf = (c: number) => [c - half, c + half].every((zp) => ribZs.every((zr) => Math.abs(zp - zr) >= tRib / 2 + tS / 2 + 1.5));
+  for (let d = 0; d <= 80; d++) {
+    const c = [zc + d, zc - d].find((q) => q - zRoot >= minGapBody && clearOf(q));
+    if (c !== undefined) {
+      zc = c;
+      break;
+    }
+  }
+  const lead = Math.max(motor.lengthMm * 0.5 + 10, cfg.propulsion.twinLeadMm ?? Math.round(cfg.rootChord * 0.25));
+  return { zc, plateZs: [zc - half, zc + half], gap, tS, tFw, lead, motor, bodyGap: zc - zRoot };
+}
+
+/** World position of the firewall's front face centre (the motor's mount face) on the right wing. */
+export function getTwinMotorMount(cfg: PlaneConfig): { x: number; y: number; z: number } | null {
+  const n = getTwinNacelle(cfg);
+  if (!n) return null;
+  const st = getWingStation3D(cfg, n.zc / (cfg.wingspan / 2), 1, null, false);
+  const foil = generateAirfoil(cfg.airfoil, RIB_FOIL_POINTS);
+  const yc = getAirfoilMidAndHeightAt(foil, 0.1).midZ * st.chord;
+  const p = new THREE.Vector3(-n.lead, yc, 0).applyMatrix4(ribMatrix(st));
+  return { x: p.x, y: p.y, z: st.z };
+}
+
+export function buildNacelleParts(cfg: PlaneConfig, foil: ReturnType<typeof generateAirfoil>): StructuralPart[] {
+  if (getBuildStyle(cfg) !== 'builtup') return [];
+  const n = getTwinNacelle(cfg);
+  if (!n) return [];
+  const halfSpan = cfg.wingspan / 2;
+  const stock = getWingStock(cfg);
+  const spars = cfg.spars.filter((s) => s.enabled);
+  const zones = getWingSurfaceZones(cfg);
+  const material = cfg.materials.firewall;
+  // Box height: the motor, and room round the LE stock passing through the plates
+  const H = Math.round(Math.max(n.gap, n.motor.diaMm * 0.85, (stock?.leHeightMm ?? 0) + 12));
+  const tabLen = Math.max(6, Math.round(H / 4));
+  const yc = (chord: number) => getAirfoilMidAndHeightAt(foil, 0.1).midZ * chord;
+  const out: StructuralPart[] = [];
+
+  n.plateZs.forEach((z, k) => {
+    const u = z / halfSpan;
+    const st = getWingStation3D(cfg, u, 1, null, false);
+    const c = st.chord;
+    let loop = cleanLoop(foil.loop.map(([fx, fy]) => [fx * c, fy * c] as Vec2));
+    // Back past the rearmost spar, ahead of the TE stock and any control surface
+    const zone = zones.find((zz) => u > zz.u0 && u < zz.u1);
+    const lastSpar = Math.max(0.3 * c, ...spars.map((s) => (s.posPercent / 100) * c + s.sizeMm / 2));
+    const uMax = Math.min(c - (stock?.teWidthMm ?? 0) - 6, zone ? c * (1 - zone.chordPct / 100) - 6 : c);
+    const uBack = Math.min(uMax, lastSpar + 12);
+    loop = cleanLoop(clipU(loop, -1, uBack));
+    const holes: PartHole[] = [];
+    for (const sp of spars) {
+      const uc = (sp.posPercent / 100) * c;
+      if (uc + sp.sizeMm / 2 > uBack) continue;
+      const h = sp.shape === 'round' ? sp.sizeMm : sp.heightMm;
+      const mount = sp.mount ?? 'through';
+      if (mount === 'through') {
+        const info = getAirfoilMidAndHeightAt(foil, sp.posPercent / 100);
+        const hole: PartHole = { shape: sp.shape, cx: uc, cy: info.midZ * c, w: sp.sizeMm, h, layer: 'SPAR_HOLES' };
+        if (holeInside(hole, loop)) holes.push(hole);
+      } else loop = notchSurface(loop, uc - sp.sizeMm / 2, uc + sp.sizeMm / 2, h, mount === 'top' ? 'upper' : 'lower');
+    }
+    // Beam forward to the firewall, blending into the airfoil behind the LE stock
+    const v0 = yc(c);
+    const lo = v0 - H / 2;
+    const hi = v0 + H / 2;
+    const { upper, lower } = splitAtLE(loop);
+    const x1 = (stock?.leMm ?? 0) + 6;
+    const uT = Math.min(uBack - 8, x1 + H * 0.8);
+    const beam: Vec2[] = [
+      [-n.lead, lo],
+      [x1, lo],
+      [uT, Math.min(lo, vAt(lower, uT))],
+      [uT, Math.max(hi, vAt(upper, uT))],
+      [x1, hi],
+      [-n.lead, hi],
+    ];
+    loop = unionPolygons(loop, [beam]);
+    // The LE stock runs on through both plates
+    if (stock) {
+      const vs = getAirfoilMidAndHeightAt(foil, stock.leMm / 2 / c).midZ * c;
+      const cl = SLOT_CLEARANCE_MM;
+      holes.push({ shape: 'square', cx: stock.leMm / 2, cy: vs, w: stock.leMm + cl, h: stock.leHeightMm + cl, layer: 'LE_STOCK' });
+    }
+    // Firewall tab slots, open at the front edge
+    for (const s of [-1, 1]) {
+      const vm = v0 + (s * H) / 4;
+      const r = subtractPolygon(loop, [
+        [-n.lead - 1, vm - tabLen / 2 - SLOT_CLEARANCE_MM / 2],
+        [-n.lead + n.tFw + SLOT_CLEARANCE_MM, vm - tabLen / 2 - SLOT_CLEARANCE_MM / 2],
+        [-n.lead + n.tFw + SLOT_CLEARANCE_MM, vm + tabLen / 2 + SLOT_CLEARANCE_MM / 2],
+        [-n.lead - 1, vm + tabLen / 2 + SLOT_CLEARANCE_MM / 2],
+      ]);
+      if (r.outline.length >= 3) loop = r.outline;
+    }
+    // Lightening: a rounded window in the beam, and one between each pair of hard points behind it
+    // (LE stock, spars), keeping a 6 mm web round everything
+    const web = 6;
+    const stops = [
+      -n.lead + n.tFw + web,
+      ...(stock ? [0 - web / 2, stock.leMm + web] : []),
+      ...spars.flatMap((sp) => {
+        const uc = (sp.posPercent / 100) * c;
+        return uc + sp.sizeMm / 2 > uBack ? [] : [uc - sp.sizeMm / 2 - web, uc + sp.sizeMm / 2 + web];
+      }),
+      uBack - web,
+    ].sort((a, b) => a - b);
+    for (let j = 0; j + 1 < stops.length; j += 2) {
+      const [a, b] = [stops[j], stops[j + 1]];
+      if (b - a < 10) continue;
+      const um = (a + b) / 2;
+      const top = Math.min(...[a, um, b].map((q) => Math.max(q < uT ? hi : -1e9, vAt(upper, Math.max(0, q))))) - web;
+      const bot = Math.max(...[a, um, b].map((q) => Math.min(q < uT ? lo : 1e9, vAt(lower, Math.max(0, q))))) + web;
+      if (top - bot < 8) continue;
+      const win = roundCorners([[a, bot], [b, bot], [b, top], [a, top]], Math.min(4, (top - bot) / 3));
+      const h = polyHole(win, 'LIGHTENING_HOLES');
+      if (holeInside(h, loop) && holes.every((o) => Math.abs(o.cx - h.cx) > (o.w + h.w) / 2 + 2 || Math.abs(o.cy - h.cy) > (o.h + h.h) / 2 + 2)) holes.push(h);
+    }
+    out.push({
+      id: `nacelle_side_${k === 0 ? 'in' : 'out'}`,
+      label: `Nacelle Motor: Plat ${k === 0 ? 'Dalam' : 'Luar'} (ply)`,
+      kind: 'hardpoint',
+      material,
+      thicknessMm: n.tS,
+      outline: loop,
+      holes,
+      instances: ([1, -1] as const).map((side) => ribMatrix(getWingStation3D(cfg, u, side, null, false))),
+    });
+  });
+
+  // Firewall between the plates, tabs through their slots
+  const g = n.gap / 2;
+  const reach = g + n.tS + 0.5;
+  const fw: Vec2[] = [
+    [-g, -H / 2],
+    [g, -H / 2],
+    [g, -H / 4 - tabLen / 2],
+    [reach, -H / 4 - tabLen / 2],
+    [reach, -H / 4 + tabLen / 2],
+    [g, -H / 4 + tabLen / 2],
+    [g, H / 4 - tabLen / 2],
+    [reach, H / 4 - tabLen / 2],
+    [reach, H / 4 + tabLen / 2],
+    [g, H / 4 + tabLen / 2],
+    [g, H / 2],
+    [-g, H / 2],
+    [-g, H / 4 + tabLen / 2],
+    [-reach, H / 4 + tabLen / 2],
+    [-reach, H / 4 - tabLen / 2],
+    [-g, H / 4 - tabLen / 2],
+    [-g, -H / 4 + tabLen / 2],
+    [-reach, -H / 4 + tabLen / 2],
+    [-reach, -H / 4 - tabLen / 2],
+    [-g, -H / 4 - tabLen / 2],
+  ];
+  const stC = getWingStation3D(cfg, n.zc / halfSpan, 1, null, false);
+  out.push({
+    id: 'nacelle_firewall',
+    label: 'Nacelle Motor: Firewall (ply)',
+    kind: 'hardpoint',
+    material,
+    thicknessMm: n.tFw,
+    outline: fw,
+    holes: motorMountHoles(cfg),
+    // u across the span, v up, w forward; centred half its thickness behind the mount face
+    instances: ([1, -1] as const).map((side) => {
+      const st = getWingStation3D(cfg, n.zc / halfSpan, side, null, false);
+      const p = new THREE.Vector3(-n.lead + n.tFw / 2, yc(stC.chord), 0).applyMatrix4(ribMatrix(st));
+      return frame(Z, Y, NEG(X), p);
+    }),
+  });
+  return out;
+}

@@ -96,6 +96,13 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             TE lurus segaris TE/aileron sayap, bukaan peringan) + 3–4 rib ujung kecil sejajar spar di atasnya,
                             setinggi kulit (tipSkinY: kulit 3D menutup ke pelat, bawah rata ke pelat); kind 'wing_tip',
                             kode TIP / TIP n. Rib sayap tidak berubah antara ujung rounded/square
+  nacelle.ts                twin motor di sayap (propulsion.mode 'twin_wing', Built-up): box ply per sisi = 2 plat samping
+                            (rib-like: airfoil dari LE sampai di belakang spar terakhir, tidak sampai TE; lubang/notch spar sama
+                            dengan rib, LE stock menembus lubang LE_STOCK, balok ke depan sampai firewall, lubang peringan web 6 mm)
+                            + firewall ply bertab dengan pola baut motor (motorMountHoles). Lebar/tinggi box dari kelas motor
+                            (getMotorSize). getTwinNacelle: tengah = twinBodyGapMm dari sisi badan (default dari twinSpanRatio,
+                            min = radius prop + 12), firewall twinLeadMm di depan LE; plat digeser agar tidak menumpuk rib.
+                            getTwinMotorMount dipakai 3D & W&B (kind 'hardpoint', kode NAC-I/NAC-O/NFW)
   sticks.ts                 strip yang dibeli jadi: LE/TE stock (TE berhenti di rib batas aileron/flap), hinge spar
                             & stock baji aileron/flap (Built-up), longeron, wing strut V (cut list, bukan laser)
   builtupStock.ts           ukuran strip & posisi longeron; clipU

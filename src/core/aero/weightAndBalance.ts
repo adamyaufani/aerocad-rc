@@ -1,3 +1,4 @@
+import { getTwinMotorMount } from '../parts/nacelle';
 import { getWingJoinTube } from '../geometry/joinTube';
 import type { PlaneConfig } from '../types';
 import { getMaterial } from '../materials/materials';
@@ -143,7 +144,7 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
       ? [{ id: 'servo_hatch', name: 'Servo Hatch Sayap (bearer, tutup, blok)', massG: hatch.massG, xMm: hatch.xMm, category: 'structure' as const }]
       : []),
     ...(hardpoints.massG > 0
-      ? [{ id: 'hardpoints', name: 'Hardpoint Ply (servo tray / gear plate)', massG: hardpoints.massG, xMm: hardpoints.xMm, category: 'structure' as const }]
+      ? [{ id: 'hardpoints', name: `Hardpoint Ply (servo tray / gear plate${ofKind('hardpoint').some((p) => p.id.startsWith('nacelle')) ? ' / nacelle motor' : ''})`, massG: hardpoints.massG, xMm: hardpoints.xMm, category: 'structure' as const }]
       : []),
     ...(gear ? [{ id: 'landing_gear', name: `Landing Gear (kawat Ø${gear.wireDia} + roda ${gear.wheelDia}mm)`, massG: gearMassG, xMm: gear.x, category: 'structure' as const }] : []),
     ...(wingStock.massG > 0
@@ -270,8 +271,9 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   } else if (cfg.propulsion.mode === 'edf') {
     motorX = cfg.fuseLength * 0.62;
   } else if (cfg.propulsion.mode === 'twin_wing') {
-    const yTwin = cfg.propulsion.twinSpanRatio * (b / 2);
-    motorX = cfg.wingOffsetX + cfg.sweepMm * (yTwin / (b / 2)) - 22;
+    // Ahead of the nacelle firewall (built-up nacelle position; same rule for the other styles)
+    const mount = getTwinMotorMount(cfg);
+    motorX = mount ? mount.x - motorHalfLen : cfg.wingOffsetX - 22;
   }
 
   // 9. Detailed 3D Electronics (Aileron Servos, Tail Servos, ESC, VTX, FPV Cam, RX)

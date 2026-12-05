@@ -4,6 +4,7 @@ import { overrideKey, resolvePartSpec } from './overrides';
 import type { PlaneConfig } from '../types';
 import { buildFuselageParts } from './fuselage';
 import { buildHardpoints } from './hardpoints';
+import { buildNacelleParts } from './nacelle';
 import { buildTailParts } from './tail';
 import { buildWinglets } from './winglet';
 import { buildWingTipParts } from './wingTip';
@@ -25,6 +26,7 @@ export function buildStructuralParts(cfg: PlaneConfig, opts: PartBuildOptions = 
     ...wing.servo,
     ...buildFuselageParts(cfg, foil),
     ...buildHardpoints(cfg),
+    ...buildNacelleParts(cfg, foil),
     ...(wing.joiner ? [wing.joiner] : []),
     ...(wing.lockTab ? [wing.lockTab] : []),
     ...(wing.aileron ? [wing.aileron] : []),

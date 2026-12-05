@@ -843,8 +843,8 @@ exports[`preset twin_boom > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset twin_motor > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 923,
-  "cgPctMac": 36.7,
+  "auwG": 951,
+  "cgPctMac": 32.8,
   "cutList": [
     "2x648 Leading Edge",
     "2x186 Trailing Edge (segitiga)",
@@ -861,7 +861,7 @@ exports[`preset twin_motor > style builtup > matches the key-numbers snapshot 1`
     "battery_tray": 1,
     "former": 8,
     "fuse_keel": 3,
-    "hardpoint": 1,
+    "hardpoint": 7,
     "tail_elevator": 2,
     "tail_fin": 1,
     "tail_rudder": 1,
@@ -890,7 +890,7 @@ exports[`preset twin_motor > style builtup > matches the key-numbers snapshot 1`
 exports[`preset twin_motor > style hybrid > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 849,
-  "cgPctMac": 30.1,
+  "cgPctMac": 26.3,
   "cutList": [
     "2x104 Pin Anti-putar Sayap",
     "1x1372 Main Spar",

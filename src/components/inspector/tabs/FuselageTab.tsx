@@ -6,6 +6,7 @@ import type { PropulsionMode } from '../../../core/types';
 import { SliderControl } from '../controls';
 import { getBuildStyle } from '../../../core/buildStyle';
 import { getLandingGear } from '../../../core/parts/structuralParts';
+import { getTwinNacelle } from '../../../core/parts/nacelle';
 import { usePlaneStore } from '../../../store/usePlaneStore';
 
 export const FuselageTab: React.FC = () => {
@@ -143,9 +144,22 @@ export const FuselageTab: React.FC = () => {
           <SliderControl label="Diameter Propeller" value={cfg.propulsion.propDiaMm} min={100} max={360} step={5} unit=" mm" onChange={(v) => updatePropulsion({ propDiaMm: v })} />
         )}
 
-        {cfg.propulsion.mode === 'twin_wing' && (
-          <SliderControl label="Posisi Nacelle di Sayap" value={Math.round(cfg.propulsion.twinSpanRatio * 100)} min={22} max={55} step={1} unit="% WS" onChange={(v) => updatePropulsion({ twinSpanRatio: v / 100 })} />
-        )}
+        {cfg.propulsion.mode === 'twin_wing' && (() => {
+          // Effective (clamped, nudged clear of the ribs) nacelle position, in mm from the body side / LE
+          const n = getTwinNacelle(cfg);
+          if (!n) return null;
+          return (
+            <>
+              <SliderControl label="Nacelle: Jarak dari Body (tengah motor)" value={Math.round(n.bodyGap)} min={Math.ceil(cfg.propulsion.propDiaMm / 2 + 12)} max={Math.round(cfg.wingspan * 0.35)} step={5} unit=" mm" onChange={(v) => updatePropulsion({ twinBodyGapMm: v })} />
+              <SliderControl label="Nacelle: Firewall di depan LE" value={Math.round(n.lead)} min={Math.ceil(n.motor.lengthMm * 0.5 + 10)} max={Math.round(cfg.rootChord * 0.8)} step={5} unit=" mm" onChange={(v) => updatePropulsion({ twinLeadMm: v })} />
+              {getBuildStyle(cfg) === 'builtup' && (
+                <div style={{ fontSize: 10.5, opacity: 0.7, margin: '-2px 0 8px' }}>
+                  Box ply {n.gap} mm (lebar dalam) mengikuti motor {n.motor.className}: 2 plat samping menembus LE stock &amp; spar, firewall ber-tab. Plat digeser otomatis agar tidak menumpuk rib.
+                </div>
+              )}
+            </>
+          );
+        })()}
 
         <SliderControl label="Berat Motor / EDF (per unit)" value={cfg.propulsion.motorWeightG} min={20} max={260} step={2} unit=" g" onChange={(v) => updatePropulsion({ motorWeightG: v })} />
         {cfg.propulsion.mode !== 'edf' && (() => {
