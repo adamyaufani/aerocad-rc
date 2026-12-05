@@ -19,7 +19,7 @@ export const THRUST_TO_WEIGHT_BY_STYLE: Record<FlyingStyle, Range> = {
   sport: { min: 0.8, typical: 0.9, max: 1.0 },
   aerobatic: { min: 1.0, typical: 1.25, max: 1.6 },
   fpv_efficiency: { min: 0.5, typical: 0.62, max: 0.7 },
-  edf_jet: { min: 0.8, typical: 0.98, max: 1.15 },
+  edf_jet: { min: 0.8, typical: 1.05, max: 1.35 },
 };
 
 /**
@@ -44,8 +44,27 @@ export const TARGET_BATTERY_MASS_FRACTION: Record<FlyingStyle, number> = {
   sport: 0.23,
   aerobatic: 0.2,
   fpv_efficiency: 0.26,
-  edf_jet: 0.28,
+  edf_jet: 0.36,
 };
+
+/**
+ * Maximum iterations for the airframe -> power-system -> AUW convergence loop.
+ * Starts from structural + avionics mass (excluding existing motor/prop/ESC/battery)
+ * and re-runs selection with the recommended gear weights until picks stabilize.
+ */
+export const MAX_AUW_ITERATIONS = 3;
+
+/**
+ * Initial assumed mass fraction of motor + prop + ESC + battery for iteration 0
+ * before the first recommendation is chosen (independent of cfg's existing power gear).
+ */
+export const INITIAL_POWER_MASS_FRACTION = 0.35;
+
+/**
+ * Empirical open-propeller mass per mm of diameter (g/mm), matching weightAndBalance.ts.
+ * EDF fan mass is already included in the EDF unit class weight.
+ */
+export const PROP_MASS_G_PER_MM = 0.055;
 
 /**
  * Conversion factor from inches to millimetres for propeller sizing.

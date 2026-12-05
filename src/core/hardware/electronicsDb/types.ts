@@ -1,4 +1,4 @@
-import type { PropulsionMode } from '../../types';
+import type { BatteryChemistry, PropulsionMode } from '../../types';
 
 /**
  * Types for the generic RC electronics recommendation database.
@@ -38,12 +38,14 @@ export interface MotorClass {
   maxCurrentA: Range;
   /** Motor mass excluding prop and mount (grams). */
   weightG: Range;
-  /** Supported LiPo cell counts (e.g. [3, 4]). */
+  /** Supported LiPo/Li-ion cell counts (e.g. [3, 4]). */
   cellsS: number[];
-  /** Recommended propeller diameter range (inches). */
-  propDiaIn: Range;
-  /** Recommended propeller pitch range (inches). */
-  propPitchIn: Range;
+  /** Recommended open-prop diameter range in inches (undefined for EDF units). */
+  propDiaIn?: Range;
+  /** Recommended open-prop pitch range in inches (undefined for EDF units). */
+  propPitchIn?: Range;
+  /** Ducted fan diameter in mm (set for EDF units only). */
+  fanDiaMm?: number;
 }
 
 /** Generic brushless ESC class (aligned with componentSizes.ts weight classes). */
@@ -65,18 +67,22 @@ export interface EscClass {
   weightG: Range;
 }
 
-/** Generic LiPo battery class. */
+/** Generic battery pack class (LiPo pouch or cylindrical Li-ion 18650 / 21700). */
 export interface BatteryClass {
   id: string;
-  /** Human-readable generic label (e.g. '3S 1300–2200 mAh 25C+'). */
+  /** Human-readable generic label (e.g. '3S 1800–2200 mAh 25C+' or '4S1P Li-ion 18650 3000 mAh'). */
   label: string;
+  /** Cell chemistry matching BatteryConfig.chemistry. */
+  chemistry: BatteryChemistry;
   /** Series cell count (S). */
   cellsS: number;
-  /** Nominal capacity (mAh). */
+  /** Parallel cell strings (P); 1 for standard single-pack LiPo/1P Li-ion, 2 for 2P Li-ion. */
+  parallelP: number;
+  /** Nominal pack capacity (mAh). */
   capacityMah: Range;
-  /** Continuous discharge C-rating. */
+  /** Continuous discharge C-rating (high 25–60C for LiPo; low ~2–3C for typical Li-ion). */
   cRating: Range;
-  /** Pack mass (grams). */
+  /** Pack mass including leads/shrink (grams). */
   weightG: Range;
 }
 
@@ -84,13 +90,15 @@ export interface BatteryClass {
 export interface PropRec {
   /** Human-readable label (e.g. '9×4.5 – 10×4.7 inch' or '64 mm EDF'). */
   label: string;
-  /** Diameter in inches (for EDF, fan diameter converted to inches). */
-  diameterIn: Range;
-  /** Diameter in mm. */
-  diameterMm: Range;
-  /** Pitch in inches (0 for EDF). */
-  pitchIn: Range;
-  /** Number of blades (typically 2 for open prop, 11–12 for EDF). */
+  /** Open-prop diameter in inches (undefined for EDF units). */
+  diameterIn?: Range;
+  /** Open-prop diameter in mm (undefined for EDF units). */
+  diameterMm?: Range;
+  /** Open-prop pitch in inches (undefined for EDF units). */
+  pitchIn?: Range;
+  /** Ducted fan diameter in mm (set for EDF units only). */
+  fanDiaMm?: number;
+  /** Number of blades (typically 2 for open prop, 11 for EDF). */
   blades: number;
 }
 
@@ -195,12 +203,16 @@ export interface RecommendOptions {
   flyingStyle?: FlyingStyle;
   /** Explicitly include or exclude FPV kit recommendation (default: auto from config). */
   includeFpv?: boolean;
+  /** Ignore cfg.battery.chemistry and cfg.battery.cellsS and pick freely from the catalog. */
+  ignoreCurrentBattery?: boolean;
 }
 
 /** Full electronics recommendation for a given PlaneConfig. */
 export interface Recommendation {
   flyingStyle: FlyingStyle;
-  /** All-up weight used for sizing (grams). */
+  /** Structural airframe mass without electronics or battery (grams, from W&B structure items). */
+  airframeMassG: number;
+  /** Estimated all-up weight with the recommended motor, prop, ESC, and battery (grams). */
   auwG: number;
   /** Wing area used for wing-loading and prop/servo sizing (dm²). */
   wingAreaDm2: number;
