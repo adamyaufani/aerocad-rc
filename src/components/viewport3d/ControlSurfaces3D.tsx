@@ -101,20 +101,17 @@ export const ControlSurfaces3D: React.FC<{ stress: WingStressResult; applyFlex: 
   const elevChord = Math.max(8, tail.L - elevHingeX);
   const elevHalf = Math.max(20, tail.hHalf * 0.92);
 
-  const rudHingeX = hinges.xRud;
-  const rudChord = Math.max(8, tail.L - rudHingeX);
-  // Rudder runs down to the tail post bottom on a single-fin tail; hinges only along the fin
-  const rudY0 = tail.hZ + (hinges.single ? hinges.rudBottom : 6);
-  const rudHingeY0 = tail.hZ + 6;
+  const rudMidV = (hinges.rudVMin + hinges.rudVMax) / 2;
+  const rudChord = hinges.rudChordAt(rudMidV);
+  const rudY0 = tail.hZ + (hinges.single ? hinges.rudBottom : hinges.rudFloor);
+  const rudHingeY0 = tail.hZ + hinges.rudVMin;
+  const rudHingeY1 = tail.hZ + hinges.rudVMax;
   // Elevator halves either side of the rudder gap (one span when there is no gap)
   const elevSpans = useMemo<[number, number][]>(
     () => (hinges.notchHalf > 0 ? [[-elevHalf, -hinges.notchHalf], [hinges.notchHalf, elevHalf]] : [[-elevHalf, elevHalf]]),
     [hinges.notchHalf, elevHalf]
   );
-  const finZs = useMemo(
-    () => (cfg.hasTwinBoom ? [-cfg.hStabSpan * 0.44, cfg.hStabSpan * 0.44] : [0]),
-    [cfg.hasTwinBoom, cfg.hStabSpan]
-  );
+  const finZs = tail.finZ;
 
   // Build 3D CA Hinges (15×20×0.8mm mylar tabs) bridging the 1.5mm hinge gap on Ailerons, Elevator & Rudder
   const caHinges = useMemo(() => {
@@ -140,18 +137,19 @@ export const ControlSurfaces3D: React.FC<{ stress: WingStressResult; applyFlex: 
         addHingesAlong(`hinge_elev_${k}`, new THREE.Vector3(elevHingeX, tail.hY, z0), new THREE.Vector3(elevHingeX, tail.hY, z1), aft)
       );
     }
-    if (cfg.vStabHeight > 20) {
+    if (tail.hasFin && hinges.hasRudder) {
+      const halfGap = hinges.gap / 2;
       finZs.forEach((zOff, idx) => {
         addHingesAlong(
           `hinge_rud_${idx}`,
-          new THREE.Vector3(hinges.rudHingeAt(rudHingeY0 - tail.hZ), rudHingeY0, zOff),
-          new THREE.Vector3(hinges.rudHingeAt(cfg.vStabHeight - 4), tail.hZ + cfg.vStabHeight - 4, zOff),
+          new THREE.Vector3(hinges.rudHingeAt(hinges.rudVMin) + halfGap, rudHingeY0, zOff),
+          new THREE.Vector3(hinges.rudHingeAt(hinges.rudVMax) + halfGap, rudHingeY1, zOff),
           aft
         );
       });
     }
     return items;
-  }, [ailerons, tail, cfg.vStabHeight, elevHingeX, elevSpans, hinges, rudHingeY0, finZs]);
+  }, [ailerons, tail, elevHingeX, elevSpans, hinges, rudHingeY0, rudHingeY1, finZs]);
 
   return (
     <group>
@@ -196,12 +194,13 @@ export const ControlSurfaces3D: React.FC<{ stress: WingStressResult; applyFlex: 
 
       {/* Rudder(s) (V-Stab) */}
       {anyActive &&
-        cfg.vStabHeight > 20 &&
+        tail.hasFin &&
+        hinges.hasRudder &&
         finZs.map((zOff, idx) => (
           <HingedFlap
             key={`rud_${idx}`}
-            h0={new THREE.Vector3(hinges.rudHingeAt(rudY0 - tail.hZ), rudY0, zOff)}
-            h1={new THREE.Vector3(hinges.rudHingeAt(cfg.vStabHeight - 4), tail.hZ + cfg.vStabHeight - 4, zOff)}
+            h0={new THREE.Vector3(hinges.rudHingeAt(rudY0 - tail.hZ) + hinges.gap / 2, rudY0, zOff)}
+            h1={new THREE.Vector3(hinges.rudHingeAt(hinges.rudVMax) + hinges.gap / 2, rudHingeY1, zOff)}
             aftDir={new THREE.Vector3(1, 0, 0)}
             chordMm={rudChord}
             thickMm={4.5}

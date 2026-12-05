@@ -1,5 +1,6 @@
 import React from 'react';
 import { getMotorSize } from '../../../core/hardware/componentSizes';
+import { getEffectiveVStabTip, getFinSweepDeg } from '../../../core/geometry/tailPlanform';
 import { getAutoMotorBoxMm, getCessnaStations, getTailTaperSide, isCessnaKit, setCessnaNoseLength, setWingNoseReach } from '../../../core/geometry/fuselageShape';
 import { isTaillessWing } from '../../../store/presets';
 import type { PropulsionMode } from '../../../core/types';
@@ -183,8 +184,27 @@ export const FuselageTab: React.FC = () => {
       <div className="panel-section">
         <div className="section-header">
           <span className="section-title">{isTaillessWing(cfg.planeType) ? 'Sirip Tengah (Fin)' : 'Empennage (Ekor / Fin)'}</span>
-          {/* A flying wing has no horizontal tail: the H-stab switch is for tailed models only */}
-          {!isTaillessWing(cfg.planeType) && (
+          {/* A flying wing has no horizontal tail: show a quick toggle for the centre fin instead */}
+          {isTaillessWing(cfg.planeType) ? (
+            <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={cfg.vStabHeight > 20}
+                onChange={(e) => {
+                  if (e.target.checked) {
+                    const h = Math.round(Math.max(95, cfg.wingspan * 0.1));
+                    const r = cfg.vStabRoot > 20 ? cfg.vStabRoot : Math.round(Math.min(180, Math.max(90, cfg.fuseLength * 0.34)));
+                    const t = cfg.vStabTip > 15 ? Math.min(r, cfg.vStabTip) : Math.round(r * 0.52);
+                    updateConfig({ vStabHeight: h, vStabRoot: r, vStabTip: t });
+                  } else {
+                    updateConfig({ vStabHeight: 0 });
+                  }
+                }}
+                style={{ accentColor: '#e47e25' }}
+              />
+              Aktif
+            </label>
+          ) : (
             <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11.5 }}>
               <input type="checkbox" checked={cfg.hasTail} onChange={(e) => updateConfig({ hasTail: e.target.checked })} style={{ accentColor: '#e47e25' }} />
               H-Stab
@@ -197,9 +217,94 @@ export const FuselageTab: React.FC = () => {
             <SliderControl label="H-Stab Chord" value={cfg.hStabChord} min={60} max={240} step={5} unit=" mm" onChange={(v) => updateConfig({ hStabChord: v })} />
           </>
         )}
-        <SliderControl label="V-Stab / Fin Height" value={cfg.vStabHeight} min={0} max={300} step={5} unit=" mm" onChange={(v) => updateConfig({ vStabHeight: v })} />
-        {cfg.vStabHeight > 0 && (
-          <SliderControl label="V-Stab Root Chord" value={cfg.vStabRoot} min={50} max={300} step={5} unit=" mm" onChange={(v) => updateConfig({ vStabRoot: v })} />
+        {isTaillessWing(cfg.planeType) ? (
+          cfg.vStabHeight > 20 && (
+            <>
+              <div className="select-row">
+                <label>Ujung Sirip</label>
+                <div className="pill-group" style={{ width: 175 }}>
+                  {(['rounded', 'square'] as const).map((st) => (
+                    <button
+                      key={st}
+                      className={`pill-btn ${(cfg.vStabTipStyle ?? 'rounded') === st ? 'active' : ''}`}
+                      onClick={() => updateConfig({ vStabTipStyle: st })}
+                    >
+                      {st === 'rounded' ? 'ROUNDED' : 'SQUARE'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <SliderControl label="Tinggi Sirip" value={cfg.vStabHeight} min={40} max={280} step={5} unit=" mm" onChange={(v) => updateConfig({ vStabHeight: v })} />
+              <SliderControl
+                label="Root Chord"
+                value={cfg.vStabRoot > 20 ? cfg.vStabRoot : 140}
+                min={50}
+                max={280}
+                step={5}
+                unit=" mm"
+                onChange={(v) => updateConfig({ vStabRoot: v, vStabTip: Math.min(v, getEffectiveVStabTip(cfg)) })}
+              />
+              <SliderControl
+                label="Tip Chord"
+                value={getEffectiveVStabTip(cfg)}
+                min={25}
+                max={Math.max(30, cfg.vStabRoot)}
+                step={5}
+                unit=" mm"
+                onChange={(v) => updateConfig({ vStabTip: Math.min(cfg.vStabRoot, v) })}
+              />
+              <SliderControl
+                label="Sweep Sirip"
+                value={getFinSweepDeg(cfg)}
+                min={0}
+                max={42}
+                step={1}
+                unit="°"
+                onChange={(v) => updateConfig({ vStabSweepDeg: v })}
+              />
+              <SliderControl
+                label="Maju dari Ujung Pod"
+                value={cfg.vStabOffsetMm ?? 0}
+                min={0}
+                max={Math.max(40, Math.round(cfg.fuseLength * 0.35))}
+                step={5}
+                unit=" mm"
+                onChange={(v) => updateConfig({ vStabOffsetMm: v })}
+              />
+              <div className="select-row">
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={cfg.vStabRudder ?? true}
+                    onChange={(e) => updateConfig({ vStabRudder: e.target.checked })}
+                    style={{ accentColor: '#e47e25' }}
+                  />
+                  Rudder Aktif (Engsel Lurus)
+                </label>
+              </div>
+              {(cfg.vStabRudder ?? true) && (
+                <SliderControl
+                  label="Lebar Rudder"
+                  value={cfg.vStabRudderPct ?? 32}
+                  min={20}
+                  max={45}
+                  step={1}
+                  unit="% C"
+                  onChange={(v) => updateConfig({ vStabRudderPct: v })}
+                />
+              )}
+            </>
+          )
+        ) : (
+          <>
+            <SliderControl label="V-Stab / Fin Height" value={cfg.vStabHeight} min={0} max={300} step={5} unit=" mm" onChange={(v) => updateConfig({ vStabHeight: v })} />
+            {cfg.vStabHeight > 0 && (
+              <>
+                <SliderControl label="V-Stab Root Chord" value={cfg.vStabRoot} min={50} max={300} step={5} unit=" mm" onChange={(v) => updateConfig({ vStabRoot: v })} />
+                <SliderControl label="V-Stab Tip Chord" value={getEffectiveVStabTip(cfg)} min={25} max={Math.max(30, cfg.vStabRoot)} step={5} unit=" mm" onChange={(v) => updateConfig({ vStabTip: Math.min(cfg.vStabRoot, v) })} />
+              </>
+            )}
+          </>
         )}
       </div>
     </>

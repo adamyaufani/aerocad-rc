@@ -86,8 +86,10 @@ export function getPodFinPlan(cfg: PlaneConfig) {
     return d.zc + d.h / 2 + sheetT;
   };
   const hatchEnd = getPodHatchEnd(cfg) ?? 0;
+  const hg = getTailHinges(cfg);
+  const finBackX = hg.hasRudder ? hg.xRud : tf.L;
   const a = Math.max(finStation(cfg, tf, 0).xLE, hatchEnd + tF / 2) + 6;
-  const b = Math.min(getTailHinges(cfg).xRud, podLen) - 6;
+  const b = Math.min(finBackX, podLen) - 6;
   const tabLen = Math.min(14, Math.max(6, (b - a) * 0.2));
   const clear = (x: number) => x - tabLen / 2 >= a && x + tabLen / 2 <= b && formers.every((f) => Math.abs(f - x) > tF / 2 + tabLen / 2 + 1);
   const tabs: number[] = [];

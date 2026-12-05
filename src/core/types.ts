@@ -335,6 +335,16 @@ export interface PlaneConfig {
   vStabHeight: number;
   vStabRoot: number;
   vStabTip: number;
+  /** Sweep back of the vertical fin's trailing edge (degrees). Absent = model default. */
+  vStabSweepDeg?: number;
+  /** Tailless centre fin tip style: 'rounded' (winglet-like sweeping curve, default) or 'square'. */
+  vStabTipStyle?: 'rounded' | 'square';
+  /** Tailless centre fin: forward offset from the rear of the pod (mm). Default 0 (auto-clears pusher prop). */
+  vStabOffsetMm?: number;
+  /** Tailless centre fin: split off a hinged rudder (true, default) or build a one-piece fixed fin (false). */
+  vStabRudder?: boolean;
+  /** Rudder chord as % of local fin chord on tailless fins (20..45, default 32). */
+  vStabRudderPct?: number;
 
   // Materials, Battery, Propulsion, Electronics
   materials: MaterialAssignment;

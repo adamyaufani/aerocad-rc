@@ -250,7 +250,7 @@ exports[`preset cessna172_v2 > style hybrid > matches the key-numbers snapshot 1
 
 exports[`preset delta > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 688,
+  "auwG": 686,
   "cgPctMac": 25.7,
   "cutList": [
     "2x517 Leading Edge",
@@ -277,7 +277,7 @@ exports[`preset delta > style builtup > matches the key-numbers snapshot 1`] = `
     "wing_tip": 8,
   },
   "sheet": [
-    1377,
+    1452,
     910,
   ],
   "sticks": [

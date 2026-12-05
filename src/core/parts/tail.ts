@@ -14,12 +14,13 @@ import {
   getTailHinges,
   spanStations,
   stabStation,
+  taillessFinProfile,
 } from '../geometry/tailPlanform';
 import { NEG, X, Y, Z, frame } from './frames';
 import { cleanLoop, polyAreaCentroid, polyHole } from './polygon';
-import { offsetPolygonRobust, roundCorners, subtractPolygon, unionPolygons } from './clipper';
+import { offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll, unionPolygons } from './clipper';
 import { getBuildStyle } from '../buildStyle';
-import { getFormerStationsX, getFuseDimsAtX, isV2BoxKit } from '../geometry/fuselageShape';
+import { getFormerStationsX, getFuseDimsAtX, getFuselagePodLength, isV2BoxKit } from '../geometry/fuselageShape';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
 // ---------------------------------------------------------------------------
@@ -271,7 +272,132 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     }
   }
 
-  if (tf.hasFin) {
+  if (tf.hasFin && !cfg.hasTail) {
+    // Tailless flying wing centre fin: sleek winglet-style swept trapezoid, raked lightening bars,
+    // and optional straight-axis rudder hinge that stays strictly behind the rounded top-LE curve.
+    const tfp = taillessFinProfile(cfg);
+    const podLen = getFuselagePodLength(cfg);
+    const podFin = getPodFinPlan(cfg);
+    const podTopV = (u: number) => {
+      if (podFin) return podFin.topAt(u + tf.L) - tf.hZ;
+      const d = getFuseDimsAtX(cfg, Math.min(podLen, Math.max(0, u + tf.L)));
+      return d.zc + d.h / 2 - tf.hZ;
+    };
+    const belowPod = (u0: number, u1: number): Vec2[] => {
+      const k = 28;
+      const line = Array.from({ length: k + 1 }, (_, j): Vec2 => {
+        const u = u0 + ((u1 - u0) * j) / k;
+        return [u, podTopV(u)];
+      });
+      return [...line, [u1, -1e3], [u0, -1e3]];
+    };
+
+    const fw = Math.min(8, Math.max(5.5, tfp.c0 * 0.05));
+    let finBody = cleanLoop(tfp.outline as Vec2[]);
+    if (tfp.hasRudder) {
+      const aftCut = subtractPolygon(finBody, [
+        [tfp.rudHingeU(-80), -80],
+        [1e4, -80],
+        [1e4, tfp.H + 80],
+        [tfp.rudHingeU(tfp.H + 80), tfp.H + 80],
+      ]);
+      if (aftCut.outline.length >= 3) finBody = aftCut.outline;
+    }
+    {
+      const us = finBody.map(([u]) => u);
+      const r = subtractPolygon(finBody, belowPod(Math.min(...us) - 8, Math.max(...us) + 8));
+      if (r.outline.length >= 3) finBody = r.outline;
+    }
+
+    const vFloor = Math.max(0, podTopV(-tfp.c0 * 0.5), podTopV(tfp.hasRudder ? tfp.uH0 : 0));
+    const buildFramedHoles = (body: Vec2[], frameW: number, rakedMidBar: boolean, minFloor: number): PartHole[] => {
+      let pieces: Vec2[][] = [offsetPolygonRobust(body, -frameW)].filter((p) => p.length >= 3);
+      if (rakedMidBar && tfp.c0 > 80) {
+        const p0: Vec2 = [(tfp.uLE(0) + tfp.uTE(0)) / 2, -40];
+        const p1: Vec2 = [(tfp.uLE(tfp.H) + tfp.uTE(tfp.H)) / 2, tfp.H + 40];
+        const dx = p1[0] - p0[0];
+        const dy = p1[1] - p0[1];
+        const len = Math.hypot(dx, dy) || 1;
+        const ox = (-dy / len) * (frameW / 2);
+        const oy = (dx / len) * (frameW / 2);
+        const bar: Vec2[] = [[p0[0] + ox, p0[1] + oy], [p1[0] + ox, p1[1] + oy], [p1[0] - ox, p1[1] - oy], [p0[0] - ox, p0[1] - oy]];
+        pieces = pieces.flatMap((pc) => subtractPolygonAll(pc, bar));
+      }
+      if (tfp.H - minFloor > 65) {
+        const ym = (minFloor + tfp.H - frameW) / 2;
+        const hw = frameW / 2;
+        pieces = pieces.flatMap((pc) => subtractPolygonAll(pc, [[-1e4, ym - hw], [1e4, ym - hw], [1e4, ym + hw], [-1e4, ym + hw]]));
+      }
+      const holes: PartHole[] = [];
+      for (const pc of pieces) {
+        const rr = roundCorners(pc, 2.2);
+        const loop = rr.length >= 3 ? rr : pc;
+        const us = loop.map(([u]) => u);
+        const vs = loop.map(([, v]) => v);
+        if (polyAreaCentroid(loop).area > 50 && Math.max(...us) - Math.min(...us) > 6 && Math.max(...vs) - Math.min(...vs) > 6) {
+          holes.push(polyHole(loop, 'LATTICE'));
+        }
+      }
+      return holes;
+    };
+
+    const finHoles = buildFramedHoles(finBody, fw, !tfp.hasRudder, vFloor);
+    const finOutline =
+      podFin && podFin.tabs.length
+        ? unionPolygons(
+            finBody,
+            podFin.tabs.map((x) =>
+              rect(x - tf.L - podFin.tabLen / 2, x - tf.L + podFin.tabLen / 2, podTopV(x - tf.L) - podFin.tabDepth, podTopV(x - tf.L) + 1.5)
+            )
+          )
+        : finBody;
+
+    let rudOutline: Vec2[] = [];
+    let rudHoles: PartHole[] = [];
+    if (tfp.hasRudder) {
+      let rudBody = cleanLoop(tfp.outline as Vec2[]);
+      const foreCut = subtractPolygon(rudBody, [
+        [-1e4, -80],
+        [tfp.rudHingeU(-80) + hingeGap, -80],
+        [tfp.rudHingeU(tfp.H + 80) + hingeGap, tfp.H + 80],
+        [-1e4, tfp.H + 80],
+      ]);
+      if (foreCut.outline.length >= 3) rudBody = foreCut.outline;
+      const rudFloor = Math.max(0, podTopV(tfp.uH0), podTopV(0)) + 2;
+      const botCut = subtractPolygon(rudBody, rect(-1e4, 1e4, -1e4, rudFloor));
+      if (botCut.outline.length >= 3) {
+        rudOutline = botCut.outline;
+        rudHoles = buildFramedHoles(rudOutline, Math.max(4.5, fw * 0.8), false, rudFloor);
+      }
+    }
+
+    tf.finZ.forEach((zOff, fi) => {
+      const fFrame = frame(X, Y, Z, new THREE.Vector3(tf.L, tf.hZ, zOff));
+      const suffix = tf.finZ.length > 1 ? (fi === 0 ? ' L' : ' R') : '';
+      out.push({
+        id: `tail_fin_${fi}`,
+        label: `Sirip Tengah (Fin)${suffix}`,
+        kind: 'tail_fin',
+        material,
+        thicknessMm: t,
+        outline: finOutline,
+        holes: finHoles,
+        instances: [fFrame],
+      });
+      if (rudOutline.length >= 3) {
+        out.push({
+          id: `tail_rudder_${fi}`,
+          label: `Rudder${suffix}`,
+          kind: 'tail_rudder',
+          material,
+          thicknessMm: t,
+          outline: rudOutline,
+          holes: rudHoles,
+          instances: [fFrame],
+        });
+      }
+    });
+  } else if (tf.hasFin) {
     // Local u = x − L (≤ 0), v = y − hZ (up).
     const fw = Math.min(8, Math.max(5, cfg.vStabRoot * 0.05));
     const H = cfg.vStabHeight;

@@ -1,13 +1,16 @@
 import type { PlaneConfig } from '../types';
+import { getMotorSize } from '../hardware/componentSizes';
 import { getMaterial } from '../materials/materials';
 import { ELEVATOR_HINGE_FRAC, getFuseDimsAtX, getFuselagePodLength } from './fuselageShape';
-import { getTwinBoomZ } from './stations';
+import { filletCorner, getTwinBoomZ } from './stations';
 
 /**
  * Empennage planform shared by the 3D loft (hybrid), the built-up lattice parts and W&B.
  * Horizontal stab: tapered, rounded tips, straight elevator hinge line.
- * Fin: vertical rudder hinge line (Cessna 172 v2: fin and rudder swept back, getFinSweepTan), dorsal
- * fillet at the root, rounded top.
+ * Fin:
+ *  - Tailed models: vertical/swept rudder hinge line (Cessna 172 v2: 15° sweep), dorsal fillet, rounded top.
+ *  - Tailless flying wings: sleek winglet-style swept trapezoid (rounded or square tip, no dorsal hump),
+ *    optional straight-axis tapered rudder hinge, and automatic pusher-propeller clearance.
  */
 
 export const STAB_TIP_ROUND_U = 0.78;
@@ -30,6 +33,26 @@ export function spanStations(segs: number, uR: number, tipSegs: number): number[
   return us;
 }
 
+/** Effective fin tip chord (mm): guards against presets where `vStabTip` was left at 0 when fin was off. */
+export function getEffectiveVStabTip(cfg: PlaneConfig): number {
+  if (cfg.vStabTip > 10) return Math.min(cfg.vStabRoot, cfg.vStabTip);
+  return Math.round(cfg.vStabRoot * 0.52);
+}
+
+/** Fin trailing-edge sweep angle (degrees). */
+export function getFinSweepDeg(cfg: PlaneConfig): number {
+  if (cfg.vStabSweepDeg !== undefined) return cfg.vStabSweepDeg;
+  if (cfg.planeType === 'cessna172_v2') return 15;
+  if (!cfg.hasTail) return cfg.planeType === 'delta' ? 24 : 18;
+  return 0;
+}
+
+/** Tangent of the fin trailing-edge sweep angle; 0 = upright. */
+export function getFinSweepTan(cfg: PlaneConfig): number {
+  const deg = getFinSweepDeg(cfg);
+  return deg ? Math.tan((deg * Math.PI) / 180) : 0;
+}
+
 export interface TailFrame {
   /** Fin root / tail post height (world Y) */
   hZ: number;
@@ -47,9 +70,27 @@ export interface TailFrame {
   hasFin: boolean;
 }
 
+/** Root trailing-edge X of a tailless flying wing's centre fin, shifted forward to clear any pusher prop. */
+function getTaillessFinRootTeX(cfg: PlaneConfig, podLen: number, hZ: number): number {
+  let L = podLen - (cfg.vStabOffsetMm ?? 0);
+  if (cfg.propulsion.mode === 'single_pusher' && cfg.vStabHeight > 20) {
+    const rearDims = getFuseDimsAtX(cfg, podLen);
+    const rearX = Math.max(podLen, cfg.wingOffsetX + cfg.rootChord + 4);
+    const motor = getMotorSize(cfg.propulsion.motorWeightG);
+    const propDiscX = rearX + motor.lengthMm + 6;
+    const propTopY = rearDims.zc + cfg.propulsion.propDiaMm / 2 + 8;
+    const vInArc = Math.min(cfg.vStabHeight, Math.max(0, propTopY - hZ));
+    const maxTeAtRoot = Math.min(podLen - 3, propDiscX - 12 - vInArc * getFinSweepTan(cfg));
+    L = Math.min(L, maxTeAtRoot);
+  }
+  return Math.max(Math.min(podLen - 3, cfg.vStabRoot + 16), L);
+}
+
 export function getTailFrame(cfg: PlaneConfig): TailFrame {
-  const lastDims = getFuseDimsAtX(cfg, getFuselagePodLength(cfg));
+  const podLen = getFuselagePodLength(cfg);
+  const lastDims = getFuseDimsAtX(cfg, podLen);
   const hZ = lastDims.zc + lastDims.h * 0.25;
+  const L = !cfg.hasTail && !cfg.hasTwinBoom ? getTaillessFinRootTeX(cfg, podLen, hZ) : cfg.fuseLength;
   return {
     hZ,
     hY: cfg.hasTwinBoom ? hZ + cfg.vStabHeight * 0.85 : hZ,
@@ -57,7 +98,7 @@ export function getTailFrame(cfg: PlaneConfig): TailFrame {
     hHalf: cfg.hStabSpan / 2,
     c0: cfg.hStabChord,
     c1: cfg.hStabChord * 0.82,
-    L: cfg.fuseLength,
+    L,
     finZ: cfg.hasTwinBoom ? [-getTwinBoomZ(cfg), getTwinBoomZ(cfg)] : [0],
     hasStab: cfg.hasTail && cfg.hStabSpan > 20 && cfg.hStabChord > 20,
     hasFin: cfg.vStabHeight > 20 && cfg.vStabRoot > 20,
@@ -72,11 +113,6 @@ export function stabStation(tf: TailFrame, u: number): { xLE: number; chord: num
   return { xLE: xBase + cBase * (1 - f) * 0.75, chord: cBase * f };
 }
 
-/** Cessna 172 v2: fin and rudder swept back 15°, hinge line included (tan of the angle); 0 = upright. */
-export function getFinSweepTan(cfg: PlaneConfig): number {
-  return cfg.planeType === 'cessna172_v2' ? Math.tan((15 * Math.PI) / 180) : 0;
-}
-
 /**
  * Aft shift (mm) of the swept fin and rudder at height v above the fin root. They lean back about the
  * stab plane, so the fin root, the stab and the elevator joiner (on the hinge line there) stay put.
@@ -87,23 +123,83 @@ export function finSweepShift(cfg: PlaneConfig, tf: TailFrame, v: number): numbe
 }
 
 /**
+ * Winglet-inspired side profile and straight hinge geometry for a tailless flying wing's centre fin,
+ * in fin-local coordinates (u = x - tf.L, v = y - tf.hZ).
+ */
+export function taillessFinProfile(cfg: PlaneConfig) {
+  const H = Math.max(20, cfg.vStabHeight);
+  const c0 = Math.max(20, cfg.vStabRoot);
+  const wantRudder = cfg.vStabRudder ?? true;
+  const rawC1 = getEffectiveVStabTip(cfg);
+  const c1 = wantRudder ? Math.min(c0, Math.max(28, rawC1)) : Math.min(c0, Math.max(15, rawC1));
+  const dxTe = H * getFinSweepTan(cfg);
+
+  const rudFrac = Math.min(0.45, Math.max(0.2, (cfg.vStabRudderPct ?? 32) / 100));
+  const r0 = Math.min(c0 - 20, Math.max(14, c0 * rudFrac));
+  const r1 = Math.min(c1 - 16, Math.max(10, c1 * rudFrac));
+  const hasRudder = wantRudder && c0 >= 48 && c1 >= 28 && H >= 40 && c0 - r0 >= 18 && c1 - r1 >= 15;
+
+  const uH0 = -r0;
+  const uH1 = dxTe - r1;
+  const rudHingeU = (v: number) => uH0 + ((uH1 - uH0) * v) / H;
+  const uLE = (v: number) => -c0 + ((dxTe - c1 + c0) * v) / H;
+  const uTE = (v: number) => (dxTe * v) / H;
+
+  // Extend below v = 0 along the true edge slopes so subtracting the sloped pod deck leaves no step
+  const vLow = -32;
+  const corners: [number, number][] = [
+    [uLE(vLow), vLow],
+    [uTE(vLow), vLow],
+    [dxTe, H],
+    [dxTe - c1, H],
+  ];
+
+  let outline: [number, number][] = corners;
+  if ((cfg.vStabTipStyle ?? 'rounded') === 'rounded') {
+    const dTe = Math.min(0.06 * H, hasRudder ? Math.max(2, r1 - 3.5) : 0.14 * c1);
+    outline = filletCorner(outline, 2, 0, 10, dTe);
+    const leLen = Math.hypot(dxTe - c1 - (-c0), H);
+    const dLe = Math.min(0.55 * leLen, hasRudder ? Math.max(4, c1 - r1 - 4) : 0.62 * c1);
+    outline = filletCorner(outline, outline.length - 1, 0, 24, dLe);
+  } else {
+    // Subtle 2 mm laser-safe corner relief on square delta tips
+    outline = filletCorner(outline, 2, 2, 6);
+    outline = filletCorner(outline, outline.length - 1, 2, 6);
+  }
+
+  return { H, c0, c1, dxTe, corners, outline, hasRudder, uH0, uH1, rudHingeU, uLE, uTE };
+}
+
+/**
  * Fin section at height fraction t: world LE x, chord (TE is the tail post L, shifted aft by the
  * sweep) and the reference chord used for thickness (excludes the dorsal fillet).
  */
 export function finStation(cfg: PlaneConfig, tf: TailFrame, t: number): { xLE: number; chord: number; thickRef: number } {
+  if (!cfg.hasTail) {
+    const tfp = taillessFinProfile(cfg);
+    const v = t * tfp.H;
+    const chord = Math.max(4, tfp.uTE(v) - tfp.uLE(v));
+    return { xLE: tf.L + tfp.uLE(v), chord, thickRef: chord };
+  }
   const { chord, thickRef } = finChord(cfg, t);
   return { xLE: tf.L - chord + finSweepShift(cfg, tf, t * cfg.vStabHeight), chord, thickRef };
 }
 
 function finChord(cfg: PlaneConfig, t: number): { chord: number; thickRef: number } {
-  const cBase = cfg.vStabRoot + (cfg.vStabTip - cfg.vStabRoot) * t;
+  const cTip = getEffectiveVStabTip(cfg);
+  const cBase = cfg.vStabRoot + (cTip - cfg.vStabRoot) * t;
   const thickRef = cBase * roundedTipFactor(t, FIN_TOP_ROUND_T);
   const fillet = t < FIN_DORSAL_T ? cfg.vStabRoot * 0.5 * (1 - t / FIN_DORSAL_T) ** 2 : 0;
   return { chord: thickRef + fillet, thickRef };
 }
 
-/** World X of the fin root's LE (dorsal fillet included). Needs no tail frame, so the body shape may use it. */
+/** World X of the fin root's LE (dorsal fillet included on tailed planes). Needs no tail frame, so the body shape may use it. */
 export function getFinRootLeX(cfg: PlaneConfig): number {
+  if (!cfg.hasTail) {
+    const podLen = getFuselagePodLength(cfg);
+    const d = getFuseDimsAtX(cfg, podLen);
+    return getTaillessFinRootTeX(cfg, podLen, d.zc + d.h * 0.25) - cfg.vStabRoot;
+  }
   return cfg.fuseLength - finChord(cfg, 0).chord;
 }
 
@@ -119,15 +215,51 @@ export function getTailHinges(cfg: PlaneConfig) {
   const gap = 1.5;
   const xElev = tf.hX + tf.c0 * ELEVATOR_HINGE_FRAC;
   const single = tf.hasStab && tf.hasFin && tf.finZ.length === 1;
-  const xRud = single ? xElev : tf.L - cfg.vStabRoot * 0.35;
   const sin = Math.sin((25 * Math.PI) / 180);
   const post = getFuseDimsAtX(cfg, Math.min(xElev, getFuselagePodLength(cfg)));
+
+  if (!cfg.hasTail) {
+    const tfp = taillessFinProfile(cfg);
+    const podLen = getFuselagePodLength(cfg);
+    const podTopAt = (x: number) => {
+      const d = getFuseDimsAtX(cfg, Math.min(podLen, Math.max(0, x)));
+      return d.zc + d.h / 2 + 2 - tf.hZ;
+    };
+    const rudFloor = Math.max(0, podTopAt(tf.L + tfp.uH0), podTopAt(tf.L)) + 2;
+    const rudVMin = Math.min(tfp.H - 8, rudFloor + 2);
+    const rudVMax = Math.max(rudVMin + 4, tfp.H - 4);
+    return {
+      gap,
+      xElev,
+      xRud: tf.L + tfp.uH0,
+      hasRudder: tf.hasFin && tfp.hasRudder,
+      rudHingeAt: (v: number) => tf.L + tfp.rudHingeU(v),
+      rudChordAt: (v: number) => Math.max(8, tfp.uTE(v) - tfp.rudHingeU(v)),
+      rudFloor,
+      rudVMin,
+      rudVMax,
+      single: false,
+      notchHalf: 0,
+      notchAt: () => 0,
+      rudBottom: rudFloor,
+    };
+  }
+
+  const xRud = single ? xElev : tf.L - cfg.vStabRoot * 0.35;
+  const rudBottom = single ? post.zc - post.h / 2 - tf.hZ : 0;
+  const rudVMin = single ? 4 : 6;
+  const rudVMax = Math.max(rudVMin + 6, cfg.vStabHeight - 6);
   return {
     gap,
     xElev,
     xRud,
+    hasRudder: tf.hasFin,
     /** Rudder hinge X at height v above the fin root (leans back with the sweep) */
     rudHingeAt: (v: number) => xRud + finSweepShift(cfg, tf, v),
+    rudChordAt: () => Math.max(8, tf.L - xRud),
+    rudFloor: rudBottom,
+    rudVMin,
+    rudVMax,
     single,
     /** Half-width of the gap between the elevator halves at the root TE (rudder swings ±25°); 0 = one piece */
     notchHalf: single ? t / 2 + (tf.L - xRud) * sin + 1.5 : 0,
@@ -137,6 +269,6 @@ export function getTailHinges(cfg: PlaneConfig) {
      */
     notchAt: (x: number) => (single ? t / 2 + 1.5 + Math.max(0, x - xRud) * Math.tan((25 * Math.PI) / 180) : 0),
     /** Rudder lower edge relative to the fin root (tail post bottom on a single-fin tail) */
-    rudBottom: single ? post.zc - post.h / 2 - tf.hZ : 0,
+    rudBottom,
   };
 }

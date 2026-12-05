@@ -315,7 +315,7 @@ export function wingletCorners(cfg: PlaneConfig, st: { xLE: number; chord: numbe
  * Round polygon corner k: the corner replaced by an arc of radius r (shrunk to fit its edges), or, with
  * tangentLen, by the arc that leaves each edge tangentLen from the corner.
  */
-function filletCorner(poly: [number, number][], k: number, r: number, segs = 14, tangentLen?: number): [number, number][] {
+export function filletCorner(poly: [number, number][], k: number, r: number, segs = 14, tangentLen?: number): [number, number][] {
   const n = poly.length;
   const P = poly[k];
   const A = poly[(k - 1 + n) % n];
