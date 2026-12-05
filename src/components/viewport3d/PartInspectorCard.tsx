@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { RotateCcw, X } from 'lucide-react';
+import { EyeOff, RotateCcw, X } from 'lucide-react';
 import { usePlaneStore } from '../../store/usePlaneStore';
 import { computeModel } from '../../core/model';
 import { SHEET_MATERIALS, SPAR_MATERIALS, getMaterial } from '../../core/materials/materials';
@@ -34,6 +34,7 @@ export const PartInspectorCard: React.FC<{ wb: WeightBalanceResult }> = ({ wb })
     config: cfg,
     selectedPartId,
     setSelectedPartId,
+    togglePartHidden,
     setPartOverride,
     clearPartOverride,
     updateConfig,
@@ -81,9 +82,18 @@ export const PartInspectorCard: React.FC<{ wb: WeightBalanceResult }> = ({ wb })
               {matSpec.shortName} • {stick.sectionLabel} mm • {lengths.length}× @ {lenLabel} • ~{massG.toFixed(1)} g
             </div>
           </div>
-          <button className="btn btn-sm btn-icon-only" onClick={() => setSelectedPartId(null)} title="Tutup">
-            <X size={13} />
-          </button>
+          <div style={{ display: 'flex', gap: 4 }}>
+            <button
+              className="btn btn-sm btn-icon-only"
+              onClick={() => togglePartHidden(selectedPartId)}
+              title="Sembunyikan komponen ini (H)"
+            >
+              <EyeOff size={13} />
+            </button>
+            <button className="btn btn-sm btn-icon-only" onClick={() => setSelectedPartId(null)} title="Tutup">
+              <X size={13} />
+            </button>
+          </div>
         </div>
 
         <div className="part-inspector-body">
@@ -123,9 +133,18 @@ export const PartInspectorCard: React.FC<{ wb: WeightBalanceResult }> = ({ wb })
               Wing Spar • {sp.shape === 'round' ? `Ø${sp.sizeMm}mm` : `${sp.sizeMm}×${sp.heightMm}mm`} • {cut.qty > 1 ? `2× ${lenMm}` : lenMm} mm
             </div>
           </div>
-          <button className="btn btn-sm btn-icon-only" onClick={() => setSelectedPartId(null)} title="Tutup">
-            <X size={13} />
-          </button>
+          <div style={{ display: 'flex', gap: 4 }}>
+            <button
+              className="btn btn-sm btn-icon-only"
+              onClick={() => togglePartHidden(selectedPartId)}
+              title="Sembunyikan spar ini (H)"
+            >
+              <EyeOff size={13} />
+            </button>
+            <button className="btn btn-sm btn-icon-only" onClick={() => setSelectedPartId(null)} title="Tutup">
+              <X size={13} />
+            </button>
+          </div>
         </div>
 
         <div className="part-inspector-body">
@@ -197,9 +216,18 @@ export const PartInspectorCard: React.FC<{ wb: WeightBalanceResult }> = ({ wb })
               {Math.round(bat.lengthMm)}×{Math.round(bat.widthMm)}×{Math.round(bat.heightMm)} mm • {Math.round(bat.weightG)} g
             </div>
           </div>
-          <button className="btn btn-sm btn-icon-only" onClick={() => setSelectedPartId(null)} title="Tutup">
-            <X size={13} />
-          </button>
+          <div style={{ display: 'flex', gap: 4 }}>
+            <button
+              className="btn btn-sm btn-icon-only"
+              onClick={() => togglePartHidden('battery')}
+              title="Sembunyikan baterai (H)"
+            >
+              <EyeOff size={13} />
+            </button>
+            <button className="btn btn-sm btn-icon-only" onClick={() => setSelectedPartId(null)} title="Tutup">
+              <X size={13} />
+            </button>
+          </div>
         </div>
 
         <div className="part-inspector-body">
@@ -246,9 +274,18 @@ export const PartInspectorCard: React.FC<{ wb: WeightBalanceResult }> = ({ wb })
             {KIND_LABELS[structuralPart.kind] ?? structuralPart.kind} • {qty}× • {structuralPart.thicknessMm.toFixed(1)} mm • ~{partMassG.toFixed(1)} g
           </div>
         </div>
-        <button className="btn btn-sm btn-icon-only" onClick={() => setSelectedPartId(null)} title="Tutup">
-          <X size={13} />
-        </button>
+        <div style={{ display: 'flex', gap: 4 }}>
+          <button
+            className="btn btn-sm btn-icon-only"
+            onClick={() => togglePartHidden(structuralPart.id)}
+            title="Sembunyikan komponen ini (H)"
+          >
+            <EyeOff size={13} />
+          </button>
+          <button className="btn btn-sm btn-icon-only" onClick={() => setSelectedPartId(null)} title="Tutup">
+            <X size={13} />
+          </button>
+        </div>
       </div>
 
       <div className="part-inspector-body">

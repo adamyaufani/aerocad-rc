@@ -39,6 +39,8 @@ interface PlaneStore {
   showElectronics: boolean;
   /** Currently clicked element in the 3D viewport: StructuralPart.id, 'spar:<id>', or 'battery'. */
   selectedPartId: string | null;
+  /** 3D viewport-only hidden component IDs (StructuralPart.id, 'stick:<id>', 'spar:<id>', 'skin:*'). */
+  hiddenPartIds: string[];
   /** Live 3D control surface deflection (-1..+1 for roll, pitch, yaw). */
   controlInput: { roll: number; pitch: number; yaw: number; flap: number };
   cameraCommand: { view: CameraView; seq: number; dir?: [number, number, number] };
@@ -65,6 +67,9 @@ interface PlaneStore {
   setShowBattery: (v: boolean) => void;
   setShowElectronics: (v: boolean) => void;
   setSelectedPartId: (id: string | null) => void;
+  togglePartHidden: (id: string) => void;
+  setPartsHidden: (ids: string[], hidden: boolean) => void;
+  showAllParts: () => void;
   setControlInput: (patch: Partial<{ roll: number; pitch: number; yaw: number; flap: number }>) => void;
   resetControlInput: () => void;
   setPartOverride: (partId: string, patch: Partial<PartOverride>) => void;
@@ -231,6 +236,7 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
   showBattery: true,
   showElectronics: true,
   selectedPartId: null,
+  hiddenPartIds: [],
   controlInput: { roll: 0, pitch: 0, yaw: 0, flap: 0 },
   cameraCommand: { view: 'iso', seq: 0 },
   sketchPick: false,
@@ -266,6 +272,31 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
   setShowBattery: (showBattery) => set({ showBattery }),
   setShowElectronics: (showElectronics) => set({ showElectronics }),
   setSelectedPartId: (selectedPartId) => set({ selectedPartId }),
+  togglePartHidden: (id) =>
+    set((s) => {
+      const exists = s.hiddenPartIds.includes(id);
+      const hiddenPartIds = exists
+        ? s.hiddenPartIds.filter((x) => x !== id)
+        : [...s.hiddenPartIds, id];
+      return {
+        hiddenPartIds,
+        selectedPartId: !exists && s.selectedPartId === id ? null : s.selectedPartId,
+      };
+    }),
+  setPartsHidden: (ids, hidden) =>
+    set((s) => {
+      const next = new Set(s.hiddenPartIds);
+      for (const id of ids) {
+        if (hidden) next.add(id);
+        else next.delete(id);
+      }
+      const hiddenPartIds = Array.from(next);
+      return {
+        hiddenPartIds,
+        selectedPartId: hidden && s.selectedPartId && next.has(s.selectedPartId) ? null : s.selectedPartId,
+      };
+    }),
+  showAllParts: () => set({ hiddenPartIds: [] }),
   setControlInput: (patch) => set((s) => ({ controlInput: { ...s.controlInput, ...patch } })),
   resetControlInput: () => set({ controlInput: { roll: 0, pitch: 0, yaw: 0, flap: 0 } }),
   setPartOverride: (rawId, patch) =>
@@ -310,6 +341,7 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
       activeDesignId: null,
       savedSnapshot: null,
       selectedPartId: null,
+      hiddenPartIds: [],
       startOpen: false,
       inspectorTab: 'airframe',
       cameraCommand: { view: 'iso', seq: s.cameraCommand.seq + 1 },
@@ -321,7 +353,7 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
     set((s) => {
       const base = PLANE_PRESETS[s.config.planeType]?.config ?? PLANE_PRESETS[DEFAULT_PRESET_TYPE].config;
       const config = { ...balanceBattery(applyBuildStyle(cloneConfig(base), getBuildStyle(s.config))), name: s.config.name };
-      return { config, selectedPartId: null };
+      return { config, selectedPartId: null, hiddenPartIds: [] };
     }),
 
   applyWingVariant: (id) =>
@@ -335,7 +367,7 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
         materials: s.config.materials,
         wingVariant: id,
       };
-      return { config: balanceBattery(applyBuildStyle(next, getBuildStyle(s.config))), selectedPartId: null };
+      return { config: balanceBattery(applyBuildStyle(next, getBuildStyle(s.config))), selectedPartId: null, hiddenPartIds: [] };
     }),
 
   duplicateAsStyle: (style, name) => {
@@ -353,6 +385,7 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
       activeDesignId: null,
       savedSnapshot: null,
       selectedPartId: null,
+      hiddenPartIds: [],
       cameraCommand: { view: 'iso', seq: s.cameraCommand.seq + 1 },
     })),
 
@@ -463,7 +496,7 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
     try {
       const config = normalizeConfig(JSON.parse(jsonStr) as Partial<PlaneConfig>);
       if (!config) return false;
-      set({ config, activeDesignId: null, savedSnapshot: null });
+      set({ config, activeDesignId: null, savedSnapshot: null, hiddenPartIds: [] });
       return true;
     } catch {
       return false;
@@ -507,6 +540,7 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
       savedSnapshot: JSON.stringify(config),
       startOpen: false,
       selectedPartId: null,
+      hiddenPartIds: [],
       cameraCommand: { view: 'iso', seq: s.cameraCommand.seq + 1 },
     }));
   },

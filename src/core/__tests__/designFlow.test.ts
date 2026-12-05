@@ -70,3 +70,45 @@ describe('flying wing variants', () => {
     expect(out.electronics.fpvCam.posX).toBe(cfg.electronics.fpvCam.posX);
   });
 });
+
+describe('3D part visibility state', () => {
+  it('toggles individual parts, clears selection when hiding selected part, and restores all', () => {
+    const store = usePlaneStore.getState();
+    store.showAllParts();
+    store.setSelectedPartId('fuse_side');
+
+    store.togglePartHidden('fuse_side');
+    expect(usePlaneStore.getState().hiddenPartIds).toContain('fuse_side');
+    expect(usePlaneStore.getState().selectedPartId).toBeNull();
+
+    store.togglePartHidden('fuse_side');
+    expect(usePlaneStore.getState().hiddenPartIds).not.toContain('fuse_side');
+
+    store.setSelectedPartId('fuse_top');
+    store.setPartsHidden(['fuse_side', 'fuse_top', 'skin:fuse'], true);
+    expect(usePlaneStore.getState().hiddenPartIds).toEqual(['fuse_side', 'fuse_top', 'skin:fuse']);
+    expect(usePlaneStore.getState().selectedPartId).toBeNull();
+
+    store.setPartsHidden(['fuse_top'], false);
+    expect(usePlaneStore.getState().hiddenPartIds).toEqual(['fuse_side', 'skin:fuse']);
+
+    store.showAllParts();
+    expect(usePlaneStore.getState().hiddenPartIds).toEqual([]);
+  });
+
+  it('resets hidden parts when switching preset, creating a new design, or resetting to base', () => {
+    usePlaneStore.getState().setPartsHidden(['fuse_side', 'skin:fuse'], true);
+    expect(usePlaneStore.getState().hiddenPartIds.length).toBe(2);
+
+    usePlaneStore.getState().loadPreset('trainer');
+    expect(usePlaneStore.getState().hiddenPartIds).toEqual([]);
+
+    usePlaneStore.getState().togglePartHidden('skin:wing');
+    usePlaneStore.getState().newDesign('glider', 'builtup', 'Glider Test');
+    expect(usePlaneStore.getState().hiddenPartIds).toEqual([]);
+
+    usePlaneStore.getState().togglePartHidden('skin:fuse');
+    usePlaneStore.getState().resetToBase();
+    expect(usePlaneStore.getState().hiddenPartIds).toEqual([]);
+  });
+});

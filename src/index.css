@@ -708,29 +708,32 @@ input[type='range']::-webkit-slider-thumb:hover {
   z-index: 5;
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 6px;
   pointer-events: none;
 }
 
 .hud-pill {
+  max-width: max(200px, calc(100vw - 1070px));
   background: rgba(20, 23, 27, 0.84);
   backdrop-filter: blur(8px);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 6px 10px;
-  font-size: 11.5px;
+  padding: 5px 9px;
+  font-size: 11px;
   color: var(--text-secondary);
   pointer-events: auto;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 2px 9px;
 }
 
 .hud-cam-bar {
   position: absolute;
   top: 12px;
-  right: 120px;
-  z-index: 5;
+  right: 112px;
+  z-index: 6;
   background: rgba(20, 23, 27, 0.86);
   backdrop-filter: blur(8px);
   border: 1px solid var(--border-subtle);
@@ -1349,6 +1352,189 @@ input[type='range']::-webkit-slider-thumb:hover {
 
 .sketch-menu-item:hover {
   background: var(--bg-hover);
+}
+
+/* 3D Component Visibility Menu */
+.part-vis-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 292px;
+  max-width: 85vw;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  z-index: 25;
+  overflow: hidden;
+}
+
+[data-theme='light'] .part-vis-menu {
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+}
+
+.part-vis-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.part-vis-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+}
+
+.part-vis-search input {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 11.5px;
+  outline: none;
+}
+
+.part-vis-list {
+  max-height: 360px;
+  overflow-y: auto;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.part-vis-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.part-vis-group-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 4px;
+}
+
+.part-vis-group-row:hover {
+  background: var(--bg-hover);
+}
+
+.part-vis-expand {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: left;
+  padding: 5px 6px;
+  cursor: pointer;
+}
+
+.part-vis-count {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.part-vis-items {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 1px 0 4px 16px;
+}
+
+.part-vis-item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 4px;
+}
+
+.part-vis-item:hover {
+  background: var(--bg-hover);
+}
+
+.part-vis-item.selected {
+  background: var(--accent-soft);
+}
+
+.part-vis-item-label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 11.5px;
+  text-align: left;
+  padding: 4px 6px;
+  cursor: pointer;
+}
+
+.part-vis-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.part-vis-code {
+  font-size: 9.5px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.part-vis-item.is-hidden .part-vis-name,
+.part-vis-dim {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.part-vis-eye {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.part-vis-eye:hover {
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+}
+
+.part-vis-eye.is-hidden {
+  color: var(--accent);
+}
+
+.part-vis-foot {
+  padding: 6px 10px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 10.5px;
+  color: var(--text-muted);
+  background: var(--bg-input);
 }
 
 /* Sketch: 2D editor */

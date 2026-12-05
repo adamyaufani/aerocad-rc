@@ -56,6 +56,8 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
   const showElectronics = usePlaneStore((s) => s.showElectronics);
   const selectedPartId = usePlaneStore((s) => s.selectedPartId);
   const setSelectedPartId = usePlaneStore((s) => s.setSelectedPartId);
+  const hiddenPartIds = usePlaneStore((s) => s.hiddenPartIds);
+  const hiddenSet = useMemo(() => new Set(hiddenPartIds), [hiddenPartIds]);
 
   const isLight = theme === 'light';
   const skinMatSpec = getMaterial(cfg.materials.wingSkin);
@@ -332,7 +334,7 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
       )}
 
       {/* === WING SKIN === */}
-      {showSkin && (
+      {showSkin && !hiddenSet.has('skin:wing') && (
         <mesh geometry={meshes.wingSkin} raycast={isXray || isStress ? NOOP_RAYCAST : undefined}>
           {isStress ? (
             <SkinMaterial vertexColors ghost ghostOpacity={0.55} />
@@ -389,6 +391,7 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
       {/* === MULTI-SPARS (clickable) === */}
       {showInternal &&
         sparSegments.map((sp) => {
+          if (hiddenSet.has(`spar:${sp.sparId}`)) return null;
           const isSel = selectedPartId === `spar:${sp.sparId}`;
           return (
             <mesh
@@ -417,7 +420,7 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
         })}
 
       {/* === FUSELAGE SKIN === */}
-      {showSkin && (
+      {showSkin && !hiddenSet.has('skin:fuse') && (
         <mesh geometry={meshes.fuseSkin} raycast={isXray || isStress ? NOOP_RAYCAST : undefined}>
           <SkinMaterial
             color={isLight && fuseSkinSpec.id.startsWith('polyfoam') ? '#cbd5e1' : fuseSkinSpec.colorHex}
@@ -430,10 +433,10 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
 
       {/* === CANOPY === (hidden on the Cessna cabin profile until its glazing is redesigned to fit, and on
           Trainer v2, whose cabin is a closed box) */}
-      {showSkin && cfg.fuseProfile !== 'cessna_cabin' && cfg.planeType !== 'trainer_v2' && <Canopy3D ghost={isXray || isStress} />}
+      {showSkin && !hiddenSet.has('skin:fuse') && cfg.fuseProfile !== 'cessna_cabin' && cfg.planeType !== 'trainer_v2' && <Canopy3D ghost={isXray || isStress} />}
 
       {/* === TAIL (EMPENNAGE) === */}
-      {meshes.tailSkin && showSkin && (
+      {meshes.tailSkin && showSkin && !hiddenSet.has('skin:tail') && (
         <mesh geometry={meshes.tailSkin} raycast={isXray || isStress ? NOOP_RAYCAST : undefined}>
           <SkinMaterial
             color={
@@ -480,7 +483,7 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
       )}
 
       {/* === 3D BATTERY PACK (clickable) === */}
-      {showBattery && (
+      {showBattery && !hiddenSet.has('battery') && (
         <group
           position={[cfg.battery.posX, batY, 0]}
           onClick={(e) => {

@@ -18,6 +18,8 @@ export const SelectableParts: React.FC<{ items: PartMeshItem[] }> = ({ items }) 
   const partOverrides = usePlaneStore((s) => s.config.partOverrides);
   const selectedPartId = usePlaneStore((s) => s.selectedPartId);
   const setSelectedPartId = usePlaneStore((s) => s.setSelectedPartId);
+  const hiddenPartIds = usePlaneStore((s) => s.hiddenPartIds);
+  const hiddenSet = useMemo(() => new Set(hiddenPartIds), [hiddenPartIds]);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -35,6 +37,7 @@ export const SelectableParts: React.FC<{ items: PartMeshItem[] }> = ({ items }) 
   return (
     <group>
       {items.map(({ part, geometry }) => {
+        if (hiddenSet.has(part.id)) return null;
         const isSelected = selectedPartId === part.id;
         const isHovered = hoveredId === part.id;
         const matSpec = getMaterial(part.material);
@@ -92,6 +95,8 @@ const WarpedEdges: React.FC<{ part: StructuralPart; color: string }> = ({ part, 
 export const SelectableSticks: React.FC<{ items: StickMeshItem[] }> = ({ items }) => {
   const selectedPartId = usePlaneStore((s) => s.selectedPartId);
   const setSelectedPartId = usePlaneStore((s) => s.setSelectedPartId);
+  const hiddenPartIds = usePlaneStore((s) => s.hiddenPartIds);
+  const hiddenSet = useMemo(() => new Set(hiddenPartIds), [hiddenPartIds]);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -105,6 +110,7 @@ export const SelectableSticks: React.FC<{ items: StickMeshItem[] }> = ({ items }
     <group>
       {items.map(({ stick, geometry }) => {
         const selKey = `stick:${stick.id}`;
+        if (hiddenSet.has(selKey)) return null;
         const isSelected = selectedPartId === selKey;
         const isHovered = hoveredId === selKey;
         const matSpec = getMaterial(stick.material);

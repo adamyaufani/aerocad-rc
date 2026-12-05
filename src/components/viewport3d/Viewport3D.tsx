@@ -1,9 +1,10 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Canvas, type RootState } from '@react-three/fiber';
 import { OrthographicCamera, PerspectiveCamera } from '@react-three/drei';
 import { usePlaneStore } from '../../store/usePlaneStore';
 import { AircraftScene, type Viewport3DProps } from './AircraftScene';
 import { PartInspectorCard } from './PartInspectorCard';
+import { PartVisibilityMenu } from './PartVisibilityMenu';
 import { SketchMenu, SketchPicker } from './SketchPicker';
 import { SketchEditor } from '../sketch/SketchEditor';
 
@@ -24,12 +25,33 @@ export const Viewport3D: React.FC<Viewport3DProps> = (props) => {
     setShowGrid,
     setShowBattery,
     setShowElectronics,
+    selectedPartId,
     setSelectedPartId,
+    togglePartHidden,
+    showAllParts,
     triggerCameraView,
     sketchPick,
     sketchDraft,
   } = usePlaneStore();
   const getThree = useRef<(() => RootState) | null>(null);
+
+  // Keyboard shortcuts: H hides the selected part, Shift+H shows all hidden parts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'h' && !e.shiftKey && selectedPartId) {
+        e.preventDefault();
+        togglePartHidden(selectedPartId);
+      } else if (e.key === 'H' || (e.key === 'h' && e.shiftKey)) {
+        e.preventDefault();
+        showAllParts();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedPartId, togglePartHidden, showAllParts]);
 
   return (
     <div className="viewport-wrap">
@@ -97,6 +119,8 @@ export const Viewport3D: React.FC<Viewport3DProps> = (props) => {
         >
           {isOrtho ? 'ORTHO' : 'PERSP'}
         </button>
+        <div className="hud-divider" />
+        <PartVisibilityMenu />
         <div className="hud-divider" />
         <SketchMenu />
       </div>
