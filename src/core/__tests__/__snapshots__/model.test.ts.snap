@@ -46,7 +46,7 @@ exports[`preset aerobatic > style builtup > matches the key-numbers snapshot 1`]
 
 exports[`preset aerobatic > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 744,
+  "auwG": 743,
   "cgPctMac": 24,
   "cutList": [
     "2x112 Pin Anti-putar Sayap",
@@ -74,7 +74,7 @@ exports[`preset aerobatic > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 861,
+  "auwG": 859,
   "cgPctMac": 28.6,
   "cutList": [
     "2x649 Leading Edge",
@@ -160,7 +160,7 @@ exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset cessna172_v2 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 869,
+  "auwG": 868,
   "cgPctMac": 29.4,
   "cutList": [
     "2x649 Leading Edge",
@@ -510,7 +510,7 @@ exports[`preset jet_edf > style builtup > matches the key-numbers snapshot 1`] =
 
 exports[`preset jet_edf > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 871,
+  "auwG": 870,
   "cgPctMac": 29.5,
   "cutList": [
     "2x97 Pin Anti-putar Sayap",
@@ -610,7 +610,7 @@ exports[`preset plank > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 724,
+  "auwG": 722,
   "cgPctMac": 39.5,
   "cutList": [
     "2x606 Leading Edge",
@@ -689,7 +689,7 @@ exports[`preset trainer > style hybrid > matches the key-numbers snapshot 1`] = 
 
 exports[`preset trainer_v2 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 749,
+  "auwG": 748,
   "cgPctMac": 41,
   "cutList": [
     "2x606 Leading Edge",
@@ -770,7 +770,7 @@ exports[`preset trainer_v2 > style hybrid > matches the key-numbers snapshot 1`]
 
 exports[`preset twin_boom > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 1179,
+  "auwG": 1178,
   "cgPctMac": 33.3,
   "cutList": [
     "2x696 Leading Edge",
@@ -843,7 +843,7 @@ exports[`preset twin_boom > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset twin_motor > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 958,
+  "auwG": 957,
   "cgPctMac": 32.1,
   "cutList": [
     "2x648 Leading Edge",

@@ -28,7 +28,8 @@ core/model.ts               computeModel(cfg) → { parts, sticks }, memo WeakMa
 core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
   structuralParts.ts        orchestrator + barrel export (import dari sini)
   types.ts                  Vec2, PartKind, PartHole, StructuralPart, StickPart, konstanta
-  wing.ts                   rib (slot joiner, lubang/takikan spar, potong LE/TE, jig tab) + joiner;
+  wing.ts                   rib (slot joiner, lubang/takikan spar, potong LE/TE, jig tab; lubang peringan: bay antar spar /
+                            di belakang spar terakhir yang cukup panjang = deret 2–3 lubang dengan web 6 mm) + joiner;
                             getWingPin: pin anti-putar sayap colok (R0, R1, side wall);
                             getWingLockTab: tab pengunci ply + baut M3 (R0, R1, side wall; hanya bila ada side wall)
   sparJoin.ts               sambungan sayap colok ber-strut (Built-up, side wall, main spar tube carbon): spar tiap belahan

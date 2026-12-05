@@ -387,10 +387,64 @@ export function buildWingParts(
     const uniformH = Math.min(14, Math.max(6.5, refThick * 0.48));
     let hasMidLighteningHole = false;
 
+    // A bay long enough gets a row of 2–3 holes with 6 mm webs instead of one: lighter, while the
+    // webs keep tying the upper and lower rib caps together. Returns false if no row fits.
+    const ROW_WEB = 6;
+    const ROW_MARGIN = 5;
+    const ROW_MIN_W = 12;
+    const ROW_MAX_W = 30;
+    const sparSpans = enabledSpars
+      .map((s) => [(s.posPercent / 100) * chord - s.sizeMm / 2, (s.posPercent / 100) * chord + s.sizeMm / 2] as const)
+      .sort((p, q) => p[0] - q[0]);
+    const holeH = (cx: number, w: number) => {
+      const t = Math.min(
+        getAirfoilMidAndHeightAt(foil, (cx - w / 2) / chord).thickness,
+        getAirfoilMidAndHeightAt(foil, (cx + w / 2) / chord).thickness
+      );
+      return Math.min(uniformH, t * chord * 0.54);
+    };
+    const placeRow = (a: number, b: number): boolean => {
+      const len = b - a;
+      const nFit = Math.min(3, Math.floor((len + ROW_WEB) / (ROW_MIN_W + ROW_WEB)));
+      if (nFit < 2) return false;
+      const nWant = Math.min(nFit, Math.max(2, Math.ceil((len + ROW_WEB) / (ROW_MAX_W + ROW_WEB))));
+      for (let n = nWant; n >= 2; n--) {
+        const w = Math.min(ROW_MAX_W, (len - (n - 1) * ROW_WEB) / n);
+        const x0 = (a + b) / 2 - (n * w + (n - 1) * ROW_WEB) / 2;
+        const row: PartHole[] = [];
+        for (let k = 0; k < n; k++) {
+          const cx = x0 + w / 2 + k * (w + ROW_WEB);
+          const h = holeH(cx, w);
+          if (h < 6) break;
+          const cy = getAirfoilMidAndHeightAt(foil, cx / chord).midZ * chord;
+          const hole: PartHole = { shape: 'poly', cx, cy, w, h, layer: 'LIGHTENING_HOLES', points: makeRoundedRect(cx, cy, w, h, Math.min(3, h * 0.35)) };
+          const clear = holes.every((o) => Math.abs(o.cx - cx) > (o.w + w) / 2 + 3.5 || Math.abs(o.cy - cy) > (o.h + h) / 2 + 3.5);
+          if (!clear || !holeInside(hole, outline)) break;
+          row.push(hole);
+        }
+        if (row.length === n) {
+          holes.push(...row);
+          return true;
+        }
+      }
+      return false;
+    };
+    let midRow = false;
+    let aftRow = false;
+    if (sparSpans.length >= 2) {
+      midRow = placeRow(sparSpans[0][1] + ROW_MARGIN, sparSpans[1][0] - ROW_MARGIN);
+      // Behind the last spar: up to where the section is still deep enough for a 6.5 mm hole
+      const a = sparSpans[sparSpans.length - 1][1] + ROW_MARGIN;
+      let b = ribU1 - 10;
+      while (b > a && getAirfoilMidAndHeightAt(foil, b / chord).thickness * chord * 0.54 < 6.5) b -= 2;
+      aftRow = placeRow(a, b);
+    }
+    if (midRow) hasMidLighteningHole = true;
+
     for (const [fx, wFrac, isMid] of [
       [0.14, 0.08, false],
-      [midBayFx, 0.14, true],
-      [0.74, 0.095, false],
+      ...(midRow ? [] : [[midBayFx, 0.14, true] as const]),
+      ...(aftRow ? [] : [[0.74, 0.095, false] as const]),
     ] as const) {
       const baseCx = fx * chord;
       const offsets = isMid ? [0, 10, 18, -8] : [0];
