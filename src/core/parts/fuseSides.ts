@@ -406,6 +406,15 @@ export function buildFuseSides(
     const keep: Vec2[][] = [];
     const rootKeep: Vec2[] = v2Cabin ? v2Cabin.rootKeep : rootLoop.length >= 3 ? offsetPolygonRobust(rootLoop, 6) : [];
     if (rootKeep.length >= 3) keep.push(rootKeep);
+    // Flying wing pod: R0 only needs a glue rim, not the whole airfoil solid; the lattice runs on behind
+    // it, clear of every hole through the wall (joiner, pin, lock tab, wires)
+    const podLattice = cfg.hasTail === false;
+    const rootInner: Vec2[] = podLattice && !v2Cabin && rootLoop.length >= 3 ? offsetPolygonRobust(rootLoop, -6) : [];
+    if (podLattice)
+      for (const h of holes) {
+        const m = 5;
+        keep.push(h.points ? offsetPolygonRobust(h.points, m) : rectUV(h.cx - h.w / 2 - m, h.cx + h.w / 2 + m, h.cy - h.h / 2 - m, h.cy + h.h / 2 + m));
+      }
     for (const sl of slots) {
       const cu = dev.uAt(sl.x);
       const m = 5;
@@ -579,21 +588,42 @@ export function buildFuseSides(
         ...xs.map((x, j): Vec2 => [dev.uAt(x), e[j].bot]),
         ...xs.map((x, j): Vec2 => [dev.uAt(x), e[j].top]).reverse(),
       ];
-      // Diagonal strut: a band of width diagW through opposite corners of the opening
-      const up = i % 2 === 0;
-      const pa: Vec2 = [pts[0][0], up ? e[0].bot : e[0].top];
-      const pb: Vec2 = [pts[k][0], up ? e[k].top : e[k].bot];
-      const len = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]);
-      const [dx, dy] = [(pb[0] - pa[0]) / len, (pb[1] - pa[1]) / len];
-      const [nx, ny] = [-dy * (diagW / 2), dx * (diagW / 2)];
-      const ext = 20;
-      const strut: Vec2[] = [
-        [pa[0] - dx * ext + nx, pa[1] - dy * ext + ny],
-        [pb[0] + dx * ext + nx, pb[1] + dy * ext + ny],
-        [pb[0] + dx * ext - nx, pb[1] + dy * ext - ny],
-        [pa[0] - dx * ext - nx, pa[1] - dy * ext - ny],
-      ];
-      let pieces = subtractPolygonAll(pts, strut);
+      // Diagonal strut: a band of width diagW from pa to pb (run on past both ends)
+      const strutBand = (pa: Vec2, pb: Vec2): Vec2[] => {
+        const len = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]);
+        const [dx, dy] = [(pb[0] - pa[0]) / len, (pb[1] - pa[1]) / len];
+        const [nx, ny] = [-dy * (diagW / 2), dx * (diagW / 2)];
+        const ext = 20;
+        return [
+          [pa[0] - dx * ext + nx, pa[1] - dy * ext + ny],
+          [pb[0] + dx * ext + nx, pb[1] + dy * ext + ny],
+          [pb[0] + dx * ext - nx, pb[1] + dy * ext - ny],
+          [pa[0] - dx * ext - nx, pa[1] - dy * ext - ny],
+        ];
+      };
+      const struts: Vec2[][] = [];
+      if (cfg.hasTail === false) {
+        // Flying wing pod: a denser lattice. The bay is split into cells about as long as the wall is
+        // tall (a bit less), each braced by an X (both diagonals), with a vertical post between cells
+        const u0 = pts[0][0];
+        const u1 = pts[k][0];
+        const hMean = e.reduce((s2, q) => s2 + (q.top - q.bot), 0) / e.length;
+        const cells = Math.max(1, Math.round((u1 - u0) / Math.max(20, 0.7 * hMean)));
+        const edgeU = (u: number) => edgeAt(dev.xAt(u));
+        for (let c = 0; c < cells; c++) {
+          const ca = u0 + ((u1 - u0) * c) / cells;
+          const cb = u0 + ((u1 - u0) * (c + 1)) / cells;
+          const [ea, eb] = [edgeU(ca), edgeU(cb)];
+          struts.push(strutBand([ca, ea.bot], [cb, eb.top]), strutBand([ca, ea.top], [cb, eb.bot]));
+          if (c > 0) struts.push(rectUV(ca - diagW / 2, ca + diagW / 2, -1e4, 1e4));
+        }
+      } else {
+        // Warren truss: one diagonal per bay, alternating
+        const up = i % 2 === 0;
+        struts.push(strutBand([pts[0][0], up ? e[0].bot : e[0].top], [pts[k][0], up ? e[k].top : e[k].bot]));
+      }
+      let pieces: Vec2[][] = [pts];
+      for (const st of struts) pieces = pieces.flatMap((pc) => (pc.length >= 3 ? subtractPolygonAll(pc, st) : []));
       for (const kz of keep)
         pieces = pieces.flatMap((pc) => {
           if (pc.length < 3) return [];
@@ -603,7 +633,12 @@ export function buildFuseSides(
             const us = kz.map(([u]) => u);
             return subtractPolygonAll(pc, rectUV(Math.min(...us), Math.max(...us), -1e4, Math.max(...kz.map(([, v]) => v))));
           }
-          return subtractPolygonAll(pc, kz);
+          const outside = subtractPolygonAll(pc, kz);
+          if (kz !== rootKeep || rootInner.length < 3) return outside;
+          // Keep only a rim round the root: add back what lies inside its inset outline
+          let inside: Vec2[][] = [pc];
+          for (const cut of subtractPolygonAll(pc, rootInner)) inside = inside.flatMap((q) => (q.length >= 3 ? subtractPolygonAll(q, cut) : []));
+          return [...outside, ...inside];
         });
       for (const pc of pieces) {
         // Skip slivers: a real opening needs some area and some width
@@ -611,7 +646,7 @@ export function buildFuseSides(
         const us = pc.map((q) => q[0]);
         if (pc.length >= 3 && polyAreaCentroid(pc).area > 250 && Math.max(...ys) - Math.min(...ys) > 10 && Math.max(...us) - Math.min(...us) > 10) {
           // v2: rounded corners like the formers' openings (no sharp notches at the truss joints)
-          const r = isV2BoxKit(cfg) ? roundCorners(pc, V2_TRUSS_R_MM) : pc;
+          const r = isV2BoxKit(cfg) || cfg.hasTail === false ? roundCorners(pc, V2_TRUSS_R_MM) : pc;
           holes.push(polyHole(r.length >= 3 ? r : pc, 'LIGHTENING_HOLES'));
         }
       }
