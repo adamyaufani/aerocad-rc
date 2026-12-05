@@ -11,6 +11,7 @@ import {
   isFpvBuild,
   LOW_WING_LOADING_G_DM2,
   MAX_AUW_ITERATIONS,
+  MAX_BATTERY_MASS_FRACTION,
   MM_PER_INCH,
   MOTOR_DB,
   PROP_MASS_G_PER_MM,
@@ -35,29 +36,48 @@ export function deriveFlyingStyle(cfg: PlaneConfig): FlyingStyle {
   return FLYING_STYLE_BY_PLANE_TYPE[cfg.planeType] ?? 'trainer';
 }
 
+function isLiIonChemistry(c: BatteryChemistry | null): boolean {
+  return c === 'liion_18650' || c === 'liion_21700';
+}
+
 /**
  * Conservative continuous discharge current (amps) of a battery class:
- * (typical capacity in Ah) × (minimum continuous C-rating).
+ * - Li-ion: per-cell continuous current (min A/cell) × parallel strings (P)
+ * - LiPo:   (typical capacity in Ah) × (minimum continuous C-rating)
  */
 export function batteryMaxContinuousA(b: BatteryClass): number {
+  if (b.cellContinuousA) {
+    return b.cellContinuousA.min * b.parallelP;
+  }
   return (b.capacityMah.typical / 1000) * b.cRating.min;
 }
 
-function getChemistryCurrentLimits(
+function getLiIonCurrentLimits(
   chemistry: BatteryChemistry | null,
   cellsS: number | null,
+  maxBatteryWeightG?: number,
 ): { singlePMaxA: number | null; maxPackA: number | null } {
-  if (!chemistry || chemistry === 'lipo' || cellsS === null) {
+  if (!isLiIonChemistry(chemistry) || cellsS === null) {
     return { singlePMaxA: null, maxPackA: null };
   }
-  const packs = BATTERY_DB.filter((b) => b.chemistry === chemistry && b.cellsS === cellsS);
-  if (packs.length === 0) return { singlePMaxA: null, maxPackA: null };
-  const p1 = packs.find((b) => b.parallelP === 1);
-  const maxPackA = Math.max(...packs.map(batteryMaxContinuousA));
-  return {
-    singlePMaxA: p1 ? batteryMaxContinuousA(p1) : null,
-    maxPackA,
-  };
+  const liionPacks = BATTERY_DB.filter(
+    (b) =>
+      isLiIonChemistry(b.chemistry) &&
+      b.cellsS === cellsS &&
+      (maxBatteryWeightG === undefined || b.weightG.typical <= maxBatteryWeightG),
+  );
+  if (liionPacks.length === 0) return { singlePMaxA: null, maxPackA: null };
+
+  const sameSize1P = liionPacks.filter((b) => b.chemistry === chemistry && b.parallelP === 1);
+  const any1P = liionPacks.filter((b) => b.parallelP === 1);
+  const singlePMaxA =
+    sameSize1P.length > 0
+      ? Math.max(...sameSize1P.map(batteryMaxContinuousA))
+      : any1P.length > 0
+      ? Math.max(...any1P.map(batteryMaxContinuousA))
+      : null;
+  const maxPackA = Math.max(...liionPacks.map(batteryMaxContinuousA));
+  return { singlePMaxA, maxPackA };
 }
 
 function selectMotor(opts: {
@@ -67,8 +87,9 @@ function selectMotor(opts: {
   style: FlyingStyle;
   preferredCellsS: number | null;
   preferredChemistry: BatteryChemistry | null;
+  maxBatteryWeightG?: number;
 }): MotorClass {
-  const { cfg, auwG, motorCount, style, preferredCellsS, preferredChemistry } = opts;
+  const { cfg, auwG, motorCount, style, preferredCellsS, preferredChemistry, maxBatteryWeightG } = opts;
   const mode = cfg.propulsion.mode;
   const twr = THRUST_TO_WEIGHT_BY_STYLE[style];
   const isCompactPusher = mode === 'single_pusher' && !cfg.hasTail && !cfg.hasTwinBoom;
@@ -87,7 +108,7 @@ function selectMotor(opts: {
   const pool = cellFiltered.length > 0 ? cellFiltered : basePool;
 
   const targetPropIn = (cfg.wingspan * TARGET_PROP_TO_WINGSPAN_RATIO) / MM_PER_INCH;
-  const { singlePMaxA, maxPackA } = getChemistryCurrentLimits(preferredChemistry, preferredCellsS);
+  const { singlePMaxA, maxPackA } = getLiIonCurrentLimits(preferredChemistry, preferredCellsS, maxBatteryWeightG);
 
   let best = pool[0];
   let bestScore = Infinity;
@@ -109,13 +130,12 @@ function selectMotor(opts: {
     if (maxTwr < twr.min) score += 5.0;
     if (minTwr > twr.max) score += 2.0;
 
-    // For low-C Li-ion packs, strongly favor motors whose max current fits inside the pack's limit
+    // For Li-ion packs, prefer motors whose max current fits inside 1P high-drain before requiring 2P
     const reqBatteryA = m.maxCurrentA.max * motorCount * BATTERY_DISCHARGE_HEADROOM;
     if (maxPackA !== null && reqBatteryA > maxPackA) {
       score += 4.0 + (reqBatteryA - maxPackA) / Math.max(maxPackA, 1);
     } else if (singlePMaxA !== null && reqBatteryA > singlePMaxA) {
-      // Slight preference for staying within 1P if T/W still fits cleanly
-      score += 0.25;
+      score += 0.6;
     }
 
     // Propulsion-specific geometry fit
@@ -155,7 +175,120 @@ interface BatteryPickResult {
   battery: BatteryClass;
   exceedsCurrentLimit: boolean;
   upgradedParallelP: boolean;
+  switchedLiIonCellSize: boolean;
   cellCountFallback: boolean;
+}
+
+/**
+ * Select a Li-ion pack following the strict priority order:
+ * 1. 1P of the user's chosen cell size (high-drain 1P first; energy 1P if current fits cleanly
+ *    for low-draw efficiency frames)
+ * 2. Larger 1P cell (18650 -> 21700 high-drain 1P) if chosen 1P cannot carry the current
+ * 3. 2P (high-drain) only if no 1P Li-ion pack can carry the current
+ *
+ * When `maxBatteryWeightG` is set (during the 35% battery mass cap pass), only packs within
+ * that mass ceiling are considered (allowing 21700 1P -> 18650 high-drain 1P step-down).
+ */
+function selectLiIonBattery(opts: {
+  preferredChemistry: 'liion_18650' | 'liion_21700';
+  cellsS: number;
+  preferredParallelP: number;
+  requiredDischargeA: number;
+  style: FlyingStyle;
+  maxBatteryWeightG?: number;
+}): BatteryPickResult | null {
+  const { preferredChemistry, cellsS, preferredParallelP, requiredDischargeA, style, maxBatteryWeightG } = opts;
+
+  const candidates = BATTERY_DB.filter(
+    (b) =>
+      isLiIonChemistry(b.chemistry) &&
+      b.cellsS === cellsS &&
+      (maxBatteryWeightG === undefined || b.weightG.typical <= maxBatteryWeightG),
+  );
+  if (candidates.length === 0) return null;
+
+  const fits = (b: BatteryClass) => batteryMaxContinuousA(b) >= requiredDischargeA;
+
+  // Helper to pick best 1P of a given cell size: high-drain 1P first (energy 1P only when
+  // low-draw efficiency cruiser stays well within energy cell's continuous current)
+  const pick1PForSize = (chem: 'liion_18650' | 'liion_21700'): BatteryClass | undefined => {
+    const p1 = candidates.filter((b) => b.chemistry === chem && b.parallelP === 1 && fits(b));
+    if (p1.length === 0) return undefined;
+    const hd = p1.find((b) => b.liionGrade === 'high_drain');
+    const en = p1.find((b) => b.liionGrade === 'energy');
+    if (style === 'fpv_efficiency' && en && requiredDischargeA <= batteryMaxContinuousA(en)) {
+      return en;
+    }
+    return hd ?? en ?? p1[0];
+  };
+
+  // Tier 1: 1P of the user's chosen cell size
+  const sameSize1P = pick1PForSize(preferredChemistry);
+  if (sameSize1P) {
+    return {
+      battery: sameSize1P,
+      exceedsCurrentLimit: false,
+      upgradedParallelP: false,
+      switchedLiIonCellSize: false,
+      cellCountFallback: false,
+    };
+  }
+
+  // Tier 2: Other 1P cell size in the Li-ion family
+  // (18650 -> 21700 for higher current, or 21700 -> 18650 when weight-capped by 35% rule)
+  const altChem: 'liion_18650' | 'liion_21700' =
+    preferredChemistry === 'liion_18650' ? 'liion_21700' : 'liion_18650';
+  const altSize1P = pick1PForSize(altChem);
+  if (altSize1P) {
+    return {
+      battery: altSize1P,
+      exceedsCurrentLimit: false,
+      upgradedParallelP: false,
+      switchedLiIonCellSize: true,
+      cellCountFallback: false,
+    };
+  }
+
+  // Tier 3: 2P only if no 1P Li-ion cell can carry the required current
+  const p2Same = candidates.find(
+    (b) => b.chemistry === preferredChemistry && b.parallelP === 2 && b.liionGrade === 'high_drain' && fits(b),
+  );
+  if (p2Same) {
+    return {
+      battery: p2Same,
+      exceedsCurrentLimit: false,
+      upgradedParallelP: p2Same.parallelP > preferredParallelP,
+      switchedLiIonCellSize: false,
+      cellCountFallback: false,
+    };
+  }
+
+  const p2Alt = candidates.find(
+    (b) => b.chemistry === altChem && b.parallelP === 2 && b.liionGrade === 'high_drain' && fits(b),
+  );
+  if (p2Alt) {
+    return {
+      battery: p2Alt,
+      exceedsCurrentLimit: false,
+      upgradedParallelP: p2Alt.parallelP > preferredParallelP,
+      switchedLiIonCellSize: true,
+      cellCountFallback: false,
+    };
+  }
+
+  // Fallback: highest-current Li-ion pack at this cell count (flagged as exceeding current limit)
+  const sameChemAll = candidates.filter((b) => b.chemistry === preferredChemistry);
+  const fallbackPool = sameChemAll.length > 0 ? sameChemAll : candidates;
+  const strongest = fallbackPool.reduce((best, b) =>
+    batteryMaxContinuousA(b) > batteryMaxContinuousA(best) ? b : best,
+  );
+  return {
+    battery: strongest,
+    exceedsCurrentLimit: true,
+    upgradedParallelP: strongest.parallelP > preferredParallelP,
+    switchedLiIonCellSize: strongest.chemistry !== preferredChemistry,
+    cellCountFallback: false,
+  };
 }
 
 function selectBattery(opts: {
@@ -167,6 +300,7 @@ function selectBattery(opts: {
   preferredChemistry: BatteryChemistry | null;
   preferredCellsS: number | null;
   preferredParallelP: number;
+  maxBatteryWeightG?: number;
 }): BatteryPickResult {
   const {
     motor,
@@ -177,6 +311,7 @@ function selectBattery(opts: {
     preferredChemistry,
     preferredCellsS,
     preferredParallelP,
+    maxBatteryWeightG,
   } = opts;
   const totalMaxCurrentA = motor.maxCurrentA.max * motorCount;
   const requiredDischargeA = totalMaxCurrentA * BATTERY_DISCHARGE_HEADROOM;
@@ -187,52 +322,65 @@ function selectBattery(opts: {
   // 1. Respect user's battery chemistry and cell count when provided
   if (preferredChemistry !== null && preferredCellsS !== null) {
     const cellSupported = allowedCells.includes(preferredCellsS);
-    const sameChemAndCell = cellSupported
-      ? BATTERY_DB.filter((b) => b.chemistry === preferredChemistry && b.cellsS === preferredCellsS)
-      : [];
 
-    if (sameChemAndCell.length > 0) {
-      const fitsCurrent = sameChemAndCell.filter((b) => batteryMaxContinuousA(b) >= requiredDischargeA);
-      if (fitsCurrent.length > 0) {
-        const picked =
-          preferredChemistry === 'lipo'
-            ? fitsCurrent.reduce((best, b) =>
-                Math.abs(b.weightG.typical - targetBatteryWeightG) <
-                Math.abs(best.weightG.typical - targetBatteryWeightG)
-                  ? b
-                  : best,
-              )
-            : // For Li-ion: choose the lightest parallel count (1P before 2P) that satisfies the current limit
-              fitsCurrent.reduce((best, b) => (b.parallelP < best.parallelP ? b : best));
+    if (cellSupported && isLiIonChemistry(preferredChemistry)) {
+      const liionPick = selectLiIonBattery({
+        preferredChemistry: preferredChemistry as 'liion_18650' | 'liion_21700',
+        cellsS: preferredCellsS,
+        preferredParallelP,
+        requiredDischargeA,
+        style,
+        maxBatteryWeightG,
+      });
+      if (liionPick) return liionPick;
+    }
+
+    if (cellSupported && preferredChemistry === 'lipo') {
+      const sameCellLipo = BATTERY_DB.filter(
+        (b) =>
+          b.chemistry === 'lipo' &&
+          b.cellsS === preferredCellsS &&
+          (maxBatteryWeightG === undefined || b.weightG.typical <= maxBatteryWeightG),
+      );
+      if (sameCellLipo.length > 0) {
+        const fitsCurrent = sameCellLipo.filter((b) => batteryMaxContinuousA(b) >= requiredDischargeA);
+        if (fitsCurrent.length > 0) {
+          const picked = fitsCurrent.reduce((best, b) =>
+            Math.abs(b.weightG.typical - targetBatteryWeightG) <
+            Math.abs(best.weightG.typical - targetBatteryWeightG)
+              ? b
+              : best,
+          );
+          return {
+            battery: picked,
+            exceedsCurrentLimit: false,
+            upgradedParallelP: false,
+            switchedLiIonCellSize: false,
+            cellCountFallback: false,
+          };
+        }
+        const strongest = sameCellLipo.reduce((best, b) =>
+          batteryMaxContinuousA(b) > batteryMaxContinuousA(best) ? b : best,
+        );
         return {
-          battery: picked,
-          exceedsCurrentLimit: false,
-          upgradedParallelP: preferredChemistry !== 'lipo' && picked.parallelP > preferredParallelP,
+          battery: strongest,
+          exceedsCurrentLimit: true,
+          upgradedParallelP: false,
+          switchedLiIonCellSize: false,
           cellCountFallback: false,
         };
       }
-
-      // Highest-discharge pack in the user's chemistry + cell count, flagged so notes explain the limit
-      const strongest = sameChemAndCell.reduce((best, b) =>
-        batteryMaxContinuousA(b) > batteryMaxContinuousA(best) ? b : best,
-      );
-      return {
-        battery: strongest,
-        exceedsCurrentLimit: true,
-        upgradedParallelP: preferredChemistry !== 'lipo' && strongest.parallelP > preferredParallelP,
-        cellCountFallback: false,
-      };
     }
 
-    // Fallback when no pack in DB matches preferredChemistry + allowedCells:
-    // try same chemistry on an allowed cell count first, otherwise LiPo on an allowed cell count
+    // Fallback when no pack matches preferredChemistry + allowedCells
     const sameChem = BATTERY_DB.filter(
       (b) => b.chemistry === preferredChemistry && allowedCells.includes(b.cellsS),
     );
     const fallbackPool =
       sameChem.length > 0 ? sameChem : BATTERY_DB.filter((b) => allowedCells.includes(b.cellsS));
     const fittingFallback = fallbackPool.filter((b) => batteryMaxContinuousA(b) >= requiredDischargeA);
-    const chosenPool = fittingFallback.length > 0 ? fittingFallback : fallbackPool.length > 0 ? fallbackPool : BATTERY_DB;
+    const chosenPool =
+      fittingFallback.length > 0 ? fittingFallback : fallbackPool.length > 0 ? fallbackPool : BATTERY_DB;
     const picked = chosenPool.reduce((best, b) =>
       Math.abs(b.weightG.typical - targetBatteryWeightG) <
       Math.abs(best.weightG.typical - targetBatteryWeightG)
@@ -243,13 +391,18 @@ function selectBattery(opts: {
       battery: picked,
       exceedsCurrentLimit: batteryMaxContinuousA(picked) < requiredDischargeA,
       upgradedParallelP: false,
+      switchedLiIonCellSize: false,
       cellCountFallback: picked.cellsS !== preferredCellsS,
     };
   }
 
   // 2. Free selection (ignoreCurrentBattery: true) — pick best LiPo pack by target mass fraction
   const lipoCompatible = BATTERY_DB.filter(
-    (b) => b.chemistry === 'lipo' && allowedCells.includes(b.cellsS) && batteryMaxContinuousA(b) >= requiredDischargeA,
+    (b) =>
+      b.chemistry === 'lipo' &&
+      allowedCells.includes(b.cellsS) &&
+      batteryMaxContinuousA(b) >= requiredDischargeA &&
+      (maxBatteryWeightG === undefined || b.weightG.typical <= maxBatteryWeightG),
   );
   if (lipoCompatible.length > 0) {
     const picked = lipoCompatible.reduce((best, b) =>
@@ -258,7 +411,13 @@ function selectBattery(opts: {
         ? b
         : best,
     );
-    return { battery: picked, exceedsCurrentLimit: false, upgradedParallelP: false, cellCountFallback: false };
+    return {
+      battery: picked,
+      exceedsCurrentLimit: false,
+      upgradedParallelP: false,
+      switchedLiIonCellSize: false,
+      cellCountFallback: false,
+    };
   }
 
   const cellMatch = BATTERY_DB.filter((b) => allowedCells.includes(b.cellsS));
@@ -268,6 +427,7 @@ function selectBattery(opts: {
     battery: picked,
     exceedsCurrentLimit: batteryMaxContinuousA(picked) < requiredDischargeA,
     upgradedParallelP: false,
+    switchedLiIonCellSize: false,
     cellCountFallback: false,
   };
 }
@@ -285,7 +445,6 @@ function buildPropRec(motor: MotorClass, cfg: PlaneConfig, wingLoadingGDm2: numb
   const propDia = motor.propDiaIn ?? { min: 8, typical: 9, max: 10 };
   const propPitch = motor.propPitchIn ?? { min: 4.5, typical: 4.7, max: 6 };
 
-  // Tailor typical diameter & pitch within the motor's safe range using wingspan and wing loading
   const spanDrivenDia = (cfg.wingspan * TARGET_PROP_TO_WINGSPAN_RATIO) / MM_PER_INCH;
   const clampedDia = Math.min(propDia.max, Math.max(propDia.min, spanDrivenDia));
   const roundedDia = Math.round(clampedDia * 2) / 2;
@@ -325,38 +484,37 @@ function estimateRecommendedPropMassG(prop: PropRec, motorCount: number): number
   return motorCount * prop.diameterMm.typical * PROP_MASS_G_PER_MM;
 }
 
-/**
- * Pure recommendation engine for RC plane electronics.
- * Does not access store state and never mutates `cfg`.
- *
- * AUW is computed iteratively from the structural airframe + avionics mass (excluding
- * cfg's existing motor, prop, ESC, and battery) plus the recommended gear weights until
- * the selections stabilize (up to MAX_AUW_ITERATIONS = 3).
- */
-export function recommendElectronics(
-  cfg: PlaneConfig,
-  override?: FlyingStyle | RecommendOptions,
-): Recommendation {
-  const opts: RecommendOptions =
-    typeof override === 'string' ? { flyingStyle: override } : (override ?? {});
+interface ConvergedPower {
+  motor: MotorClass;
+  esc: EscClass;
+  batteryPick: BatteryPickResult;
+  prop: PropRec;
+  auwG: number;
+}
 
-  const wb = computeWeightAndBalance(cfg);
-  const airframeMassG = wb.airframeMassG;
-  // Exclude cfg's existing propulsion & battery so AUW depends only on airframe + avionics + recommended gear
-  const baseNonPowerMassG = wb.items
-    .filter((item) => item.id !== 'motor' && item.id !== 'esc' && item.id !== 'battery')
-    .reduce((sum, item) => sum + item.massG, 0);
+function runPowerConvergence(opts: {
+  cfg: PlaneConfig;
+  baseNonPowerMassG: number;
+  wingAreaDm2: number;
+  motorCount: number;
+  flyingStyle: FlyingStyle;
+  preferredChemistry: BatteryChemistry | null;
+  preferredCellsS: number | null;
+  preferredParallelP: number;
+  maxBatteryWeightG?: number;
+}): ConvergedPower {
+  const {
+    cfg,
+    baseNonPowerMassG,
+    wingAreaDm2,
+    motorCount,
+    flyingStyle,
+    preferredChemistry,
+    preferredCellsS,
+    preferredParallelP,
+    maxBatteryWeightG,
+  } = opts;
 
-  const wingAreaDm2 = wb.wingAreaDm2;
-  const flyingStyle = opts.flyingStyle ?? deriveFlyingStyle(cfg);
-  const motorCount = cfg.propulsion.mode === 'twin_wing' ? 2 : 1;
-  const buildStyle = cfg.buildStyle ?? 'hybrid';
-
-  const preferredChemistry = opts.ignoreCurrentBattery ? null : cfg.battery.chemistry;
-  const preferredCellsS = opts.ignoreCurrentBattery ? null : cfg.battery.cellsS;
-  const preferredParallelP = cfg.battery.parallelP;
-
-  // Iterative power-system & AUW convergence (up to 3 passes until picks stop changing)
   let estAuwG = baseNonPowerMassG / (1 - INITIAL_POWER_MASS_FRACTION);
   let motor!: MotorClass;
   let esc!: EscClass;
@@ -372,6 +530,7 @@ export function recommendElectronics(
       style: flyingStyle,
       preferredCellsS,
       preferredChemistry,
+      maxBatteryWeightG,
     });
     esc = selectEsc(motor, preferredCellsS);
     batteryPick = selectBattery({
@@ -383,6 +542,7 @@ export function recommendElectronics(
       preferredChemistry,
       preferredCellsS,
       preferredParallelP,
+      maxBatteryWeightG,
     });
     prop = buildPropRec(motor, cfg, estAuwG / Math.max(wingAreaDm2, 0.1));
 
@@ -399,11 +559,89 @@ export function recommendElectronics(
     prevKey = key;
   }
 
+  return { motor, esc, batteryPick, prop, auwG: estAuwG };
+}
+
+/**
+ * Pure recommendation engine for RC plane electronics.
+ * Does not access store state and never mutates `cfg`.
+ *
+ * AUW is computed iteratively from structural + avionics mass (excluding cfg's existing
+ * motor, prop, ESC, and battery) plus recommended gear weights until picks stabilize.
+ */
+export function recommendElectronics(
+  cfg: PlaneConfig,
+  override?: FlyingStyle | RecommendOptions,
+): Recommendation {
+  const opts: RecommendOptions =
+    typeof override === 'string' ? { flyingStyle: override } : (override ?? {});
+
+  const wb = computeWeightAndBalance(cfg);
+  const airframeMassG = wb.airframeMassG;
+  const baseNonPowerMassG = wb.items
+    .filter((item) => item.id !== 'motor' && item.id !== 'esc' && item.id !== 'battery')
+    .reduce((sum, item) => sum + item.massG, 0);
+
+  const wingAreaDm2 = wb.wingAreaDm2;
+  const flyingStyle = opts.flyingStyle ?? deriveFlyingStyle(cfg);
+  const motorCount = cfg.propulsion.mode === 'twin_wing' ? 2 : 1;
+  const buildStyle = cfg.buildStyle ?? 'hybrid';
+
+  const preferredChemistry = opts.ignoreCurrentBattery ? null : cfg.battery.chemistry;
+  const preferredCellsS = opts.ignoreCurrentBattery ? null : cfg.battery.cellsS;
+  const preferredParallelP = cfg.battery.parallelP;
+
+  let converged = runPowerConvergence({
+    cfg,
+    baseNonPowerMassG,
+    wingAreaDm2,
+    motorCount,
+    flyingStyle,
+    preferredChemistry,
+    preferredCellsS,
+    preferredParallelP,
+  });
+
+  // Enforce soft battery mass fraction cap (~35% of AUW): if exceeded, retry with a strictly
+  // lighter pack / lower-current motor so light airframes aren't weighed down by oversized packs.
+  let downsizedForWeight = false;
+  const initialBattFrac = converged.batteryPick.battery.weightG.typical / Math.max(converged.auwG, 1);
+  if (initialBattFrac > MAX_BATTERY_MASS_FRACTION) {
+    // Max battery mass that keeps battery / (nonBattery + battery) <= MAX_BATTERY_MASS_FRACTION
+    const nonBatteryG = converged.auwG - converged.batteryPick.battery.weightG.typical;
+    const targetCeilingG = (MAX_BATTERY_MASS_FRACTION / (1 - MAX_BATTERY_MASS_FRACTION)) * nonBatteryG;
+    const lighterCeilingG = Math.min(converged.batteryPick.battery.weightG.typical - 1, targetCeilingG);
+    const retry = runPowerConvergence({
+      cfg,
+      baseNonPowerMassG,
+      wingAreaDm2,
+      motorCount,
+      flyingStyle,
+      preferredChemistry,
+      preferredCellsS,
+      preferredParallelP,
+      maxBatteryWeightG: lighterCeilingG,
+    });
+    const retryTwr = (retry.motor.thrustG.typical * motorCount) / Math.max(retry.auwG, 1);
+    const twrRange = THRUST_TO_WEIGHT_BY_STYLE[flyingStyle];
+    const retryBattFrac = retry.batteryPick.battery.weightG.typical / Math.max(retry.auwG, 1);
+    if (
+      !retry.batteryPick.exceedsCurrentLimit &&
+      retry.batteryPick.battery.weightG.typical < converged.batteryPick.battery.weightG.typical &&
+      retryBattFrac < initialBattFrac &&
+      retryTwr >= twrRange.min &&
+      retryTwr <= twrRange.max
+    ) {
+      converged = retry;
+      downsizedForWeight = true;
+    }
+  }
+
+  const { motor, esc, batteryPick } = converged;
   const battery = batteryPick.battery;
-  const auwG = estAuwG;
+  const auwG = converged.auwG;
   const wingLoadingGDm2 = auwG / Math.max(wingAreaDm2, 0.1);
-  // Refresh prop pitch with converged wing loading
-  prop = buildPropRec(motor, cfg, wingLoadingGDm2);
+  const prop = buildPropRec(motor, cfg, wingLoadingGDm2);
 
   const wbConverged = { ...wb, totalMassG: auwG };
   const servoSizing = recommendServos(cfg, flyingStyle, wbConverged);
@@ -422,6 +660,7 @@ export function recommendElectronics(
 
   const totalTypicalThrustG = motor.thrustG.typical * motorCount;
   const estThrustToWeight = totalTypicalThrustG / Math.max(auwG, 1);
+  const finalBattPct = (battery.weightG.typical / Math.max(auwG, 1)) * 100;
 
   const notes: string[] = [
     `Berat rangka ${Math.round(airframeMassG)} g, estimasi berat terbang (AUW) ${Math.round(auwG)} g → rasio dorong/berat (T/W) ${estThrustToWeight.toFixed(2)} (wing loading ${wingLoadingGDm2.toFixed(1)} g/dm², gaya ${buildStyle === 'builtup' ? 'Built-up' : 'Hybrid'}).`,
@@ -429,9 +668,23 @@ export function recommendElectronics(
     `Servo utama ${servoSizing.primary.label} (${servoSizing.totalCount} buah total) dihitung dari momen engsel bidang kendali dengan faktor keamanan 2.5×.`,
   ];
 
+  if (downsizedForWeight) {
+    notes.push(
+      `Paket baterai diperkecil ke ${battery.label} (${finalBattPct.toFixed(0)}% AUW) agar bobot baterai tidak melebihi batas ~${Math.round(MAX_BATTERY_MASS_FRACTION * 100)}% AUW — kapasitas sedikit lebih kecil demi beban sayap yang lebih ringan.`,
+    );
+  } else if (finalBattPct > MAX_BATTERY_MASS_FRACTION * 100) {
+    notes.push(
+      `Bobot baterai ${battery.label} mencapai ${finalBattPct.toFixed(0)}% AUW (> ${Math.round(MAX_BATTERY_MASS_FRACTION * 100)}%); ini paket terkecil yang memenuhi arus/sel ${battery.cellsS}S. Untuk beban sayap lebih ringan, pertimbangkan baterai LiPo ${battery.cellsS}S atau turunkan jumlah sel.`,
+    );
+  }
+  if (batteryPick.switchedLiIonCellSize && !downsizedForWeight) {
+    notes.push(
+      `Ukuran sel Li-ion disesuaikan ke ${battery.label} agar arus kontinu (${batteryMaxContinuousA(battery).toFixed(0)} A) aman tanpa perlu menambah paket paralel 2P.`,
+    );
+  }
   if (batteryPick.upgradedParallelP) {
     notes.push(
-      `Li-ion memiliki C-rating rendah (~2–3C): paket paralel ${battery.cellsS}S${battery.parallelP}P dipilih agar arus kontinu (${batteryMaxContinuousA(battery).toFixed(0)} A) aman di atas arus maks motor; untuk bobot lebih ringan, pertimbangkan baterai LiPo ${battery.cellsS}S.`,
+      `Arus motor melebihi kapasitas kontinu sel 1P sehingga dipilih paket paralel ${battery.cellsS}S${battery.parallelP}P (${batteryMaxContinuousA(battery).toFixed(0)} A); untuk bobot lebih ringan, pertimbangkan baterai LiPo ${battery.cellsS}S.`,
     );
   }
   if (batteryPick.exceedsCurrentLimit) {
