@@ -250,8 +250,8 @@ exports[`preset cessna172_v2 > style hybrid > matches the key-numbers snapshot 1
 
 exports[`preset delta > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 661,
-  "cgPctMac": 26,
+  "auwG": 672,
+  "cgPctMac": 26.2,
   "cutList": [
     "2x517 Leading Edge",
     "2x412 Aileron Hinge Spar (Sub-TE)",
@@ -259,24 +259,25 @@ exports[`preset delta > style builtup > matches the key-numbers snapshot 1`] = `
     "2x594 Longeron Fuselage",
     "2x595 Longeron Fuselage",
     "2x93 Pin Anti-putar Sayap",
-    "1x882 Main Spar",
-    "1x882 Rear Spar",
+    "1x251 Joiner Spar Sayap (tube)",
+    "2x400 Main Spar (per belahan, R0 sampai ujung)",
+    "2x400 Rear Spar (per belahan, R0 sampai ujung)",
   ],
   "partCopies": {
     "battery_tray": 1,
     "firewall": 1,
-    "former": 7,
+    "former": 6,
     "fuse_keel": 2,
     "tail_fin": 1,
     "tail_rudder": 1,
-    "wing_joiner": 1,
+    "wing_joiner": 2,
     "wing_rib": 12,
     "wing_servo": 14,
     "wing_tip": 8,
   },
   "sheet": [
-    1588,
-    669,
+    1465,
+    830,
   ],
   "sticks": [
     "le_stock:516/516",
@@ -317,8 +318,8 @@ exports[`preset delta > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 616,
-  "cgPctMac": 25.8,
+  "auwG": 630,
+  "cgPctMac": 25.5,
   "cutList": [
     "2x596 Leading Edge",
     "2x94 Trailing Edge (segitiga)",
@@ -328,22 +329,23 @@ exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1
     "2x446 Longeron Fuselage",
     "2x105 Pin Anti-putar Sayap",
     "4x6 Pin Winglet",
-    "1x1176 Main Spar",
-    "1x1176 Rear Spar",
+    "1x279 Joiner Spar Sayap (tube)",
+    "2x544 Main Spar (per belahan, R0 sampai ujung)",
+    "2x544 Rear Spar (per belahan, R0 sampai ujung)",
   ],
   "partCopies": {
     "battery_tray": 1,
     "firewall": 1,
-    "former": 7,
+    "former": 6,
     "fuse_keel": 2,
-    "wing_joiner": 1,
+    "wing_joiner": 2,
     "wing_rib": 14,
     "wing_servo": 14,
     "winglet": 2,
   },
   "sheet": [
-    1258,
-    655,
+    1074,
+    845,
   ],
   "sticks": [
     "le_stock:596/596",
@@ -532,8 +534,8 @@ exports[`preset jet_edf > style hybrid > matches the key-numbers snapshot 1`] = 
 
 exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 463,
-  "cgPctMac": 18.1,
+  "auwG": 474,
+  "cgPctMac": 18.7,
   "cutList": [
     "2x460 Leading Edge",
     "2x457 Aileron Hinge Spar (Sub-TE)",
@@ -542,8 +544,9 @@ exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
     "2x444 Longeron Fuselage",
     "2x101 Pin Anti-putar Sayap",
     "4x6 Pin Winglet",
-    "1x980 Main Spar",
-    "1x980 Rear Spar",
+    "1x268 Joiner Spar Sayap (tube)",
+    "2x451 Main Spar (per belahan, R0 sampai ujung)",
+    "2x451 Rear Spar (per belahan, R0 sampai ujung)",
   ],
   "partCopies": {
     "battery_tray": 1,
@@ -552,14 +555,14 @@ exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
     "fuse_keel": 2,
     "tail_fin": 1,
     "tail_rudder": 1,
-    "wing_joiner": 1,
+    "wing_joiner": 2,
     "wing_rib": 12,
     "wing_servo": 14,
     "winglet": 2,
   },
   "sheet": [
-    1285,
-    643,
+    1131,
+    828,
   ],
   "sticks": [
     "le_stock:460/460",

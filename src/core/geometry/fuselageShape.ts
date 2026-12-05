@@ -4,6 +4,7 @@ import { getBuildStyle } from '../buildStyle';
 import { getMotorSize } from '../hardware/componentSizes';
 import { getFinRootLeX } from './tailPlanform';
 import { getMaterial } from '../materials/materials';
+import { getWingJoinTube } from './joinTube';
 
 function smoothstep(t: number): number {
   const c = Math.max(0, Math.min(1, t));
@@ -334,6 +335,13 @@ export function getFormerStationsX(cfg: PlaneConfig): number[] {
     if (deck) {
       const xf = getTurtleDeckFrontX(cfg, deck.x0);
       if (xs.every((x) => Math.abs(x - xf) > 5)) xs.push(xf);
+    }
+    // Flying wing joiner tube: two ply box formers just ahead of / behind the tube (a former of the
+    // even spacing standing too close to them gives way, except the end formers)
+    const tube = getWingJoinTube(cfg);
+    if (tube) {
+      const keep = xs.filter((x, i) => i === 0 || i === n - 1 || tube.plateXs.every((px) => Math.abs(x - px) > 15));
+      return [...keep, ...tube.plateXs].sort((a, b) => a - b);
     }
     return xs.sort((a, b) => a - b);
   }

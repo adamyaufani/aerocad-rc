@@ -1,3 +1,4 @@
+import { getWingJoinTube } from '../geometry/joinTube';
 import type { PlaneConfig } from '../types';
 import { getMaterial } from '../materials/materials';
 import { computeBatteryMetrics, type BatteryMetrics } from './battery';
@@ -168,6 +169,7 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   const wingRibsMassG = ribs.massG;
 
   // 3. Spars mass
+  const tube = getWingJoinTube(cfg);
   let sparsMassG = 0;
   let sparMomentX = 0;
   for (const sp of cfg.spars) {
@@ -179,7 +181,8 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
           ? Math.PI * (Math.pow(sp.sizeMm / 2, 2) - Math.pow(Math.max(0.5, sp.sizeMm / 2 - 1), 2))
           : Math.PI * Math.pow(sp.sizeMm / 2, 2)
         : sp.sizeMm * sp.heightMm;
-    const lenMm = b * 0.96;
+    // Flying wing on a joiner tube: the spars stop at the root ribs (no spar across the pod)
+    const lenMm = b * 0.96 - (tube ? 2 * tube.zPod : 0);
     const mG = crossAreaMm2 * lenMm * (spMat.densityKgM3 * 1e-6);
     const xSp = xMacLeMm + (sp.posPercent / 100) * macMm;
     sparsMassG += mG;
@@ -188,9 +191,10 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   const sparsX = sparsMassG > 0 ? sparMomentX / sparsMassG : xMacLeMm + 0.3 * macMm;
 
   // 4. Wing Joiner
-  const joiner = partsMass(ofKind('wing_joiner'));
-  const wingJoinerMassG = joiner.massG;
-  const wingJoinerX = joiner.xMm;
+  const joinerParts = partsMass(ofKind('wing_joiner'));
+  const joinerTube = sticksMass(sticks.filter((s) => s.kind === 'spar_joiner'));
+  const wingJoinerMassG = joinerParts.massG + joinerTube.massG;
+  const wingJoinerX = wingJoinerMassG > 0 ? (joinerParts.massG * joinerParts.xMm + joinerTube.massG * joinerTube.xMm) / wingJoinerMassG : 0;
 
   // 5. Fuselage Skin + Formers
   const podLen = getFuselagePodLength(cfg);

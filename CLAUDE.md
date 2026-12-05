@@ -34,6 +34,11 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
   sparJoin.ts               sambungan sayap colok ber-strut (Built-up, side wall, main spar tube carbon): spar tiap belahan
                             masuk sampai garis tengah, ditahan spar box ply (plat depan/belakang + cap, terowongan V
                             mengikuti dihedral — Cessna v2: kotak lurus, terowongan ditinggikan sebesar kenaikan dihedral, hanya 1 mm di bawah cap bawah + 1 tab setinggi plat agar kepala jendela kabin sejajar, tab ke side wall); menggantikan joiner ply (getSparJoin)
+  geometry/joinTube.ts      flying wing Built-up (hasTail false, sayap colok di pod): getWingJoinTube = 1 tube carbon pendek lurus
+                            (Ø main spar) menembus R0–R1(+) kiri, pod, kanan, di jendela bebas spar (antara main & rear spar);
+                            spar berhenti di R0 (getSparCut perHalf), former pod utuh (tanpa belahan sayap) + 2 former ply spar box
+                            (getFormerStationsX menambah stasiun, pita solid di tube) + cap atas/bawah (buildJoinTubeBox), tube di
+                            cut list (joinTubeSticks, kind 'spar_joiner'); joiner ply tidak dipakai
   fuselage.ts               former (mount motor, takikan longeron, wing saddle, dowel, tab side wall) + battery tray;
                             motor box ply (Cessna asli); v2: firewall laminasi (getFirewallLayers) + nose ring (buildNoseRing)
   fuseSides.ts              side wall fuselage box Built-up (dibentang/ditekuk via `warp`, slot tab former,

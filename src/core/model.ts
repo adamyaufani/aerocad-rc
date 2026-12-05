@@ -1,6 +1,7 @@
 import type { PlaneConfig } from './types';
 import { buildStickParts, buildStructuralParts, type StickPart, type StructuralPart } from './parts/structuralParts';
 import { wingletPinSticks } from './parts/winglet';
+import { joinTubeSticks } from './parts/sparJoin';
 
 /**
  * Shared, memoised airframe model for one config.
@@ -21,7 +22,7 @@ export function computeModel(cfg: PlaneConfig): AirframeModel {
   if (!m) {
     const parts = buildStructuralParts(cfg);
     // Winglet dowel pins follow the pin holes in the parts
-    m = { parts, sticks: [...buildStickParts(cfg), ...wingletPinSticks(cfg, parts)] };
+    m = { parts, sticks: [...buildStickParts(cfg), ...wingletPinSticks(cfg, parts), ...joinTubeSticks(cfg)] };
     cache.set(cfg, m);
   }
   return m;

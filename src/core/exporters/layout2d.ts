@@ -1,3 +1,4 @@
+import { getWingJoinTube } from '../geometry/joinTube';
 import type { MaterialId, PlaneConfig } from '../types';
 import { getSparCut } from '../parts/sparJoin';
 import { AIRFOIL_META } from '../airfoil/naca';
@@ -318,7 +319,9 @@ export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
     const section = sp.shape === 'round' ? `Ø${sp.sizeMm}` : `${sp.sizeMm}×${sp.heightMm}`;
     // Spar-joined plug-in wing: the main spar is cut per half, tip to the fuselage centreline
     const cut = getSparCut(cfg, sp);
-    const label = cut.perHalf ? `${sp.name} (per belahan, ujung masuk spar box)` : `${sp.name}${where}`;
+    const label = cut.perHalf
+      ? `${sp.name} (per belahan, ${getWingJoinTube(cfg) ? 'R0 sampai ujung' : 'ujung masuk spar box'})`
+      : `${sp.name}${where}`;
     for (let k = 0; k < cut.qty; k++) addCut(label, getMaterial(sp.material).shortName, section, cut.lengthMm);
   }
 

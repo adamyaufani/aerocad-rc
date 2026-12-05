@@ -5,6 +5,7 @@ import { getMaterial } from '../materials/materials';
 import { computeBatteryMetrics } from '../aero/battery';
 import { cessnaV2PostCentreX, isV2BoxKit, getCessnaStations, getFormerStationsX, getFuseDimsAtX, getCessnaDeckY, getFuselagePodLength, getFuselageStartX, getFirewallLayers, getFirewallX, getMotorBayLen, getMotorBoxLen, getThrustLineY, getSideWallTopY, isCessnaKit } from '../geometry/fuselageShape';
 import { getFormerPoly2D, getWingStation3D } from '../geometry/stations';
+import { getWingJoinTube } from '../geometry/joinTube';
 import { getMotorSize } from '../hardware/componentSizes';
 import { getLongeronCentres, getLongeronSize, notchedBoxOutline } from './builtupStock';
 import { NEG, X, Y, Z, frame, stationFrame } from './frames';
@@ -16,7 +17,7 @@ import { buildFuseKeels, getKeelSpec, keelSlotsForFormer } from './fuseKeels';
 import { getTailMountPlan } from './tail';
 import { buildTailSheets, getTurtleDeckPlan } from './fuseSheets';
 import { deckFormerCap } from './fuseDeck';
-import { buildSparBox, sparBoxSlots } from './sparJoin';
+import { buildJoinTubeBox, buildSparBox, sparBoxSlots } from './sparJoin';
 import { batteryShelfSlots, buildBatteryHatch, buildBatteryShelf, buildCrownSkins, buildDashCrown, getBatteryCentreY } from './batteryHatch';
 import { getTailFrame, stabStation } from '../geometry/tailPlanform';
 import { cleanLoop, clipV, holeInside, polyAreaCentroid, polyHole, vAt } from './polygon';
@@ -29,7 +30,8 @@ import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from
 
 export function getFirewallFormerIndex(cfg: PlaneConfig): number | null {
   if (cfg.propulsion.mode === 'single_tractor') return 0;
-  if (cfg.propulsion.mode === 'single_pusher') return cfg.formerCount - 1;
+  // The last station (extra stations, e.g. the flying wing's spar box formers, come on top of formerCount)
+  if (cfg.propulsion.mode === 'single_pusher') return getFormerStationsX(cfg).length - 1;
   return null;
 }
 
@@ -49,8 +51,10 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   };
   // The built-up tail's stab passes through the fuselage: formers it crosses are split like at the wing
   const tailMount = getTailMountPlan(cfg);
+  // Flying wing on a joiner tube: the wing halves end at the pod sides, so the formers stay whole
+  const tube = getWingJoinTube(cfg);
   const bandAt = (x: number): { low: number; high: number } | null => {
-    const w = wingBandAt(x);
+    const w = tube ? null : wingBandAt(x);
     if (w || !tailMount) return w;
     const sb = tailMount.stab;
     return x >= sb.x0 - 1 && x <= sb.x1 + 1 ? { low: sb.y - sb.half, high: sb.y + sb.half } : null;
@@ -73,7 +77,9 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   const deck = getTurtleDeckPlan(cfg);
   for (let i = 0; i < n; i++) {
     const isFirewall = i === fwIdx;
-    const baseMat = isFirewall ? cfg.materials.firewall : cfg.materials.fuselage;
+    // The flying wing's spar box formers (ahead of / behind the joiner tube) are ply
+    const isTubeBox = !isFirewall && !!tube && tube.plateXs.some((px) => Math.abs(px - rawXs[i]) < 0.01);
+    const baseMat = isFirewall ? cfg.materials.firewall : isTubeBox ? tube!.material : cfg.materials.fuselage;
     // Per-part override resolved up front so the side-wall slots below are sized for it too
     const { material, thicknessMm: tPly } = resolvePartSpec(cfg, `former_${i}`, baseMat, getMaterial(baseMat).thicknessMm);
     // A laminated firewall (Cessna 172 v2): identical plies glued face to face, one slot for the stack
@@ -272,6 +278,29 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
       outline = unionPolygons(outline, [cap]);
     }
 
+    // Flying wing spar box former: solid across the joiner tube's tunnel (the cap strips glue there),
+    // lightening openings above and below it
+    if (isTubeBox) {
+      const vb = tube!.yc - dims.zc;
+      const hb = tube!.bandH / 2;
+      const fixed = holes.filter((h) => h.layer !== 'LIGHTENING_HOLES');
+      const rect = (u0: number, u1: number, v0: number, v1: number): Vec2[] => [
+        [u0, v0],
+        [u1, v0],
+        [u1, v1],
+        [u0, v1],
+      ];
+      let open = [offsetPolygonRobust(outline, -FORMER_FRAME_MM)].filter((pc) => pc.length >= 3);
+      for (const cut of [rect(-1e4, 1e4, vb - hb, vb + hb), ...fixed.map((h) => rect(h.cx - h.w / 2 - 4, h.cx + h.w / 2 + 4, h.cy - h.h / 2 - 4, h.cy + h.h / 2 + 4))])
+        open = open.flatMap((pc) => subtractPolygonAll(pc, cut));
+      holes.splice(0, holes.length, ...fixed);
+      for (const pc of open) {
+        const r = roundCorners(pc, 3);
+        const loop = r.length >= 3 ? r : pc;
+        if (polyAreaCentroid(loop).area > 100) holes.push(polyHole(loop, 'LIGHTENING_HOLES'));
+      }
+    }
+
     // Wing saddle: a former inside the wing chord is cut where the wing passes, leaving a lower
     // piece (and an upper "turtle deck" piece when the wing goes through the fuselage).
     const band = isFirewall ? null : bandAt(x);
@@ -376,7 +405,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
         id: pc.top ? `former_${i}_top` : `former_${i}`,
         label: isFirewall
           ? `F${i + 1} Firewall${layers > 1 ? ` (${layers} lapis, dilaminasi)` : ''}`
-          : `F${i + 1}${pc.top ? ' atas' : ''} @ X=${Math.round(x)}${lowTop !== null ? ' (rendah, lantai servo)' : ''}`,
+          : `F${i + 1}${pc.top ? ' atas' : ''} @ X=${Math.round(x)}${lowTop !== null ? ' (rendah, lantai servo)' : ''}${isTubeBox ? ' (spar box, ply)' : ''}`,
         kind: isFirewall ? 'firewall' : 'former',
         material,
         thicknessMm: tPly,
@@ -420,7 +449,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   parts.push(...sides);
   if (sides.length) parts.push(...buildTailSheets(cfg, tailMount?.finTabs ?? [], tailMount?.tabLen ?? 0, tailMount?.tS ?? 0));
   if (box) parts.push(...buildMotorBox(cfg, box));
-  parts.push(...buildSparBox(cfg));
+  parts.push(...buildSparBox(cfg), ...buildJoinTubeBox(cfg));
   parts.push(...buildFuseKeels(cfg, stations));
 
   // Cessna 172 v2: low crown rib under the windshield (glare shield)

@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
+import { getWingJoinTube } from '../../core/geometry/joinTube';
 import type { ThreeEvent } from '@react-three/fiber';
 import { ContactShadows, Edges, GizmoHelper, GizmoViewcube, Grid, Line } from '@react-three/drei';
 import { usePlaneStore } from '../../store/usePlaneStore';
@@ -102,6 +103,9 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
     const upVec = new THREE.Vector3(0, 1, 0);
     const N = isStress ? 10 : 1;
     const uMax = 0.98;
+    // Flying wing on a joiner tube: the spars start at the root ribs (the pod side), not across the pod
+    const tube = getWingJoinTube(cfg);
+    const uMin = tube ? tube.zPod / (cfg.wingspan / 2) : 0;
 
     for (const sp of cfg.spars) {
       if (!sp.enabled) continue;
@@ -119,8 +123,8 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
             : afInfo.midZ;
       for (const side of [-1, 1] as const) {
         for (let k = 0; k < N; k++) {
-          const ua = (k / N) * uMax;
-          const ub = ((k + 1) / N) * uMax;
+          const ua = uMin + (k / N) * (uMax - uMin);
+          const ub = uMin + ((k + 1) / N) * (uMax - uMin);
           const st0 = getWingStation3D(cfg, ua, side, stress, applyFlex);
           const st1 = getWingStation3D(cfg, ub, side, stress, applyFlex);
           const p0 = new THREE.Vector3(...airfoilPointToWorld(fx, fyAt(st0.chord), st0));

@@ -5,10 +5,11 @@ import { getBuildStyle } from '../buildStyle';
 import { isV2BoxKit } from '../geometry/fuselageShape';
 import { getMaterial } from '../materials/materials';
 import { airfoilPointToWorld, getWingRootU, getWingStation3D } from '../geometry/stations';
+import { getWingJoinTube } from '../geometry/joinTube';
 import { getFuseInnerWidth, getFuseSideThickness, type FormerSlot } from './fuseSides';
 import { unionPolygons } from './clipper';
 import { Y, Z, NEG, X, frame } from './frames';
-import { RIB_FOIL_POINTS, SLOT_CLEARANCE_MM, type StructuralPart, type Vec2 } from './types';
+import { RIB_FOIL_POINTS, SLOT_CLEARANCE_MM, type StickPart, type StructuralPart, type Vec2 } from './types';
 
 /**
  * Spar joint of a plug-in high wing with struts (built-up, side-walled fuselage, carbon-tube main
@@ -66,6 +67,9 @@ export function getSparJoin(cfg: PlaneConfig) {
  */
 export function getSparCut(cfg: PlaneConfig, sp: SparConfig): { qty: number; lengthMm: number; perHalf: boolean } {
   const span = cfg.wingspan * 0.98;
+  // Flying wing on a joiner tube: every spar stops at the root rib (R0's inner face, the pod side)
+  const tube = getWingJoinTube(cfg);
+  if (tube) return { qty: 2, lengthMm: span / 2 - tube.zPod, perHalf: true };
   if (sp.id === 'main' && getSparJoin(cfg)) return { qty: 2, lengthMm: span / 2 - 0.5, perHalf: true };
   return { qty: 1, lengthMm: span, perHalf: false };
 }
@@ -136,6 +140,58 @@ export function buildSparBox(cfg: PlaneConfig): StructuralPart[] {
       outline: rect(0, zIn / cosD, -gap / 2, gap / 2),
       holes: [],
       instances: caps,
+    },
+  ];
+}
+
+/**
+ * Flying wing joiner tube's spar box caps: a ply strip above and one below the tube, across the pod
+ * between the two ply box formers (getWingJoinTube), closing the tunnel the tube slides through.
+ */
+export function buildJoinTubeBox(cfg: PlaneConfig): StructuralPart[] {
+  const jt = getWingJoinTube(cfg);
+  if (!jt) return [];
+  const off = jt.gap / 2 + jt.t / 2;
+  return [
+    {
+      id: 'spar_box_cap',
+      label: `Spar Box: Cap Atas/Bawah (tube Ø${jt.d})`,
+      kind: 'wing_joiner',
+      material: jt.material,
+      thicknessMm: jt.t,
+      outline: [
+        [-jt.capHalf, -jt.gap / 2],
+        [jt.capHalf, -jt.gap / 2],
+        [jt.capHalf, jt.gap / 2],
+        [-jt.capHalf, jt.gap / 2],
+      ],
+      holes: [],
+      // u = +Z (span), v = +X, w = +Y
+      instances: [1, -1].map((s) => frame(Z, X, Y, new THREE.Vector3(jt.x, jt.yc + s * off, 0))),
+    },
+  ];
+}
+
+/** The flying wing's joiner tube (bought carbon tube, cut list): one piece through both wings' inner ribs and the pod. */
+export function joinTubeSticks(cfg: PlaneConfig): StickPart[] {
+  const jt = getWingJoinTube(cfg);
+  if (!jt) return [];
+  const r = jt.d / 2;
+  const ring = (z: number) =>
+    Array.from({ length: 12 }, (_, k) => {
+      const a = (k / 12) * Math.PI * 2;
+      return new THREE.Vector3(jt.x + r * Math.cos(a), jt.yc + r * Math.sin(a), z);
+    });
+  const rIn = Math.max(0.5, r - 1);
+  return [
+    {
+      id: 'wing_joiner_tube',
+      label: 'Joiner Spar Sayap (tube)',
+      kind: 'spar_joiner',
+      material: 'carbon_tube',
+      sectionLabel: `Ø${jt.d} tube`,
+      sectionArea: Math.PI * (r * r - rIn * rIn),
+      pieces: [[ring(-jt.halfL), ring(jt.halfL)]],
     },
   ];
 }

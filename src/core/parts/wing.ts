@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
+import { getWingJoinTube } from '../geometry/joinTube';
 import { airfoilPointToWorld, getTipExtMm, getWingRibU, getWingRootU, getWingStation3D, getWingSurfaceZones } from '../geometry/stations';
 import type { WingStressResult } from '../structure/wingStress';
 import { clipU, getWingStock } from './builtupStock';
@@ -247,6 +248,8 @@ export function buildWingParts(
   const joiner = planJoiner(cfg, foil, ribUs.map((u) => ribStation(u).z));
   // Strutted plug-in high wing: the carbon main spar stubs and the spar box replace the ply joiner
   const sparJoin = getSparJoin(cfg) != null;
+  // Built-up flying wing: a short carbon tube through the pod joins the halves (no ply joiner)
+  const tube = getWingJoinTube(cfg);
   const enabledSpars = cfg.spars.filter((sp) => sp.enabled);
   const stock = getWingStock(cfg);
   const jigBoardY = jigBoardLevel(cfg, foil, ribUs, throughFuse);
@@ -317,7 +320,13 @@ export function buildWingParts(
       holes.push({ shape: 'square', cx: c.x, cy: c.y, w: lock.thickness + SLOT_CLEARANCE_MM, h: lock.height + SLOT_CLEARANCE_MM, layer: 'LOCK_TAB_SLOT' });
     }
 
-    if (!sparJoin && Math.abs(st0.z) <= joiner.halfL + 0.5) {
+    // Flying wing: the joiner tube runs level through the inner ribs (its line in this rib's frame)
+    if (tube && Math.abs(st0.z) <= tube.halfL + 0.5) {
+      const c = new THREE.Vector3(tube.x, tube.yc, st0.z).applyMatrix4(ribMatrix(st0).invert());
+      holes.push({ shape: 'round', cx: c.x, cy: c.y, w: tube.hole, h: tube.hole, layer: 'JOINER_TUBE' });
+    }
+
+    if (!sparJoin && !tube && Math.abs(st0.z) <= joiner.halfL + 0.5) {
       // Joiner slot: the joiner's centre point expressed in this rib's local frame
       const toLocal = ribMatrix(st0).invert();
       const c = new THREE.Vector3(joiner.x, joiner.yAt(st0.z), st0.z).applyMatrix4(toLocal);
@@ -434,7 +443,7 @@ export function buildWingParts(
 
   const ribs = parts.splice(0);
   // ---- WING DIHEDRAL JOINER (vertical plate just aft of the main spar; ends flush at a rib) ----
-  if (!sparJoin) {
+  if (!sparJoin && !tube) {
     const { material } = resolvePartSpec(cfg, 'wing_joiner', cfg.materials.wingJoiner, joiner.thickness);
     const { halfL, height: joinH, x } = joiner;
     const dy = halfL * Math.tan((cfg.dihedralDeg * Math.PI) / 180);
