@@ -8,11 +8,9 @@ import {
   FLYING_STYLE_BY_PLANE_TYPE,
   HIGH_WING_LOADING_G_DM2,
   LOW_WING_LOADING_G_DM2,
-  MIN_SERVO_TORQUE_BY_WINGSPAN,
   MM_PER_INCH,
   MOTOR_DB,
-  SERVO_DB,
-  SERVO_TORQUE_PER_KG_AUW,
+  recommendServos,
   TARGET_BATTERY_MASS_FRACTION,
   TARGET_PROP_TO_WINGSPAN_RATIO,
   THRUST_TO_WEIGHT_BY_STYLE,
@@ -22,7 +20,6 @@ import {
   type MotorClass,
   type PropRec,
   type Recommendation,
-  type ServoClass,
 } from './electronicsDb';
 
 /**
@@ -198,15 +195,6 @@ function buildPropRec(motor: MotorClass, cfg: PlaneConfig, wingLoadingGDm2: numb
   };
 }
 
-function selectServo(cfg: PlaneConfig, auwG: number, style: FlyingStyle): ServoClass {
-  const auwTorque = (auwG / 1000) * SERVO_TORQUE_PER_KG_AUW[style];
-  const spanFloor =
-    MIN_SERVO_TORQUE_BY_WINGSPAN.find((rule) => cfg.wingspan >= rule.minSpanMm)?.minTorqueKgCm ?? 0.5;
-  const requiredTorque = Math.max(auwTorque, spanFloor);
-  const match = SERVO_DB.find((s) => s.torqueKgCm.typical >= requiredTorque);
-  return match ?? SERVO_DB[SERVO_DB.length - 1];
-}
-
 /**
  * Pure recommendation engine for RC plane electronics.
  * Does not access store state and never mutates `cfg`.
@@ -227,7 +215,7 @@ export function recommendElectronics(
   const esc = selectEsc(motor);
   const battery = selectBattery(motor, esc, motorCount, auwG, flyingStyle);
   const prop = buildPropRec(motor, cfg, wingLoadingGDm2);
-  const servos = selectServo(cfg, auwG, flyingStyle);
+  const servoSizing = recommendServos(cfg, flyingStyle, wb);
 
   const totalTypicalThrustG = motor.thrustG.typical * motorCount;
   const estThrustToWeight = totalTypicalThrustG / Math.max(auwG, 1);
@@ -235,6 +223,7 @@ export function recommendElectronics(
   const notes: string[] = [
     `Estimasi rasio dorong/berat (T/W): ${estThrustToWeight.toFixed(2)} pada berat terbang ${Math.round(auwG)} g (wing loading ${wingLoadingGDm2.toFixed(1)} g/dm², gaya ${buildStyle === 'builtup' ? 'Built-up' : 'Hybrid'}).`,
     `ESC ${esc.label} menyediakan cadangan arus minimal ${Math.round((ESC_CURRENT_HEADROOM - 1) * 100)}% di atas arus maks motor (${motor.maxCurrentA.max} A).`,
+    `Servo utama ${servoSizing.primary.label} (${servoSizing.totalCount} buah total) dihitung dari momen engsel bidang kendali dengan faktor keamanan 2.5×.`,
   ];
 
   if (motorCount === 2) {
@@ -245,6 +234,9 @@ export function recommendElectronics(
   }
   if (wingLoadingGDm2 >= HIGH_WING_LOADING_G_DM2) {
     notes.push('Wing loading relatif tinggi: pilih pitch baling-baling lebih besar agar kecepatan jelajah cukup dan hindari stall.');
+  }
+  if (servoSizing.surfaces.some((s) => s.role === 'steering')) {
+    notes.push('Roda hidung (tricycle steering) disarankan memakai servo metal gear agar tahan benturan saat mendarat.');
   }
   notes.push('Selalu periksa spesifikasi aktual pabrikan dan ulangi pengecekan CG setelah memasang komponen.');
 
@@ -259,7 +251,9 @@ export function recommendElectronics(
     esc,
     battery,
     prop,
-    servos,
+    servos: servoSizing.primary,
+    servoBreakdown: servoSizing.surfaces,
+    totalServoCount: servoSizing.totalCount,
     notes,
   };
 }

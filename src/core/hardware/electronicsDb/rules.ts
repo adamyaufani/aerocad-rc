@@ -68,26 +68,91 @@ export const HIGH_WING_LOADING_G_DM2 = 45;
 export const TARGET_PROP_TO_WINGSPAN_RATIO = 0.17;
 
 /**
- * Minimum servo torque (kg·cm) per kg of AUW as a conservative Stage 1 baseline.
- * Stage 2 replaces this with hinge-moment torque computed from control surface area and airspeed.
+ * Standard sea-level air density (kg/m³) and gravitational acceleration (m/s²)
+ * used to compute aerodynamic hinge moments in kg·cm.
  */
-export const SERVO_TORQUE_PER_KG_AUW: Record<FlyingStyle, number> = {
-  trainer: 1.4,
-  sport: 1.8,
-  aerobatic: 2.3,
-  fpv_efficiency: 1.4,
-  edf_jet: 2.2,
-};
+export const AIR_DENSITY_KG_M3 = 1.225;
+export const GRAVITY_M_S2 = 9.81;
 
 /**
- * Minimum servo torque floor (kg·cm) by wingspan (mm) so larger airframes with longer pushrods
- * and heavier balsa/foam control surfaces never receive fragile micro 3.7g/5g servos.
+ * Plain-flap aerodynamic hinge-moment coefficient slope C_h,delta (per radian)
+ * from Glauert thin-airfoil theory for typical 20–30% chord RC control surfaces.
+ * Hinge moment: M_h = 0.5 * rho * V^2 * S * c * (HINGE_MOMENT_COEFF_SLOPE * sin(delta)).
  */
-export const MIN_SERVO_TORQUE_BY_WINGSPAN: { minSpanMm: number; minTorqueKgCm: number }[] = [
-  { minSpanMm: 1600, minTorqueKgCm: 2.0 },
-  { minSpanMm: 1100, minTorqueKgCm: 1.5 },
-  { minSpanMm: 800, minTorqueKgCm: 0.9 },
-  { minSpanMm: 0, minTorqueKgCm: 0.5 },
+export const HINGE_MOMENT_COEFF_SLOPE = 0.55;
+
+/**
+ * Multiplier applied to raw aerodynamic hinge moment to obtain required servo stall torque:
+ * ~2.0× stall-to-operating torque margin (servos shouldn't stall in flight) plus ~25% for
+ * linkage friction, clevis drag, and gusts -> 2.5× total.
+ */
+export const SERVO_TORQUE_SAFETY_FACTOR = 2.5;
+
+/**
+ * Standard servo output arm max half-travel (degrees).
+ * Used to compute mechanical advantage sin(delta) / sin(SERVO_MAX_TRAVEL_DEG) when a surface
+ * needs less deflection than the servo's full travel (standard RC linkage setup).
+ */
+export const SERVO_MAX_TRAVEL_DEG = 45;
+
+/**
+ * Gust / maneuver speed multiplier over nominal flight speed (max of cfg.sim.airspeedKmh
+ * and aerodynamic cruiseSpeedKmh) for primary flight control surfaces.
+ */
+export const SERVO_DESIGN_SPEED_FACTOR = 1.1;
+
+/**
+ * Approach speed multiplier over nominal cruise airspeed for landing flaps (flaps are
+ * deployed at low speed, not full cruise speed).
+ */
+export const FLAP_DESIGN_SPEED_FACTOR = 0.75;
+
+/**
+ * Assumed max control surface deflection (degrees) per flying style for torque sizing:
+ * - trainer / fpv_efficiency: moderate throws for smooth control
+ * - sport: higher authority for rolls/loops
+ * - aerobatic: 3D throws (40°)
+ * - edf_jet: tighter throws at high airspeed
+ */
+export const CONTROL_DEFLECTION_DEG_BY_STYLE: Record<FlyingStyle, number> = {
+  trainer: 25,
+  sport: 28,
+  aerobatic: 40,
+  fpv_efficiency: 22,
+  edf_jet: 20,
+};
+
+/** Full flap deflection angle (degrees), matching FLAP_MAX_DEG in aerodynamics.ts. */
+export const FLAP_DEFLECTION_DEG = 40;
+
+/**
+ * Airspeed threshold (km/h, nominal cruise) above which metal-gear servos are recommended
+ * to resist flutter, blowback, and high-speed control loads.
+ */
+export const METAL_GEAR_SPEED_THRESHOLD_KMH = 75;
+
+/**
+ * Minimum torque (kg·cm) per kg of AUW for a tricycle nose-wheel steering servo
+ * to survive taxiing and landing ground shocks.
+ */
+export const STEERING_TORQUE_PER_KG_AUW = 1.5;
+
+/**
+ * Gentle airframe durability floor (kg·cm per kg of AUW) so heavier models with long
+ * pushrods never get fragile 3.7 g micro servos even on small secondary surfaces (e.g. rudder).
+ */
+export const AUW_DURABILITY_TORQUE_PER_KG = 0.9;
+
+/**
+ * Minimum servo torque floor (kg·cm) by control surface area (cm²) so large balsa/foam
+ * surfaces with longer pushrods never receive fragile micro plastic gears even at low speed.
+ */
+export const MIN_SERVO_TORQUE_BY_SURFACE_AREA: { minAreaCm2: number; minTorqueKgCm: number }[] = [
+  { minAreaCm2: 450, minTorqueKgCm: 3.5 },
+  { minAreaCm2: 260, minTorqueKgCm: 2.2 },
+  { minAreaCm2: 120, minTorqueKgCm: 1.5 },
+  { minAreaCm2: 60, minTorqueKgCm: 0.9 },
+  { minAreaCm2: 0, minTorqueKgCm: 0.5 },
 ];
 
 /**

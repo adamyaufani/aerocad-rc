@@ -109,6 +109,34 @@ export interface ServoClass {
   weightG: Range;
 }
 
+/** Control surface role evaluated during servo torque sizing. */
+export type ControlSurfaceRole = 'aileron' | 'elevon' | 'flap' | 'elevator' | 'rudder' | 'steering';
+
+/** Per-surface aerodynamic hinge-moment estimate and matched servo class. */
+export interface SurfaceServoRec {
+  role: ControlSurfaceRole;
+  /** Number of servos serving this role (e.g. 2 for ailerons, 1 for elevator). */
+  servoCount: number;
+  /** Control surface span driven by ONE servo (mm); 0 for nose-wheel steering. */
+  spanMm: number;
+  /** Mean control surface chord (mm); 0 for nose-wheel steering. */
+  chordMm: number;
+  /** Surface area driven by ONE servo (cm²); 0 for nose-wheel steering. */
+  areaCm2: number;
+  /** Design airspeed used for hinge-moment calculation (km/h). */
+  designSpeedKmh: number;
+  /** Assumed maximum deflection angle (degrees). */
+  deflectionDeg: number;
+  /** Raw aerodynamic hinge moment about the hinge line (kg·cm). */
+  hingeMomentKgCm: number;
+  /** Required servo stall torque after safety factor and durability floor (kg·cm). */
+  requiredTorqueKgCm: number;
+  /** Whether metal gears are recommended (high speed, 3D throws, or ground shock). */
+  requireMetalGears: boolean;
+  /** Recommended servo class for this surface. */
+  servo: ServoClass;
+}
+
 /** Generic FPV component class (populated in Stage 3). */
 export interface FpvComponentClass {
   id: string;
@@ -142,7 +170,12 @@ export interface Recommendation {
   esc: EscClass;
   battery: BatteryClass;
   prop: PropRec;
+  /** Primary (governing) servo class capable of driving the most demanding surface. */
   servos: ServoClass;
+  /** Per-surface servo sizing breakdown (hinge moment, required torque, count, class). */
+  servoBreakdown: SurfaceServoRec[];
+  /** Total recommended servo count across all active surfaces and steering. */
+  totalServoCount: number;
   fpv?: FpvKit;
   /** User-facing guidance and caveats in Indonesian. */
   notes: string[];
