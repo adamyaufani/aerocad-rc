@@ -3,7 +3,8 @@ import { PLANE_PRESETS, WING_VARIANTS } from '../../store/presets';
 import { applyBuildStyle } from '../buildStyle';
 import type { BuildStyle, PlaneConfig } from '../types';
 import { getEscSize, getMotorSize, getServoSize, getVtxSize } from '../hardware/componentSizes';
-import { recommendElectronics } from '../hardware/recommend';
+import { computeBatteryMetrics } from '../aero/battery';
+import { batteryMaxContinuousA, recommendElectronics } from '../hardware/recommend';
 import {
   BATTERY_DB,
   BATTERY_DISCHARGE_HEADROOM,
@@ -42,8 +43,15 @@ describe('electronicsDb — catalog consistency with componentSizes.ts', () => {
       expectValidRange(m.thrustG, `${m.id}.thrustG`);
       expectValidRange(m.maxCurrentA, `${m.id}.maxCurrentA`);
       expectValidRange(m.weightG, `${m.id}.weightG`);
-      expectValidRange(m.propDiaIn, `${m.id}.propDiaIn`);
-      expectValidRange(m.propPitchIn, `${m.id}.propPitchIn`);
+      if (m.application === 'edf') {
+        expect(m.fanDiaMm, `${m.id}.fanDiaMm`).toBeGreaterThan(0);
+        expect(m.propDiaIn, `${m.id}.propDiaIn`).toBeUndefined();
+        expect(m.propPitchIn, `${m.id}.propPitchIn`).toBeUndefined();
+      } else {
+        expectValidRange(m.propDiaIn!, `${m.id}.propDiaIn`);
+        expectValidRange(m.propPitchIn!, `${m.id}.propPitchIn`);
+        expect(m.fanDiaMm, `${m.id}.fanDiaMm`).toBeUndefined();
+      }
     }
     for (const e of ESC_DB) {
       expectValidRange(e.continuousA, `${e.id}.continuousA`);
@@ -54,6 +62,7 @@ describe('electronicsDb — catalog consistency with componentSizes.ts', () => {
       expectValidRange(b.capacityMah, `${b.id}.capacityMah`);
       expectValidRange(b.cRating, `${b.id}.cRating`);
       expectValidRange(b.weightG, `${b.id}.weightG`);
+      expect(b.parallelP, `${b.id}.parallelP`).toBeGreaterThanOrEqual(1);
     }
     for (const s of SERVO_DB) {
       expectValidRange(s.torqueKgCm, `${s.id}.torqueKgCm`);
@@ -108,15 +117,10 @@ describe('computeHingeMomentKgCm — aerodynamic scaling laws', () => {
     const base = computeHingeMomentKgCm(300, 50, 50, 25);
     expect(base).toBeGreaterThan(0);
 
-    // 2× speed -> 4× hinge moment (q ~ V^2)
     expect(computeHingeMomentKgCm(300, 50, 100, 25)).toBeCloseTo(base * 4, 6);
-    // 2× span -> 2× hinge moment
     expect(computeHingeMomentKgCm(600, 50, 50, 25)).toBeCloseTo(base * 2, 6);
-    // 2× chord -> 4× hinge moment (area * moment arm ~ c^2)
     expect(computeHingeMomentKgCm(300, 100, 50, 25)).toBeCloseTo(base * 4, 6);
-    // Larger deflection -> larger hinge moment
     expect(computeHingeMomentKgCm(300, 50, 50, 40)).toBeGreaterThan(base);
-    // Zero inputs -> 0
     expect(computeHingeMomentKgCm(0, 50, 50, 25)).toBe(0);
   });
 });
@@ -130,7 +134,8 @@ describe('recommendElectronics — all presets × build styles', () => {
 
       it('returns a complete recommendation without mutating cfg', () => {
         expect(JSON.stringify(cfg)).toBe(snapshotBefore);
-        expect(rec.auwG).toBeGreaterThan(0);
+        expect(rec.airframeMassG).toBeGreaterThan(0);
+        expect(rec.auwG).toBeGreaterThan(rec.airframeMassG);
         expect(rec.wingAreaDm2).toBeGreaterThan(0);
         expect(rec.wingLoadingGDm2).toBeGreaterThan(0);
         expect(rec.motor.compatibleModes).toContain(cfg.propulsion.mode);
@@ -145,28 +150,34 @@ describe('recommendElectronics — all presets × build styles', () => {
         expect(rec.notes.length).toBeGreaterThan(0);
       });
 
-      it('sizes ESC continuous current >= motor max current × headroom and matches cell count', () => {
+      it('respects cfg battery chemistry and cell count, with ESC and battery headroom', () => {
+        expect(rec.battery.chemistry).toBe(cfg.battery.chemistry);
+        expect(rec.battery.cellsS).toBe(cfg.battery.cellsS);
+        expect(rec.motor.cellsS).toContain(rec.battery.cellsS);
+        expect(rec.esc.cellsS).toContain(rec.battery.cellsS);
         expect(rec.esc.continuousA.typical).toBeGreaterThanOrEqual(
           rec.motor.maxCurrentA.max * ESC_CURRENT_HEADROOM,
         );
-        expect(rec.esc.cellsS).toContain(rec.battery.cellsS);
-      });
-
-      it('sizes battery discharge capacity >= total motor max current × headroom', () => {
         const totalMaxCurrentA = rec.motor.maxCurrentA.max * rec.motorCount;
-        const batteryContinuousA = (rec.battery.capacityMah.typical / 1000) * rec.battery.cRating.min;
-        expect(batteryContinuousA).toBeGreaterThanOrEqual(
+        expect(batteryMaxContinuousA(rec.battery)).toBeGreaterThanOrEqual(
           totalMaxCurrentA * BATTERY_DISCHARGE_HEADROOM,
         );
-        expect(rec.motor.cellsS).toContain(rec.battery.cellsS);
       });
 
-      it('matches prop diameter strictly inside the recommended motor class', () => {
-        expectValidRange(rec.prop.diameterIn, 'prop.diameterIn');
-        expectValidRange(rec.prop.pitchIn, 'prop.pitchIn');
-        expect(rec.prop.diameterIn.min).toBeGreaterThanOrEqual(rec.motor.propDiaIn.min);
-        expect(rec.prop.diameterIn.max).toBeLessThanOrEqual(rec.motor.propDiaIn.max);
-        expect(rec.prop.diameterMm.typical).toBe(Math.round(rec.prop.diameterIn.typical * MM_PER_INCH));
+      it('matches prop diameter or EDF fanDiaMm cleanly to the motor class', () => {
+        if (rec.motor.application === 'edf') {
+          expect(rec.prop.fanDiaMm).toBe(rec.motor.fanDiaMm);
+          expect(rec.prop.diameterIn).toBeUndefined();
+          expect(rec.prop.diameterMm).toBeUndefined();
+          expect(rec.prop.pitchIn).toBeUndefined();
+        } else {
+          expect(rec.prop.fanDiaMm).toBeUndefined();
+          expectValidRange(rec.prop.diameterIn!, 'prop.diameterIn');
+          expectValidRange(rec.prop.pitchIn!, 'prop.pitchIn');
+          expect(rec.prop.diameterIn!.min).toBeGreaterThanOrEqual(rec.motor.propDiaIn!.min);
+          expect(rec.prop.diameterIn!.max).toBeLessThanOrEqual(rec.motor.propDiaIn!.max);
+          expect(rec.prop.diameterMm!.typical).toBe(Math.round(rec.prop.diameterIn!.typical * MM_PER_INCH));
+        }
       });
 
       it('keeps typical thrust-to-weight ratio strictly inside the style target band', () => {
@@ -212,7 +223,106 @@ describe('recommendElectronics — all presets × build styles', () => {
   });
 });
 
-describe('recommendElectronics — Stage 2 servo breakdown, overrides, and edge cases', () => {
+describe('recommendElectronics — chemistry, iterative AUW stability, EDF, and overrides', () => {
+  it('gives flying_wing (4S Li-ion 18650) a 4S Li-ion recommendation within the pack current limit', () => {
+    const rec = recommendElectronics(configFor(PLANE_PRESETS.flying_wing.config, 'builtup'));
+    expect(rec.battery.chemistry).toBe('liion_18650');
+    expect(rec.battery.cellsS).toBe(4);
+    expect(rec.motor.cellsS).toContain(4);
+    expect(rec.esc.cellsS).toContain(4);
+    expect(batteryMaxContinuousA(rec.battery)).toBeGreaterThanOrEqual(
+      rec.motor.maxCurrentA.max * BATTERY_DISCHARGE_HEADROOM,
+    );
+    // Upgraded 1P -> 2P for low-C Li-ion and explained in notes
+    expect(rec.battery.parallelP).toBe(2);
+    expect(rec.notes.some((n) => n.includes('Li-ion'))).toBe(true);
+  });
+
+  it('gives delta (4S) a 4S-compatible motor, ESC, and 4S battery', () => {
+    for (const style of STYLES) {
+      const rec = recommendElectronics(configFor(PLANE_PRESETS.delta.config, style));
+      expect(rec.battery.cellsS).toBe(4);
+      expect(rec.battery.chemistry).toBe('lipo');
+      expect(rec.motor.cellsS).toContain(4);
+      expect(rec.esc.cellsS).toContain(4);
+    }
+  });
+
+  it('allows ignoring current battery chemistry/cell count via ignoreCurrentBattery option', () => {
+    const wingCfg = configFor(PLANE_PRESETS.flying_wing.config, 'builtup');
+    const recFree = recommendElectronics(wingCfg, { ignoreCurrentBattery: true });
+    expect(recFree.battery.chemistry).toBe('lipo');
+  });
+
+  it('warns in Indonesian when a low-C Li-ion pack cannot cover a high-current EDF draw', () => {
+    const edfLiIon = clone(PLANE_PRESETS.jet_edf.config);
+    edfLiIon.battery.chemistry = 'liion_18650';
+    edfLiIon.battery.cellsS = 4;
+    const rec = recommendElectronics(edfLiIon);
+    expect(rec.battery.chemistry).toBe('liion_18650');
+    expect(rec.notes.some((n) => n.includes('Peringatan arus baterai'))).toBe(true);
+  });
+
+  it('does not depend on cfg existing motor/prop/ESC/battery weights and is stable on re-run', () => {
+    const baseCfg = configFor(PLANE_PRESETS.trainer_v2.config, 'builtup');
+    const first = recommendElectronics(baseCfg);
+    const second = recommendElectronics(baseCfg);
+    expect(second).toEqual(first);
+
+    // Mutate existing propulsion/battery masses (keeping CAD physical dimensions identical)
+    // -> airframe mass, estimated AUW, and all recommendations must stay bit-for-bit identical
+    const bm = computeBatteryMetrics(baseCfg.battery);
+    const mutated = clone(baseCfg);
+    mutated.propulsion.motorWeightG = 70;
+    mutated.electronics.esc.weightG = 45;
+    mutated.battery.manualOverride = true;
+    mutated.battery.customLengthMm = bm.lengthMm;
+    mutated.battery.customWidthMm = bm.widthMm;
+    mutated.battery.customHeightMm = bm.heightMm;
+    mutated.battery.customWeightG = 900;
+    const afterMutate = recommendElectronics(mutated);
+    expect(afterMutate.airframeMassG).toBeCloseTo(first.airframeMassG, 4);
+    expect(afterMutate.auwG).toBeCloseTo(first.auwG, 4);
+    expect(afterMutate.motor.id).toBe(first.motor.id);
+    expect(afterMutate.esc.id).toBe(first.esc.id);
+    expect(afterMutate.battery.id).toBe(first.battery.id);
+
+    // Even with an extreme 450 g motor + 400 mm prop + 180 g ESC + 900 g battery in cfg, those gear masses are excluded
+    const extreme = clone(mutated);
+    extreme.propulsion.motorWeightG = 450;
+    extreme.propulsion.propDiaMm = 400;
+    extreme.electronics.esc.weightG = 180;
+    const afterExtreme = recommendElectronics(extreme);
+    expect(afterExtreme.motor.id).toBe(first.motor.id);
+    expect(afterExtreme.esc.id).toBe(first.esc.id);
+    expect(afterExtreme.battery.id).toBe(first.battery.id);
+    expect(Math.abs(afterExtreme.auwG - first.auwG)).toBeLessThan(20);
+
+    // Applying recommended weights back into cfg and re-running yields the exact same picks
+    const applied = clone(baseCfg);
+    applied.propulsion.motorWeightG = first.motor.weightG.typical;
+    applied.propulsion.propDiaMm = first.prop.diameterMm!.typical;
+    applied.electronics.esc.weightG = first.esc.weightG.typical;
+    applied.battery.manualOverride = true;
+    applied.battery.customLengthMm = bm.lengthMm;
+    applied.battery.customWidthMm = bm.widthMm;
+    applied.battery.customHeightMm = bm.heightMm;
+    applied.battery.customWeightG = first.battery.weightG.typical;
+    const afterApply = recommendElectronics(applied);
+    expect(afterApply.motor.id).toBe(first.motor.id);
+    expect(afterApply.esc.id).toBe(first.esc.id);
+    expect(afterApply.battery.id).toBe(first.battery.id);
+    expect(afterApply.auwG).toBeCloseTo(first.auwG, 0);
+  });
+
+  it('uses fanDiaMm (without inch/pitch fields) on EDF PropRec', () => {
+    const rec = recommendElectronics(clone(PLANE_PRESETS.jet_edf.config));
+    expect(rec.prop.fanDiaMm).toBe(64);
+    expect(rec.prop.diameterIn).toBeUndefined();
+    expect(rec.prop.diameterMm).toBeUndefined();
+    expect(rec.prop.pitchIn).toBeUndefined();
+  });
+
   it('breaks down ailerons, flaps, elevator, rudder, and metal-gear steering for Cessna 172 v2', () => {
     const rec = recommendElectronics(configFor(PLANE_PRESETS.cessna172_v2.config, 'builtup'));
     const roles = rec.servoBreakdown.map((s) => s.role);
@@ -282,8 +392,7 @@ describe('recommendElectronics — Stage 2 servo breakdown, overrides, and edge 
         expect(rec.esc.continuousA.typical).toBeGreaterThanOrEqual(
           rec.motor.maxCurrentA.max * ESC_CURRENT_HEADROOM,
         );
-        const batteryContinuousA = (rec.battery.capacityMah.typical / 1000) * rec.battery.cRating.min;
-        expect(batteryContinuousA).toBeGreaterThanOrEqual(
+        expect(batteryMaxContinuousA(rec.battery)).toBeGreaterThanOrEqual(
           rec.motor.maxCurrentA.max * rec.motorCount * BATTERY_DISCHARGE_HEADROOM,
         );
         if (v.id === 'slope') {
@@ -308,14 +417,12 @@ describe('recommendElectronics — Stage 2 servo breakdown, overrides, and edge 
     expect(boomRec.fpv?.vtx.sizeClass).toBe('Full 30.5×30.5');
     expect(boomRec.fpv?.rx.band).toBe('868/915 MHz');
 
-    // Manual override: add FPV to a 7-servo Cessna 172 v2 -> needs >= 8 PWM channels (Full FC)
     const cessnaFpv = recommendElectronics(clone(PLANE_PRESETS.cessna172_v2.config), { includeFpv: true });
     expect(cessnaFpv.fpv).toBeDefined();
     expect(cessnaFpv.fpv!.fc.pwmOutputs.typical).toBeGreaterThanOrEqual(
       cessnaFpv.motorCount + cessnaFpv.totalServoCount,
     );
 
-    // Manual override: suppress FPV on flying_wing
     const wingLos = recommendElectronics(clone(PLANE_PRESETS.flying_wing.config), { includeFpv: false });
     expect(wingLos.fpv).toBeUndefined();
   });
