@@ -61,9 +61,10 @@ export function getTwinMotorMount(cfg: PlaneConfig): { x: number; y: number; z: 
   if (!n) return null;
   const st = getWingStation3D(cfg, n.zc / (cfg.wingspan / 2), 1, null, false);
   const foil = generateAirfoil(cfg.airfoil, RIB_FOIL_POINTS);
+  // Thrust line at the nacelle centre's chord line near the nose; straight ahead in world X
   const yc = getAirfoilMidAndHeightAt(foil, 0.1).midZ * st.chord;
-  const p = new THREE.Vector3(-n.lead, yc, 0).applyMatrix4(ribMatrix(st));
-  return { x: p.x, y: p.y, z: st.z };
+  const p = new THREE.Vector3(0, yc, 0).applyMatrix4(ribMatrix(st));
+  return { x: st.xLE - n.lead, y: p.y, z: st.z };
 }
 
 export function buildNacelleParts(cfg: PlaneConfig, foil: ReturnType<typeof generateAirfoil>): StructuralPart[] {
@@ -78,7 +79,11 @@ export function buildNacelleParts(cfg: PlaneConfig, foil: ReturnType<typeof gene
   // Box height: the motor, and room round the LE stock passing through the plates
   const H = Math.round(Math.max(n.gap, n.motor.diaMm * 0.85, (stock?.leHeightMm ?? 0) + 12));
   const tabLen = Math.max(6, Math.round(H / 4));
-  const yc = (chord: number) => getAirfoilMidAndHeightAt(foil, 0.1).midZ * chord;
+  // The box is laid out in world space (firewall square to the flight direction, beams level), whatever
+  // the sweep, taper, dihedral or washout at each plate; each plate maps it into its own rib frame
+  const mount = getTwinMotorMount(cfg)!;
+  const Xf = mount.x;
+  const Yc = mount.y;
   const out: StructuralPart[] = [];
 
   n.plateZs.forEach((z, k) => {
@@ -105,20 +110,22 @@ export function buildNacelleParts(cfg: PlaneConfig, foil: ReturnType<typeof gene
       } else loop = notchSurface(loop, uc - sp.sizeMm / 2, uc + sp.sizeMm / 2, h, mount === 'top' ? 'upper' : 'lower');
     }
     // Beam forward to the firewall, blending into the airfoil behind the LE stock
-    const v0 = yc(c);
-    const lo = v0 - H / 2;
-    const hi = v0 + H / 2;
+    const toLocal = ribMatrix(st).invert();
+    const L = (X: number, Y: number): Vec2 => {
+      const q = new THREE.Vector3(X, Y, st.z).applyMatrix4(toLocal);
+      return [q.x, q.y];
+    };
     const { upper, lower } = splitAtLE(loop);
     const x1 = (stock?.leMm ?? 0) + 6;
     const uT = Math.min(uBack - 8, x1 + H * 0.8);
-    const beam: Vec2[] = [
-      [-n.lead, lo],
-      [x1, lo],
-      [uT, Math.min(lo, vAt(lower, uT))],
-      [uT, Math.max(hi, vAt(upper, uT))],
-      [x1, hi],
-      [-n.lead, hi],
-    ];
+    const fLo = L(Xf, Yc - H / 2);
+    const fHi = L(Xf, Yc + H / 2);
+    const bLo = L(st.xLE + x1, Yc - H / 2);
+    const bHi = L(st.xLE + x1, Yc + H / 2);
+    const lo = Math.max(fLo[1], bLo[1]);
+    const hi = Math.min(fHi[1], bHi[1]);
+    const uF = L(Xf, Yc)[0];
+    const beam: Vec2[] = [fLo, bLo, [uT, Math.min(bLo[1], vAt(lower, uT))], [uT, Math.max(bHi[1], vAt(upper, uT))], bHi, fHi];
     loop = unionPolygons(loop, [beam]);
     // The LE stock runs on through both plates
     if (stock) {
@@ -128,12 +135,13 @@ export function buildNacelleParts(cfg: PlaneConfig, foil: ReturnType<typeof gene
     }
     // Firewall tab slots, open at the front edge
     for (const s of [-1, 1]) {
-      const vm = v0 + (s * H) / 4;
+      const Ym = Yc + (s * H) / 4;
+      const h2 = tabLen / 2 + SLOT_CLEARANCE_MM / 2;
       const r = subtractPolygon(loop, [
-        [-n.lead - 1, vm - tabLen / 2 - SLOT_CLEARANCE_MM / 2],
-        [-n.lead + n.tFw + SLOT_CLEARANCE_MM, vm - tabLen / 2 - SLOT_CLEARANCE_MM / 2],
-        [-n.lead + n.tFw + SLOT_CLEARANCE_MM, vm + tabLen / 2 + SLOT_CLEARANCE_MM / 2],
-        [-n.lead - 1, vm + tabLen / 2 + SLOT_CLEARANCE_MM / 2],
+        L(Xf - 1, Ym - h2),
+        L(Xf + n.tFw + SLOT_CLEARANCE_MM, Ym - h2),
+        L(Xf + n.tFw + SLOT_CLEARANCE_MM, Ym + h2),
+        L(Xf - 1, Ym + h2),
       ]);
       if (r.outline.length >= 3) loop = r.outline;
     }
@@ -141,7 +149,7 @@ export function buildNacelleParts(cfg: PlaneConfig, foil: ReturnType<typeof gene
     // (LE stock, spars), keeping a 6 mm web round everything
     const web = 6;
     const stops = [
-      -n.lead + n.tFw + web,
+      uF + n.tFw + web,
       ...(stock ? [0 - web / 2, stock.leMm + web] : []),
       ...spars.flatMap((sp) => {
         const uc = (sp.posPercent / 100) * c;
@@ -197,7 +205,6 @@ export function buildNacelleParts(cfg: PlaneConfig, foil: ReturnType<typeof gene
     [-reach, -H / 4 - tabLen / 2],
     [-g, -H / 4 - tabLen / 2],
   ];
-  const stC = getWingStation3D(cfg, n.zc / halfSpan, 1, null, false);
   out.push({
     id: 'nacelle_firewall',
     label: 'Nacelle Motor: Firewall (ply)',
@@ -207,11 +214,7 @@ export function buildNacelleParts(cfg: PlaneConfig, foil: ReturnType<typeof gene
     outline: fw,
     holes: motorMountHoles(cfg),
     // u across the span, v up, w forward; centred half its thickness behind the mount face
-    instances: ([1, -1] as const).map((side) => {
-      const st = getWingStation3D(cfg, n.zc / halfSpan, side, null, false);
-      const p = new THREE.Vector3(-n.lead + n.tFw / 2, yc(stC.chord), 0).applyMatrix4(ribMatrix(st));
-      return frame(Z, Y, NEG(X), p);
-    }),
+    instances: ([1, -1] as const).map((side) => frame(Z, Y, NEG(X), new THREE.Vector3(Xf + n.tFw / 2, Yc, side * mount.z))),
   });
   return out;
 }
