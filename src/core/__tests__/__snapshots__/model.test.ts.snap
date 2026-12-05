@@ -277,7 +277,7 @@ exports[`preset delta > style builtup > matches the key-numbers snapshot 1`] = `
     "wing_tip": 8,
   },
   "sheet": [
-    1465,
+    1377,
     909,
   ],
   "sticks": [
@@ -538,7 +538,7 @@ exports[`preset jet_edf > style hybrid > matches the key-numbers snapshot 1`] = 
 exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 490,
-  "cgPctMac": 18.4,
+  "cgPctMac": 18.3,
   "cutList": [
     "2x460 Leading Edge",
     "2x457 Aileron Hinge Spar (Sub-TE)",

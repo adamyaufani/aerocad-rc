@@ -5,6 +5,8 @@ import { getMaterial } from '../materials/materials';
 import { computeBatteryMetrics } from '../aero/battery';
 import { getFormerStationsX, getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
 import { getWingJoinTube } from '../geometry/joinTube';
+import { finStation, getTailFrame, getTailHinges } from '../geometry/tailPlanform';
+import { SLOT_CLEARANCE_MM } from './types';
 import { getFuseSideThickness } from './fuseSides';
 import { roundCorners } from './clipper';
 import { NEG, X, Y, Z, frame } from './frames';
@@ -51,6 +53,58 @@ function ellipseAngleAt(a: number, b: number, s: number): number {
   return sg * (lo + hi) / 2;
 }
 
+/** Former behind the battery where the pod's battery hatch ends (null: no hatch, the top is one sheet). */
+function getPodHatchEnd(cfg: PlaneConfig): number | null {
+  const tube = getWingJoinTube(cfg);
+  const podLen = getFuselagePodLength(cfg);
+  const formers = getFormerStationsX(cfg).sort((a, b) => a - b);
+  const bat = computeBatteryMetrics(cfg.battery);
+  const batEnd = cfg.battery.posX + bat.lengthMm / 2 + 4;
+  // (box pods: the wing runs through the side walls below the top, so the hatch may reach over it)
+  const wingFront = tube ? tube.plateXs[0] : podLen;
+  return formers.find((f) => f >= batEnd && f > 40 && f < wingFront - 5 && f < podLen - 40) ?? null;
+}
+
+/**
+ * Centre fin on a built-up flying wing pod: it stands on the pod's top sheet (root along the sheet's
+ * outer face), keyed by two tabs through slots in the sheet, between formers and behind the battery
+ * hatch. On a keeled pod the tabs land on the top keel's edge; on a box pod they reach a little into the bay.
+ */
+export function getPodFinPlan(cfg: PlaneConfig) {
+  if (getBuildStyle(cfg) !== 'builtup' || cfg.hasTail !== false) return null;
+  const tf = getTailFrame(cfg);
+  if (!tf.hasFin) return null;
+  const podLen = getFuselagePodLength(cfg);
+  const formers = getFormerStationsX(cfg).sort((a, b) => a - b);
+  if (formers.length < 3 || podLen < 80) return null;
+  const sheetT = resolvePartSpec(cfg, 'pod_top', cfg.materials.fuselage, SHEET_T_MM).thicknessMm;
+  const tF = getMaterial(cfg.materials.fuselage).thicknessMm;
+  const finT = getMaterial(cfg.materials.tail).thicknessMm;
+  // Outer face of the top sheet (the sheet lies on the formers' top line)
+  const topAt = (x: number) => {
+    const d = getFuseDimsAtX(cfg, Math.min(podLen, Math.max(0, x)));
+    return d.zc + d.h / 2 + sheetT;
+  };
+  const hatchEnd = getPodHatchEnd(cfg) ?? 0;
+  const a = Math.max(finStation(cfg, tf, 0).xLE, hatchEnd + tF / 2) + 6;
+  const b = Math.min(getTailHinges(cfg).xRud, podLen) - 6;
+  const tabLen = Math.min(14, Math.max(6, (b - a) * 0.2));
+  const clear = (x: number) => x - tabLen / 2 >= a && x + tabLen / 2 <= b && formers.every((f) => Math.abs(f - x) > tF / 2 + tabLen / 2 + 1);
+  const tabs: number[] = [];
+  if (b - a > tabLen)
+    for (const f of [0.25, 0.75]) {
+      const x0 = a + (b - a) * f;
+      for (let k = 0; k < 200; k++) {
+        const x = x0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2);
+        if (clear(x) && tabs.every((q) => Math.abs(q - x) > tabLen + 4)) {
+          tabs.push(x);
+          break;
+        }
+      }
+    }
+  return { topAt, tabs, tabLen, tabDepth: sheetT + (cfg.fuseShape === 'box' ? 4 : 0), finT };
+}
+
 /**
  * Flying wing pod (built-up): solid balsa sheets over the top and bottom of the formers, bent along the
  * pod's top / bottom line, nose to tail. Across the pod they cover the flat top of a chamfered pod, the
@@ -86,11 +140,8 @@ export function buildPodSheets(cfg: PlaneConfig): StructuralPart[] {
   const hasTopKeel = shape !== 'box';
 
   // Hatch: from the nose to the first former behind the battery, ahead of the wing's joiner
-  const bat = computeBatteryMetrics(cfg.battery);
-  const batEnd = cfg.battery.posX + bat.lengthMm / 2 + 4;
-  // (box pods: the wing runs through the side walls below the top, so the hatch may reach over it)
-  const wingFront = tube ? tube.plateXs[0] : podLen;
-  const hatchEnd = formers.find((f) => f >= batEnd && f > 40 && f < wingFront - 5 && f < podLen - 40);
+  const hatchEnd = getPodHatchEnd(cfg);
+  const fin = getPodFinPlan(cfg);
   const segs: { which: 'top' | 'bot'; id: string; label: string; x0: number; x1: number }[] = [
     { which: 'bot', id: 'pod_bottom', label: 'Pod Bottom Sheet', x0: 0, x1: podLen },
   ];
@@ -174,6 +225,7 @@ export function buildPodSheets(cfg: PlaneConfig): StructuralPart[] {
         const [fa, fb] = [ends[b], ends[b + 1]];
         if (which === 'bot' && fa < 1) continue;
         if (tube && fb > tube.plateXs[0] + 1 && fa < tube.plateXs[tube.plateXs.length - 1] - 1) continue;
+        if (which === 'top' && fin?.tabs.some((x) => x > fa && x < fb)) continue; // the fin stands here
         const ua = uAt(fa) + tF / 2 + HOLE_MARGIN_MM;
         const ub = uAt(fb) - tF / 2 - HOLE_MARGIN_MM;
         const len = Math.min(ub - ua, HOLE_MAX_LEN_MM, (ub - ua) * 0.6 + 2 * HOLE_MARGIN_MM);
@@ -202,6 +254,10 @@ export function buildPodSheets(cfg: PlaneConfig): StructuralPart[] {
         }
       }
     }
+    if (id === 'pod_top' && fin)
+      for (const x of fin.tabs)
+        if (x > x0 && x < x1)
+          holes.push({ shape: 'square', cx: uAt(x), cy: 0, w: fin.tabLen + SLOT_CLEARANCE_MM, h: fin.finT + SLOT_CLEARANCE_MM, layer: 'FIN_TAB_SLOT' });
     out.push({
       id,
       label,

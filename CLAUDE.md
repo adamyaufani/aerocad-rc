@@ -158,7 +158,7 @@ components/                 StartScreen ("Mulai Desain": base model → bahan �
 - Flying wing (isTaillessWing): tab Wing punya tombol variasi WING_VARIANTS (Plank / Swept / Delta / Slope Wing = swept forward, sayap lebih mundur di pod; mengganti sayap,
   pod, motor & elektronik, nama/bahan tetap; applyWingVariant); tab Body punya slider "Moncong" (setWingNoseReach: sayap & isi pod
   di belakangnya mundur, kamera tetap di hidung).
-  Flying wing tanpa opsi H-Stab; sirip tengah built-up: puncak fin menyambung ke rudder + lattice rata. Winglet: cfg.wingletPos
+  Flying wing tanpa opsi H-Stab; sirip tengah built-up: puncak fin menyambung ke rudder + lattice rata; akar fin & rudder mengikuti muka luar kulit atas pod (getPodFinPlan, podSheets.ts), 2 tab fin lewat slot FIN_TAB_SLOT di pod_top (pod ber-keel: tab menumpu keel atas; box: masuk 4 mm), rudder 1,5 mm di atas kulit. Winglet: cfg.wingletPos
   'tip' | 'root' (getWingletStation; 'root' = sirip kembar dekat pod, chord ≤ 1,4× tip chord, rata TE); winglet = part kit
   (parts/winglet.ts, kind 'winglet', kode WLET, bahan ekor) dengan profil yang sama dengan kulit 3D (wingletProfile: sudut wingletCorners + sapuan radius besar LE→atas, radius kecil di atas TE; 3D = ekstrusi
   profil yang sama), ditimbang dari part.

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getTailSheetTopY } from './fuseSheets';
+import { getPodFinPlan } from './podSheets';
 import type { PlaneConfig } from '../types';
 import { getMaterial } from '../materials/materials';
 import {
@@ -324,6 +325,28 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
         mp.finTabs.map((x) => rect(x - tf.L - mp.tabLen / 2, x - tf.L + mp.tabLen / 2, vBot, rootV(x - tf.L) + 1))
       );
     }
+    const podFin = mp ? null : getPodFinPlan(cfg);
+    // Flying wing pod: the root follows the top sheet's outer face, keyed by tabs through the sheet
+    const podRootV = podFin ? (u: number) => podFin.topAt(u + tf.L) - tf.hZ : null;
+    const below = (f: (u: number) => number, u0: number, u1: number, lift: number): Vec2[] => {
+      const k = 24;
+      const line = Array.from({ length: k + 1 }, (_, j): Vec2 => {
+        const u = u0 + ((u1 - u0) * j) / k;
+        return [u, f(u) + lift];
+      });
+      return [...line, [u1, -1e3], [u0, -1e3]];
+    };
+    if (podFin && podRootV) {
+      const u0 = Math.min(...finOutline.map(([u]) => u)) - 5;
+      const u1 = xr + 5;
+      const r = subtractPolygon(finOutline, below(podRootV, u0, u1, 0));
+      if (r.outline.length >= 3) finOutline = r.outline;
+      finFloor = Math.max(0, ...Array.from({ length: 13 }, (_, j) => podRootV(le(0) + ((xr - le(0)) * j) / 12)));
+      finOutline = unionPolygons(
+        finOutline,
+        podFin.tabs.map((x) => rect(x - tf.L - podFin.tabLen / 2, x - tf.L + podFin.tabLen / 2, podRootV(x - tf.L) - podFin.tabDepth, podRootV(x - tf.L) + 1))
+      );
+    }
     const ribY: number[] = [];
     const n = Math.max(1, Math.round(H / 45));
     for (let k = 1; k <= n; k++) ribY.push(finFloor + (k / (n + 1)) * (yTopFin - finFloor));
@@ -342,6 +365,13 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
       const r = subtractPolygon(rudOutline, rect(xr - 1, xr + hingeGap + mp.wire.d + 3, vw - hh, vw + hh));
       if (r.outline.length >= 3) rudOutline = r.outline;
       rudFloor = Math.max(rudFloor, vw + hh);
+    }
+    if (podRootV) {
+      // The rudder swings clear of the top sheet
+      const us = rudOutline.map(([u]) => u);
+      const r = subtractPolygon(rudOutline, below(podRootV, Math.min(...us) - 5, Math.max(...us) + 5, 1.5));
+      if (r.outline.length >= 3) rudOutline = r.outline;
+      rudFloor = Math.max(rudFloor, ...us.map((u) => podRootV(u) + 1.5));
     }
     tf.finZ.forEach((zOff, fi) => {
       const fFrame = frame(X, Y, Z, new THREE.Vector3(tf.L, tf.hZ, zOff));
