@@ -10,15 +10,16 @@ import { getMotorSize } from '../hardware/componentSizes';
 import { getLongeronCentres, getLongeronSize, notchedBoxOutline } from './builtupStock';
 import { NEG, X, Y, Z, frame, stationFrame } from './frames';
 import { getServoTrayPlan, getSteeringServoPlan } from './hardpoints';
-import { offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll, unionPolygons } from './clipper';
+import { clipToBox, offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll, unionPolygons } from './clipper';
 import { resolvePartSpec } from './overrides';
 import { buildFuseSides, getFuseInnerWidth, getFuseSideThickness, getV2WindowHeadY, type FormerSlot, type SideBand } from './fuseSides';
 import { buildFuseKeels, getKeelSpec, keelSlotsForFormer } from './fuseKeels';
+import { buildPodSheets } from './podSheets';
 import { getTailMountPlan } from './tail';
 import { buildTailSheets, getTurtleDeckPlan } from './fuseSheets';
 import { deckFormerCap } from './fuseDeck';
 import { buildJoinTubeBox, buildSparBox, sparBoxSlots } from './sparJoin';
-import { batteryShelfSlots, buildBatteryHatch, buildBatteryShelf, buildCrownSkins, buildDashCrown, getBatteryCentreY } from './batteryHatch';
+import { batteryShelfSlots, buildBatteryHatch, buildBatteryShelf, buildCrownSkins, buildDashCrown, getBatteryCentreY, getBatteryShelfPlan } from './batteryHatch';
 import { getTailFrame, stabStation } from '../geometry/tailPlanform';
 import { cleanLoop, clipV, holeInside, polyAreaCentroid, polyHole, vAt } from './polygon';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
@@ -278,9 +279,10 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
       outline = unionPolygons(outline, [cap]);
     }
 
-    // Flying wing pod on the joiner tube: slim 6 mm rims with big openings so the pod stays roomy. The
-    // spar box formers stay solid across the tube's tunnel (the cap strips glue there); the back one
-    // carries the wing locks' T-nuts below it
+    // Flying wing pod on the joiner tube: behind the spar box slim 6 mm rims with big openings so the
+    // pod stays roomy; ahead of it solid formers (battery / wiring passage only). The spar box formers
+    // stay solid across the tube's tunnel (the cap strips glue there); the back one carries the wing
+    // locks' T-nuts below it
     if (tube && !isFirewall) {
       const rect = (u0: number, u1: number, v0: number, v1: number): Vec2[] => [
         [u0, v0],
@@ -298,9 +300,27 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
         return rect(h.cx - h.w / 2 - m, h.cx + h.w / 2 + m, h.cy - h.h / 2 - m, h.cy + h.h / 2 + m);
       });
       if (isTubeBox) cuts.push(rect(-1e4, 1e4, tube.yc - dims.zc - tube.bandH / 2, tube.yc - dims.zc + tube.bandH / 2));
-      let open = [offsetPolygonRobust(outline, -V2_TAIL_RIM_MM)].filter((pc) => pc.length >= 3);
+      const inset = offsetPolygonRobust(outline, -V2_TAIL_RIM_MM);
+      let open = [inset].filter((pc) => pc.length >= 3);
+      // Ahead of the spar box (the nose, which takes the knocks) the formers stay solid: only an
+      // opening for the battery and its tray where they pass, else a round hole for the wiring
+      if (xRaw < tube.plateXs[0] - 1 && inset.length >= 3) {
+        const tray = getBatteryTrayPlan(cfg);
+        if (tray && x > tray.x0 - 1 && x < tray.x0 + tray.L + 1) {
+          const bw = Math.max(tray.W, computeBatteryMetrics(cfg.battery).widthMm) / 2 + 1;
+          const v0 = tray.yTop - tray.t - 1 - dims.zc;
+          const v1 = tray.yTop + computeBatteryMetrics(cfg.battery).heightMm + 2 - dims.zc;
+          open = [clipToBox(inset, -bw, bw, v0, v1)].filter((pc) => pc.length >= 3);
+        } else {
+          open = [];
+          const d = Math.min(20, Math.max(10, 0.3 * Math.min(fw, dims.h)));
+          const wire: PartHole = { shape: 'round', cx: 0, cy: 0, w: d, h: d, layer: 'LIGHTENING_HOLES' };
+          if (holeInside(wire, inset)) holes.push(wire);
+        }
+      }
       for (const cut of cuts) open = open.flatMap((pc) => subtractPolygonAll(pc, cut));
-      holes.splice(0, holes.length, ...fixed);
+      const wires = holes.filter((h) => h.layer === 'LIGHTENING_HOLES' && h.shape === 'round');
+      holes.splice(0, holes.length, ...fixed, ...wires);
       for (const pc of open) {
         const r = roundCorners(pc, 3);
         const loop = r.length >= 3 ? r : pc;
@@ -457,7 +477,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   if (sides.length) parts.push(...buildTailSheets(cfg, tailMount?.finTabs ?? [], tailMount?.tabLen ?? 0, tailMount?.tS ?? 0));
   if (box) parts.push(...buildMotorBox(cfg, box));
   parts.push(...buildSparBox(cfg), ...buildJoinTubeBox(cfg));
-  parts.push(...buildFuseKeels(cfg, stations));
+  parts.push(...buildFuseKeels(cfg, stations), ...buildPodSheets(cfg));
 
   // Cessna 172 v2: low crown rib under the windshield (glare shield)
   const dash = buildDashCrown(cfg);
@@ -469,14 +489,8 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   const shelf = buildBatteryShelf(cfg);
   if (shelf) parts.push(shelf, ...buildBatteryHatch(cfg));
   else {
-    const bat = computeBatteryMetrics(cfg.battery);
     const material = cfg.materials.batteryTray;
-    const t = getMaterial(material).thicknessMm;
-    const L = Math.min(Math.max(bat.lengthMm + 24, 95), Math.max(40, podLen - 12));
-    const W = Math.max(12, Math.min(Math.max(30, bat.widthMm + 16), getFuseInnerWidth(cfg, cfg.battery.posX) - 6));
-    const xMin = x0Body + 6;
-    const x0 = Math.min(Math.max(cfg.battery.posX - L / 2, xMin), Math.max(xMin, podLen - L - 6));
-    const yTop = getBatteryCentreY(cfg) - bat.heightMm / 2;
+    const { t, L, W, x0, yTop } = getBatteryTrayPlan(cfg)!;
     const slotV = W / 2 - 5;
     const holes: PartHole[] =
       W > 24
@@ -508,6 +522,22 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
 }
 
 /** Motor mount bolt pattern (cross / "X" mount) centred on the thrust line, in a plate's local (u, v). */
+/**
+ * Battery tray under the pack (fuselages without the Cessna slide-in shelf): its length, width, front x
+ * and top-face height (the battery's underside). Null when the Cessna shelf is used instead.
+ */
+export function getBatteryTrayPlan(cfg: PlaneConfig): { t: number; L: number; W: number; x0: number; yTop: number } | null {
+  if (getBatteryShelfPlan(cfg)) return null;
+  const bat = computeBatteryMetrics(cfg.battery);
+  const podLen = getFuselagePodLength(cfg);
+  const t = getMaterial(cfg.materials.batteryTray).thicknessMm;
+  const L = Math.min(Math.max(bat.lengthMm + 24, 95), Math.max(40, podLen - 12));
+  const W = Math.max(12, Math.min(Math.max(30, bat.widthMm + 16), getFuseInnerWidth(cfg, cfg.battery.posX) - 6));
+  const xMin = getFirewallX(cfg) + 6;
+  const x0 = Math.min(Math.max(cfg.battery.posX - L / 2, xMin), Math.max(xMin, podLen - L - 6));
+  return { t, L, W, x0, yTop: getBatteryCentreY(cfg) - bat.heightMm / 2 };
+}
+
 function motorMountHoles(cfg: PlaneConfig): PartHole[] {
   const mm = getMotorSize(cfg.propulsion.motorWeightG).mount;
   const holes: PartHole[] = [{ shape: 'round', cx: 0, cy: 0, w: mm.shaftClearMm, h: mm.shaftClearMm, layer: 'MOTOR_MOUNT' }];

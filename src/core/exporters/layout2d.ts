@@ -102,6 +102,7 @@ export function partCode(part: StructuralPart): string {
       if (part.id === 'crown_skin_nose') return 'NSKIN';
       if (part.id === 'battery_hatch') return 'BHATCH';
       if (part.id === 'rear_window_hatch') return 'RWIN';
+      if (part.id.startsWith('pod_')) return part.id === 'pod_hatch' ? 'PHATCH' : part.id === 'pod_top' ? 'PTOP' : 'PBOT';
       return part.id === 'fuse_top' ? 'TOP' : part.id === 'fuse_bottom_cabin' ? 'BOTC' : part.id === 'fuse_bottom_nose' ? 'BOTN' : 'BOT';
     case 'battery_tray':
       return 'TRAY';
@@ -131,7 +132,7 @@ export function partCode(part: StructuralPart): string {
       return f + (part.id.endsWith('servo_bearer') ? 'BRG' : part.id.endsWith('servo_block') ? 'SBLK' : part.id.endsWith('_L') ? 'HATCH L' : 'HATCH R');
     }
     case 'hardpoint':
-      return part.id === 'hp_servo_tray' ? 'SERVO' : part.id === 'hp_steer_tray' ? 'STEER' : part.id === 'battery_hatch_keeper' ? 'BMAG' : part.id === 'rear_window_keeper' ? 'RMAG' : part.id === 'battery_door_keeper' ? 'DMAG' : 'GEAR';
+      return part.id === 'hp_servo_tray' ? 'SERVO' : part.id === 'hp_steer_tray' ? 'STEER' : part.id === 'battery_hatch_keeper' ? 'BMAG' : part.id === 'rear_window_keeper' ? 'RMAG' : part.id === 'battery_door_keeper' ? 'DMAG' : part.id === 'pod_hatch_keeper' ? 'PMAG' : 'GEAR';
   }
 }
 

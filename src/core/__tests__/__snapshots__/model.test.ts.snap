@@ -250,8 +250,8 @@ exports[`preset cessna172_v2 > style hybrid > matches the key-numbers snapshot 1
 
 exports[`preset delta > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 671,
-  "cgPctMac": 26.3,
+  "auwG": 692,
+  "cgPctMac": 25.6,
   "cutList": [
     "2x517 Leading Edge",
     "2x412 Aileron Hinge Spar (Sub-TE)",
@@ -268,6 +268,7 @@ exports[`preset delta > style builtup > matches the key-numbers snapshot 1`] = `
     "firewall": 1,
     "former": 6,
     "fuse_keel": 2,
+    "fuse_sheet": 2,
     "tail_fin": 1,
     "tail_rudder": 1,
     "wing_joiner": 4,
@@ -277,7 +278,7 @@ exports[`preset delta > style builtup > matches the key-numbers snapshot 1`] = `
   },
   "sheet": [
     1465,
-    830,
+    909,
   ],
   "sticks": [
     "le_stock:516/516",
@@ -318,8 +319,8 @@ exports[`preset delta > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 629,
-  "cgPctMac": 25.6,
+  "auwG": 648,
+  "cgPctMac": 24.9,
   "cutList": [
     "2x596 Leading Edge",
     "2x94 Trailing Edge (segitiga)",
@@ -338,6 +339,8 @@ exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1
     "firewall": 1,
     "former": 6,
     "fuse_keel": 2,
+    "fuse_sheet": 3,
+    "hardpoint": 4,
     "wing_joiner": 4,
     "wing_rib": 14,
     "wing_servo": 14,
@@ -345,7 +348,7 @@ exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1
   },
   "sheet": [
     1092,
-    845,
+    928,
   ],
   "sticks": [
     "le_stock:596/596",
@@ -534,8 +537,8 @@ exports[`preset jet_edf > style hybrid > matches the key-numbers snapshot 1`] = 
 
 exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 475,
-  "cgPctMac": 18.9,
+  "auwG": 492,
+  "cgPctMac": 18.3,
   "cutList": [
     "2x460 Leading Edge",
     "2x457 Aileron Hinge Spar (Sub-TE)",
@@ -553,6 +556,8 @@ exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
     "firewall": 1,
     "former": 6,
     "fuse_keel": 2,
+    "fuse_sheet": 3,
+    "hardpoint": 4,
     "tail_fin": 1,
     "tail_rudder": 1,
     "wing_joiner": 4,
@@ -562,7 +567,7 @@ exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
   },
   "sheet": [
     1131,
-    828,
+    904,
   ],
   "sticks": [
     "le_stock:460/460",
