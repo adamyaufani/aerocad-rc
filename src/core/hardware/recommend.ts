@@ -7,9 +7,11 @@ import {
   ESC_DB,
   FLYING_STYLE_BY_PLANE_TYPE,
   HIGH_WING_LOADING_G_DM2,
+  isFpvBuild,
   LOW_WING_LOADING_G_DM2,
   MM_PER_INCH,
   MOTOR_DB,
+  recommendFpvKit,
   recommendServos,
   TARGET_BATTERY_MASS_FRACTION,
   TARGET_PROP_TO_WINGSPAN_RATIO,
@@ -20,6 +22,7 @@ import {
   type MotorClass,
   type PropRec,
   type Recommendation,
+  type RecommendOptions,
 } from './electronicsDb';
 
 /**
@@ -198,16 +201,22 @@ function buildPropRec(motor: MotorClass, cfg: PlaneConfig, wingLoadingGDm2: numb
 /**
  * Pure recommendation engine for RC plane electronics.
  * Does not access store state and never mutates `cfg`.
+ *
+ * The optional second argument accepts either a `FlyingStyle` string (shorthand)
+ * or a `RecommendOptions` object (`{ flyingStyle?, includeFpv? }`).
  */
 export function recommendElectronics(
   cfg: PlaneConfig,
-  flyingStyleOverride?: FlyingStyle,
+  override?: FlyingStyle | RecommendOptions,
 ): Recommendation {
+  const opts: RecommendOptions =
+    typeof override === 'string' ? { flyingStyle: override } : (override ?? {});
+
   const wb = computeWeightAndBalance(cfg);
   const auwG = wb.totalMassG;
   const wingAreaDm2 = wb.wingAreaDm2;
   const wingLoadingGDm2 = auwG / Math.max(wingAreaDm2, 0.1);
-  const flyingStyle = flyingStyleOverride ?? deriveFlyingStyle(cfg);
+  const flyingStyle = opts.flyingStyle ?? deriveFlyingStyle(cfg);
   const motorCount = cfg.propulsion.mode === 'twin_wing' ? 2 : 1;
   const buildStyle = cfg.buildStyle ?? 'hybrid';
 
@@ -216,6 +225,18 @@ export function recommendElectronics(
   const battery = selectBattery(motor, esc, motorCount, auwG, flyingStyle);
   const prop = buildPropRec(motor, cfg, wingLoadingGDm2);
   const servoSizing = recommendServos(cfg, flyingStyle, wb);
+
+  const shouldIncludeFpv = opts.includeFpv ?? isFpvBuild(cfg);
+  const fpv = shouldIncludeFpv
+    ? recommendFpvKit({
+        cfg,
+        auwG,
+        style: flyingStyle,
+        motorCount,
+        totalServoCount: servoSizing.totalCount,
+        batteryCellsS: battery.cellsS,
+      })
+    : undefined;
 
   const totalTypicalThrustG = motor.thrustG.typical * motorCount;
   const estThrustToWeight = totalTypicalThrustG / Math.max(auwG, 1);
@@ -238,6 +259,11 @@ export function recommendElectronics(
   if (servoSizing.surfaces.some((s) => s.role === 'steering')) {
     notes.push('Roda hidung (tricycle steering) disarankan memakai servo metal gear agar tahan benturan saat mendarat.');
   }
+  if (fpv) {
+    notes.push(
+      `Paket FPV (~${fpv.totalWeightG.typical} g): pisahkan antena VTX (${fpv.vtx.powerMw.min}–${fpv.vtx.powerMw.max} mW) dan RX (${fpv.rx.band}) sejauh mungkin serta beri aliran udara pada VTX.`,
+    );
+  }
   notes.push('Selalu periksa spesifikasi aktual pabrikan dan ulangi pengecekan CG setelah memasang komponen.');
 
   return {
@@ -254,6 +280,7 @@ export function recommendElectronics(
     servos: servoSizing.primary,
     servoBreakdown: servoSizing.surfaces,
     totalServoCount: servoSizing.totalCount,
+    ...(fpv ? { fpv } : {}),
     notes,
   };
 }

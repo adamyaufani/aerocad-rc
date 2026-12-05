@@ -156,6 +156,31 @@ export const MIN_SERVO_TORQUE_BY_SURFACE_AREA: { minAreaCm2: number; minTorqueKg
 ];
 
 /**
+ * AUW and wingspan thresholds for selecting FPV avionics tiers (Nano / Mini / Full):
+ * - Below FPV_COMPACT_AUW_G (550 g): lightweight Nano 16×16 VTX, 14 mm camera, Nano FC/RX so FPV
+ *   gear stays under ~10–15% of AUW on small wings (e.g. 1 m plank).
+ * - Above FPV_LONGRANGE_AUW_G (950 g) or FPV_LONGRANGE_SPAN_MM (1400 mm): Full 30.5×30.5 wing FC,
+ *   high-power / HD VTX, and 868/915 MHz diversity RX for endurance/mapping frames (e.g. twin-boom).
+ */
+export const FPV_COMPACT_AUW_G = 550;
+export const FPV_LONGRANGE_AUW_G = 950;
+export const FPV_LONGRANGE_SPAN_MM = 1400;
+
+/**
+ * Fuselage nose width thresholds (mm) for FPV camera fit:
+ * - Below FPV_NARROW_NOSE_MM (80 mm): restrict to 14 mm Nano camera for clean internal clearance.
+ * - Above FPV_WIDE_NOSE_MM (95 mm): wide enough for full 21–22 mm / HD / pan-tilt cameras.
+ */
+export const FPV_NARROW_NOSE_MM = 80;
+export const FPV_WIDE_NOSE_MM = 95;
+
+/**
+ * Target upper bound for total FPV avionics weight as a fraction of AUW (15%).
+ * Keeps FPV gear from degrading wing loading and flight endurance on light airframes.
+ */
+export const FPV_MAX_WEIGHT_FRACTION_AUW = 0.15;
+
+/**
  * Default flying style derived from PlaneType when the caller does not override it.
  * - trainer / trainer_v2 / cessna172 / cessna172_v2 -> trainer (scale/trainer envelope)
  * - aerobatic -> aerobatic (>= 1.0 T/W)

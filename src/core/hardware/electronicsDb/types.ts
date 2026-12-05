@@ -137,7 +137,7 @@ export interface SurfaceServoRec {
   servo: ServoClass;
 }
 
-/** Generic FPV component class (populated in Stage 3). */
+/** Generic FPV component base class. */
 export interface FpvComponentClass {
   id: string;
   label: string;
@@ -145,12 +145,56 @@ export interface FpvComponentClass {
   notes?: string;
 }
 
-/** Complete FPV electronics kit recommendation (populated in Stage 3). */
+/** Generic fixed-wing flight controller class (INAV / ArduPilot capable). */
+export interface FpvFcClass extends FpvComponentClass {
+  /** Mounting pattern / board form factor (e.g. '20×20 mm', '30.5×30.5 mm'). */
+  mountPattern: string;
+  /** Available PWM output channels for motor(s) + servos. */
+  pwmOutputs: Range;
+  /** Supported LiPo cell counts. */
+  cellsS: number[];
+}
+
+/** Generic FPV video transmitter class (aligned with getVtxSize in componentSizes.ts). */
+export interface FpvVtxClass extends FpvComponentClass {
+  /** Weight-class name matching componentSizes.ts ('Nano 16×16' | 'Mini 20×20' | 'Full 30.5×30.5'). */
+  sizeClass: string;
+  /** RF output power range (mW). */
+  powerMw: Range;
+  /** Frequency band / video system family. */
+  band: string;
+}
+
+/** Generic FPV camera class. */
+export interface FpvCameraClass extends FpvComponentClass {
+  /** Housing width (mm) for nose-bay fit checks (14 mm nano / 19 mm micro / 21–22 mm full). */
+  widthMm: Range;
+}
+
+/** Generic RC serial receiver class for FPV flight controllers. */
+export interface FpvRxClass extends FpvComponentClass {
+  /** RF frequency band (e.g. '2.4 GHz', '868/915 MHz'). */
+  band: string;
+  /** Supports bidirectional telemetry (RSSI/LQ/GPS back to transmitter). */
+  telemetry: boolean;
+}
+
+/** Complete FPV electronics kit recommendation (populated for FPV builds and flying wings). */
 export interface FpvKit {
-  fc: FpvComponentClass;
-  vtx: FpvComponentClass & { powerMw: Range };
-  camera: FpvComponentClass;
-  rx: FpvComponentClass;
+  fc: FpvFcClass;
+  vtx: FpvVtxClass;
+  camera: FpvCameraClass;
+  rx: FpvRxClass;
+  /** Combined mass of FC + VTX + camera + RX (grams). */
+  totalWeightG: Range;
+}
+
+/** Optional overrides for recommendElectronics(). */
+export interface RecommendOptions {
+  /** Override the flying style derived from PlaneConfig.planeType. */
+  flyingStyle?: FlyingStyle;
+  /** Explicitly include or exclude FPV kit recommendation (default: auto from config). */
+  includeFpv?: boolean;
 }
 
 /** Full electronics recommendation for a given PlaneConfig. */
