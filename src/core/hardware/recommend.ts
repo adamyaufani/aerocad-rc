@@ -6,10 +6,15 @@ import {
   ESC_CURRENT_HEADROOM,
   ESC_DB,
   FLYING_STYLE_BY_PLANE_TYPE,
+  HIGH_WING_LOADING_G_DM2,
+  LOW_WING_LOADING_G_DM2,
+  MIN_SERVO_TORQUE_BY_WINGSPAN,
   MM_PER_INCH,
   MOTOR_DB,
   SERVO_DB,
   SERVO_TORQUE_PER_KG_AUW,
+  TARGET_BATTERY_MASS_FRACTION,
+  TARGET_PROP_TO_WINGSPAN_RATIO,
   THRUST_TO_WEIGHT_BY_STYLE,
   type BatteryClass,
   type EscClass,
@@ -28,33 +33,60 @@ export function deriveFlyingStyle(cfg: PlaneConfig): FlyingStyle {
 }
 
 function selectMotor(
+  cfg: PlaneConfig,
   auwG: number,
   motorCount: number,
   style: FlyingStyle,
-  isEdf: boolean,
-  isPusher: boolean,
 ): MotorClass {
+  const mode = cfg.propulsion.mode;
   const twr = THRUST_TO_WEIGHT_BY_STYLE[style];
-  const targetThrustPerMotor = (auwG * twr.typical) / motorCount;
-  const minThrustPerMotor = (auwG * twr.min) / motorCount;
+  const isCompactPusher = mode === 'single_pusher' && !cfg.hasTail && !cfg.hasTwinBoom;
 
-  const candidates = MOTOR_DB.filter((m) => Boolean(m.isEdf) === isEdf);
-  const pool = candidates.length > 0 ? candidates : MOTOR_DB;
+  // Filter strictly by propulsion mode compatibility first
+  const modeCandidates = MOTOR_DB.filter((m) => m.compatibleModes.includes(mode));
+  // Large single tractors (>= 1 m span) and twin-booms prefer larger efficient props over compact pushers
+  const allowCompactPusher = isCompactPusher || mode === 'twin_wing' || cfg.wingspan < 1000;
+  const preferredPool = allowCompactPusher
+    ? modeCandidates
+    : modeCandidates.filter((m) => m.application !== 'compact_pusher');
+  const pool = preferredPool.length > 0 ? preferredPool : modeCandidates.length > 0 ? modeCandidates : MOTOR_DB;
 
-  // Prefer motors whose typical thrust meets at least the minimum T/W requirement.
-  const viable = pool.filter((m) => m.thrustG.max >= minThrustPerMotor);
-  const searchPool = viable.length > 0 ? viable : pool;
+  const targetPropIn = (cfg.wingspan * TARGET_PROP_TO_WINGSPAN_RATIO) / MM_PER_INCH;
 
-  let best = searchPool[0];
+  let best = pool[0];
   let bestScore = Infinity;
 
-  for (const m of searchPool) {
-    const thrustDelta = Math.abs(m.thrustG.typical - targetThrustPerMotor) / Math.max(targetThrustPerMotor, 1);
-    // Slight preference for high-KV small-prop pusher motors on pusher airframes
-    const pusherBonus = isPusher && !isEdf && m.propDiaIn.typical <= 6 ? -0.08 : 0;
-    // Slight penalty if typical thrust is below minimum required thrust
-    const underPenalty = m.thrustG.typical < minThrustPerMotor ? 0.5 : 0;
-    const score = thrustDelta + pusherBonus + underPenalty;
+  for (const m of pool) {
+    const typTwr = (m.thrustG.typical * motorCount) / Math.max(auwG, 1);
+    const maxTwr = (m.thrustG.max * motorCount) / Math.max(auwG, 1);
+    const minTwr = (m.thrustG.min * motorCount) / Math.max(auwG, 1);
+
+    // Distance from target typical T/W
+    let score = Math.abs(typTwr - twr.typical) / Math.max(twr.typical, 0.1);
+
+    // Strong penalty if typical T/W falls outside the style's target band
+    if (typTwr < twr.min) {
+      score += 2.0 * ((twr.min - typTwr) / twr.min);
+    } else if (typTwr > twr.max) {
+      // Aerobatic tolerates extra vertical thrust better than efficiency/trainer models
+      const overWeight = style === 'aerobatic' ? 0.6 : 1.5;
+      score += overWeight * ((typTwr - twr.max) / twr.max);
+    }
+
+    // Hard penalty if even max thrust cannot reach the style's minimum T/W
+    if (maxTwr < twr.min) score += 5.0;
+    // Penalty if even min thrust is far above the style's max T/W
+    if (minTwr > twr.max) score += 2.0;
+
+    // Propulsion-specific geometry fit
+    if (isCompactPusher && m.application === 'compact_pusher') {
+      score -= 0.15;
+    } else if (m.application !== 'edf' && !isCompactPusher) {
+      // Light preference for prop diameter proportionate to wingspan
+      const propRatioErr = Math.abs(m.propDiaIn.typical - targetPropIn) / Math.max(targetPropIn, 1);
+      score += 0.12 * propRatioErr;
+    }
+
     if (score < bestScore) {
       bestScore = score;
       best = m;
@@ -73,7 +105,6 @@ function selectEsc(motor: MotorClass): EscClass {
   );
   if (compatible.length > 0) return compatible[0];
 
-  // Fallback: highest current ESC that supports at least one of the motor's cell counts
   const cellMatch = ESC_DB.filter((e) => e.cellsS.some((s) => motor.cellsS.includes(s)));
   return cellMatch.length > 0 ? cellMatch[cellMatch.length - 1] : ESC_DB[ESC_DB.length - 1];
 }
@@ -82,13 +113,21 @@ function batteryMaxContinuousA(b: BatteryClass): number {
   return (b.capacityMah.typical / 1000) * b.cRating.min;
 }
 
-function selectBattery(motor: MotorClass, motorCount: number, auwG: number): BatteryClass {
+function selectBattery(
+  motor: MotorClass,
+  esc: EscClass,
+  motorCount: number,
+  auwG: number,
+  style: FlyingStyle,
+): BatteryClass {
   const totalMaxCurrentA = motor.maxCurrentA.max * motorCount;
   const requiredDischargeA = totalMaxCurrentA * BATTERY_DISCHARGE_HEADROOM;
-  const targetBatteryWeightG = auwG * 0.22;
+  const targetBatteryWeightG = auwG * TARGET_BATTERY_MASS_FRACTION[style];
+  const validCells = motor.cellsS.filter((s) => esc.cellsS.includes(s));
+  const allowedCells = validCells.length > 0 ? validCells : motor.cellsS;
 
   const compatible = BATTERY_DB.filter(
-    (b) => motor.cellsS.includes(b.cellsS) && batteryMaxContinuousA(b) >= requiredDischargeA,
+    (b) => allowedCells.includes(b.cellsS) && batteryMaxContinuousA(b) >= requiredDischargeA,
   );
 
   if (compatible.length > 0) {
@@ -99,45 +138,71 @@ function selectBattery(motor: MotorClass, motorCount: number, auwG: number): Bat
     );
   }
 
-  // Fallback: highest-discharge battery matching the motor's cell count
-  const cellMatch = BATTERY_DB.filter((b) => motor.cellsS.includes(b.cellsS));
+  const cellMatch = BATTERY_DB.filter((b) => allowedCells.includes(b.cellsS));
   const pool = cellMatch.length > 0 ? cellMatch : BATTERY_DB;
   return pool.reduce((best, b) => (batteryMaxContinuousA(b) > batteryMaxContinuousA(best) ? b : best));
 }
 
-function buildPropRec(motor: MotorClass): PropRec {
-  const diameterMm = {
-    min: Math.round(motor.propDiaIn.min * MM_PER_INCH),
-    typical: Math.round(motor.propDiaIn.typical * MM_PER_INCH),
-    max: Math.round(motor.propDiaIn.max * MM_PER_INCH),
-  };
-
-  if (motor.isEdf) {
+function buildPropRec(motor: MotorClass, cfg: PlaneConfig, wingLoadingGDm2: number): PropRec {
+  if (motor.application === 'edf') {
+    const diaMm = Math.round(motor.propDiaIn.typical * MM_PER_INCH);
     return {
-      label: `${diameterMm.typical} mm EDF`,
+      label: `${diaMm} mm EDF`,
       diameterIn: { ...motor.propDiaIn },
-      diameterMm,
+      diameterMm: { min: diaMm, typical: diaMm, max: diaMm },
       pitchIn: { ...motor.propPitchIn },
       blades: 11,
     };
   }
 
+  // Tailor typical diameter & pitch within the motor's safe range using wingspan and wing loading
+  const spanDrivenDia = (cfg.wingspan * TARGET_PROP_TO_WINGSPAN_RATIO) / MM_PER_INCH;
+  const clampedDia = Math.min(motor.propDiaIn.max, Math.max(motor.propDiaIn.min, spanDrivenDia));
+  const roundedDia = Math.round(clampedDia * 2) / 2;
+
+  const isCompactPusher = cfg.propulsion.mode === 'single_pusher' && !cfg.hasTail && !cfg.hasTwinBoom;
+  let typicalPitch = motor.propPitchIn.typical;
+  if (wingLoadingGDm2 >= HIGH_WING_LOADING_G_DM2 || isCompactPusher) {
+    typicalPitch = Math.min(motor.propPitchIn.max, Math.round(((motor.propPitchIn.typical + motor.propPitchIn.max) / 2) * 2) / 2);
+  } else if (wingLoadingGDm2 <= LOW_WING_LOADING_G_DM2) {
+    typicalPitch = Math.max(motor.propPitchIn.min, Math.round(((motor.propPitchIn.min + motor.propPitchIn.typical) / 2) * 2) / 2);
+  }
+
+  const diameterIn = {
+    min: motor.propDiaIn.min,
+    typical: roundedDia,
+    max: motor.propDiaIn.max,
+  };
+  const pitchIn = {
+    min: motor.propPitchIn.min,
+    typical: typicalPitch,
+    max: motor.propPitchIn.max,
+  };
+  const diameterMm = {
+    min: Math.round(diameterIn.min * MM_PER_INCH),
+    typical: Math.round(diameterIn.typical * MM_PER_INCH),
+    max: Math.round(diameterIn.max * MM_PER_INCH),
+  };
+
   const label =
-    motor.propDiaIn.min === motor.propDiaIn.max
-      ? `${motor.propDiaIn.typical}×${motor.propPitchIn.typical} inch`
-      : `${motor.propDiaIn.min}×${motor.propPitchIn.min} – ${motor.propDiaIn.max}×${motor.propPitchIn.max} inch`;
+    diameterIn.min === diameterIn.max
+      ? `${diameterIn.typical}×${pitchIn.typical} inch`
+      : `${diameterIn.min}×${pitchIn.min} – ${diameterIn.max}×${pitchIn.max} inch (tipikal ${diameterIn.typical}×${pitchIn.typical})`;
 
   return {
     label,
-    diameterIn: { ...motor.propDiaIn },
+    diameterIn,
     diameterMm,
-    pitchIn: { ...motor.propPitchIn },
+    pitchIn,
     blades: 2,
   };
 }
 
-function selectServo(auwG: number, style: FlyingStyle): ServoClass {
-  const requiredTorque = (auwG / 1000) * SERVO_TORQUE_PER_KG_AUW[style];
+function selectServo(cfg: PlaneConfig, auwG: number, style: FlyingStyle): ServoClass {
+  const auwTorque = (auwG / 1000) * SERVO_TORQUE_PER_KG_AUW[style];
+  const spanFloor =
+    MIN_SERVO_TORQUE_BY_WINGSPAN.find((rule) => cfg.wingspan >= rule.minSpanMm)?.minTorqueKgCm ?? 0.5;
+  const requiredTorque = Math.max(auwTorque, spanFloor);
   const match = SERVO_DB.find((s) => s.torqueKgCm.typical >= requiredTorque);
   return match ?? SERVO_DB[SERVO_DB.length - 1];
 }
@@ -152,37 +217,44 @@ export function recommendElectronics(
 ): Recommendation {
   const wb = computeWeightAndBalance(cfg);
   const auwG = wb.totalMassG;
+  const wingAreaDm2 = wb.wingAreaDm2;
+  const wingLoadingGDm2 = auwG / Math.max(wingAreaDm2, 0.1);
   const flyingStyle = flyingStyleOverride ?? deriveFlyingStyle(cfg);
   const motorCount = cfg.propulsion.mode === 'twin_wing' ? 2 : 1;
-  const isEdf = cfg.propulsion.mode === 'edf';
-  const isPusher = cfg.propulsion.mode === 'single_pusher';
+  const buildStyle = cfg.buildStyle ?? 'hybrid';
 
-  const motor = selectMotor(auwG, motorCount, flyingStyle, isEdf, isPusher);
+  const motor = selectMotor(cfg, auwG, motorCount, flyingStyle);
   const esc = selectEsc(motor);
-  const battery = selectBattery(motor, motorCount, auwG);
-  const prop = buildPropRec(motor);
-  const servos = selectServo(auwG, flyingStyle);
+  const battery = selectBattery(motor, esc, motorCount, auwG, flyingStyle);
+  const prop = buildPropRec(motor, cfg, wingLoadingGDm2);
+  const servos = selectServo(cfg, auwG, flyingStyle);
 
   const totalTypicalThrustG = motor.thrustG.typical * motorCount;
-  const estTwr = totalTypicalThrustG / Math.max(auwG, 1);
+  const estThrustToWeight = totalTypicalThrustG / Math.max(auwG, 1);
 
   const notes: string[] = [
-    `Estimasi rasio dorong/berat (T/W): ${estTwr.toFixed(2)} pada berat terbang ${Math.round(auwG)} g.`,
-    `ESC ${esc.label} dipilih dengan cadangan arus minimal ${Math.round((ESC_CURRENT_HEADROOM - 1) * 100)}% di atas arus maks motor (${motor.maxCurrentA.max} A).`,
+    `Estimasi rasio dorong/berat (T/W): ${estThrustToWeight.toFixed(2)} pada berat terbang ${Math.round(auwG)} g (wing loading ${wingLoadingGDm2.toFixed(1)} g/dm², gaya ${buildStyle === 'builtup' ? 'Built-up' : 'Hybrid'}).`,
+    `ESC ${esc.label} menyediakan cadangan arus minimal ${Math.round((ESC_CURRENT_HEADROOM - 1) * 100)}% di atas arus maks motor (${motor.maxCurrentA.max} A).`,
   ];
 
   if (motorCount === 2) {
     notes.push('Konfigurasi twin-motor: gunakan 2× motor dan 2× ESC identik; baterai dihitung untuk arus gabungan kedua motor.');
   }
-  if (isEdf) {
+  if (motor.application === 'edf') {
     notes.push('Konfigurasi EDF: pastikan saluran udara masuk (intake) dan buang (exhaust) mulus agar efisiensi dorong tercapai.');
+  }
+  if (wingLoadingGDm2 >= HIGH_WING_LOADING_G_DM2) {
+    notes.push('Wing loading relatif tinggi: pilih pitch baling-baling lebih besar agar kecepatan jelajah cukup dan hindari stall.');
   }
   notes.push('Selalu periksa spesifikasi aktual pabrikan dan ulangi pengecekan CG setelah memasang komponen.');
 
   return {
     flyingStyle,
     auwG,
+    wingAreaDm2,
+    wingLoadingGDm2,
     motorCount,
+    estThrustToWeight,
     motor,
     esc,
     battery,

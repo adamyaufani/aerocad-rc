@@ -1,3 +1,5 @@
+import type { PropulsionMode } from '../../types';
+
 /**
  * Types for the generic RC electronics recommendation database.
  * All physical units follow AeroCAD RC conventions: mm, grams, amps, volts, mAh, kg·cm.
@@ -13,6 +15,9 @@ export interface Range {
 /** Flight envelope / mission profile used to size thrust, battery, and servos. */
 export type FlyingStyle = 'trainer' | 'sport' | 'aerobatic' | 'fpv_efficiency' | 'edf_jet';
 
+/** Propulsion layouts a motor class is suited for. */
+export type MotorApplication = 'general' | 'compact_pusher' | 'edf';
+
 /** Generic brushless motor class (aligned with componentSizes.ts weight classes). */
 export interface MotorClass {
   /** Unique identifier for this motor class (e.g. '2212_1000kv'). */
@@ -21,6 +26,10 @@ export interface MotorClass {
   sizeClass: string;
   /** Human-readable generic label (e.g. '2212 / 1000–1400 KV'). */
   label: string;
+  /** Application category: general tractor/large-pusher, compact high-KV pusher, or EDF. */
+  application: MotorApplication;
+  /** Propulsion modes compatible with this motor class. */
+  compatibleModes: PropulsionMode[];
   /** Motor velocity constant (RPM/V). */
   kv: Range;
   /** Static thrust per motor on recommended prop and cell count (grams). */
@@ -35,8 +44,6 @@ export interface MotorClass {
   propDiaIn: Range;
   /** Recommended propeller pitch range (inches). */
   propPitchIn: Range;
-  /** Whether this class is an EDF unit rather than an open-prop outrunner. */
-  isEdf?: boolean;
 }
 
 /** Generic brushless ESC class (aligned with componentSizes.ts weight classes). */
@@ -83,7 +90,7 @@ export interface PropRec {
   diameterMm: Range;
   /** Pitch in inches (0 for EDF). */
   pitchIn: Range;
-  /** Number of blades (typically 2 for open prop, 5–12 for EDF). */
+  /** Number of blades (typically 2 for open prop, 11–12 for EDF). */
   blades: number;
 }
 
@@ -123,8 +130,14 @@ export interface Recommendation {
   flyingStyle: FlyingStyle;
   /** All-up weight used for sizing (grams). */
   auwG: number;
+  /** Wing area used for wing-loading and prop/servo sizing (dm²). */
+  wingAreaDm2: number;
+  /** Wing loading AUW / wingArea (g/dm²). */
+  wingLoadingGDm2: number;
   /** Number of motors (2 for twin_wing, 1 otherwise). */
   motorCount: number;
+  /** Estimated typical static thrust-to-weight ratio (total typical thrust / AUW). */
+  estThrustToWeight: number;
   motor: MotorClass;
   esc: EscClass;
   battery: BatteryClass;
