@@ -2,18 +2,24 @@ import { describe, expect, it } from 'vitest';
 import { PLANE_PRESETS, WING_VARIANTS } from '../../store/presets';
 import { applyBuildStyle } from '../buildStyle';
 import type { BuildStyle, PlaneConfig } from '../types';
-import { getEscSize, getMotorSize, getServoSize } from '../hardware/componentSizes';
+import { getEscSize, getMotorSize, getServoSize, getVtxSize } from '../hardware/componentSizes';
 import { recommendElectronics } from '../hardware/recommend';
 import {
   BATTERY_DB,
   BATTERY_DISCHARGE_HEADROOM,
+  CAMERA_DB,
   computeHingeMomentKgCm,
   ESC_CURRENT_HEADROOM,
   ESC_DB,
+  FC_DB,
+  FPV_MAX_WEIGHT_FRACTION_AUW,
+  isFpvBuild,
   MM_PER_INCH,
   MOTOR_DB,
+  RX_DB,
   SERVO_DB,
   THRUST_TO_WEIGHT_BY_STYLE,
+  VTX_DB,
   type Range,
 } from '../hardware/electronicsDb';
 
@@ -53,12 +59,27 @@ describe('electronicsDb — catalog consistency with componentSizes.ts', () => {
       expectValidRange(s.torqueKgCm, `${s.id}.torqueKgCm`);
       expectValidRange(s.weightG, `${s.id}.weightG`);
     }
+    for (const fc of FC_DB) {
+      expectValidRange(fc.pwmOutputs, `${fc.id}.pwmOutputs`);
+      expectValidRange(fc.weightG, `${fc.id}.weightG`);
+    }
+    for (const v of VTX_DB) {
+      expectValidRange(v.powerMw, `${v.id}.powerMw`);
+      expectValidRange(v.weightG, `${v.id}.weightG`);
+    }
+    for (const c of CAMERA_DB) {
+      expectValidRange(c.widthMm, `${c.id}.widthMm`);
+      expectValidRange(c.weightG, `${c.id}.weightG`);
+    }
+    for (const rx of RX_DB) {
+      expectValidRange(rx.weightG, `${rx.id}.weightG`);
+    }
     for (const [style, twr] of Object.entries(THRUST_TO_WEIGHT_BY_STYLE)) {
       expectValidRange(twr, `twr.${style}`);
     }
   });
 
-  it('aligns every motor, ESC, and servo weight range with componentSizes.ts classes', () => {
+  it('aligns every motor, ESC, servo, and VTX weight range with componentSizes.ts classes', () => {
     for (const m of MOTOR_DB) {
       expect(getMotorSize(m.weightG.min).className, `${m.id} min`).toBe(m.sizeClass);
       expect(getMotorSize(m.weightG.typical).className, `${m.id} typical`).toBe(m.sizeClass);
@@ -73,6 +94,11 @@ describe('electronicsDb — catalog consistency with componentSizes.ts', () => {
       expect(getServoSize(s.weightG.min).className, `${s.id} min`).toBe(s.sizeClass);
       expect(getServoSize(s.weightG.typical).className, `${s.id} typical`).toBe(s.sizeClass);
       expect(getServoSize(s.weightG.max).className, `${s.id} max`).toBe(s.sizeClass);
+    }
+    for (const v of VTX_DB) {
+      expect(getVtxSize(v.weightG.min).className, `${v.id} min`).toBe(v.sizeClass);
+      expect(getVtxSize(v.weightG.typical).className, `${v.id} typical`).toBe(v.sizeClass);
+      expect(getVtxSize(v.weightG.max).className, `${v.id} max`).toBe(v.sizeClass);
     }
   });
 });
@@ -164,6 +190,24 @@ describe('recommendElectronics — all presets × build styles', () => {
         }
         expect(rec.servos.torqueKgCm.typical).toBeGreaterThanOrEqual(maxRequired);
       });
+
+      it('populates a valid, well-sized FPV kit iff the airframe is an FPV build', () => {
+        if (!isFpvBuild(cfg)) {
+          expect(rec.fpv).toBeUndefined();
+          return;
+        }
+        expect(rec.fpv).toBeDefined();
+        const fpv = rec.fpv!;
+        expect(fpv.fc.pwmOutputs.typical).toBeGreaterThanOrEqual(rec.motorCount + rec.totalServoCount);
+        expect(fpv.fc.cellsS).toContain(rec.battery.cellsS);
+        expect(getVtxSize(fpv.vtx.weightG.typical).className).toBe(fpv.vtx.sizeClass);
+        expect(fpv.camera.widthMm.max).toBeLessThanOrEqual(cfg.fuseWidth);
+        expect(fpv.totalWeightG.typical).toBeLessThanOrEqual(rec.auwG * FPV_MAX_WEIGHT_FRACTION_AUW);
+        expect(fpv.totalWeightG.typical).toBeCloseTo(
+          fpv.fc.weightG.typical + fpv.vtx.weightG.typical + fpv.camera.weightG.typical + fpv.rx.weightG.typical,
+          1,
+        );
+      });
     });
   });
 });
@@ -242,7 +286,37 @@ describe('recommendElectronics — Stage 2 servo breakdown, overrides, and edge 
         expect(batteryContinuousA).toBeGreaterThanOrEqual(
           rec.motor.maxCurrentA.max * rec.motorCount * BATTERY_DISCHARGE_HEADROOM,
         );
+        if (v.id === 'slope') {
+          expect(rec.fpv).toBeUndefined();
+        } else {
+          expect(rec.fpv).toBeDefined();
+        }
       }
     }
+  });
+
+  it('sizes Stage 3 FPV kits appropriately across compact, mid-range, long-range, and manual overrides', () => {
+    const plankRec = recommendElectronics(clone(PLANE_PRESETS.plank.config));
+    expect(plankRec.fpv?.vtx.sizeClass).toBe('Nano 16×16');
+    expect(plankRec.fpv?.camera.id).toBe('cam_nano_14mm');
+
+    const wingRec = recommendElectronics(clone(PLANE_PRESETS.flying_wing.config));
+    expect(wingRec.fpv?.vtx.sizeClass).toBe('Mini 20×20');
+    expect(wingRec.fpv?.rx.band).toBe('2.4 GHz');
+
+    const boomRec = recommendElectronics(clone(PLANE_PRESETS.twin_boom.config));
+    expect(boomRec.fpv?.vtx.sizeClass).toBe('Full 30.5×30.5');
+    expect(boomRec.fpv?.rx.band).toBe('868/915 MHz');
+
+    // Manual override: add FPV to a 7-servo Cessna 172 v2 -> needs >= 8 PWM channels (Full FC)
+    const cessnaFpv = recommendElectronics(clone(PLANE_PRESETS.cessna172_v2.config), { includeFpv: true });
+    expect(cessnaFpv.fpv).toBeDefined();
+    expect(cessnaFpv.fpv!.fc.pwmOutputs.typical).toBeGreaterThanOrEqual(
+      cessnaFpv.motorCount + cessnaFpv.totalServoCount,
+    );
+
+    // Manual override: suppress FPV on flying_wing
+    const wingLos = recommendElectronics(clone(PLANE_PRESETS.flying_wing.config), { includeFpv: false });
+    expect(wingLos.fpv).toBeUndefined();
   });
 });
