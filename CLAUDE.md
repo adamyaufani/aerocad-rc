@@ -143,7 +143,7 @@ components/                 StartScreen ("Mulai Desain": base model → bahan �
 - Pemilih preset (PRESET_LIST) menyembunyikan preset pensiun (RETIRED: trainer, cessna172, plank, delta — plank/delta = flying wing
   dengan setelan sayap lain); config-nya tetap untuk desain tersimpan lama. Posisi sayap per model: getWingMountOptions (presets.ts);
   pilihan "Mount Sayap" hanya tampil bila model punya >1 posisi.
-- Flying wing (isTaillessWing): tab Wing punya tombol variasi WING_VARIANTS (Plank / Swept / Delta / Slope Wing; mengganti sayap,
+- Flying wing (isTaillessWing): tab Wing punya tombol variasi WING_VARIANTS (Plank / Swept / Delta / Slope Wing = swept forward, sayap lebih mundur di pod; mengganti sayap,
   pod, motor & elektronik, nama/bahan tetap; applyWingVariant); tab Body punya slider "Moncong" (setWingNoseReach: sayap & isi pod
   di belakangnya mundur, kamera tetap di hidung).
   Flying wing tanpa opsi H-Stab; sirip tengah built-up: puncak fin menyambung ke rudder + lattice rata. Winglet: cfg.wingletPos

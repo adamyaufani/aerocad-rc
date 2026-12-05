@@ -731,8 +731,9 @@ export function isTaillessWing(type: PlaneType): boolean {
 export type WingVariantId = 'plank' | 'swept' | 'delta' | 'slope';
 
 /**
- * Slope wing: a light swept tailless glider with a long forward pod (hand-launched, slope or thermal),
- * small pusher for the climb, no FPV gear.
+ * Slope wing: a light forward-swept tailless glider (tips ahead of the root, unlike the swept-back
+ * variants) with a long forward pod (hand-launched, slope or thermal), small pusher for the climb, no
+ * FPV gear. The reflex airfoil carries the pitch trim, so no washout.
  */
 const SLOPE_WING: PlaneConfig = {
   ...structuredClone(BASE_PRESETS.flying_wing.config),
@@ -743,13 +744,14 @@ const SLOPE_WING: PlaneConfig = {
   tipChord: 115,
   ribCount: 13,
   dihedralDeg: 2,
-  sweepMm: 190,
-  washoutDeg: -3,
-  wingOffsetX: 220,
+  sweepMm: -100,
+  washoutDeg: 0,
+  // Forward sweep puts the MAC ahead of the root: the wing sits further back on the pod to balance
+  wingOffsetX: 340,
   hasWinglets: true,
   wingletHeight: 70,
   controlSurface: { enabled: true, spanStartPct: 22, spanEndPct: 95, chordPct: 20 },
-  fuseLength: 470,
+  fuseLength: 590,
   fuseWidth: 60,
   fuseHeight: 58,
   noseLength: 150,
@@ -773,5 +775,5 @@ export const WING_VARIANTS: { id: WingVariantId; title: string; desc: string; co
   { id: 'plank', title: 'Plank', desc: 'Sayap lurus, chord besar, airfoil reflex KFm4', config: BASE_PRESETS.plank.config },
   { id: 'swept', title: 'Swept', desc: 'Sweep sedang + winglet, FPV jarak jauh', config: BASE_PRESETS.flying_wing.config },
   { id: 'delta', title: 'Delta', desc: 'Sweep ekstrem, chord akar besar, cepat', config: BASE_PRESETS.delta.config },
-  { id: 'slope', title: 'Slope Wing', desc: 'Glider swept ringan, moncong panjang, motor kecil', config: SLOPE_WING },
+  { id: 'slope', title: 'Slope Wing', desc: 'Glider swept forward, moncong panjang, motor kecil', config: SLOPE_WING },
 ];
