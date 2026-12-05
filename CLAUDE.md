@@ -98,15 +98,18 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             TE lurus segaris TE/aileron sayap, bukaan peringan) + 3–4 rib ujung kecil sejajar spar di atasnya,
                             setinggi kulit (tipSkinY: kulit 3D menutup ke pelat, bawah rata ke pelat); kind 'wing_tip',
                             kode TIP / TIP n. Rib sayap tidak berubah antara ujung rounded/square
-  nacelle.ts                twin motor di sayap (propulsion.mode 'twin_wing', Built-up): box ply per sisi = 2 plat samping
-                            (balok level dari firewall sampai di belakang LE stock, lalu kurva Hermite menyatu ke permukaan airfoil,
-                            berhenti 10 mm di belakang main spar; lubang/notch main spar + LE_STOCK, tanpa lubang peringan)
-                            + tutup atas/bawah balsa 2 mm (NAC-T/NAC-B, warp mengikuti tepi plat) dengan jendela peringan/ruang ESC
-                            di antara firewall dan LE
-                            + firewall ply bertab dengan pola baut motor (motorMountHoles). Lebar/tinggi box dari kelas motor
-                            (getMotorSize). getTwinNacelle: tengah = twinBodyGapMm dari sisi badan (default dari twinSpanRatio,
-                            min = radius prop + 12), firewall twinLeadMm di depan LE (dari LE stasiun tengah); balok, slot tab & firewall didefinisikan di koordinat dunia (firewall tegak lurus arah terbang, balok level) lalu dipetakan ke frame rib tiap plat, jadi tetap sejajar meski ada sweep/taper/dihedral/washout; plat digeser agar tidak menumpuk rib.
-                            getTwinMotorMount dipakai 3D & W&B (kind 'hardpoint', kode NAC-I/NAC-O/NAC-T/NAC-B/NFW)
+  nacelle.ts                twin motor di sayap (propulsion.mode 'twin_wing', Built-up): pod LEPAS per sisi = 2 plat samping ply
+                            berbentuk C yang menjepit hidung sayap (penampang sayap + 0,4 mm dipotong dari plat; tidak menembus rib/spar,
+                            tanpa lubang LE), tepi level dari firewall lalu kurva Hermite menyatu ke kulit di belakang main spar; lengan
+                            berhenti saat < 3 mm + firewall ply bertab (motorMountHoles) + tutup atas/bawah balsa 2 mm (NAC-T/NAC-B,
+                            warp ikut tepi plat lalu menempel kulit sampai plat dudukan; jendela ESC di antara firewall & LE). Tutup
+                            disekrup (M2,5, 2–4 per tutup, digeser menjauhi rib) ke plat dudukan ply 1,5 mm (getNacelleWingMount,
+                            NAC-MT/NAC-MB, part kiri/kanan terpisah) yang ditanam rata di atas & bawah rib antara main spar dan spar
+                            belakang; rib di bawahnya dicoak (wing.ts). Lebar plat = nacelle + 6 mm bila ada rib di bawahnya, selain itu
+                            rib ke rib. Lebar/tinggi box dari kelas motor (getMotorSize). getTwinNacelle: tengah = twinBodyGapMm dari
+                            sisi badan (default dari twinSpanRatio, min = radius prop + 12), firewall twinLeadMm di depan LE; box
+                            didefinisikan di koordinat dunia lalu dipetakan ke frame rib tiap plat (tetap sejajar meski sweep/taper/
+                            dihedral/washout). getTwinMotorMount dipakai 3D & W&B (kind 'hardpoint', kode NAC-I/NAC-O/NFW)
   sticks.ts                 strip yang dibeli jadi: LE/TE stock (TE berhenti di rib batas aileron/flap), hinge spar
                             & stock baji aileron/flap (Built-up), longeron, wing strut V (cut list, bukan laser)
   builtupStock.ts           ukuran strip & posisi longeron; clipU

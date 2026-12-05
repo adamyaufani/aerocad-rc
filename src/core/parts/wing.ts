@@ -11,6 +11,7 @@ import { cleanLoop, holeInside, notchSurface, splitAtLE, vAt } from './polygon';
 import { resolvePartSpec } from './overrides';
 import { getFuseInnerWidth, getFuseSideThickness } from './fuseSides';
 import { getSparJoin } from './sparJoin';
+import { getNacelleWingMount } from './nacelle';
 import { roundCorners, unionPolygons } from './clipper';
 import { HATCH_BEARER_W, buildWingServoParts, getHatchNotches, getServoLeadHole, getWingServoBays } from './wingServo';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
@@ -267,6 +268,7 @@ export function buildWingParts(
   const pin = getWingPin(cfg, foil);
   const lock = getWingLockTab(cfg, foil);
   const zones = getWingSurfaceZones(cfg);
+  const nacMount = getNacelleWingMount(cfg);
 
   for (let i = 0; i <= halfRibs; i++) {
     const u = ribUs[i];
@@ -305,6 +307,18 @@ export function buildWingParts(
         // Open spar-cap notch from the surface; the cap's outer face sits flush with the skin line.
         outline = notchSurface(outline, uc - sp.sizeMm / 2, uc + sp.sizeMm / 2, h, mount === 'top' ? 'upper' : 'lower');
         if (mount === 'bottom') lowerNotches.push([uc - sp.sizeMm / 2, uc + sp.sizeMm / 2]);
+      }
+    }
+
+    // Removable twin-motor nacelle: its ply mount plates are let into the top and bottom of these ribs
+    if (nacMount) {
+      const zr = u * (cfg.wingspan / 2);
+      if (nacMount.ribs.some((z) => Math.abs(z - zr) < 0.01)) {
+        const a = nacMount.a(chord) - SLOT_CLEARANCE_MM / 2;
+        const b = nacMount.b(chord) + SLOT_CLEARANCE_MM / 2;
+        outline = notchSurface(outline, a, b, nacMount.t, 'upper');
+        outline = notchSurface(outline, a, b, nacMount.t, 'lower');
+        lowerNotches.push([a, b]);
       }
     }
 

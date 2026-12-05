@@ -10,7 +10,7 @@ import { offsetPolygonRobust, roundCorners, subtractPolygon } from './clipper';
 import { NEG, X, Y, Z, frame, ribMatrix } from './frames';
 import { motorMountHoles } from './fuselage';
 import { resolvePartSpec } from './overrides';
-import { cleanLoop, holeInside, polyHole, splitAtLE, vAt } from './polygon';
+import { cleanLoop, polyHole, splitAtLE, vAt } from './polygon';
 import { RIB_FOIL_POINTS, SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
 /** Prop tip clearance from the body side (mm). */
@@ -68,6 +68,47 @@ export function getTwinMotorMount(cfg: PlaneConfig): { x: number; y: number; z: 
   return { x: st.xLE - n.lead, y: p.y, z: st.z };
 }
 
+/** Screw size for the nacelle: M2.5 self-tapping into the ply mount plates. */
+const SCREW_CLEAR_MM = 2.8;
+const SCREW_PILOT_MM = 2;
+
+/**
+ * Where the removable nacelle is screwed to the wing (right wing; the left is its mirror): a 1.5 mm ply
+ * plate let into the top of the ribs, and one into the bottom, between the main spar and the spar behind
+ * it: as wide as the nacelle when a rib runs under it, otherwise from the rib inboard of the nacelle to
+ * the rib outboard of it (z0…z1). `a(c)`/`b(c)` = the plates'
+ * front/back edge along the chord of a rib of chord c. Null when the nacelle is not bracketed by ribs.
+ */
+export function getNacelleWingMount(cfg: PlaneConfig) {
+  if (getBuildStyle(cfg) !== 'builtup') return null;
+  const n = getTwinNacelle(cfg);
+  if (!n) return null;
+  const halfSpan = cfg.wingspan / 2;
+  const spars = cfg.spars.filter((s) => s.enabled).sort((p, q) => p.posPercent - q.posPercent);
+  const front = spars.find((s) => s.id === 'main') ?? spars[0];
+  if (!front) return null;
+  const rear = spars.find((s) => s.posPercent > front.posPercent);
+  const ribZs = wingRibUs(cfg).map((u) => u * halfSpan);
+  const tRib = getMaterial(cfg.materials.wingRibs).thicknessMm;
+  const wh = n.gap / 2 + n.tS + 6;
+  // As wide as the nacelle (+6 mm) when a rib runs under it to carry the plate; otherwise rib to rib
+  let z0 = n.zc - wh;
+  let z1 = n.zc + wh;
+  if (!ribZs.some((z) => z - tRib / 2 >= z0 && z + tRib / 2 <= z1)) {
+    const zL = [...ribZs].reverse().find((z) => z <= n.zc - wh);
+    const zR = ribZs.find((z) => z >= n.zc + wh);
+    if (zL === undefined || zR === undefined) return null;
+    z0 = zL - tRib / 2;
+    z1 = zR + tRib / 2;
+  }
+  const { material, thicknessMm: t } = resolvePartSpec(cfg, 'nacelle_mount', 'plywood_1_5mm', getMaterial('plywood_1_5mm').thicknessMm);
+  const a = (c: number) => (front.posPercent / 100) * c + front.sizeMm / 2 + 0.6;
+  const b = (c: number) => (rear ? (rear.posPercent / 100) * c - rear.sizeMm / 2 - 0.6 : a(c) + 0.2 * c);
+  // Ribs under the plate (notched for it): every rib wholly inside [z0, z1]
+  const ribs = ribZs.filter((z) => z - tRib / 2 >= z0 - 0.01 && z + tRib / 2 <= z1 + 0.01);
+  return { z0, z1, ribs, t, material, a, b };
+}
+
 export function buildNacelleParts(cfg: PlaneConfig, foil: ReturnType<typeof generateAirfoil>): StructuralPart[] {
   if (getBuildStyle(cfg) !== 'builtup') return [];
   const n = getTwinNacelle(cfg);
@@ -93,6 +134,7 @@ export function buildNacelleParts(cfg: PlaneConfig, foil: ReturnType<typeof gene
   const mainSpar = spars.find((s) => s.id === 'main') ?? [...spars].sort((a, b) => a.posPercent - b.posPercent)[0];
   // Plate edges in world (x, y), for the covers
   const edges: { top: Vec2[]; bot: Vec2[] }[] = [];
+  const wm = getNacelleWingMount(cfg);
   n.plateZs.forEach((z, k) => {
     const u = z / halfSpan;
     const st = getWingStation3D(cfg, u, 1, null, false);
@@ -111,7 +153,10 @@ export function buildNacelleParts(cfg: PlaneConfig, foil: ReturnType<typeof gene
     const zone = zones.find((zz) => u > zz.u0 && u < zz.u1);
     const uMax = Math.min(c - (stock?.teWidthMm ?? 0) - 6, zone ? c * (1 - zone.chordPct / 100) - 6 : c);
     const uSpar = mainSpar ? (mainSpar.posPercent / 100) * c + mainSpar.sizeMm / 2 : 0.3 * c;
+    // The fairing meets the wing just behind the main spar; the covers carry on over the skin to the end
+    // of the ply mount plates (between the spars), where they are screwed down
     const uBack = Math.min(uMax, uSpar + 10);
+    const uEnd = Math.max(uBack, Math.min(uMax, wm ? wm.b(c) : uBack + 15));
     const x1 = (stock?.leMm ?? 0) + 6;
     const fLo = L(Xf, Yc - H / 2);
     const fHi = L(Xf, Yc + H / 2);
@@ -128,44 +173,35 @@ export function buildNacelleParts(cfg: PlaneConfig, foil: ReturnType<typeof gene
     const hTop = hermite(bHi, (bHi[1] - fHi[1]) / (bHi[0] - fHi[0]), [uBack, vAt(upper, uBack)], slopeAt(upper, uBack));
     const hBot = hermite(bLo, (bLo[1] - fLo[1]) / (bLo[0] - fLo[0]), [uBack, vAt(lower, uBack)], slopeAt(lower, uBack));
     const N = 24;
-    const us = Array.from({ length: N + 1 }, (_, j) => bHi[0] + ((uBack - bHi[0]) * j) / N);
-    const topPts = us.map((q): Vec2 => [q, Math.max(hTop(q), vAt(upper, q))]);
-    const botPts = us.map((q): Vec2 => [q, Math.min(hBot(q), vAt(lower, q))]);
+    const us = Array.from({ length: N + 1 }, (_, j) => bHi[0] + ((uEnd - bHi[0]) * j) / N);
+    // Behind the blend the edges lie on the skin
+    const topY = (q: number) => (q >= uBack ? vAt(upper, q) : Math.max(hTop(q), vAt(upper, q)));
+    const botY = (q: number) => (q >= uBack ? vAt(lower, q) : Math.min(hBot(q), vAt(lower, q)));
+    const topPts = us.map((q): Vec2 => [q, topY(q)]);
+    const botPts = us.map((q): Vec2 => [q, botY(q)]);
     let loop = cleanLoop([fHi, ...topPts, ...botPts.slice().reverse(), fLo]);
     edges.push({ top: [fHi, ...topPts].map(W), bot: [fLo, ...botPts].map(W) });
     const holes: PartHole[] = [];
-    for (const sp of spars) {
-      const uc = (sp.posPercent / 100) * c;
-      if (uc + sp.sizeMm / 2 > uBack) continue;
-      const h = sp.shape === 'round' ? sp.sizeMm : sp.heightMm;
-      const mnt = sp.mount ?? 'through';
-      if (mnt === 'through') {
-        const info = getAirfoilMidAndHeightAt(foil, sp.posPercent / 100);
-        const hole: PartHole = { shape: sp.shape, cx: uc, cy: info.midZ * c, w: sp.sizeMm, h, layer: 'SPAR_HOLES' };
-        if (holeInside(hole, loop)) holes.push(hole);
-      } else {
-        // Spar cap: notch down from the plate edge to the cap's inner face
-        const a = uc - sp.sizeMm / 2 - SLOT_CLEARANCE_MM / 2;
-        const b = uc + sp.sizeMm / 2 + SLOT_CLEARANCE_MM / 2;
-        const cut: Vec2[] =
-          mnt === 'top'
-            ? [[a, vAt(upper, uc) - h], [b, vAt(upper, uc) - h], [b, 1e3], [a, 1e3]]
-            : [[a, -1e3], [b, -1e3], [b, vAt(lower, uc) + h], [a, vAt(lower, uc) + h]];
-        const r = subtractPolygon(loop, cut);
-        if (r.outline.length >= 3) loop = r.outline;
-      }
-    }
-    // The LE stock runs on through both plates
-    if (stock) {
-      // Hole = the finished LE (strip sanded to the airfoil nose, as in sticks.ts) plus clearance
-      const NOSE_N = 12;
-      const nu = Array.from({ length: NOSE_N + 1 }, (_, k) => stock.leMm * (1 - Math.cos((Math.PI / 2) * (k / NOSE_N))));
-      const nose: Vec2[] = [
-        ...nu.slice().reverse().map((q): Vec2 => [q, vAt(upper, q)]),
-        ...nu.slice(1).map((q): Vec2 => [q, vAt(lower, q)]),
-      ];
-      const hole = offsetPolygonRobust(nose, SLOT_CLEARANCE_MM / 2);
-      if (hole.length >= 3) holes.push(polyHole(hole, 'LE_STOCK'));
+    // Removable pod: the plate does not pass through the wing, it hugs it. The wing section (with
+    // clearance) is cut out of the plate, leaving a C round the LE: an arm above and below the wing.
+    const section = offsetPolygonRobust(cleanLoop(foil.loop.map(([fx, fy]) => [fx * c, fy * c] as Vec2)), 0.4);
+    let r0 = subtractPolygon(loop, section);
+    if (r0.outline.length >= 3) loop = r0.outline;
+    // Each arm ends where it gets thinner than 3 mm (from there on only the cover lies on the skin)
+    const armEnd = (gapAt: (q: number) => number) => {
+      for (let q = x1; q <= uEnd; q += 1) if (gapAt(q) < 3) return q;
+      return uEnd;
+    };
+    const qTop = armEnd((q) => topY(q) - vAt(upper, q));
+    const qBot = armEnd((q) => vAt(lower, q) - botY(q));
+    const camber = (q0: number) => Array.from({ length: 13 }, (_, j): Vec2 => {
+      const q = q0 + ((uEnd + 10 - q0) * j) / 12;
+      return [q, getAirfoilMidAndHeightAt(foil, Math.min(1, q / c)).midZ * c];
+    });
+    for (const [q0, sgn] of [[qTop, 1], [qBot, -1]] as const) {
+      const mid = camber(q0);
+      r0 = subtractPolygon(loop, [[q0, sgn * 1e3], ...mid, [uEnd + 10, sgn * 1e3]]);
+      if (r0.outline.length >= 3) loop = r0.outline;
     }
     // Firewall tab slots, open at the front edge
     for (const sg of [-1, 1]) {
@@ -191,7 +227,38 @@ export function buildNacelleParts(cfg: PlaneConfig, foil: ReturnType<typeof gene
     });
   });
 
-  out.push(...buildNacelleCovers(cfg, n, Xf, edges, Math.min(...n.plateZs.map((z) => getWingStation3D(cfg, z / halfSpan, 1, null, false).xLE))));
+  // Screws through the covers into the ply mount plates: where the covers lie on the skin, at both
+  // sides of the box (inside the plates), common to both stations so they stay on the cover
+  const screws: { X: number; dz: number }[] = [];
+  if (wm && edges.length === 2) {
+    const xEnd = Math.min(...edges.map((e) => Math.min(e.top[e.top.length - 1][0], e.bot[e.bot.length - 1][0])));
+    // Off the ribs under the plate (a screw in a 1.5–3 mm rib edge would split it)
+    const tRib = getMaterial(cfg.materials.wingRibs).thicknessMm;
+    const keep = tRib / 2 + SCREW_CLEAR_MM / 2 + 1.5;
+    const dzs = [-(n.gap / 2 - 5), n.gap / 2 - 5].map((dz) => {
+      const lim = n.gap / 2 - SCREW_CLEAR_MM / 2 - 1;
+      for (const zr of wm.ribs) {
+        const d = n.zc + dz - zr;
+        if (Math.abs(d) >= keep) continue;
+        const opts = [zr - keep - n.zc, zr + keep - n.zc].filter((q) => Math.abs(q) <= lim);
+        if (opts.length) dz = opts.reduce((p, q) => (Math.abs(q - dz) < Math.abs(p - dz) ? q : p));
+      }
+      return dz;
+    });
+    const xLo = Math.max(
+      ...dzs.map((dz) => {
+        const st = getWingStation3D(cfg, (n.zc + dz) / halfSpan, 1, null, false);
+        const c = st.chord;
+        const uSpar = mainSpar ? (mainSpar.posPercent / 100) * c + mainSpar.sizeMm / 2 : 0.3 * c;
+        return st.xLE + Math.max(uSpar + 10, wm.a(c)) + 4;
+      })
+    );
+    const xHi = xEnd - 4;
+    const xs = xHi - xLo >= 16 ? [xLo, xHi] : xHi >= xLo ? [(xLo + xHi) / 2] : [];
+    for (const X of xs) for (const dz of dzs) screws.push({ X, dz });
+  }
+  out.push(...buildNacelleCovers(cfg, n, Xf, edges, Math.min(...n.plateZs.map((z) => getWingStation3D(cfg, z / halfSpan, 1, null, false).xLE)), screws));
+  if (wm) out.push(...buildNacelleMounts(cfg, n, wm, foil, screws));
 
   // Firewall between the plates, tabs through their slots
   const g = n.gap / 2;
@@ -251,7 +318,8 @@ function buildNacelleCovers(
   n: NonNullable<ReturnType<typeof getTwinNacelle>>,
   Xf: number,
   edges: { top: Vec2[]; bot: Vec2[] }[],
-  xLE: number
+  xLE: number,
+  screws: { X: number; dz: number }[]
 ): StructuralPart[] {
   if (edges.length !== 2) return [];
   const half = n.gap / 2 + n.tS / 2; // plate centre planes from the nacelle centre
@@ -288,6 +356,10 @@ function buildNacelleCovers(
     const b = uAt(Math.min(xEnd, xLE) - 6);
     const vw = n.gap / 2 - (which === 'top' ? 4 : 7);
     if (b - a >= 12 && vw >= 5) holes.push(polyHole(roundCorners([[a, -vw], [b, -vw], [b, vw], [a, vw]], Math.min(4, vw / 2)), 'LIGHTENING_HOLES'));
+    for (const sc of screws) {
+      const hv = which === 'top' ? -sc.dz : sc.dz;
+      holes.push({ shape: 'round', cx: uAt(sc.X), cy: hv, w: SCREW_CLEAR_MM, h: SCREW_CLEAR_MM, layer: 'SCREW_PILOT' });
+    }
     const sgn = which === 'top' ? 1 : -1;
     out.push({
       id,
@@ -314,6 +386,82 @@ function buildNacelleCovers(
         const z = inst === 0 ? zRight : -n.zc + dz;
         const y = yAt(x, tzL) + (1 / len) * sgn * off;
         return new THREE.Vector3(x + (-slope / len) * sgn * off, y, z);
+      },
+    });
+  }
+  return out;
+}
+
+/**
+ * Ply mount plates for the removable nacelle, let into the top and the bottom of the ribs between the
+ * spars (the ribs get matching notches, see wing.ts), with pilot holes for the cover screws. Bent along
+ * the airfoil so their outer face is flush with the rib edges. Separate left/right parts (mirror images):
+ * the planform tapers, so one outline can't serve both wings.
+ */
+function buildNacelleMounts(
+  cfg: PlaneConfig,
+  n: NonNullable<ReturnType<typeof getTwinNacelle>>,
+  wm: NonNullable<ReturnType<typeof getNacelleWingMount>>,
+  foil: ReturnType<typeof generateAirfoil>,
+  screws: { X: number; dz: number }[]
+): StructuralPart[] {
+  const halfSpan = cfg.wingspan / 2;
+  const { upper, lower } = splitAtLE(cleanLoop(foil.loop.map(([fx, fy]) => [fx, fy] as Vec2)));
+  const vL = wm.z0 - n.zc;
+  const vR = wm.z1 - n.zc;
+  const station = (v: number) => getWingStation3D(cfg, (n.zc + v) / halfSpan, 1, null, false);
+  const len = (v: number) => {
+    const c = station(v).chord;
+    return wm.b(c) - wm.a(c);
+  };
+  if (len(vL) < 10 || len(vR) < 10) return [];
+  const outline: Vec2[] = [[0, vL], [len(vL), vL], [len(vR), vR], [0, vR]];
+  const out: StructuralPart[] = [];
+  for (const which of ['top', 'bot'] as const) {
+    // Right wing: u aft along the chord from the front edge, v out along the span, w down
+    const rightWarp = (p: THREE.Vector3) => {
+      const st = station(p.y);
+      const c = st.chord;
+      const uu = wm.a(c) + p.x;
+      const surf = (which === 'top' ? vAt(upper, uu / c) : vAt(lower, uu / c)) * c;
+      const vv = (which === 'top' ? surf - wm.t / 2 : surf + wm.t / 2) - p.z;
+      return new THREE.Vector3(uu, vv, 0).applyMatrix4(ribMatrix(st));
+    };
+    const holes: PartHole[] = [];
+    for (const sc of screws) {
+      const st = station(sc.dz);
+      const c = st.chord;
+      // Chord position under the screw (one correction step for the washout twist)
+      let uu = sc.X - st.xLE;
+      const at = (q: number) => new THREE.Vector3(q, (which === 'top' ? vAt(upper, q / c) : vAt(lower, q / c)) * c, 0).applyMatrix4(ribMatrix(st)).x;
+      uu += sc.X - at(uu);
+      holes.push({ shape: 'round', cx: uu - wm.a(c), cy: sc.dz, w: SCREW_PILOT_MM, h: SCREW_PILOT_MM, layer: 'SCREW_PILOT' });
+    }
+    const label = `Nacelle Motor: Plat Dudukan ${which === 'top' ? 'Atas' : 'Bawah'} (ply)`;
+    out.push({
+      id: `nacelle_mount_${which}_r`,
+      label: `${label} Kanan`,
+      kind: 'hardpoint',
+      material: wm.material,
+      thicknessMm: wm.t,
+      outline,
+      holes,
+      instances: [frame(X, Z, NEG(Y), new THREE.Vector3(0, 0, n.zc))],
+      warp: (p) => rightWarp(p),
+    });
+    // Left wing: the mirror image (v flipped in the outline and z in the world keeps the handedness)
+    out.push({
+      id: `nacelle_mount_${which}_l`,
+      label: `${label} Kiri`,
+      kind: 'hardpoint',
+      material: wm.material,
+      thicknessMm: wm.t,
+      outline: outline.map(([pu, pv]): Vec2 => [pu, -pv]).reverse(),
+      holes: holes.map((h) => ({ ...h, cy: -h.cy })),
+      instances: [frame(X, NEG(Z), Y, new THREE.Vector3(0, 0, -n.zc))],
+      warp: (p) => {
+        const q = rightWarp(new THREE.Vector3(p.x, -p.y, p.z));
+        return new THREE.Vector3(q.x, q.y, -q.z);
       },
     });
   }
