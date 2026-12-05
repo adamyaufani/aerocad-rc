@@ -327,7 +327,13 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
     set((s) => {
       const v = WING_VARIANTS.find((w) => w.id === id);
       if (!v) return {};
-      const next = { ...cloneConfig(v.config), planeType: s.config.planeType, name: s.config.name, materials: s.config.materials };
+      const next = {
+        ...cloneConfig(v.config),
+        planeType: s.config.planeType,
+        name: s.config.name,
+        materials: s.config.materials,
+        wingVariant: id,
+      };
       return { config: balanceBattery(applyBuildStyle(next, getBuildStyle(s.config))), selectedPartId: null };
     }),
 

@@ -728,7 +728,19 @@ export function isTaillessWing(type: PlaneType): boolean {
   return type === 'flying_wing' || type === 'plank' || type === 'delta';
 }
 
-export type WingVariantId = 'plank' | 'swept' | 'delta' | 'slope';
+export type WingVariantId = NonNullable<PlaneConfig['wingVariant']>;
+
+/**
+ * The flying wing variant a design is built on: the one last applied (cfg.wingVariant), else the
+ * variant whose wing matches (designs made before the field existed).
+ */
+export function getWingVariantId(cfg: PlaneConfig): WingVariantId | null {
+  if (cfg.wingVariant) return cfg.wingVariant;
+  const v = WING_VARIANTS.find(
+    (w) => w.config.airfoil === cfg.airfoil && w.config.wingspan === cfg.wingspan && w.config.sweepMm === cfg.sweepMm
+  );
+  return v?.id ?? null;
+}
 
 /**
  * Slope wing: a light forward-swept tailless glider (tips ahead of the root, unlike the swept-back

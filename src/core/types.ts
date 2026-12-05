@@ -278,6 +278,8 @@ export interface PlaneConfig {
   wingletGapMm?: number;
   /** Removable winglets: pins glued in the rib, a magnet pair holds the winglet (cover the wing with it off). */
   wingletRemovable?: boolean;
+  /** Flying wing: the wing variant last applied from the Wing tab (highlighted there). */
+  wingVariant?: 'plank' | 'swept' | 'delta' | 'slope';
   /** Extra sweep back of the winglet's top edge (degrees), 0 = default rake. */
   wingletSweepDeg?: number;
   /** Bush-plane V-struts from the fuselage bottom to the wing (high wing only). */

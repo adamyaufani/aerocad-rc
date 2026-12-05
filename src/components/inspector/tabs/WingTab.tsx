@@ -9,7 +9,7 @@ import type { MaterialId } from '../../../core/types';
 import { SliderControl, MiniAirfoilThumb, AirfoilMiniPreview } from '../controls';
 import type { WeightBalanceResult } from '../../../core/aero/weightAndBalance';
 import { usePlaneStore } from '../../../store/usePlaneStore';
-import { WING_VARIANTS, getWingMountOptions, isTaillessWing } from '../../../store/presets';
+import { WING_VARIANTS, getWingMountOptions, getWingVariantId, isTaillessWing } from '../../../store/presets';
 
 export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
   const {
@@ -34,20 +34,27 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
             <span className="section-sub">Titik awal sayap & pod</span>
           </div>
           <div className="preset-grid">
-            {WING_VARIANTS.map((v) => (
-              <button
-                key={v.id}
-                className="preset-card"
-                title={`Ganti sayap & pod ke variasi ${v.title}`}
-                onClick={() =>
-                  window.confirm(`Ganti sayap & pod ke variasi "${v.title}"? Ukuran sayap, pod, motor dan elektronik sekarang akan diganti.`) &&
-                  applyWingVariant(v.id)
-                }
-              >
-                <span className="preset-card-title">{v.title}</span>
-                <span className="preset-card-desc">{v.desc}</span>
-              </button>
-            ))}
+            {WING_VARIANTS.map((v) => {
+              const active = getWingVariantId(cfg) === v.id;
+              return (
+                <button
+                  key={v.id}
+                  className={`preset-card ${active ? 'active' : ''}`}
+                  aria-pressed={active}
+                  title={active ? `Variasi ${v.title} sedang dipakai (klik untuk mengembalikan ke ukuran awalnya)` : `Ganti sayap & pod ke variasi ${v.title}`}
+                  onClick={() =>
+                    window.confirm(`Ganti sayap & pod ke variasi "${v.title}"? Ukuran sayap, pod, motor dan elektronik sekarang akan diganti.`) &&
+                    applyWingVariant(v.id)
+                  }
+                >
+                  <span className="preset-card-title">
+                    {v.title}
+                    {active && <span style={{ color: 'var(--accent)', marginLeft: 6 }}>● dipakai</span>}
+                  </span>
+                  <span className="preset-card-desc">{v.desc}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
