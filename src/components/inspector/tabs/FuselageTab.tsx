@@ -161,7 +161,7 @@ export const FuselageTab: React.FC = () => {
               <SliderControl label="Nacelle: Firewall di depan LE" value={Math.round(n.lead)} min={Math.ceil(n.motor.lengthMm * 0.5 + 10)} max={Math.round(cfg.rootChord * 0.8)} step={5} unit=" mm" onChange={(v) => updatePropulsion({ twinLeadMm: v })} />
               {getBuildStyle(cfg) === 'builtup' && (
                 <div style={{ fontSize: 10.5, opacity: 0.7, margin: '-2px 0 8px' }}>
-                  Box ply {n.gap} mm (lebar dalam) mengikuti motor {n.motor.className}: 2 plat samping menembus LE stock &amp; spar, firewall ber-tab. Plat digeser otomatis agar tidak menumpuk rib.
+                  Box ply {n.gap} mm (lebar dalam) mengikuti motor {n.motor.className}: 2 plat crutch samping mengunci ke LE stock &amp; main spar, firewall ber-tab, lantai ventilasi ESC &amp; hatch atas ESC bermagnet di depan LE.
                 </div>
               )}
             </>

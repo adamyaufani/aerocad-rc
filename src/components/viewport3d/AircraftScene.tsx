@@ -24,7 +24,7 @@ import {
 } from '../../core/geometry/aircraftGeometry';
 import { RIB_FOIL_POINTS, getBatteryCentreY, getFuseInnerWidth, getBatteryShelfPlan, getLandingGear, getSteeringServoPlan, getTailServoX, getWingServoBays, getWingServoCentres } from '../../core/parts/structuralParts';
 import { getBuildStyle } from '../../core/buildStyle';
-import { getTwinMotorMount } from '../../core/parts/nacelle';
+import { getTwinEscBay, getTwinMotorMount } from '../../core/parts/nacelle';
 import { getLiIonCellLayout } from '../../core/aero/battery';
 import {
   getEscSize,
@@ -286,6 +286,7 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
     if (!m) return [];
     return ([-1, 1] as const).map((side) => ({ side, x: m.x, y: m.y, z: side * m.z }));
   }, [cfg]);
+  const twinEscBay = useMemo(() => getTwinEscBay(cfg), [cfg]);
 
 
   const cgColor =
@@ -569,12 +570,31 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
             </mesh>
           )}
 
-          {/* ESC Block (Teal); under the battery shelf, or raised above the steering servo where they share the nose bay */}
-          <mesh position={[elec.esc.posX, escY, escZ]}>
-            <boxGeometry args={[escSize.lengthMm, escSize.thickMm, escSize.heightMm]} />
-            <meshStandardMaterial color="#14b8a6" roughness={0.4} />
-            <Edges color="#ccfbf1" />
-          </mesh>
+          {/* ESC Block (Teal): twin nacelles house one ESC per motor bay; single/pusher sits in the fuselage */}
+          {twinEscBay ? (
+            ([-1, 1] as const).map((side) => {
+              const fits =
+                escSize.lengthMm <= twinEscBay.bayLenMm + 2 &&
+                escSize.heightMm <= twinEscBay.bayWidthMm + 1 &&
+                escSize.thickMm <= twinEscBay.bayHeightMm - 4;
+              return (
+                <mesh
+                  key={`nac_esc_${side}`}
+                  position={[twinEscBay.x, twinEscBay.floorY + escSize.thickMm / 2 + 0.5, side * twinEscBay.z]}
+                >
+                  <boxGeometry args={[escSize.lengthMm, escSize.thickMm, escSize.heightMm]} />
+                  <meshStandardMaterial color={fits ? '#14b8a6' : '#ef4444'} roughness={0.4} />
+                  <Edges color={fits ? '#ccfbf1' : '#ffffff'} />
+                </mesh>
+              );
+            })
+          ) : (
+            <mesh position={[elec.esc.posX, escY, escZ]}>
+              <boxGeometry args={[escSize.lengthMm, escSize.thickMm, escSize.heightMm]} />
+              <meshStandardMaterial color="#14b8a6" roughness={0.4} />
+              <Edges color="#ccfbf1" />
+            </mesh>
+          )}
 
           {/* FPV VTX + Antenna (Orange-Red) */}
           {elec.vtx.enabled && (

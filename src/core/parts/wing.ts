@@ -11,7 +11,7 @@ import { cleanLoop, holeInside, notchSurface, splitAtLE, vAt } from './polygon';
 import { resolvePartSpec } from './overrides';
 import { getFuseInnerWidth, getFuseSideThickness } from './fuseSides';
 import { getSparJoin } from './sparJoin';
-import { getNacelleWingMount } from './nacelle';
+import { getTwinNacelle } from './nacelle';
 import { roundCorners, unionPolygons } from './clipper';
 import { HATCH_BEARER_W, buildWingServoParts, getHatchNotches, getServoLeadHole, getWingServoBays } from './wingServo';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
@@ -269,7 +269,7 @@ export function buildWingParts(
   const pin = getWingPin(cfg, foil);
   const lock = getWingLockTab(cfg, foil);
   const zones = getWingSurfaceZones(cfg);
-  const nacMount = getNacelleWingMount(cfg);
+  const twinNac = getTwinNacelle(cfg);
 
   for (let i = 0; i <= halfRibs; i++) {
     const u = ribUs[i];
@@ -308,18 +308,6 @@ export function buildWingParts(
         // Open spar-cap notch from the surface; the cap's outer face sits flush with the skin line.
         outline = notchSurface(outline, uc - sp.sizeMm / 2, uc + sp.sizeMm / 2, h, mount === 'top' ? 'upper' : 'lower');
         if (mount === 'bottom') lowerNotches.push([uc - sp.sizeMm / 2, uc + sp.sizeMm / 2]);
-      }
-    }
-
-    // Removable twin-motor nacelle: its ply mount plates are let into the top and bottom of these ribs
-    if (nacMount) {
-      const zr = u * (cfg.wingspan / 2);
-      if (nacMount.ribs.some((z) => Math.abs(z - zr) < 0.01)) {
-        const a = nacMount.a(chord) - SLOT_CLEARANCE_MM / 2;
-        const b = nacMount.b(chord) + SLOT_CLEARANCE_MM / 2;
-        outline = notchSurface(outline, a, b, nacMount.t, 'upper');
-        outline = notchSurface(outline, a, b, nacMount.t, 'lower');
-        lowerNotches.push([a, b]);
       }
     }
 
@@ -516,13 +504,26 @@ export function buildWingParts(
       }
     }
 
-    // Fallback: only add the small round servo-lead hole if the centered bay cutout didn't fit
+    // Fallback: only add the small round servo-lead / ESC-lead hole if the centered bay cutout didn't fit
     if (!hasMidLighteningHole) {
       for (const bay of servoBays) {
         const lead = getServoLeadHole(bay, i, chord, getAirfoilMidAndHeightAt(foil, bay.chordFrac).midZ * chord);
         if (!lead) continue;
         for (const du of [0, 9, -9, 18, -18]) {
           const h = { ...lead, cx: lead.cx + du };
+          const clear = holes.every((o) => Math.abs(o.cx - h.cx) > (o.w + h.w) / 2 + 2 || Math.abs(o.cy - h.cy) > (o.h + h.h) / 2 + 2);
+          if (clear && holeInside(h, outline)) {
+            holes.push(h);
+            hasMidLighteningHole = true;
+            break;
+          }
+        }
+      }
+      // Twin nacelle ESC leads also run inboard from the nacelle to the fuselage
+      if (!hasMidLighteningHole && twinNac && u * (cfg.wingspan / 2) < twinNac.zc) {
+        const leadCy = getAirfoilMidAndHeightAt(foil, midBayFx).midZ * chord;
+        for (const du of [0, 10, -10, 18]) {
+          const h: PartHole = { shape: 'round', cx: midBayFx * chord + du, cy: leadCy, w: 10, h: 10, layer: 'SERVO_LEAD' };
           const clear = holes.every((o) => Math.abs(o.cx - h.cx) > (o.w + h.w) / 2 + 2 || Math.abs(o.cy - h.cy) > (o.h + h.h) / 2 + 2);
           if (clear && holeInside(h, outline)) {
             holes.push(h);

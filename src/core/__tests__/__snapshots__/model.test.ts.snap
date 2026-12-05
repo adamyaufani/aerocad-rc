@@ -840,8 +840,8 @@ exports[`preset twin_boom > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset twin_motor > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 956,
-  "cgPctMac": 32.4,
+  "auwG": 964,
+  "cgPctMac": 31.8,
   "cutList": [
     "2x648 Leading Edge",
     "2x186 Trailing Edge (segitiga)",
