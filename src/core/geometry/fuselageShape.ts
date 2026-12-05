@@ -279,9 +279,10 @@ function baseFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; z
     zShift = -H * 0.06 * ((1 - n0) / 0.52) * (1 - smooth);
   } else if (x > wingEnd) {
     // Tail cone. With a tail: smoothstep, blending tangentially out of the wing section and into the
-    // tail post. Tailless pod: straight lines (a smoothstep there reads as a bottle neck).
+    // tail post. Tailless pod: convex (ease-in, tangent at the wing, closing faster toward the end); a
+    // smoothstep there turns concave near the end and reads as a bottle neck.
     const kl = Math.min(1, (x - wingEnd) / Math.max(xEnd - wingEnd, 1));
-    const k = cfg.hasTail ? kl * kl * (3 - 2 * kl) : kl;
+    const k = cfg.hasTail ? kl * kl * (3 - 2 * kl) : kl * kl;
     wScale = 1 - (1 - tTaper) * k;
     hScale = 1 - (1 - getTailTaperSide(cfg)) * k;
     // tailUpsweep 1 keeps the top line level to the tail post (all taper from below); legacy: fixed lift

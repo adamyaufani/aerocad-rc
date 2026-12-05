@@ -250,7 +250,7 @@ exports[`preset cessna172_v2 > style hybrid > matches the key-numbers snapshot 1
 
 exports[`preset delta > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 687,
+  "auwG": 688,
   "cgPctMac": 25.7,
   "cutList": [
     "2x517 Leading Edge",
@@ -278,13 +278,13 @@ exports[`preset delta > style builtup > matches the key-numbers snapshot 1`] = `
   },
   "sheet": [
     1377,
-    907,
+    910,
   ],
   "sticks": [
     "le_stock:516/516",
     "ail_hinge_spar:411/411",
     "aileron_stock:408/408",
-    "longeron:593/593/594/594",
+    "longeron:593/593/595/595",
     "wing_pin:92/92",
   ],
 }
@@ -292,8 +292,8 @@ exports[`preset delta > style builtup > matches the key-numbers snapshot 1`] = `
 
 exports[`preset delta > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 611,
-  "cgPctMac": 21.8,
+  "auwG": 612,
+  "cgPctMac": 21.9,
   "cutList": [
     "2x95 Pin Anti-putar Sayap",
     "1x882 Main Spar",
@@ -309,7 +309,7 @@ exports[`preset delta > style hybrid > matches the key-numbers snapshot 1`] = `
   },
   "sheet": [
     1271,
-    536,
+    540,
   ],
   "sticks": [
     "wing_pin:94/94",
@@ -319,8 +319,8 @@ exports[`preset delta > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 655,
-  "cgPctMac": 24.2,
+  "auwG": 656,
+  "cgPctMac": 24.3,
   "cutList": [
     "2x596 Leading Edge",
     "2x94 Trailing Edge (segitiga)",
@@ -378,7 +378,7 @@ exports[`preset flying_wing > style hybrid > matches the key-numbers snapshot 1`
   },
   "sheet": [
     1243,
-    521,
+    522,
   ],
   "sticks": [
     "wing_pin:106/106",
@@ -533,8 +533,8 @@ exports[`preset jet_edf > style hybrid > matches the key-numbers snapshot 1`] = 
 
 exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 489,
-  "cgPctMac": 18.3,
+  "auwG": 490,
+  "cgPctMac": 18.4,
   "cutList": [
     "2x460 Leading Edge",
     "2x457 Aileron Hinge Spar (Sub-TE)",
@@ -563,7 +563,7 @@ exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
   },
   "sheet": [
     1131,
-    904,
+    905,
   ],
   "sticks": [
     "le_stock:460/460",
@@ -596,7 +596,7 @@ exports[`preset plank > style hybrid > matches the key-numbers snapshot 1`] = `
   },
   "sheet": [
     1184,
-    519,
+    520,
   ],
   "sticks": [
     "wing_pin:103/103",
