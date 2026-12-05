@@ -77,7 +77,8 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             swept back 15° termasuk garis engsel (getFinSweepTan/finSweepShift, pivot di bidang stab); LE fin
                             membulat sampai garis engsel (menyambung ke atas rudder), lattice ber-bingkai rata (latticeOpeningsEven)
   wingTip.ts                ujung sayap membulat Built-up (kit laser, bahan rib): tambahan DI LUAR rib ujung (u = 1) sepanjang
-                            getTipExtMm; pelat dasar 3 mm sejajar chord rib ujung (ikut washout rib, tipPointToWorld) setinggi rata-rata titik tengah 2 spar (getTipPlateLine; pola ujung sayap,
+                            getTipExtMm; pelat dasar 3 mm sejajar chord rib ujung (ikut washout rib, tipPointToWorld) muka atasnya setinggi rata-rata titik tengah 2 spar (getTipPlateLine; depan dipotong rata di belakang LE stock,
+                            solid di belakang rib ujung kecil terakhir untuk diampelas mengikuti airfoil; pola ujung sayap,
                             TE lurus segaris TE/aileron sayap, bukaan peringan) + 3–4 rib ujung kecil sejajar spar di atasnya,
                             setinggi kulit (tipSkinY: kulit 3D menutup ke pelat, bawah rata ke pelat); kind 'wing_tip',
                             kode TIP / TIP n. Rib sayap tidak berubah antara ujung rounded/square

@@ -5,6 +5,7 @@ import { getMaterial } from '../materials/materials';
 import { generateAirfoil } from '../airfoil/naca';
 import { getTipExtMm, getTipPlateLine, getTipStation, getWingStation3D, tipPointToWorld, tipSkinY } from '../geometry/stations';
 import { offsetPolygonRobust, roundCorners, subtractPolygonAll } from './clipper';
+import { getWingStock } from './builtupStock';
 import { cleanLoop, polyAreaCentroid, polyHole, vAt } from './polygon';
 import { RIB_FOIL_POINTS, type PartHole, type StructuralPart, type Vec2 } from './types';
 
@@ -69,7 +70,21 @@ export function buildWingTipParts(cfg: PlaneConfig): StructuralPart[] {
   const vs = Array.from({ length: n + 1 }, (_, k) => len * Math.sin((k / n) * (Math.PI / 2)));
   const le = vs.map((v): Vec2 => [station(v).xLE * ux, v]);
   const te = vs.map((v): Vec2 => [(station(v).xLE + station(v).chord) * ux, v]);
-  const outline = cleanLoop([...te, ...le.slice().reverse()]);
+  let outline = cleanLoop([...te, ...le.slice().reverse()]);
+  // Front cut flat along the LE stock's back face (like the ribs' noses), parallel to the wing's LE
+  const leCut = getWingStock(cfg)?.leMm ?? 0;
+  if (leCut > 0) {
+    const xc0 = st0.xLE + leCut;
+    const xc1 = xc0 + (cfg.sweepMm / Math.max(half, 1)) * Math.cos(dih) * (len + 10);
+    const front: Vec2[] = [
+      [-1e4, -10],
+      [-1e4, len + 10],
+      [xc1 * ux, len + 10],
+      [(xc0 - (cfg.sweepMm / Math.max(half, 1)) * 10) * ux, -10],
+    ];
+    const cut = subtractPolygonAll(outline, front).sort((a, b) => polyAreaCentroid(b).area - polyAreaCentroid(a).area)[0];
+    if (cut && cut.length >= 3) outline = cleanLoop(cut);
+  }
 
   // Tip ribs parallel to the main spar (its x moves by `slope` per mm of span), evenly over the chord
   const sparF = (cfg.spars.find((s) => s.id === 'main' && s.enabled) ?? cfg.spars.find((s) => s.enabled))?.posPercent ?? 25;
@@ -110,6 +125,18 @@ export function buildWingTipParts(cfg: PlaneConfig): StructuralPart[] {
       [x0 + hw, -5],
     ];
     pieces = pieces.flatMap((p) => subtractPolygonAll(p, bar));
+  }
+  // Solid behind the rearmost tip rib: the TE part is sanded to the airfoil
+  const last = webs[webs.length - 1];
+  if (last) {
+    const hw = TIP_FRAME_MM / 2;
+    const aft: Vec2[] = [
+      [(last.xa - last.dirU * 5) * ux + hw, -10],
+      [1e4, -10],
+      [1e4, len + 10],
+      [(last.xa + last.dirU * (len + 10)) * ux + hw, len + 10],
+    ];
+    pieces = pieces.flatMap((p) => subtractPolygonAll(p, aft));
   }
   for (const p of pieces) {
     const r = roundCorners(p, 3);

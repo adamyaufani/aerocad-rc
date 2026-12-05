@@ -129,8 +129,8 @@ export function getTipStation(
 /**
  * Built-up rounded tip: the base plate's mid-plane, as a height above the tip station's chord line
  * (yBase) at world x. The plate is straight and parallel to the chord (level from LE to TE in the
- * rib's own frame), at the mean height of the centres of the two foremost through-spars in the tip
- * rib (one spar: its centre; none: the chord line). Null for other styles.
+ * rib's own frame), its top face at the mean height of the centres of the two foremost through-spars
+ * in the tip rib (one spar: its centre; none: the chord line). Null for other styles.
  */
 export function getTipPlateLine(cfg: PlaneConfig): { at: (x: number) => number; t: number } | null {
   if (getBuildStyle(cfg) !== 'builtup' || getTipExtMm(cfg) <= 0) return null;
@@ -142,8 +142,10 @@ export function getTipPlateLine(cfg: PlaneConfig): { at: (x: number) => number; 
     .sort((a, b) => a - b)
     .slice(0, 2)
     .map((f) => getAirfoilMidAndHeightAt(foil, f).midZ * st.chord);
-  const y = ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : 0;
-  return { at: () => y, t: getMaterial(cfg.materials.wingRibs).thicknessMm };
+  const t = getMaterial(cfg.materials.wingRibs).thicknessMm;
+  // Top face at the spar centres (mid-plane half a thickness below)
+  const y = (ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : 0) - t / 2;
+  return { at: () => y, t };
 }
 
 /**
