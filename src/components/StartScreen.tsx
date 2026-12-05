@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { FolderOpen, Plus, Trash2, X } from 'lucide-react';
 import { selectIsDirty, usePlaneStore } from '../store/usePlaneStore';
-import { PLANE_PRESETS, PRESET_LIST } from '../store/presets';
+import { MODEL_STATUS, PLANE_PRESETS, PRESET_LIST } from '../store/presets';
 import { BUILD_STYLE_INFO } from '../core/buildStyle';
 import type { BuildStyle, PlaneType } from '../core/types';
 
@@ -101,13 +101,25 @@ export const StartScreen: React.FC = () => {
               <span className="start-step-no">1</span> Pilih base model
             </div>
             <div className="preset-grid start-grid">
-              {PRESET_LIST.map((p) => (
-                <button key={p.type} className={`preset-card ${type === p.type ? 'active' : ''}`} onClick={() => setType(p.type)}>
-                  {presetImage(p.type) && <img className="preset-card-img" src={presetImage(p.type)} alt="" loading="lazy" />}
-                  <span className="preset-card-title">{p.title}</span>
-                  <span className="preset-card-desc">{p.subtitle}</span>
-                </button>
-              ))}
+              {PRESET_LIST.map((p) => {
+                const soon = MODEL_STATUS[p.type] === 'soon';
+                return (
+                  <button
+                    key={p.type}
+                    className={`preset-card ${type === p.type ? 'active' : ''}`}
+                    disabled={soon}
+                    title={soon ? `${p.title}: segera hadir` : undefined}
+                    onClick={() => setType(p.type)}
+                  >
+                    {presetImage(p.type) && <img className="preset-card-img" src={presetImage(p.type)} alt="" loading="lazy" />}
+                    <span className="preset-card-title">
+                      {p.title}
+                      {soon && <span className="preset-card-soon">Segera</span>}
+                    </span>
+                    <span className="preset-card-desc">{p.subtitle}</span>
+                  </button>
+                );
+              })}
             </div>
 
             <div className={`start-step ${type ? '' : 'disabled'}`}>

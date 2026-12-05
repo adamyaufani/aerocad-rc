@@ -1562,6 +1562,17 @@ input[type='range']::-webkit-slider-thumb:hover {
   opacity: 0.45;
   cursor: not-allowed;
 }
+.preset-card-soon {
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  border: 1px solid var(--border-strong);
+}
 @media (max-width: 760px) {
   .start-body {
     grid-template-columns: 1fr;

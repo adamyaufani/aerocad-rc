@@ -692,13 +692,37 @@ export const PLANE_PRESETS = Object.fromEntries(
 ) as Record<PlaneType, PresetMeta>;
 
 /**
- * Presets offered in the picker. The original Trainer and Cessna 172 are retired in favour of their v2
- * copies (shown under the original titles); Plank and Delta are the same tailless model as the flying wing
- * with other wing settings, so only that one is offered. Retired configs stay in PLANE_PRESETS for older
- * saved designs (and as the v2 base).
+ * Release status of each model in the picker (StartScreen):
+ * - 'ready': offered.
+ * - 'soon': shown greyed out with a "Segera" label, not selectable (still being finished).
+ * - 'hidden': not shown. The original Trainer and Cessna 172 are retired in favour of their v2 copies
+ *   (shown under the original titles); Plank and Delta are the same tailless model as the flying wing
+ *   with other wing settings (its Wing tab variants), so only that one is offered.
+ * Every config stays in PLANE_PRESETS, so saved designs of any model still open.
  */
-const RETIRED: PlaneType[] = ['trainer', 'cessna172', 'plank', 'delta'];
-export const PRESET_LIST: PresetMeta[] = Object.values(PLANE_PRESETS).filter((p) => !RETIRED.includes(p.type));
+export type ModelStatus = 'ready' | 'soon' | 'hidden';
+export const MODEL_STATUS: Record<PlaneType, ModelStatus> = {
+  cessna172_v2: 'ready',
+  flying_wing: 'ready',
+  trainer_v2: 'soon',
+  aerobatic: 'soon',
+  glider: 'soon',
+  jet_edf: 'soon',
+  twin_motor: 'soon',
+  twin_boom: 'soon',
+  trainer: 'hidden',
+  cessna172: 'hidden',
+  plank: 'hidden',
+  delta: 'hidden',
+};
+
+/** Presets shown in the picker: ready ones first, then the 'soon' ones. */
+export const PRESET_LIST: PresetMeta[] = Object.values(PLANE_PRESETS)
+  .filter((p) => MODEL_STATUS[p.type] !== 'hidden')
+  .sort((a, b) => Number(MODEL_STATUS[a.type] !== 'ready') - Number(MODEL_STATUS[b.type] !== 'ready'));
+
+/** Model a first visit opens with: the first ready one. */
+export const DEFAULT_PRESET_TYPE: PlaneType = PRESET_LIST.find((p) => MODEL_STATUS[p.type] === 'ready')?.type ?? 'cessna172_v2';
 
 /**
  * Wing positions a model can take. The "Mount Sayap" choice shows only where there is more than one

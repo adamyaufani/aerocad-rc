@@ -15,7 +15,7 @@ import type {
   ThemeMode,
   ViewportDisplayMode,
 } from '../core/types';
-import { PLANE_PRESETS, WING_VARIANTS, type WingVariantId } from './presets';
+import { DEFAULT_PRESET_TYPE, PLANE_PRESETS, WING_VARIANTS, type WingVariantId } from './presets';
 import { applyBuildStyle, getBuildStyle } from '../core/buildStyle';
 import { overrideKey } from '../core/parts/structuralParts';
 import { balanceBattery } from '../core/balance';
@@ -148,7 +148,7 @@ function writeJSON(key: string, value: unknown) {
 /** Fill any fields missing from an older/foreign config with the matching factory preset's values. */
 export function normalizeConfig(parsed: Partial<PlaneConfig>): PlaneConfig | null {
   if (!parsed || typeof parsed !== 'object' || !parsed.wingspan || !parsed.planeType) return null;
-  const base = cloneConfig(PLANE_PRESETS[parsed.planeType]?.config ?? PLANE_PRESETS.trainer_v2.config);
+  const base = cloneConfig(PLANE_PRESETS[parsed.planeType]?.config ?? PLANE_PRESETS[DEFAULT_PRESET_TYPE].config);
   const pe = (parsed.electronics ?? {}) as Partial<ElectronicsConfig>;
   return {
     ...base,
@@ -197,7 +197,7 @@ function loadSession(designs: SavedDesign[]): SessionState {
   if (!config)
     return {
       // First visit: start in the laser-kit (built-up) style
-      config: balanceBattery(applyBuildStyle(cloneConfig(PLANE_PRESETS.trainer_v2.config), 'builtup')),
+      config: balanceBattery(applyBuildStyle(cloneConfig(PLANE_PRESETS[DEFAULT_PRESET_TYPE].config), 'builtup')),
       activeDesignId: null,
       savedSnapshot: null,
     };
@@ -318,7 +318,7 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
 
   resetToBase: () =>
     set((s) => {
-      const base = PLANE_PRESETS[s.config.planeType]?.config ?? PLANE_PRESETS.trainer_v2.config;
+      const base = PLANE_PRESETS[s.config.planeType]?.config ?? PLANE_PRESETS[DEFAULT_PRESET_TYPE].config;
       const config = { ...balanceBattery(applyBuildStyle(cloneConfig(base), getBuildStyle(s.config))), name: s.config.name };
       return { config, selectedPartId: null };
     }),
