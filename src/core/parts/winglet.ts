@@ -30,7 +30,8 @@ const rect = (u0: number, u1: number, v0: number, v1: number): Vec2[] => [
  * shaped like the rib (clear of the spars) for glue area, and two dowel pins through tab and rib line it
  * up. Removable (cfg.wingletRemovable): the pins are glued in the rib only and a disc magnet pair (winglet
  * tab + rib) holds the winglet on them, so the wing can be film-covered with the winglet off. Laser-cut
- * winglets get lightening openings above the wing surface (frame + raked bars).
+ * winglets get lightening openings above the wing surface (frame + raked bars; near the body also one
+ * horizontal stiffener).
  * Returns the winglet part and the rib with the matching holes (other ribs unchanged).
  * Local u = world x, v = world y; one copy per side.
  */
@@ -133,6 +134,12 @@ export function buildWinglets(cfg: PlaneConfig, ribs: StructuralPart[]): { wingl
         [p[0] - e[0] - o[0], p[1] - e[1] - o[1]],
       ];
       pieces = pieces.flatMap((pc) => subtractPolygonAll(pc, bar));
+    }
+    // Near the body (twin fins, taller and more exposed): one horizontal stiffener across the openings
+    if (wl.root) {
+      const ym = (yTop + yMax - LIGHT_FRAME_MM) / 2;
+      const hw = LIGHT_FRAME_MM / 2;
+      pieces = pieces.flatMap((pc) => subtractPolygonAll(pc, [[-1e4, ym - hw], [1e4, ym - hw], [1e4, ym + hw], [-1e4, ym + hw]]));
     }
     for (const pc of pieces) {
       const r = roundCorners(pc, 3);

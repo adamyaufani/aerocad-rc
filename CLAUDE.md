@@ -147,7 +147,7 @@ components/                 StartScreen ("Mulai Desain": base model → bahan �
   pin di cut list lewat wingletPinSticks di model.ts).
   Opsi cfg.wingletRemovable: pin dilem di rib saja + sepasang magnet Ø6 (layer MAGNET, winglet + rib) → winglet lepas pasang,
   sayap bisa dibungkus film tanpa winglet. Winglet bahan laser (balsa) punya lubang peringan di atas permukaan sayap
-  (bingkai 6 mm + batang miring mengikuti LE/TE).
+  (bingkai 6 mm + batang miring mengikuti LE/TE; winglet dekat body + 1 penguat horizontal).
 - Default CG preset harus SAFE: `balanceBattery()` dijalankan saat load preset / ganti gaya.
 
 ## Test
