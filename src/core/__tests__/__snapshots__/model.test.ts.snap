@@ -74,8 +74,8 @@ exports[`preset aerobatic > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 859,
-  "cgPctMac": 28.6,
+  "auwG": 860,
+  "cgPctMac": 28.3,
   "cutList": [
     "2x649 Leading Edge",
     "2x275 Flap Hinge Spar (Sub-TE)",
@@ -108,7 +108,7 @@ exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`]
   },
   "sheet": [
     962,
-    1771,
+    1879,
   ],
   "sticks": [
     "le_stock:648/648",
@@ -127,7 +127,7 @@ exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`]
 exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 707,
-  "cgPctMac": 23.6,
+  "cgPctMac": 23.5,
   "cutList": [
     "2x376 Wing Strut",
     "2x379 Wing Strut",
@@ -161,7 +161,7 @@ exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] 
 exports[`preset cessna172_v2 > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 868,
-  "cgPctMac": 29.4,
+  "cgPctMac": 29.2,
   "cutList": [
     "2x649 Leading Edge",
     "2x275 Flap Hinge Spar (Sub-TE)",
@@ -194,7 +194,7 @@ exports[`preset cessna172_v2 > style builtup > matches the key-numbers snapshot 
   },
   "sheet": [
     992,
-    1983,
+    2116,
   ],
   "sticks": [
     "le_stock:648/648",
@@ -213,7 +213,7 @@ exports[`preset cessna172_v2 > style builtup > matches the key-numbers snapshot 
 exports[`preset cessna172_v2 > style hybrid > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 706,
-  "cgPctMac": 22.9,
+  "cgPctMac": 22.7,
   "cutList": [
     "2x376 Wing Strut",
     "2x379 Wing Strut",
@@ -768,7 +768,7 @@ exports[`preset trainer_v2 > style hybrid > matches the key-numbers snapshot 1`]
 exports[`preset twin_boom > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 1178,
-  "cgPctMac": 33.3,
+  "cgPctMac": 33.2,
   "cutList": [
     "2x696 Leading Edge",
     "2x299 Trailing Edge (segitiga)",

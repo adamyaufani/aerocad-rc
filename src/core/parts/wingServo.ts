@@ -28,6 +28,7 @@ export const HATCH_BEARER_W = 8; // chordwise width of each bearer (mm)
 const EAR_EXT = 5; // servo ears stick out this far past the case at each end
 const COVER_OVERLAP = 10; // from the ears to the bearer's outer edge (keeps bearers clear of the blocks)
 const SPLINE_FROM_END = 5.5; // spline axis to the case end it sits near (typical mini/micro servo)
+const COVER_T = 1.5; // hatch cover: 1.5 mm ply, flush in the lower skin line
 
 export interface WingServoBay {
   /** Which surface it drives: ids of its parts are prefixed 'flap_' for the flap servo */
@@ -103,10 +104,10 @@ function computeBay(cfg: PlaneConfig, kind: WingServoBay['kind'], uReq: number, 
   const lower = foil.lower.map(([x, y]) => [x * c, y * c] as Vec2);
   const upper = foil.upper.map(([x, y]) => [x * c, y * c] as Vec2);
   const tB = bearerThickness(cfg);
+  const tC = COVER_T;
   const span = size.lengthMm / 2 + EAR_EXT + COVER_OVERLAP;
-  // Seat: the higher of the two bearer bottoms, so neither bearer pokes out below the ribs
-  const seatFor = (cf: number) =>
-    Math.max(vAt(lower, cf * c - span + HATCH_BEARER_W / 2), vAt(lower, cf * c + span - HATCH_BEARER_W / 2));
+  // Seat: the cover's top face under the servo (the cover lies flush in the lower skin line)
+  const seatFor = (cf: number) => vAt(lower, cf * c) + tC;
   // Spars run straight through the bay: nudge the servo chordwise until neither the bearers nor the
   // case (+ blocks) cross a spar's section, the way a builder would shift the hatch on the plan.
   const clashes = (cf: number) => {
@@ -126,10 +127,12 @@ function computeBay(cfg: PlaneConfig, kind: WingServoBay['kind'], uReq: number, 
               : getAirfoilMidAndHeightAt(foil, sp.posPercent / 100).midZ * c - sh / 2;
         const near = (u: number, half: number) => Math.abs(u - su) < half + sp.sizeMm / 2 + 1.5;
         const bearerHit = [cu - span + HATCH_BEARER_W / 2, cu + span - HATCH_BEARER_W / 2].some(
-          (ub) => near(ub, HATCH_BEARER_W / 2) && sBot < seat + tB + 1
+          (ub) => near(ub, HATCH_BEARER_W / 2) && sBot < vAt(lower, ub) + tC + tB + 1
         );
         const caseHit = near(cu, size.lengthMm / 2 + 0.5 + 2 * tB) && sBot < seat + size.thickMm + 1;
-        return bearerHit || caseHit;
+        // The cover lies in the skin line over its whole chord: a cap on the bottom skin blocks it
+        const coverHit = mount === 'bottom' && near(cu, span);
+        return bearerHit || caseHit || coverHit;
       });
   };
   const tries = [0, ...Array.from({ length: 12 }, (_, k) => (k % 2 ? -1 : 1) * 0.015 * Math.ceil((k + 1) / 2))];
@@ -164,10 +167,11 @@ function bearerChords(bay: WingServoBay, chord: number): [number, number] {
 
 interface BaySeat {
   rib: number;
+  lower: Vec2[];
   st: ReturnType<typeof getWingStation3D>;
   /** Rib-local chordwise position of each bearer */
   uBearers: [number, number];
-  /** Rib-local v of the bearer bottoms (= cover top) at this rib */
+  /** Rib-local v of the cover's top face under the servo at this rib */
   seat: number;
   /** World point of the seat at this rib (chord position irrelevant: x = 0) */
   world: THREE.Vector3;
@@ -190,9 +194,10 @@ function bayFrame(cfg: PlaneConfig, bay: WingServoBay, side: 1 | -1) {
     const st = getWingStation3D(cfg, getWingRibU(cfg, rib, halfRibs), side, null, false);
     const lower = foil.lower.map(([x, y]) => [x * st.chord, y * st.chord] as Vec2);
     const uBearers: [number, number] = [xBearers[0] - st.xLE, xBearers[1] - st.xLE];
-    const seat = Math.max(vAt(lower, uBearers[0]), vAt(lower, uBearers[1]));
-    const w = new THREE.Vector3(uBearers[0], seat, 0).applyMatrix4(ribMatrix(st));
-    return { rib, st, uBearers, seat, world: new THREE.Vector3(0, w.y, w.z) };
+    const uS = xServo - st.xLE;
+    const seat = vAt(lower, uS) + COVER_T;
+    const w = new THREE.Vector3(uS, seat, 0).applyMatrix4(ribMatrix(st));
+    return { rib, st, uBearers, seat, lower, world: new THREE.Vector3(0, w.y, w.z) };
   });
   const [a, b] = seats[0].world.z < seats[1].world.z ? [seats[0], seats[1]] : [seats[1], seats[0]];
   const spanDir = new THREE.Vector3().subVectors(b.world, a.world).normalize();
@@ -200,7 +205,10 @@ function bayFrame(cfg: PlaneConfig, bay: WingServoBay, side: 1 | -1) {
   const origin = new THREE.Vector3().addVectors(a.world, b.world).multiplyScalar(0.5);
   const basis = new THREE.Matrix4().makeBasis(spanDir, X, up).setPosition(origin);
   const at = (u: number, v: number, w: number) => basis.clone().multiply(new THREE.Matrix4().makeTranslation(u, v, w));
-  return { seats, xBearers, xServo, spanDir, up, origin, at, length: a.world.distanceTo(b.world) };
+  /** World point on rib `s` at world X = x, `dv` above the lower skin line there */
+  const onRib = (s: (typeof seats)[number], x: number, dv: number) =>
+    new THREE.Vector3(x - s.st.xLE, vAt(s.lower, x - s.st.xLE) + dv, 0).applyMatrix4(ribMatrix(s.st));
+  return { seats, ribs: [a, b] as const, onRib, xBearers, xServo, spanDir, up, origin, at, length: a.world.distanceTo(b.world) };
 }
 
 /** World-space servo case centre on each side (right, left), for 3D and W&B. */
@@ -223,7 +231,7 @@ export function getHatchNotches(cfg: PlaneConfig, bay: WingServoBay | null, ribI
   if (!bay || getBuildStyle(cfg) !== 'builtup' || (ribIndex !== bay.ribIn && ribIndex !== bay.ribOut)) return [];
   const t = bearerThickness(cfg);
   const seat = bayFrame(cfg, bay, 1).seats.find((s) => s.rib === ribIndex)!;
-  return seat.uBearers.map((u) => ({ u, vCeil: seat.seat + t + 0.1 }));
+  return seat.uBearers.map((u) => ({ u, vCeil: vAt(seat.lower, u) + COVER_T + t + 0.1 }));
 }
 
 function bearerThickness(cfg: PlaneConfig): number {
@@ -243,7 +251,7 @@ export function buildWingServoParts(cfg: PlaneConfig, bay: WingServoBay | null):
   const ply = cfg.materials.batteryTray;
   const tB = bearerThickness(cfg);
   const coverMat = 'plywood_1_5mm' as const;
-  const tC = getMaterial(coverMat).thicknessMm;
+  const tC = COVER_T;
   const { size } = bay;
   const pre = bay.kind === 'flap' ? 'flap_' : '';
   const what = bay.kind === 'flap' ? 'Flap ' : '';
@@ -265,7 +273,16 @@ export function buildWingServoParts(cfg: PlaneConfig, bay: WingServoBay | null):
       [-bearerLen / 2, HATCH_BEARER_W / 2],
     ],
     holes: [],
-    instances: frames.flatMap((f) => f.xBearers.map((x) => f.at(0, x, tB / 2))),
+    // Each bearer runs straight rib to rib on the cover's top face at its own chord position
+    instances: frames.flatMap((f) =>
+      f.xBearers.map((x) => {
+        const [a, b] = f.ribs.map((r) => f.onRib(r, x, COVER_T + tB / 2));
+        const u = b.clone().sub(a).normalize();
+        const w = new THREE.Vector3().crossVectors(u, X).normalize();
+        const v = new THREE.Vector3().crossVectors(w, u).normalize();
+        return new THREE.Matrix4().makeBasis(u, v, w).setPosition(a.clone().add(b).multiplyScalar(0.5));
+      })
+    ),
   });
 
   // Hatch cover under the bearers: spans the clear bay, lips over both bearers; spline faces the root
@@ -274,13 +291,26 @@ export function buildWingServoParts(cfg: PlaneConfig, bay: WingServoBay | null):
     const side = sides[k];
     const xc = (f.xBearers[0] + f.xBearers[1]) / 2;
     const Lc = f.xBearers[1] - f.xBearers[0] + HATCH_BEARER_W;
-    const splineSpan = -side * (size.heightMm / 2 + 2.5); // u runs toward +Z; the root is −Z on the right
+    const splineSpan = -side * (size.heightMm / 2 + 2.5); // toward the root: −Z on the right wing
     const splineChord = f.xServo + size.lengthMm / 2 - SPLINE_FROM_END - xc;
+    // Part frame: u = chord (aft, world X), v = across the bay (world −Z), w = up. The cover is bent
+    // along u to the lower airfoil (the curve midway between the bay ribs) and straight along v, so its
+    // outer face lies on the skin line; a pure sweep, as the STEP export builds smooth.
+    const V = f.spanDir.clone().negate();
+    const mid = (x: number) => {
+      const [a, b] = f.ribs.map((r) => f.onRib(r, x, tC / 2));
+      return a.lerp(b, 0.5);
+    };
+    const normal = (x: number) => {
+      const tng = mid(x + 0.5).sub(mid(x - 0.5)).normalize();
+      return new THREE.Vector3().crossVectors(tng, V).normalize();
+    };
     const holes: PartHole[] = [];
     for (const su of [-1, 1])
       for (const sv of [-1, 1])
-        holes.push({ shape: 'round', cx: su * (Wc / 2 - 6), cy: sv * (Lc / 2 - HATCH_BEARER_W / 2), w: 1.6, h: 1.6, layer: 'SCREW_PILOT' });
-    holes.push({ shape: 'square', cx: splineSpan, cy: splineChord, w: 5, h: 16, layer: 'SERVO_ARM_SLOT' });
+        holes.push({ shape: 'round', cx: sv * (Lc / 2 - HATCH_BEARER_W / 2), cy: su * (Wc / 2 - 6), w: 1.6, h: 1.6, layer: 'SCREW_PILOT' });
+    holes.push({ shape: 'square', cx: splineChord, cy: -splineSpan, w: 16, h: 5, layer: 'SERVO_ARM_SLOT' });
+    const c0 = mid(xc);
     out.push({
       id: `${pre}servo_hatch_${side === 1 ? 'R' : 'L'}`,
       label: `${what}Servo Hatch Cover ${side === 1 ? 'R' : 'L'}`,
@@ -288,13 +318,18 @@ export function buildWingServoParts(cfg: PlaneConfig, bay: WingServoBay | null):
       material: coverMat,
       thicknessMm: tC,
       outline: [
-        [-Wc / 2, -Lc / 2],
-        [Wc / 2, -Lc / 2],
-        [Wc / 2, Lc / 2],
-        [-Wc / 2, Lc / 2],
+        [-Lc / 2, -Wc / 2],
+        [Lc / 2, -Wc / 2],
+        [Lc / 2, Wc / 2],
+        [-Lc / 2, Wc / 2],
       ],
       holes,
-      instances: [f.at(0, xc, -tC / 2)],
+      // Nominal flat placement; the real, bent placement is `warp`
+      instances: [new THREE.Matrix4().makeBasis(X, V, normal(xc)).setPosition(c0)],
+      warp: (p) => {
+        const x = xc + p.x;
+        return mid(x).addScaledVector(V, p.y).addScaledVector(normal(x), p.z);
+      },
     });
   });
 

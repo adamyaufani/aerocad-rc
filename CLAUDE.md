@@ -82,7 +82,9 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
   hardpoints.ts             servo tray (tab ke slot side wall; getServoTrayPlan; getTailServoX menggeser servo ekor agar bebas former), servo steering roda hidung tricycle
                             (getSteeringServoPlan: tray + pushrod), landing gear plate (getLandingGear: x kaki utama, noseX, wheelDia = 0,55 × tinggi badan 40–76 mm, noseWheelDia = 0,78×; ditampilkan di tab Body)
   wingServo.ts              bay servo sayap (aileron + flap: getWingServoBays; part flap ber-prefix flap_): snap ke tengah bay rib, geser chord agar bebas spar, bearer hatch
-                            (takikan bawah rib, mengikuti dihedral), tutup hatch ply 1,5 mm L/R, blok dudukan,
+                            (takikan bawah rib setinggi tutup + bearer dari kulit bawah), tutup hatch ply 1,5 mm L/R ditekuk mengikuti airfoil bawah
+                            (muka luar rata kulit, warp = kurva chord disapu lurus sepanjang bentang), bearer duduk di atas tutup,
+                            hatch digeser chordwise agar bebas spar (termasuk cap bawah), blok dudukan,
                             lubang kabel rib root→bay; getWingServoBay()/getWingServoCentres() dipakai 3D & W&B
   fuseKeels.ts              keel atas/bawah (chamfered/oval) + slot half-lap pasangannya di former (getKeelSpec)
   tail.ts                   ekor rangka built-up (stab/elevator, fin/rudder); Hybrid Cessna v2 (hasFoamTail): outline sama tapi
