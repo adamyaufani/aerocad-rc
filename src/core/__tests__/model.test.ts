@@ -17,7 +17,7 @@ import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { balanceBattery } from '../balance';
 import { getFuseDimsAtX } from '../geometry/fuselageShape';
-import { getWingRibU } from '../geometry/stations';
+import { getControlSurfaceSpanU, getWingRibU } from '../geometry/stations';
 
 /**
  * Regression net for the geometry core: every preset in every build style must produce valid,
@@ -174,10 +174,10 @@ describe('servo installation matches real-world mounting', () => {
       const halfRibs = Math.max(1, Math.floor((cfg.ribCount - 1) / 2));
       const uIn = getWingRibU(cfg, bay.ribIn, halfRibs);
       const uOut = getWingRibU(cfg, bay.ribOut, halfRibs);
-      // Inside the aileron's span, allowing for the ailerons being trimmed to the nearest ribs
-      const tol = (getWingRibU(cfg, 1, halfRibs) - getWingRibU(cfg, 0, halfRibs)) / 2;
-      expect(uIn).toBeGreaterThanOrEqual(cfg.controlSurface.spanStartPct / 100 - tol);
-      expect(uOut).toBeLessThanOrEqual(cfg.controlSurface.spanEndPct / 100 + tol);
+      // Inside the aileron's span as built (it runs rib to rib, snapped outward to the nearest ribs)
+      const zone = getControlSurfaceSpanU(cfg);
+      expect(uIn).toBeGreaterThanOrEqual(zone.u0 - 1e-6);
+      expect(uOut).toBeLessThanOrEqual(zone.u1 + 1e-6);
     }
   });
 
@@ -372,7 +372,14 @@ describe('plug-in wing halves', () => {
       expect(bolt.cx + bolt.w / 2).toBeGreaterThan(inner - 1);
       expect(Math.max(...tab.outline.map((q) => q[0]))).toBeGreaterThan(inner + 20);
       const u = getSideWallU(cfg, x)!;
-      const y = tab.outline.reduce((a, q) => a + q[1], 0) / tab.outline.length;
+      // Tab height where it crosses the wall (the tab follows the dihedral, so not its centroid)
+      const uw = inner + 1.5;
+      const ys = tab.outline.flatMap((a, i) => {
+        const b = tab.outline[(i + 1) % tab.outline.length];
+        if ((a[0] - uw) * (b[0] - uw) > 0 || a[0] === b[0]) return [];
+        return [a[1] + ((b[1] - a[1]) * (uw - a[0])) / (b[0] - a[0])];
+      });
+      const y = (Math.min(...ys) + Math.max(...ys)) / 2;
       const inSlot = withLock.holes.some((h) => Math.abs(h.cx - u) < h.w / 2 && Math.abs(h.cy - y) < h.h / 2) || !pointInPoly([u, y], withLock.outline);
       expect(inSlot).toBe(true);
     }

@@ -8,11 +8,11 @@ import {
   TWIN_BOOM_RADIUS,
   airfoilPointToWorld,
   getFormerPoly2D,
-  getTipBlendStartU,
+  getTipExtMm,
+  getTipStation,
   getTwinBoomZ,
   getWingStation3D,
   getWingletStation,
-  tipBlendStation,
   wingletProfile,
 } from './stations';
 
@@ -22,7 +22,7 @@ export {
   getControlSurfaceSpanU,
   getWingSurfaceZones,
   getFormerPoly2D,
-  getTipBlendStartU,
+  getTipExtMm,
   getTwinBoomZ,
   getWingRibU,
   getWingStation3D,
@@ -101,9 +101,6 @@ export function stressToRGB(ratio: number): [number, number, number] {
   const t = Math.min(1, (r - 0.5) / 0.5);
   return [0.96 - t * 0.02, 0.62 - t * 0.36, 0.05 + t * 0.22];
 }
-
-/** Raked elliptical tip: chord shrinks to ~0 at u=1, mostly from the leading edge (aileron hinge line stays). */
-const applyTipBlend = tipBlendStation;
 
 function pushTri(arr: number[], a: [number, number, number], b: [number, number, number], c: [number, number, number]) {
   arr.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
@@ -205,17 +202,24 @@ export function buildAircraftMeshes(
   const boomPos: number[] = [];
 
   // 1. WING SKIN (with Stress Heatmap vertex colors & optional Wing Flex)
-  const uTip = getTipBlendStartU(cfg);
-  const wingUs = spanStations(24, uTip, 12);
+  // Ribbed wing root → tip rib (u = 1), then the rounded tip piece outboard of it (getTipStation)
+  const tipSegs = getTipExtMm(cfg) > 0 ? 12 : 0;
+  const tipFrac = (k: number) => (k <= 24 ? 0 : Math.sin((Math.PI / 2) * ((k - 24) / tipSegs)));
+  const wingStation = (k: number, side: -1 | 1) =>
+    k <= 24 ? getWingStation3D(cfg, k / 24, side, stress, applyFlex) : getTipStation(cfg, tipFrac(k), side, stress, applyFlex);
+  // Built-up tip: the kit's base plate lies on the chord line with tip ribs on top only, so the
+  // covering's underside runs from the tip rib's lower edge flat onto the plate
+  const lowerScale = (k: number) => (getBuildStyle(cfg) === 'builtup' ? 1 - tipFrac(k) : 1);
+  const foilAt = (fy: number, k: number) => (fy < 0 ? fy * lowerScale(k) : fy);
   for (const side of [-1, 1] as const) {
-    for (let s = 0; s < wingUs.length - 1; s++) {
-      const st0 = applyTipBlend(getWingStation3D(cfg, wingUs[s], side, stress, applyFlex), uTip);
-      const st1 = applyTipBlend(getWingStation3D(cfg, wingUs[s + 1], side, stress, applyFlex), uTip);
+    for (let s = 0; s < 24 + tipSegs; s++) {
+      const st0 = wingStation(s, side);
+      const st1 = wingStation(s + 1, side);
       const col0 = stressToRGB(st0.stressRatio);
       const col1 = stressToRGB(st1.stressRatio);
 
-      const pts0 = foil.loop.map(([fx, fy]) => airfoilPointToWorld(fx, fy, st0));
-      const pts1 = foil.loop.map(([fx, fy]) => airfoilPointToWorld(fx, fy, st1));
+      const pts0 = foil.loop.map(([fx, fy]) => airfoilPointToWorld(fx, foilAt(fy, s), st0));
+      const pts1 = foil.loop.map(([fx, fy]) => airfoilPointToWorld(fx, foilAt(fy, s + 1), st1));
 
       for (let j = 0; j < pts0.length - 1; j++) {
         if (side === 1) {
@@ -229,11 +233,11 @@ export function buildAircraftMeshes(
     }
 
     // Wingtip cap
-    const stTip = applyTipBlend(getWingStation3D(cfg, 1, side, stress, applyFlex), uTip);
+    const stTip = wingStation(24 + tipSegs, side);
     const colTip = stressToRGB(stTip.stressRatio);
     const N = foil.upper.length - 1;
-    const up = foil.upper.map(([fx, fy]) => airfoilPointToWorld(fx, fy, stTip));
-    const lo = foil.lower.map(([fx, fy]) => airfoilPointToWorld(fx, fy, stTip));
+    const up = foil.upper.map(([fx, fy]) => airfoilPointToWorld(fx, foilAt(fy, 24 + tipSegs), stTip));
+    const lo = foil.lower.map(([fx, fy]) => airfoilPointToWorld(fx, foilAt(fy, 24 + tipSegs), stTip));
     for (let i = 0; i < N; i++) {
       if (side === 1) {
         if (i === 0) pushTriCol(wingSkinPos, wingSkinCol, up[0], lo[1], up[1], colTip, colTip, colTip);

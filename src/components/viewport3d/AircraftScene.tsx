@@ -17,7 +17,6 @@ import type { AeroSimResult } from '../../core/aero/aerodynamics';
 import {
   airfoilPointToWorld,
   getWingSurfaceZones,
-  getTipBlendStartU,
   getWingStation3D,
   stressToRGB,
   type AircraftMeshes,
@@ -102,7 +101,7 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
 
     const upVec = new THREE.Vector3(0, 1, 0);
     const N = isStress ? 10 : 1;
-    const uMax = Math.min(0.98, getTipBlendStartU(cfg));
+    const uMax = 0.98;
 
     for (const sp of cfg.spars) {
       if (!sp.enabled) continue;
@@ -158,7 +157,7 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
     const lines: [number, number, number][][] = [];
     for (const z of getWingSurfaceZones(cfg)) {
     const u0 = z.u0;
-    const u1 = Math.min(z.u1, getTipBlendStartU(cfg));
+    const u1 = z.u1;
     const cf = z.chordPct / 100;
     const af = getAirfoilMidAndHeightAt(foil, 1 - cf);
     const yLift = 1.5;

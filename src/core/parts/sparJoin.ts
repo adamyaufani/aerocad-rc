@@ -4,7 +4,7 @@ import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getBuildStyle } from '../buildStyle';
 import { isV2BoxKit } from '../geometry/fuselageShape';
 import { getMaterial } from '../materials/materials';
-import { airfoilPointToWorld, getTipBlendStartU, getWingRootU, getWingStation3D } from '../geometry/stations';
+import { airfoilPointToWorld, getWingRootU, getWingStation3D } from '../geometry/stations';
 import { getFuseInnerWidth, getFuseSideThickness, type FormerSlot } from './fuseSides';
 import { unionPolygons } from './clipper';
 import { Y, Z, NEG, X, frame } from './frames';
@@ -61,11 +61,11 @@ export function getSparJoin(cfg: PlaneConfig) {
 
 /**
  * Cut length of a wing spar (bought tube/strip, not laser): it runs tip to tip, stopping where the
- * tip blend starts. When the spar box joins the halves, the main spar is two pieces, each from its
+ * tip (the rounded tip piece outboard of the tip rib has no spar). When the spar box joins the halves, the main spar is two pieces, each from its
  * tip to the fuselage centre line.
  */
 export function getSparCut(cfg: PlaneConfig, sp: SparConfig): { qty: number; lengthMm: number; perHalf: boolean } {
-  const span = cfg.wingspan * Math.min(0.98, getTipBlendStartU(cfg));
+  const span = cfg.wingspan * 0.98;
   if (sp.id === 'main' && getSparJoin(cfg)) return { qty: 2, lengthMm: span / 2 - 0.5, perHalf: true };
   return { qty: 1, lengthMm: span, perHalf: false };
 }

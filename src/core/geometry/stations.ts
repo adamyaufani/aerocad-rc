@@ -95,26 +95,33 @@ export function airfoilPointToWorld(
 }
 
 /**
- * Spanwise fraction where the rounded wingtip block starts (1 = square tip, no blend).
- * The block is a sanded foam/balsa tip outboard of the last rib; span stays exactly cfg.wingspan.
+ * Length (mm, along the span) of the rounded wingtip piece, 0 for a square tip or tip winglets. The tip
+ * is an add-on outboard of the tip rib at u = 1: the ribbed wing (rib layout, spars, LE/TE) is the same
+ * for a rounded or a square tip, the rounded tip only adds this much to each side.
  */
-export function getTipBlendStartU(cfg: PlaneConfig): number {
-  if ((cfg.hasWinglets && (cfg.wingletPos ?? 'tip') === 'tip') || (cfg.tipStyle ?? 'rounded') === 'square') return 1;
-  const half = cfg.wingspan / 2;
-  const len = Math.min(cfg.tipChord * 0.5, half * 0.07);
-  return Math.max(0.8, 1 - len / Math.max(half, 1));
+export function getTipExtMm(cfg: PlaneConfig): number {
+  if ((cfg.hasWinglets && (cfg.wingletPos ?? 'tip') === 'tip') || (cfg.tipStyle ?? 'rounded') === 'square') return 0;
+  return Math.min(cfg.tipChord * 0.4, (cfg.wingspan / 2) * 0.06);
 }
 
 /**
- * Rounded wingtip section at a station outboard of the tip-blend start uR: the chord shrinks along a
- * quarter ellipse and its LE moves back (the tip is raked toward the TE). Unchanged inboard of uR.
+ * Section of the rounded tip at fraction s (0 = tip rib, 1 = the very end) of getTipExtMm: the tip
+ * rib's station carried outward (dihedral kept), chord shrinking along a quarter ellipse with the LE
+ * moving back (raked toward the TE).
  */
-export function tipBlendStation<T extends { u: number; chord: number; xLE: number }>(st: T, uR: number): T {
-  if (uR >= 1 || st.u <= uR) return st;
-  const s = Math.min(1, (st.u - uR) / (1 - uR));
-  const f = Math.max(0.04, Math.sqrt(1 - s * s));
+export function getTipStation(
+  cfg: PlaneConfig,
+  s: number,
+  side: -1 | 1,
+  stress: WingStressResult | null = null,
+  applyFlex = false
+): ReturnType<typeof getWingStation3D> {
+  const st = getWingStation3D(cfg, 1, side, stress, applyFlex);
+  const ext = getTipExtMm(cfg) * Math.max(0, Math.min(1, s));
+  const dih = (cfg.dihedralDeg * Math.PI) / 180;
+  const f = Math.max(0.04, Math.sqrt(1 - Math.min(1, s) ** 2));
   const cut = st.chord * (1 - f);
-  return { ...st, chord: st.chord * f, xLE: st.xLE + cut * 0.8 };
+  return { ...st, z: st.z + side * ext, yBase: st.yBase + ext * Math.tan(dih), chord: st.chord * f, xLE: st.xLE + cut * 0.8 };
 }
 
 /**
@@ -140,13 +147,12 @@ export function getWingRootU(cfg: PlaneConfig): number {
 }
 
 /**
- * Spanwise fraction of half-wing rib i (i = 0 is the root / centre rib; the outermost rib sits
- * where the tip block begins). Ribs are evenly spaced between the root and the tip block.
+ * Spanwise fraction of half-wing rib i (i = 0 is the root / centre rib; the outermost rib is the tip
+ * rib at u = 1, whatever the tip style). Ribs are evenly spaced between the root and the tip.
  */
 export function getWingRibU(cfg: PlaneConfig, i: number, halfRibs: number): number {
   const uRoot = getWingRootU(cfg);
-  const uEnd = getTipBlendStartU(cfg);
-  return uRoot + (uEnd - uRoot) * (i / Math.max(1, halfRibs));
+  return uRoot + (1 - uRoot) * (i / Math.max(1, halfRibs));
 }
 
 /**
