@@ -250,8 +250,8 @@ exports[`preset cessna172_v2 > style hybrid > matches the key-numbers snapshot 1
 
 exports[`preset delta > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 692,
-  "cgPctMac": 25.6,
+  "auwG": 688,
+  "cgPctMac": 25.7,
   "cutList": [
     "2x517 Leading Edge",
     "2x412 Aileron Hinge Spar (Sub-TE)",
@@ -319,7 +319,7 @@ exports[`preset delta > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 648,
+  "auwG": 646,
   "cgPctMac": 24.9,
   "cutList": [
     "2x596 Leading Edge",
@@ -537,7 +537,7 @@ exports[`preset jet_edf > style hybrid > matches the key-numbers snapshot 1`] = 
 
 exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 492,
+  "auwG": 490,
   "cgPctMac": 18.4,
   "cutList": [
     "2x460 Leading Edge",

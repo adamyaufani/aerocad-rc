@@ -6,7 +6,9 @@ import { computeBatteryMetrics } from '../aero/battery';
 import { getFormerStationsX, getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
 import { getWingJoinTube } from '../geometry/joinTube';
 import { getFuseSideThickness } from './fuseSides';
+import { roundCorners } from './clipper';
 import { NEG, X, Y, Z, frame } from './frames';
+import { polyHole } from './polygon';
 import { resolvePartSpec } from './overrides';
 import type { PartHole, StructuralPart, Vec2 } from './types';
 
@@ -19,6 +21,11 @@ const OVAL_WRAP_RAD = (50 * Math.PI) / 180;
 /** Hatch magnets: disc diameter, and the ply keeper block glued under each one. */
 const MAGNET_DIA_MM = 6;
 const KEEPER_MM = 12;
+/** Lightening holes: a few modest slots, clear of the formers, the sheet's glued edges and the keel. */
+const HOLE_MARGIN_MM = 8;
+const HOLE_MAX_LEN_MM = 60;
+const HOLE_MIN_MM = 12;
+const HOLE_MAX_W_MM = 24;
 
 /** Arc length along an ellipse (half axes a across, b up) from its top out to angle phi. */
 function ellipseArc(a: number, b: number, phi: number): number {
@@ -158,6 +165,43 @@ export function buildPodSheets(cfg: PlaneConfig): StructuralPart[] {
       id === 'pod_hatch'
         ? keepers.flatMap((k) => [-1, 1].map((s): PartHole => ({ shape: 'round', cx: uAt(k.xc), cy: s * across(k.xc, k.v), w: md, h: md, layer: 'MAGNET' })))
         : [];
+    if (id !== 'pod_hatch') {
+      // A slot (two on a keeled pod, either side of the keel) per bay between formers, except the nose bay
+      // under the bottom (landing loads) and the narrow bays of the wing joiner's spar box
+      const inSeg = formers.filter((f) => f >= x0 - 1 && f <= x1 + 1);
+      const ends = [x0, ...inSeg.filter((f) => f > x0 + 1 && f < x1 - 1), x1];
+      for (let b = 0; b + 1 < ends.length; b++) {
+        const [fa, fb] = [ends[b], ends[b + 1]];
+        if (which === 'bot' && fa < 1) continue;
+        if (tube && fb > tube.plateXs[0] + 1 && fa < tube.plateXs[tube.plateXs.length - 1] - 1) continue;
+        const ua = uAt(fa) + tF / 2 + HOLE_MARGIN_MM;
+        const ub = uAt(fb) - tF / 2 - HOLE_MARGIN_MM;
+        const len = Math.min(ub - ua, HOLE_MAX_LEN_MM, (ub - ua) * 0.6 + 2 * HOLE_MARGIN_MM);
+        if (len < HOLE_MIN_MM) continue;
+        const um = (ua + ub) / 2;
+        const xsB = Array.from({ length: 5 }, (_, j) => xAt(um - len / 2 + (len * j) / 4));
+        // (beside a keel the webs are narrower, so a slender pod still gets a pair of slots)
+        const edge = Math.min(...xsB.map(sheetHalf)) - (shape === 'box' ? sideT + HOLE_MARGIN_MM : 6);
+        const inner = hasTopKeel ? tF / 2 + 5 : 0;
+        const spans: [number, number][] = hasTopKeel
+          ? [
+              [inner, Math.min(edge, inner + HOLE_MAX_W_MM * 0.75)],
+              [-Math.min(edge, inner + HOLE_MAX_W_MM * 0.75), -inner],
+            ]
+          : [[-Math.min(edge * 0.6, HOLE_MAX_W_MM / 2), Math.min(edge * 0.6, HOLE_MAX_W_MM / 2)]];
+        for (const [v0, v1] of spans) {
+          if (v1 - v0 < (hasTopKeel ? 9 : HOLE_MIN_MM)) continue;
+          const r = Math.min(len, v1 - v0) / 2 - 0.5;
+          const rect: Vec2[] = [
+            [um - len / 2, v0],
+            [um + len / 2, v0],
+            [um + len / 2, v1],
+            [um - len / 2, v1],
+          ];
+          holes.push(polyHole(roundCorners(rect, r), 'LIGHTENING_HOLES'));
+        }
+      }
+    }
     out.push({
       id,
       label,

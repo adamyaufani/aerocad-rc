@@ -42,7 +42,7 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             (box pod tetap joiner ply + lock side wall). getTubeLock: tab ply di R0/R1 menempel muka belakang
                             former spar box belakang, turun di bawah terowongan, baut M3 ke T-nut di former; former pod di belakang spar box
                             rim 6 mm, di depannya solid (hanya bukaan baterai+tray bila dilewati baterai, selain itu lubang kabel bulat)
-  podSheets.ts              pod flying wing Built-up (semua bentuk): kulit balsa 2 mm solid di atas & bawah, ditekuk via warp sepanjang pod;
+  podSheets.ts              pod flying wing Built-up (semua bentuk): kulit balsa 2 mm di atas & bawah (slot peringan kecil per bay: sepasang di kiri-kanan keel, 1 di tengah pada box; hatch, bay hidung bawah & spar box tetap solid), ditekuk via warp sepanjang pod;
                             melintang: chamfered = bagian datar, box = selebar badan (di atas side wall), oval = membungkus ±50° dari
                             sumbu (v = panjang busur elips); atas depan = hatch baterai (PHATCH) sampai former di belakang baterai
                             (tube: di depan spar box), 4 magnet Ø6 di blok ply 12 mm (PMAG) dekat kedua ujung hatch: box menempel
