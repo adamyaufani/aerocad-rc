@@ -3,7 +3,7 @@ import type { PlaneConfig } from '../types';
 import { getBuildStyle } from '../buildStyle';
 import { getMaterial } from '../materials/materials';
 import { generateAirfoil } from '../airfoil/naca';
-import { getTipExtMm, getTipStation, getWingStation3D } from '../geometry/stations';
+import { getTipExtMm, getTipPlateLine, getTipStation, getWingStation3D, tipSkinY } from '../geometry/stations';
 import { offsetPolygonRobust, roundCorners, subtractPolygonAll } from './clipper';
 import { cleanLoop, polyAreaCentroid, polyHole, vAt } from './polygon';
 import { RIB_FOIL_POINTS, type PartHole, type StructuralPart, type Vec2 } from './types';
@@ -12,15 +12,17 @@ import { RIB_FOIL_POINTS, type PartHole, type StructuralPart, type Vec2 } from '
 const TIP_FRAME_MM = 6;
 
 /**
- * Built-up rounded wingtip (laser kit), an add-on outboard of the tip rib (getTipExtMm): a horizontal
- * base plate on the chord line, shaped like the rounded tip in plan view, with lightening openings
+ * Built-up rounded wingtip (laser kit), an add-on outboard of the tip rib (getTipExtMm): a flat base
+ * plate running straight through the centres of the two spars (getTipPlateLine), shaped like the
+ * rounded tip in plan view (TE straight on from the wing's TE / aileron), with lightening openings
  * between bars; on the bars stand 3–4 small tip ribs running parallel to the main spar, each as tall
  * as the covering above the plate. Plate and tip ribs are butt-glued to the tip rib's outer face.
  * Only for the built-up style with a rounded tip (no tip winglets).
  */
 export function buildWingTipParts(cfg: PlaneConfig): StructuralPart[] {
   const ext = getTipExtMm(cfg);
-  if (getBuildStyle(cfg) !== 'builtup' || ext <= 0) return [];
+  const plate = getTipPlateLine(cfg);
+  if (getBuildStyle(cfg) !== 'builtup' || ext <= 0 || !plate) return [];
   const material = cfg.materials.wingRibs;
   const t = getMaterial(material).thicknessMm;
   const foil = generateAirfoil(cfg.airfoil, RIB_FOIL_POINTS);
@@ -31,17 +33,38 @@ export function buildWingTipParts(cfg: PlaneConfig): StructuralPart[] {
   if (len < 15) return [];
 
   // Section at distance v (along the plate) from the tip rib's face
-  const station = (v: number) => getTipStation(cfg, (zFace + v * Math.cos(dih)) / ext, 1);
+  const sAt = (v: number) => Math.min(1, (zFace + v * Math.cos(dih)) / ext);
+  const station = (v: number) => getTipStation(cfg, sAt(v), 1);
   const st0 = station(0);
-  // Plate bottom on the chord line, following the dihedral
-  const yBot0 = st0.yBase;
-  const plateTopY = (v: number) => yBot0 + t + v * Math.sin(dih);
+  // Plate mid-plane: height p(x) above the tip sections' chord line (which follows the dihedral)
+  const yBase0 = st0.yBase;
+  const k = plate.at(1) - plate.at(0); // chordwise slope (plate.at is linear in x)
+  const z0 = getWingStation3D(cfg, 1, 1, null, false).z + zFace;
+  // Plate axes: v along the span in the dihedral plane, u chordwise along the spar-centre line
+  // (orthogonalised against v), up = the plate normal pointing up
+  const axes = (side: -1 | 1) => {
+    const v = new THREE.Vector3(0, Math.sin(dih), side * Math.cos(dih));
+    const u = new THREE.Vector3(1, k, 0);
+    u.addScaledVector(v, -u.dot(v)).normalize();
+    const w = new THREE.Vector3().crossVectors(u, v);
+    const up = w.y >= 0 ? w.clone() : w.clone().negate();
+    return { u, v, w, up };
+  };
+  const ux = axes(1).u.x; // world x per unit of the plate's u (u = x / ux)
+  // Point on the plate's mid-plane at world x on the tip rib's face
+  const onPlate = (x: number, side: -1 | 1) => new THREE.Vector3(x, yBase0 + plate.at(x), side * z0);
+
+  const plateFrame = (side: -1 | 1) => {
+    const { u, v, w } = axes(side);
+    return new THREE.Matrix4().makeBasis(u, v, w).setPosition(onPlate(0, side));
+  };
+
 
   // Plan outline in plate coordinates (u = world x, v = along the span from the rib face)
   const n = 16;
   const vs = Array.from({ length: n + 1 }, (_, k) => len * Math.sin((k / n) * (Math.PI / 2)));
-  const le = vs.map((v): Vec2 => [station(v).xLE, v]);
-  const te = vs.map((v): Vec2 => [station(v).xLE + station(v).chord, v]);
+  const le = vs.map((v): Vec2 => [station(v).xLE / ux, v]);
+  const te = vs.map((v): Vec2 => [(station(v).xLE + station(v).chord) / ux, v]);
   const outline = cleanLoop([...te, ...le.slice().reverse()]);
 
   // Tip ribs parallel to the main spar (its x moves by `slope` per mm of span), evenly over the chord
@@ -50,7 +73,7 @@ export function buildWingTipParts(cfg: PlaneConfig): StructuralPart[] {
   const count = st0.chord >= 200 ? 4 : 3;
   const upper = foil.upper as Vec2[];
   const webs = Array.from({ length: count }, (_, i) => {
-    const f = 0.14 + (0.72 * i) / (count - 1);
+    const f = 0.12 + (0.6 * i) / (count - 1); // the rearmost still tall enough above the plate
     const xa = st0.xLE + f * st0.chord;
     const dirU = slope * Math.cos(dih); // x change per mm along the plate
     const prof: Vec2[] = [];
@@ -58,9 +81,10 @@ export function buildWingTipParts(cfg: PlaneConfig): StructuralPart[] {
     for (let k = 0; k <= 48; k++) {
       const v = (len * k) / 48;
       const st = station(v);
-      const fx = (xa + dirU * v - st.xLE) / Math.max(st.chord, 1e-6);
+      const x = xa + dirU * v;
+      const fx = (x - st.xLE) / Math.max(st.chord, 1e-6);
       if (fx < 0.01 || fx > 0.99) break;
-      const h = st.yBase + vAt(upper, fx) * st.chord - plateTopY(v);
+      const h = tipSkinY(plate, st, sAt(v), fx, vAt(upper, fx), true) - (plate.at(x) + t / 2);
       if (h < 1.5) break;
       prof.push([v, h]);
       vEnd = v;
@@ -73,8 +97,8 @@ export function buildWingTipParts(cfg: PlaneConfig): StructuralPart[] {
   let pieces: Vec2[][] = [offsetPolygonRobust(outline, -TIP_FRAME_MM)].filter((p) => p.length >= 3);
   for (const w of webs) {
     const hw = TIP_FRAME_MM / 2;
-    const x0 = w.xa - w.dirU * 5;
-    const x1 = w.xa + w.dirU * (len + 5);
+    const x0 = (w.xa - w.dirU * 5) / ux;
+    const x1 = (w.xa + w.dirU * (len + 5)) / ux;
     const bar: Vec2[] = [
       [x0 - hw, -5],
       [x1 - hw, len + 5],
@@ -88,18 +112,6 @@ export function buildWingTipParts(cfg: PlaneConfig): StructuralPart[] {
     const pc = r.length >= 3 ? r : p;
     if (polyAreaCentroid(pc).area > 60) holes.push(polyHole(pc, 'LIGHTENING_HOLES'));
   }
-
-  const z0 = getWingStation3D(cfg, 1, 1, null, false).z + zFace;
-  const spanDir = (side: -1 | 1) => new THREE.Vector3(0, Math.sin(dih), side * Math.cos(dih));
-  const upDir = (side: -1 | 1) => new THREE.Vector3(0, Math.cos(dih), -side * Math.sin(dih));
-
-  // Plate frames: u = X, v = along the span in the dihedral plane, w = u × v (right-handed); mid-plane t/2 above the chord line
-  const plateFrame = (side: -1 | 1) => {
-    const u = new THREE.Vector3(1, 0, 0);
-    const v = spanDir(side);
-    const origin = new THREE.Vector3(0, yBot0, side * z0).addScaledVector(upDir(side), t / 2);
-    return new THREE.Matrix4().makeBasis(u, v, new THREE.Vector3().crossVectors(u, v)).setPosition(origin);
-  };
 
   const parts: StructuralPart[] = [
     {
@@ -116,12 +128,12 @@ export function buildWingTipParts(cfg: PlaneConfig): StructuralPart[] {
 
   // Tip rib frames: u along the rib's line in the plate plane, v = the plate's up normal, w = u × v
   for (const w of webs) {
-    const k = Math.hypot(1, w.dirU);
-    const webOutline = cleanLoop([[0, 0], ...w.prof.map(([v, h]): Vec2 => [v * k, h]), [w.vEnd * k, 0]]);
+    const kl = Math.hypot(1, w.dirU);
+    const webOutline = cleanLoop([[0, 0], ...w.prof.map(([v, h]): Vec2 => [v * kl, h]), [w.vEnd * kl, 0]]);
     const instances = ([-1, 1] as const).map((side) => {
-      const dir = new THREE.Vector3(w.dirU, 0, 0).add(spanDir(side)).normalize();
-      const up = upDir(side);
-      const origin = new THREE.Vector3(w.xa, yBot0, side * z0).addScaledVector(up, t);
+      const { u, v, up } = axes(side);
+      const dir = v.clone().addScaledVector(u, w.dirU).normalize();
+      const origin = onPlate(w.xa, side).addScaledVector(up, t / 2);
       return new THREE.Matrix4().makeBasis(dir, up, new THREE.Vector3().crossVectors(dir, up)).setPosition(origin);
     });
     parts.push({

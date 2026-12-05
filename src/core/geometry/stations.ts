@@ -1,6 +1,8 @@
 import type { PlaneConfig } from '../types';
 import type { WingStressResult } from '../structure/wingStress';
 import { getMaterial } from '../materials/materials';
+import { getBuildStyle } from '../buildStyle';
+import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getFuseDimsAtX, getFuselagePodLength, getWingBaseZ } from './fuselageShape';
 
 /** Shared wing/fuselage station math used by 3D meshes, structural parts and templates. */
@@ -106,8 +108,8 @@ export function getTipExtMm(cfg: PlaneConfig): number {
 
 /**
  * Section of the rounded tip at fraction s (0 = tip rib, 1 = the very end) of getTipExtMm: the tip
- * rib's station carried outward (dihedral kept), chord shrinking along a quarter ellipse with the LE
- * moving back (raked toward the TE).
+ * rib's station carried outward (dihedral kept), chord shrinking along a quarter ellipse from the LE
+ * only, so the TE runs straight on from the wing's TE / aileron.
  */
 export function getTipStation(
   cfg: PlaneConfig,
@@ -121,7 +123,57 @@ export function getTipStation(
   const dih = (cfg.dihedralDeg * Math.PI) / 180;
   const f = Math.max(0.04, Math.sqrt(1 - Math.min(1, s) ** 2));
   const cut = st.chord * (1 - f);
-  return { ...st, z: st.z + side * ext, yBase: st.yBase + ext * Math.tan(dih), chord: st.chord * f, xLE: st.xLE + cut * 0.8 };
+  return { ...st, z: st.z + side * ext, yBase: st.yBase + ext * Math.tan(dih), chord: st.chord * f, xLE: st.xLE + cut };
+}
+
+/**
+ * Built-up rounded tip: the base plate's mid-plane, as a height above the tip station's chord line
+ * (yBase) at world x. The plate runs straight through the centres of the two foremost through-spars
+ * in the tip rib (one spar: level at its centre; none: on the chord line). Null for other styles.
+ */
+export function getTipPlateLine(cfg: PlaneConfig): { at: (x: number) => number; t: number } | null {
+  if (getBuildStyle(cfg) !== 'builtup' || getTipExtMm(cfg) <= 0) return null;
+  const st = getWingStation3D(cfg, 1, 1, null, false);
+  const foil = generateAirfoil(cfg.airfoil, 60);
+  const sp = cfg.spars
+    .filter((p) => p.enabled && (p.mount ?? 'through') === 'through')
+    .map((p) => p.posPercent / 100)
+    .sort((a, b) => a - b)
+    .slice(0, 2);
+  const pts = sp.map((f) => [st.xLE + f * st.chord, getAirfoilMidAndHeightAt(foil, f).midZ * st.chord] as const);
+  const t = getMaterial(cfg.materials.wingRibs).thicknessMm;
+  if (pts.length < 2) {
+    const y = pts.length ? pts[0][1] : 0;
+    return { at: () => y, t };
+  }
+  const [[x1, y1], [x2, y2]] = pts;
+  const k = (y2 - y1) / Math.max(1e-6, x2 - x1);
+  return { at: (x) => y1 + k * (x - x1), t };
+}
+
+/**
+ * Height above yBase of the rounded tip's skin at tip fraction s, for an airfoil point (fx, fy) of
+ * the tip section st. Built-up: the covering closes onto the base plate (getTipPlateLine), the upper
+ * side over the tip ribs, the underside flat onto the plate; it never cuts into the plate. Otherwise
+ * the plain scaled airfoil.
+ */
+export function tipSkinY(
+  plate: ReturnType<typeof getTipPlateLine>,
+  st: { xLE: number; chord: number },
+  s: number,
+  fx: number,
+  fy: number,
+  upper: boolean
+): number {
+  const y = fy * st.chord;
+  if (!plate) return y;
+  const p = plate.at(st.xLE + fx * st.chord);
+  if (upper) {
+    const top = p + plate.t / 2;
+    return Math.max(top, y + (top - y) * s * s);
+  }
+  const bot = p - plate.t / 2;
+  return Math.min(bot, y + (bot - y) * s);
 }
 
 /**

@@ -9,10 +9,12 @@ import {
   airfoilPointToWorld,
   getFormerPoly2D,
   getTipExtMm,
+  getTipPlateLine,
   getTipStation,
   getTwinBoomZ,
   getWingStation3D,
   getWingletStation,
+  tipSkinY,
   wingletProfile,
 } from './stations';
 
@@ -207,10 +209,13 @@ export function buildAircraftMeshes(
   const tipFrac = (k: number) => (k <= 24 ? 0 : Math.sin((Math.PI / 2) * ((k - 24) / tipSegs)));
   const wingStation = (k: number, side: -1 | 1) =>
     k <= 24 ? getWingStation3D(cfg, k / 24, side, stress, applyFlex) : getTipStation(cfg, tipFrac(k), side, stress, applyFlex);
-  // Built-up tip: the kit's base plate lies on the chord line with tip ribs on top only, so the
-  // covering's underside runs from the tip rib's lower edge flat onto the plate
-  const lowerScale = (k: number) => (getBuildStyle(cfg) === 'builtup' ? 1 - tipFrac(k) : 1);
-  const foilAt = (fy: number, k: number) => (fy < 0 ? fy * lowerScale(k) : fy);
+  // Tip sections: built-up covering closes onto the kit's base plate (tipSkinY)
+  const plate = getTipPlateLine(cfg);
+  const nUp = foil.upper.length;
+  const sectionPts = (k: number, st: ReturnType<typeof getWingStation3D>) =>
+    foil.loop.map(([fx, fy], i) =>
+      airfoilPointToWorld(fx, k <= 24 ? fy : tipSkinY(plate, st, tipFrac(k), fx, fy, i < nUp) / st.chord, st)
+    );
   for (const side of [-1, 1] as const) {
     for (let s = 0; s < 24 + tipSegs; s++) {
       const st0 = wingStation(s, side);
@@ -218,8 +223,8 @@ export function buildAircraftMeshes(
       const col0 = stressToRGB(st0.stressRatio);
       const col1 = stressToRGB(st1.stressRatio);
 
-      const pts0 = foil.loop.map(([fx, fy]) => airfoilPointToWorld(fx, foilAt(fy, s), st0));
-      const pts1 = foil.loop.map(([fx, fy]) => airfoilPointToWorld(fx, foilAt(fy, s + 1), st1));
+      const pts0 = sectionPts(s, st0);
+      const pts1 = sectionPts(s + 1, st1);
 
       for (let j = 0; j < pts0.length - 1; j++) {
         if (side === 1) {
@@ -236,8 +241,10 @@ export function buildAircraftMeshes(
     const stTip = wingStation(24 + tipSegs, side);
     const colTip = stressToRGB(stTip.stressRatio);
     const N = foil.upper.length - 1;
-    const up = foil.upper.map(([fx, fy]) => airfoilPointToWorld(fx, foilAt(fy, 24 + tipSegs), stTip));
-    const lo = foil.lower.map(([fx, fy]) => airfoilPointToWorld(fx, foilAt(fy, 24 + tipSegs), stTip));
+    const kEnd = 24 + tipSegs;
+    const yEnd = (fx: number, fy: number, upper: boolean) => (kEnd <= 24 ? fy : tipSkinY(plate, stTip, 1, fx, fy, upper) / stTip.chord);
+    const up = foil.upper.map(([fx, fy]) => airfoilPointToWorld(fx, yEnd(fx, fy, true), stTip));
+    const lo = foil.lower.map(([fx, fy]) => airfoilPointToWorld(fx, yEnd(fx, fy, false), stTip));
     for (let i = 0; i < N; i++) {
       if (side === 1) {
         if (i === 0) pushTriCol(wingSkinPos, wingSkinCol, up[0], lo[1], up[1], colTip, colTip, colTip);

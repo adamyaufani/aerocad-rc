@@ -2,7 +2,7 @@
 
 exports[`preset aerobatic > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 806,
+  "auwG": 807,
   "cgPctMac": 31.4,
   "cutList": [
     "2x505 Leading Edge",
@@ -27,7 +27,7 @@ exports[`preset aerobatic > style builtup > matches the key-numbers snapshot 1`]
     "wing_joiner": 1,
     "wing_rib": 12,
     "wing_servo": 14,
-    "wing_tip": 6,
+    "wing_tip": 8,
   },
   "sheet": [
     1651,
@@ -75,7 +75,7 @@ exports[`preset aerobatic > style hybrid > matches the key-numbers snapshot 1`] 
 exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 859,
-  "cgPctMac": 28.5,
+  "cgPctMac": 28.6,
   "cutList": [
     "2x649 Leading Edge",
     "2x275 Flap Hinge Spar (Sub-TE)",
@@ -104,7 +104,7 @@ exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`]
     "wing_joiner": 8,
     "wing_rib": 16,
     "wing_servo": 28,
-    "wing_tip": 6,
+    "wing_tip": 8,
   },
   "sheet": [
     962,
@@ -190,7 +190,7 @@ exports[`preset cessna172_v2 > style builtup > matches the key-numbers snapshot 
     "wing_joiner": 8,
     "wing_rib": 16,
     "wing_servo": 28,
-    "wing_tip": 6,
+    "wing_tip": 8,
   },
   "sheet": [
     992,
@@ -272,7 +272,7 @@ exports[`preset delta > style builtup > matches the key-numbers snapshot 1`] = `
     "wing_joiner": 1,
     "wing_rib": 12,
     "wing_servo": 14,
-    "wing_tip": 6,
+    "wing_tip": 4,
   },
   "sheet": [
     1571,
@@ -414,7 +414,7 @@ exports[`preset glider > style builtup > matches the key-numbers snapshot 1`] = 
     "wing_joiner": 1,
     "wing_rib": 20,
     "wing_servo": 14,
-    "wing_tip": 6,
+    "wing_tip": 4,
   },
   "sheet": [
     1698,
@@ -486,7 +486,7 @@ exports[`preset jet_edf > style builtup > matches the key-numbers snapshot 1`] =
     "wing_joiner": 1,
     "wing_rib": 12,
     "wing_servo": 14,
-    "wing_tip": 6,
+    "wing_tip": 8,
   },
   "sheet": [
     1737,
