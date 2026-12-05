@@ -438,6 +438,28 @@ export function buildWingParts(
       let b = ribU1 - 10;
       while (b > a && getAirfoilMidAndHeightAt(foil, b / chord).thickness * chord * 0.54 < 6.5) b -= 2;
       aftRow = placeRow(a, b);
+      // Too thin for a row of slots: round holes, each as large as the section allows there
+      if (!aftRow) {
+        // Tighter margins than the slots: a round hole spreads the load, 4.5 mm webs are enough
+        const end = ribU1 - 4.5;
+        let x = sparSpans[sparSpans.length - 1][1] + 3.5;
+        while (x < end) {
+          const t0 = getAirfoilMidAndHeightAt(foil, Math.min(1, x / chord)).thickness * chord;
+          let d = Math.min(12, t0 * 0.55);
+          const tEnd = getAirfoilMidAndHeightAt(foil, Math.min(1, (x + d) / chord)).thickness * chord;
+          d = Math.min(d, tEnd * 0.55, end - x);
+          if (d < 4) break;
+          const cx = x + d / 2;
+          const cy = getAirfoilMidAndHeightAt(foil, cx / chord).midZ * chord;
+          const hole: PartHole = { shape: 'round', cx, cy, w: d, h: d, layer: 'LIGHTENING_HOLES' };
+          const clear = holes.every((o) => Math.abs(o.cx - cx) > (o.w + d) / 2 + 3.4 || Math.abs(o.cy - cy) > (o.h + d) / 2 + 3.4);
+          if (clear && holeInside(hole, outline)) {
+            holes.push(hole);
+            aftRow = true;
+            x += d + ROW_WEB - 1;
+          } else x += 2;
+        }
+      }
     }
     if (midRow) hasMidLighteningHole = true;
 

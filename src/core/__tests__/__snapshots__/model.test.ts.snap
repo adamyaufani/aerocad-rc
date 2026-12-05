@@ -127,7 +127,7 @@ exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`]
 exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 707,
-  "cgPctMac": 23.7,
+  "cgPctMac": 23.6,
   "cutList": [
     "2x376 Wing Strut",
     "2x379 Wing Strut",
@@ -250,7 +250,7 @@ exports[`preset cessna172_v2 > style hybrid > matches the key-numbers snapshot 1
 
 exports[`preset delta > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 688,
+  "auwG": 687,
   "cgPctMac": 25.7,
   "cutList": [
     "2x517 Leading Edge",
@@ -292,8 +292,8 @@ exports[`preset delta > style builtup > matches the key-numbers snapshot 1`] = `
 
 exports[`preset delta > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 612,
-  "cgPctMac": 21.9,
+  "auwG": 611,
+  "cgPctMac": 21.8,
   "cutList": [
     "2x95 Pin Anti-putar Sayap",
     "1x882 Main Spar",
@@ -319,7 +319,7 @@ exports[`preset delta > style hybrid > matches the key-numbers snapshot 1`] = `
 
 exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 646,
+  "auwG": 645,
   "cgPctMac": 24.9,
   "cutList": [
     "2x596 Leading Edge",
@@ -329,7 +329,7 @@ exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1
     "2x444 Longeron Fuselage",
     "2x446 Longeron Fuselage",
     "2x105 Pin Anti-putar Sayap",
-    "4x6 Pin Winglet",
+    "2x6 Pin Winglet",
     "1x279 Joiner Spar Sayap (tube)",
     "2x544 Main Spar (per belahan, R0 sampai ujung)",
     "2x544 Rear Spar (per belahan, R0 sampai ujung)",
@@ -363,11 +363,11 @@ exports[`preset flying_wing > style builtup > matches the key-numbers snapshot 1
 
 exports[`preset flying_wing > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 577,
+  "auwG": 576,
   "cgPctMac": 21.6,
   "cutList": [
     "2x107 Pin Anti-putar Sayap",
-    "4x10 Pin Winglet",
+    "2x10 Pin Winglet",
     "1x1176 Main Spar",
     "1x1176 Rear Spar",
   ],
@@ -537,7 +537,7 @@ exports[`preset jet_edf > style hybrid > matches the key-numbers snapshot 1`] = 
 
 exports[`preset plank > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 490,
+  "auwG": 489,
   "cgPctMac": 18.3,
   "cutList": [
     "2x460 Leading Edge",
@@ -658,7 +658,7 @@ exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] =
 
 exports[`preset trainer > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 640,
+  "auwG": 639,
   "cgPctMac": 32.3,
   "cutList": [
     "2x351 Wing Strut",
@@ -689,8 +689,8 @@ exports[`preset trainer > style hybrid > matches the key-numbers snapshot 1`] = 
 
 exports[`preset trainer_v2 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 748,
-  "cgPctMac": 41,
+  "auwG": 747,
+  "cgPctMac": 40.9,
   "cutList": [
     "2x606 Leading Edge",
     "2x173 Trailing Edge (segitiga)",
@@ -739,7 +739,7 @@ exports[`preset trainer_v2 > style builtup > matches the key-numbers snapshot 1`
 
 exports[`preset trainer_v2 > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 640,
+  "auwG": 639,
   "cgPctMac": 32.3,
   "cutList": [
     "2x351 Wing Strut",
@@ -889,7 +889,7 @@ exports[`preset twin_motor > style builtup > matches the key-numbers snapshot 1`
 
 exports[`preset twin_motor > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 849,
+  "auwG": 848,
   "cgPctMac": 26.3,
   "cutList": [
     "2x104 Pin Anti-putar Sayap",
