@@ -97,12 +97,14 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             setinggi kulit (tipSkinY: kulit 3D menutup ke pelat, bawah rata ke pelat); kind 'wing_tip',
                             kode TIP / TIP n. Rib sayap tidak berubah antara ujung rounded/square
   nacelle.ts                twin motor di sayap (propulsion.mode 'twin_wing', Built-up): box ply per sisi = 2 plat samping
-                            (rib-like: airfoil dari LE sampai di belakang spar terakhir, tidak sampai TE; lubang/notch spar sama
-                            dengan rib, LE stock menembus lubang LE_STOCK, balok ke depan sampai firewall; balok & panel LE→main spar solid, hanya 1 jendela kecil di antara spar)
+                            (balok level dari firewall sampai di belakang LE stock, lalu kurva Hermite menyatu ke permukaan airfoil,
+                            berhenti 10 mm di belakang main spar; lubang/notch main spar + LE_STOCK, tanpa lubang peringan)
+                            + tutup atas/bawah balsa 2 mm (NAC-T/NAC-B, warp mengikuti tepi plat) dengan jendela peringan/ruang ESC
+                            di antara firewall dan LE
                             + firewall ply bertab dengan pola baut motor (motorMountHoles). Lebar/tinggi box dari kelas motor
                             (getMotorSize). getTwinNacelle: tengah = twinBodyGapMm dari sisi badan (default dari twinSpanRatio,
                             min = radius prop + 12), firewall twinLeadMm di depan LE (dari LE stasiun tengah); balok, slot tab & firewall didefinisikan di koordinat dunia (firewall tegak lurus arah terbang, balok level) lalu dipetakan ke frame rib tiap plat, jadi tetap sejajar meski ada sweep/taper/dihedral/washout; plat digeser agar tidak menumpuk rib.
-                            getTwinMotorMount dipakai 3D & W&B (kind 'hardpoint', kode NAC-I/NAC-O/NFW)
+                            getTwinMotorMount dipakai 3D & W&B (kind 'hardpoint', kode NAC-I/NAC-O/NAC-T/NAC-B/NFW)
   sticks.ts                 strip yang dibeli jadi: LE/TE stock (TE berhenti di rib batas aileron/flap), hinge spar
                             & stock baji aileron/flap (Built-up), longeron, wing strut V (cut list, bukan laser)
   builtupStock.ts           ukuran strip & posisi longeron; clipU
