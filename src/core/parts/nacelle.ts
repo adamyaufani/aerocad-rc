@@ -122,9 +122,6 @@ export function buildNacelleParts(cfg: PlaneConfig, foil: ReturnType<typeof gene
     const fHi = L(Xf, Yc + H / 2);
     const bLo = L(st.xLE + x1, Yc - H / 2);
     const bHi = L(st.xLE + x1, Yc + H / 2);
-    const lo = Math.max(fLo[1], bLo[1]);
-    const hi = Math.min(fHi[1], bHi[1]);
-    const uF = L(Xf, Yc)[0];
     const beam: Vec2[] = [fLo, bLo, [uT, Math.min(bLo[1], vAt(lower, uT))], [uT, Math.max(bHi[1], vAt(upper, uT))], bHi, fHi];
     loop = unionPolygons(loop, [beam]);
     // The LE stock runs on through both plates
@@ -145,28 +142,31 @@ export function buildNacelleParts(cfg: PlaneConfig, foil: ReturnType<typeof gene
       ]);
       if (r.outline.length >= 3) loop = r.outline;
     }
-    // Lightening: a rounded window in the beam, and one between each pair of hard points behind it
-    // (LE stock, spars), keeping a 6 mm web round everything
+    // Lightening, kept modest: the beam (firewall to LE) and the panel from the LE back to the main spar
+    // stay solid, as they carry the thrust and the motor torque into the spar. Only between the spars is
+    // one small window (half the local depth, 60% of the gap).
     const web = 6;
-    const stops = [
-      uF + n.tFw + web,
-      ...(stock ? [0 - web / 2, stock.leMm + web] : []),
-      ...spars.flatMap((sp) => {
+    const sparSpans = spars
+      .map((sp) => {
         const uc = (sp.posPercent / 100) * c;
-        return uc + sp.sizeMm / 2 > uBack ? [] : [uc - sp.sizeMm / 2 - web, uc + sp.sizeMm / 2 + web];
-      }),
-      uBack - web,
-    ].sort((a, b) => a - b);
-    for (let j = 0; j + 1 < stops.length; j += 2) {
-      const [a, b] = [stops[j], stops[j + 1]];
-      if (b - a < 10) continue;
-      const um = (a + b) / 2;
-      const top = Math.min(...[a, um, b].map((q) => Math.max(q < uT ? hi : -1e9, vAt(upper, Math.max(0, q))))) - web;
-      const bot = Math.max(...[a, um, b].map((q) => Math.min(q < uT ? lo : 1e9, vAt(lower, Math.max(0, q))))) + web;
-      if (top - bot < 8) continue;
-      const win = roundCorners([[a, bot], [b, bot], [b, top], [a, top]], Math.min(4, (top - bot) / 3));
+        return [uc - sp.sizeMm / 2, uc + sp.sizeMm / 2] as [number, number];
+      })
+      .filter(([, b]) => b <= uBack)
+      .sort((x, y) => x[0] - y[0]);
+    for (let j = 0; j + 1 < sparSpans.length; j++) {
+      const gapA = sparSpans[j][1] + web;
+      const gapB = sparSpans[j + 1][0] - web;
+      const len = Math.min(gapB - gapA, (sparSpans[j + 1][0] - sparSpans[j][1]) * 0.6);
+      if (len < 10) continue;
+      const um = (gapA + gapB) / 2;
+      const [a, b] = [um - len / 2, um + len / 2];
+      const depth = Math.min(...[a, um, b].map((q) => vAt(upper, q) - vAt(lower, q)));
+      const mid = (vAt(upper, um) + vAt(lower, um)) / 2;
+      const hh = Math.min(depth * 0.5, depth - 2 * web);
+      if (hh < 6) continue;
+      const win = roundCorners([[a, mid - hh / 2], [b, mid - hh / 2], [b, mid + hh / 2], [a, mid + hh / 2]], Math.min(3, hh / 3));
       const h = polyHole(win, 'LIGHTENING_HOLES');
-      if (holeInside(h, loop) && holes.every((o) => Math.abs(o.cx - h.cx) > (o.w + h.w) / 2 + 2 || Math.abs(o.cy - h.cy) > (o.h + h.h) / 2 + 2)) holes.push(h);
+      if (holeInside(h, loop) && holes.every((o) => Math.abs(o.cx - h.cx) > (o.w + h.w) / 2 + 4 || Math.abs(o.cy - h.cy) > (o.h + h.h) / 2 + 4)) holes.push(h);
     }
     out.push({
       id: `nacelle_side_${k === 0 ? 'in' : 'out'}`,

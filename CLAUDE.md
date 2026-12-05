@@ -98,7 +98,7 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             kode TIP / TIP n. Rib sayap tidak berubah antara ujung rounded/square
   nacelle.ts                twin motor di sayap (propulsion.mode 'twin_wing', Built-up): box ply per sisi = 2 plat samping
                             (rib-like: airfoil dari LE sampai di belakang spar terakhir, tidak sampai TE; lubang/notch spar sama
-                            dengan rib, LE stock menembus lubang LE_STOCK, balok ke depan sampai firewall, lubang peringan web 6 mm)
+                            dengan rib, LE stock menembus lubang LE_STOCK, balok ke depan sampai firewall; balok & panel LE→main spar solid, hanya 1 jendela kecil di antara spar)
                             + firewall ply bertab dengan pola baut motor (motorMountHoles). Lebar/tinggi box dari kelas motor
                             (getMotorSize). getTwinNacelle: tengah = twinBodyGapMm dari sisi badan (default dari twinSpanRatio,
                             min = radius prop + 12), firewall twinLeadMm di depan LE (dari LE stasiun tengah); balok, slot tab & firewall didefinisikan di koordinat dunia (firewall tegak lurus arah terbang, balok level) lalu dipetakan ke frame rib tiap plat, jadi tetap sejajar meski ada sweep/taper/dihedral/washout; plat digeser agar tidak menumpuk rib.
