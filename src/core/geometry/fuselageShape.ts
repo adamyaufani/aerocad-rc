@@ -226,10 +226,15 @@ function baseFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; z
       const k = Math.min(1, Math.max(0, x / Math.max(cowlEnd, 1)));
       const ell = (cfg.noseTipStyle ?? 'rounded') === 'square' ? k : Math.sqrt(1 - (1 - k) * (1 - k));
       const w0 = cfg.noseTaperPlan ?? n0;
-      const frontTop =
+      let frontTop =
         cfg.noseTopTaper !== undefined ? cowlTop * cfg.noseTopTaper : cowlTop * (0.45 + 0.55 * n0);
-      const frontBot =
+      let frontBot =
         cfg.noseBotTaper !== undefined ? -H * 0.5 * cfg.noseBotTaper : -H * 0.5 * (0.45 + 0.55 * n0);
+      if (frontTop - frontBot < 8) {
+        const mid = (frontTop + frontBot) / 2;
+        frontTop = mid + 4;
+        frontBot = mid - 4;
+      }
       yTop = frontTop + (cowlTop - frontTop) * ell;
       yBot = frontBot + (-H * 0.48 - frontBot) * ell;
       wScale = w0 + (0.94 - w0) * ell;
@@ -279,11 +284,16 @@ function baseFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; z
     const w0 = cfg.noseTaperPlan ?? n0;
     wScale = w0 + (1 - w0) * smooth;
     if (cfg.noseTopTaper !== undefined || cfg.noseBotTaper !== undefined) {
-      const yTopFront = (H / 2) * (cfg.noseTopTaper ?? n0);
-      const yBotFront = -(H / 2) * (cfg.noseBotTaper ?? n0);
+      let yTopFront = (H / 2) * (cfg.noseTopTaper ?? n0);
+      let yBotFront = -(H / 2) * (cfg.noseBotTaper ?? n0);
+      if (yTopFront - yBotFront < 8) {
+        const mid = (yTopFront + yBotFront) / 2;
+        yTopFront = mid + 4;
+        yBotFront = mid - 4;
+      }
       const yTop = yTopFront + (H / 2 - yTopFront) * smooth;
       const yBot = yBotFront + (-H / 2 - yBotFront) * smooth;
-      hScale = Math.max(0.12, (yTop - yBot) / Math.max(H, 1));
+      hScale = Math.max(0.08, (yTop - yBot) / Math.max(H, 1));
       zShift = (yTop + yBot) / 2;
     } else {
       hScale = n0 + (1 - n0) * smooth;

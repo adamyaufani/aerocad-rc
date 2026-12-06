@@ -314,9 +314,9 @@ export interface PlaneConfig {
   noseCowlScale?: number;
   /** Plan-view (top) nose tip width fraction of body width (0.2..1). Defaults to noseCowlScale. */
   noseTaperPlan?: number;
-  /** Side-view upper nose tip height fraction (0..1; 1 = level top line). */
+  /** Side-view upper nose tip height fraction (-0.8..1; negative drops below centreline, 1 = level top). */
   noseTopTaper?: number;
-  /** Side-view lower nose tip depth fraction (0..1; 1 = flat belly). */
+  /** Side-view lower nose tip depth fraction (-0.8..1; negative rises above centreline, 1 = flat belly). */
   noseBotTaper?: number;
   /** Nose profile curve from tip to cabin: 'rounded' (elliptical, default) or 'square' (straight/faceted taper). */
   noseTipStyle?: 'rounded' | 'square';

@@ -252,7 +252,7 @@ export const StudioTab: React.FC<{
         <SliderControl
           label="Nose Top Taper (Side)"
           value={Number((cfg.noseTopTaper ?? cfg.noseCowlScale ?? 0.48).toFixed(2))}
-          min={0.05}
+          min={-0.8}
           max={1}
           step={0.02}
           onChange={(v) => updateConfig({ noseTopTaper: v })}
@@ -260,7 +260,7 @@ export const StudioTab: React.FC<{
         <SliderControl
           label="Nose Bottom Taper (Side)"
           value={Number((cfg.noseBotTaper ?? cfg.noseCowlScale ?? 0.48).toFixed(2))}
-          min={0.05}
+          min={-0.8}
           max={1}
           step={0.02}
           onChange={(v) => updateConfig({ noseBotTaper: v })}

@@ -169,5 +169,11 @@ describe('designer studio mode & component taxonomy', () => {
     expect(d0.w).toBeCloseTo(base.fuseWidth * 0.3, 1);
     expect(d0.zc).toBeGreaterThan(0); // level top (0.9) + swept-up chin (0.2) shifts centre up
     expect(dMid.w).toBeCloseTo(base.fuseWidth * (0.3 + 1) / 2, 1); // linear square taper at midpoint
+
+    // Negative top taper drops the nose tip below the centreline while keeping valid height
+    const droop = { ...base, noseTopTaper: -0.35, noseBotTaper: 0.7 };
+    const dDroop = getFuseDimsAtX(droop, 0);
+    expect(dDroop.zc).toBeLessThan(0);
+    expect(dDroop.h).toBeGreaterThanOrEqual(8);
   });
 });
