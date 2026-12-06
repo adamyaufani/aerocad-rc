@@ -418,25 +418,50 @@ function translatePart2D(p: Part2D, nx: number, ny: number): Part2D {
   };
 }
 
+function rotatePart2D90(p: Part2D): Part2D {
+  const rx = (py: number) => p.h - (py - p.y);
+  const ry = (px: number) => px - p.x;
+  return {
+    ...p,
+    x: 0,
+    y: 0,
+    w: p.h,
+    h: p.w,
+    cx: rx(p.cy),
+    cy: ry(p.cx),
+    outline: p.outline.map(([px, py]) => [rx(py), ry(px)]),
+    holes: p.holes.map((h) => ({
+      ...h,
+      cx: rx(h.cy),
+      cy: ry(h.cx),
+      w: h.h,
+      h: h.w,
+      points: h.points?.map(([px, py]) => [rx(py), ry(px)]),
+    })),
+    engrave: p.engrave?.map((line) => line.map(([px, py]) => [rx(py), ry(px)])),
+  };
+}
+
 /**
- * 2D bin-packed layout optimised for tiled A4 printing: places large parts first and tucks smaller
- * parts into remaining empty rectangles without overlapping parts or labels.
+ * 2D bin-packed layout optimised for tiled A4 printing: places large parts first, tries 0°/90°
+ * rotation for best fit, and tucks smaller parts tightly into remaining empty rectangles.
  */
 export function buildPackedA4Layout(cfg: PlaneConfig, tileWmm = 186, tileHmm = 273): Layout2DSheet {
   const base = build2DCuttingLayout(cfg);
   if (base.parts.length === 0) return base;
 
-  const pad = 4;
-  const gap = 7;
-  const labelH = 11;
-  const maxPartW = Math.max(...base.parts.map((p) => p.w));
-  const cols = Math.max(1, Math.ceil((maxPartW + pad * 2) / tileWmm));
+  const pad = 2;
+  const gap = 3;
+  const maxSpan = Math.max(...base.parts.map((p) => Math.min(p.w, Math.max(p.w, p.h) <= tileHmm - pad * 2 ? p.h : p.w)));
+  const cols = Math.max(1, Math.ceil((maxSpan + pad * 2) / tileWmm));
   const sheetW = cols * tileWmm;
 
-  const isMultiTile = (p: Part2D) => p.w > tileWmm - pad * 2 || p.h + labelH > tileHmm - pad * 2;
+  const fitsSingleTile = (w: number, h: number) =>
+    (w <= tileWmm - pad * 2 && h <= tileHmm - pad * 2) || (h <= tileWmm - pad * 2 && w <= tileHmm - pad * 2);
+
   const sorted = [...base.parts].sort((a, b) => {
-    const ma = isMultiTile(a) ? 1 : 0;
-    const mb = isMultiTile(b) ? 1 : 0;
+    const ma = fitsSingleTile(a.w, a.h) ? 0 : 1;
+    const mb = fitsSingleTile(b.w, b.h) ? 0 : 1;
     if (ma !== mb) return mb - ma;
     return b.w * b.h - a.w * a.h;
   });
@@ -446,15 +471,15 @@ export function buildPackedA4Layout(cfg: PlaneConfig, tileWmm = 186, tileHmm = 2
   const placed: Part2D[] = [];
 
   for (const part of sorted) {
-    const bw = part.w + gap;
-    const bh = part.h + labelH + gap;
-    const singleTile = !isMultiTile(part);
+    const singleTile = fitsSingleTile(part.w, part.h);
+    const rot90 = rotatePart2D90(part);
+    const variants: Part2D[] = Math.abs(part.w - part.h) < 1 ? [part] : [part, rot90];
 
-    let best: { x: number; y: number; cross: number; row: number; waste: number } | null = null;
-    const tryPos = (nx: number, ny: number, fr: Rect) => {
+    let best: { variant: Part2D; x: number; y: number; bw: number; bh: number; cross: number; row: number; waste: number } | null = null;
+    const tryPos = (variant: Part2D, nx: number, ny: number, bw: number, bh: number, fr: Rect) => {
       if (nx < fr.x - 1e-6 || ny < fr.y - 1e-6 || nx + bw > fr.x + fr.w + 1e-6 || ny + bh > fr.y + fr.h + 1e-6) return;
-      const crossX = Math.floor(nx / tileWmm) !== Math.floor((nx + part.w) / tileWmm) ? 1 : 0;
-      const crossY = Math.floor(ny / tileHmm) !== Math.floor((ny + part.h + labelH) / tileHmm) ? 1 : 0;
+      const crossX = Math.floor(nx / tileWmm) !== Math.floor((nx + variant.w) / tileWmm) ? 1 : 0;
+      const crossY = Math.floor(ny / tileHmm) !== Math.floor((ny + variant.h) / tileHmm) ? 1 : 0;
       const cross = singleTile ? crossX + crossY : 0;
       const row = Math.floor(ny / tileHmm);
       const waste = fr.w * fr.h - bw * bh;
@@ -465,29 +490,40 @@ export function buildPackedA4Layout(cfg: PlaneConfig, tileWmm = 186, tileHmm = 2
           (row < best.row ||
             (row === best.row && (ny < best.y - 0.5 || (Math.abs(ny - best.y) <= 0.5 && (nx < best.x - 0.5 || (Math.abs(nx - best.x) <= 0.5 && waste < best.waste)))))))
       ) {
-        best = { x: nx, y: ny, cross, row, waste };
+        best = { variant, x: nx, y: ny, bw, bh, cross, row, waste };
       }
     };
 
-    for (const fr of free) {
-      if (bw > fr.w + 1e-6 || bh > fr.h + 1e-6) continue;
-      tryPos(fr.x, fr.y, fr);
-      if (singleTile) {
-        const nextTileX = Math.ceil(fr.x / tileWmm) * tileWmm + pad;
-        const nextTileY = Math.ceil(fr.y / tileHmm) * tileHmm + pad;
-        tryPos(nextTileX, fr.y, fr);
-        tryPos(fr.x, nextTileY, fr);
-        tryPos(nextTileX, nextTileY, fr);
+    for (const variant of variants) {
+      const bw = variant.w + gap;
+      const bh = variant.h + gap;
+      for (const fr of free) {
+        if (bw > fr.w + 1e-6 || bh > fr.h + 1e-6) continue;
+        tryPos(variant, fr.x, fr.y, bw, bh, fr);
+        if (singleTile) {
+          const nextTileX = Math.ceil(fr.x / tileWmm) * tileWmm + pad;
+          const nextTileY = Math.ceil(fr.y / tileHmm) * tileHmm + pad;
+          tryPos(variant, nextTileX, fr.y, bw, bh, fr);
+          tryPos(variant, fr.x, nextTileY, bw, bh, fr);
+          tryPos(variant, nextTileX, nextTileY, bw, bh, fr);
+        }
       }
     }
 
-    const pos = best ?? { x: pad, y: Math.max(...placed.map((q) => q.y + q.h + labelH + gap), pad) };
-    placed.push(translatePart2D(part, pos.x, pos.y));
+    const fallbackY = Math.max(...placed.map((q) => q.y + q.h + gap), pad);
+    const chosen = best ?? {
+      variant: part.w <= sheetW - pad * 2 ? part : rot90.w <= sheetW - pad * 2 ? rot90 : part,
+      x: pad,
+      y: fallbackY,
+      bw: part.w + gap,
+      bh: part.h + gap,
+    };
+    placed.push(translatePart2D(chosen.variant, chosen.x, chosen.y));
 
-    const px0 = pos.x;
-    const py0 = pos.y;
-    const px1 = pos.x + bw;
-    const py1 = pos.y + bh;
+    const px0 = chosen.x;
+    const py0 = chosen.y;
+    const px1 = chosen.x + chosen.bw;
+    const py1 = chosen.y + chosen.bh;
     const nextFree: Rect[] = [];
     for (const fr of free) {
       const fx1 = fr.x + fr.w;
@@ -504,13 +540,13 @@ export function buildPackedA4Layout(cfg: PlaneConfig, tileWmm = 186, tileHmm = 2
     // Prune rectangles wholly contained inside another free rectangle
     free = nextFree.filter(
       (a, i) =>
-        a.w > 8 &&
-        a.h > 8 &&
+        a.w > 6 &&
+        a.h > 6 &&
         !nextFree.some((b, j) => i !== j && b.x <= a.x + 1e-4 && b.y <= a.y + 1e-4 && b.x + b.w >= a.x + a.w - 1e-4 && b.y + b.h >= a.y + a.h - 1e-4),
     );
   }
 
-  const maxY = Math.max(...placed.map((p) => p.y + p.h + labelH + pad), tileHmm);
+  const maxY = Math.max(...placed.map((p) => p.y + p.h + pad), tileHmm);
   return {
     ...base,
     parts: placed,

@@ -272,13 +272,13 @@ describe('designer studio mode & component taxonomy', () => {
     expect(packed.parts.length).toBe(raw.parts.length);
     expect(packed.sheetW * packed.sheetH).toBeLessThan(raw.sheetW * raw.sheetH);
 
-    // Zero pairwise bounding-box overlap between packed parts (including label height)
+    // Zero pairwise bounding-box overlap between packed parts
     for (let i = 0; i < packed.parts.length; i++) {
       const a = packed.parts[i];
       for (let j = i + 1; j < packed.parts.length; j++) {
         const b = packed.parts[j];
         const overlapX = a.x < b.x + b.w && a.x + a.w > b.x;
-        const overlapY = a.y < b.y + b.h + 10 && a.y + a.h + 10 > b.y;
+        const overlapY = a.y < b.y + b.h && a.y + a.h > b.y;
         expect(overlapX && overlapY, `overlap ${a.id} vs ${b.id}`).toBe(false);
       }
     }

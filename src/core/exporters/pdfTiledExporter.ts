@@ -58,7 +58,6 @@ export async function generateTiledA4PDF(cfg: PlaneConfig): Promise<Uint8Array> 
   // pdf-lib is loaded only when a PDF is actually exported (keeps it out of the main bundle)
   const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
   const pdfDoc = await PDFDocument.create();
-  const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
 
   const cutColor = rgb(0.78, 0.12, 0.12);
@@ -77,7 +76,7 @@ export async function generateTiledA4PDF(cfg: PlaneConfig): Promise<Uint8Array> 
       const yMax = oy + tileHmm + bleedMm;
 
       const tileParts = parts.filter(
-        (p) => !(p.x + p.w < xMin || p.x > xMax || p.y + p.h + 10 < yMin || p.y > yMax),
+        (p) => !(p.x + p.w < xMin || p.x > xMax || p.y + p.h < yMin || p.y > yMax),
       );
       if (tileParts.length === 0 && !(r === 0 && c === 0)) continue;
 
@@ -222,19 +221,6 @@ export async function generateTiledA4PDF(cfg: PlaneConfig): Promise<Uint8Array> 
               borderWidth: 0.9,
             });
           }
-        }
-
-        // Label inside tile
-        const lblX = p.x + 2;
-        const lblY = p.y + p.h + 4;
-        if (lblX >= ox && lblX <= ox + tileWmm - 20 && lblY >= oy && lblY <= oy + tileHmm) {
-          page.drawText(`${p.label} [${p.sublabel}]`, {
-            x: toPdfX(lblX),
-            y: toPdfY(lblY),
-            size: 7.5,
-            font,
-            color: darkText,
-          });
         }
       }
 
