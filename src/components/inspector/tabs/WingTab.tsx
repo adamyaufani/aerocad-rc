@@ -323,6 +323,9 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
             <SliderControl label="Mulai Span (%)" value={cfg.controlSurface.spanStartPct} min={10} max={70} step={2} unit="%" onChange={(v) => updateControlSurface({ spanStartPct: Math.min(v, cfg.controlSurface.spanEndPct - 10) })} />
             <SliderControl label="Akhir Span (%)" value={cfg.controlSurface.spanEndPct} min={30} max={98} step={2} unit="%" onChange={(v) => updateControlSurface({ spanEndPct: Math.max(v, cfg.controlSurface.spanStartPct + 10) })} />
             <SliderControl label="Lebar Chord Control" value={cfg.controlSurface.chordPct} min={14} max={38} step={1} unit="% C" onChange={(v) => updateControlSurface({ chordPct: v })} />
+            <SliderControl label="Rounded / Oval Aileron" value={cfg.controlSurface.tipRoundPct ?? 0} min={0} max={100} step={5} unit="%" onChange={(v) => updateControlSurface({ tipRoundPct: v })} />
+            <SliderControl label="Sudut Tepi Dalam" value={cfg.controlSurface.inboardAngleDeg ?? 0} min={-30} max={30} step={1} unit="°" onChange={(v) => updateControlSurface({ inboardAngleDeg: v })} />
+            <SliderControl label="Sudut Tepi Luar" value={cfg.controlSurface.outboardAngleDeg ?? 0} min={-30} max={30} step={1} unit="°" onChange={(v) => updateControlSurface({ outboardAngleDeg: v })} />
           </>
         )}
       </div>

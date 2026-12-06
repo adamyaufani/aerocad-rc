@@ -355,13 +355,41 @@ describe('designer studio mode & component taxonomy', () => {
     expect(longeron.pieces.length).toBeGreaterThanOrEqual(4);
   });
 
-  it('builds Piper J-3 Cub base preset with Hershey-bar wing, taildragger gear, and balsa box cabin', () => {
+  it('builds Piper J-3 Cub base preset with straight spine, slim body, taildragger 3-wheel gear, and oval control surfaces', () => {
     const cubCfg = PLANE_PRESETS.piper_j3.config;
+    const cessnaCfg = PLANE_PRESETS.cessna172_v2.config;
     expect(cubCfg.tipChord).toBe(cubCfg.rootChord);
     expect(cubCfg.tricycleGear).toBe(false);
+    expect(cubCfg.fuseWidth).toBeLessThan(cessnaCfg.fuseWidth);
+    expect(cubCfg.fuseHeight).toBeLessThan(cessnaCfg.fuseHeight);
+
     const cubModel = computeModel(cubCfg);
     expect(cubModel.parts.some((p) => p.id === 'fuse_side')).toBe(true);
     expect(cubModel.parts.some((p) => p.id === 'battery_door')).toBe(true);
     expect(cubModel.parts.some((p) => p.id === 'tail_fin_0')).toBe(true);
+    expect(cubModel.parts.some((p) => p.id === 'tail_rudder_0')).toBe(true);
+    expect(cubModel.parts.some((p) => p.id === 'tail_elevator')).toBe(true);
+
+    // Oval aileron stock uses dense stations (17 rings per half) when tipRoundPct > 0
+    const ailStick = cubModel.sticks.find((s) => s.id === 'aileron_stock')!;
+    expect(ailStick).toBeDefined();
+    expect(ailStick.pieces[0].length).toBeGreaterThanOrEqual(15);
+
+    // Custom angled/oval rudder & elevator build valid parts without error
+    const customTail = computeModel({
+      ...cubCfg,
+      hStabSweepDeg: 12,
+      hStabRoundPct: 100,
+      elevatorChordPct: 45,
+      elevatorTeRoundPct: 100,
+      vStabSweepDeg: 10,
+      vStabRoundPct: 100,
+      vStabRudderPct: 45,
+      rudderAngleDeg: 8,
+      rudderTeRoundPct: 100,
+      controlSurface: { ...cubCfg.controlSurface, tipRoundPct: 100, inboardAngleDeg: 15, outboardAngleDeg: 15 },
+    });
+    expect(customTail.parts.some((p) => p.id === 'tail_rudder_0')).toBe(true);
+    expect(customTail.parts.some((p) => p.id === 'tail_elevator')).toBe(true);
   });
 });

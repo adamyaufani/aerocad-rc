@@ -22,7 +22,10 @@ const HingedFlap: React.FC<{
   thickMm: number;
   angleDeg: number;
   active: boolean;
-}> = ({ h0, h1, aftDir, chordMm, thickMm, angleDeg, active }) => {
+  tipRoundPct?: number;
+  inboardAngleDeg?: number;
+  outboardAngleDeg?: number;
+}> = ({ h0, h1, aftDir, chordMm, thickMm, angleDeg, active, tipRoundPct = 0, inboardAngleDeg = 0, outboardAngleDeg = 0 }) => {
   const { pos, quat, spanLen } = useMemo(() => {
     const mid = new THREE.Vector3().addVectors(h0, h1).multiplyScalar(0.5);
     const axisZ = new THREE.Vector3().subVectors(h1, h0);
@@ -38,20 +41,77 @@ const HingedFlap: React.FC<{
     return { pos: mid, quat: q, spanLen: len };
   }, [h0, h1, aftDir, angleDeg]);
 
+  const shapedGeo = useMemo(() => {
+    if (!tipRoundPct && !inboardAngleDeg && !outboardAngleDeg) return null;
+    const roundFrac = Math.min(1, Math.max(0, tipRoundPct / 100));
+    const n = 20;
+    const half = spanLen / 2;
+    const shape = new THREE.Shape();
+    shape.moveTo(0, -half);
+    for (let i = 0; i <= n; i++) {
+      const s = i / n;
+      const z = -half + spanLen * s;
+      let f = 1;
+      if (roundFrac > 0) {
+        const r = 0.5 * roundFrac;
+        if (s < r) {
+          const t = (r - s) / Math.max(1e-4, r);
+          f = Math.min(f, Math.max(0.06, Math.sqrt(Math.max(0, 1 - t * t))));
+        }
+        if (s > 1 - r) {
+          const t = (s - (1 - r)) / Math.max(1e-4, r);
+          f = Math.min(f, Math.max(0.06, Math.sqrt(Math.max(0, 1 - t * t))));
+        }
+      }
+      if (inboardAngleDeg !== 0) {
+        const dxIn = Math.tan((inboardAngleDeg * Math.PI) / 180) * chordMm;
+        const dIn = s * spanLen;
+        if (dxIn > 0 && dIn < dxIn) f = Math.min(f, Math.max(0.06, dIn / Math.max(1, dxIn)));
+      }
+      if (outboardAngleDeg !== 0) {
+        const dxOut = Math.tan((outboardAngleDeg * Math.PI) / 180) * chordMm;
+        const dOut = (1 - s) * spanLen;
+        if (dxOut > 0 && dOut < dxOut) f = Math.min(f, Math.max(0.06, dOut / Math.max(1, dxOut)));
+      }
+      shape.lineTo(Math.max(1.5, chordMm * f), z);
+    }
+    shape.lineTo(0, half);
+    shape.closePath();
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: thickMm, bevelEnabled: false });
+    // Shape is in (X=aft, Y=span), extruded along +Z (thickness). Rotate so Y->Z (span) and Z->Y (thickness).
+    geo.translate(0, 0, -thickMm / 2);
+    geo.rotateX(Math.PI / 2);
+    return geo;
+  }, [spanLen, chordMm, thickMm, tipRoundPct, inboardAngleDeg, outboardAngleDeg]);
+
   return (
     <group position={pos} quaternion={quat}>
-      <mesh position={[chordMm / 2, 0, 0]}>
-        <boxGeometry args={[chordMm, thickMm, spanLen]} />
-        <meshStandardMaterial
-          color={active ? '#f97316' : '#ef4444'}
-          emissive={active ? '#ea580c' : '#000000'}
-          emissiveIntensity={active ? 0.35 : 0}
-          transparent
-          opacity={active ? 0.86 : 0.38}
-          roughness={0.45}
-        />
-        <Edges color={active ? '#fff7ed' : '#fca5a5'} />
-      </mesh>
+      {shapedGeo ? (
+        <mesh geometry={shapedGeo}>
+          <meshStandardMaterial
+            color={active ? '#f97316' : '#ef4444'}
+            emissive={active ? '#ea580c' : '#000000'}
+            emissiveIntensity={active ? 0.35 : 0}
+            transparent
+            opacity={active ? 0.86 : 0.38}
+            roughness={0.45}
+          />
+          <Edges color={active ? '#fff7ed' : '#fca5a5'} />
+        </mesh>
+      ) : (
+        <mesh position={[chordMm / 2, 0, 0]}>
+          <boxGeometry args={[chordMm, thickMm, spanLen]} />
+          <meshStandardMaterial
+            color={active ? '#f97316' : '#ef4444'}
+            emissive={active ? '#ea580c' : '#000000'}
+            emissiveIntensity={active ? 0.35 : 0}
+            transparent
+            opacity={active ? 0.86 : 0.38}
+            roughness={0.45}
+          />
+          <Edges color={active ? '#fff7ed' : '#fca5a5'} />
+        </mesh>
+      )}
     </group>
   );
 };
@@ -185,6 +245,9 @@ export const ControlSurfaces3D: React.FC<{ stress: WingStressResult; applyFlex: 
             thickMm={a.thickMm}
             angleDeg={a.deg}
             active={Math.abs(a.deg) > 0.5}
+            tipRoundPct={a.kind === 'aileron' ? cfg.controlSurface.tipRoundPct ?? 0 : 0}
+            inboardAngleDeg={a.kind === 'aileron' ? (a.side === 1 ? cfg.controlSurface.inboardAngleDeg ?? 0 : cfg.controlSurface.outboardAngleDeg ?? 0) : 0}
+            outboardAngleDeg={a.kind === 'aileron' ? (a.side === 1 ? cfg.controlSurface.outboardAngleDeg ?? 0 : cfg.controlSurface.inboardAngleDeg ?? 0) : 0}
           />
         ))}
 
@@ -219,6 +282,7 @@ export const ControlSurfaces3D: React.FC<{ stress: WingStressResult; applyFlex: 
                 thickMm={4.5}
                 angleDeg={-pitch * 25}
                 active={Math.abs(pitch) > 0.01}
+                tipRoundPct={cfg.elevatorTeRoundPct ?? 0}
               />
             )))}
 
@@ -236,6 +300,8 @@ export const ControlSurfaces3D: React.FC<{ stress: WingStressResult; applyFlex: 
             thickMm={4.5}
             angleDeg={yaw * 28}
             active={Math.abs(yaw) > 0.01}
+            tipRoundPct={cfg.rudderTeRoundPct ?? 0}
+            outboardAngleDeg={cfg.rudderAngleDeg ?? 0}
           />
         ))}
     </group>

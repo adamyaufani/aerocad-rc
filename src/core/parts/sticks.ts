@@ -145,15 +145,50 @@ export function buildStickParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): 
           new THREE.Vector3(u, v, 0).applyMatrix4(m)
         );
       };
-      // Aileron stock: tapered balsa wedge from the hinge (full wing depth) to the trailing edge
-      const aileronRing = (st: ReturnType<typeof getWingStation3D>) => {
+      // Aileron stock: tapered balsa wedge from the hinge (full wing depth) to the trailing edge.
+      // When custom rounding/ovality or edge angles are set on the aileron, sample densely and shape the TE.
+      const ailRound = !isFlap ? Math.min(1, Math.max(0, (cfg.controlSurface.tipRoundPct ?? 0) / 100)) : 0;
+      const ailInAng = !isFlap ? cfg.controlSurface.inboardAngleDeg ?? 0 : 0;
+      const ailOutAng = !isFlap ? cfg.controlSurface.outboardAngleDeg ?? 0 : 0;
+      const customAilShape = ailRound > 0 || ailInAng !== 0 || ailOutAng !== 0;
+      const aileronRing = (st: ReturnType<typeof getWingStation3D>, sFrac = 0.5) => {
         const m = ribMatrix(st);
         const xh = fxH * st.chord + gap;
         const fxh = xh / st.chord;
         const vU = vAtFoil(upper, fxh) * st.chord;
         const vL = vAtFoil(lower, fxh) * st.chord;
         const vT = ((upper[upper.length - 1][1] + lower[lower.length - 1][1]) / 2) * st.chord;
-        return ([[xh, vL], [st.chord, vT], [xh, vU]] as Vec2[]).map(([u, v]) => new THREE.Vector3(u, v, 0).applyMatrix4(m));
+        let xTe = st.chord;
+        if (customAilShape) {
+          const baseW = Math.max(2, st.chord - xh);
+          let f = 1;
+          if (ailRound > 0) {
+            const r = 0.5 * ailRound;
+            if (sFrac < r) {
+              const t = (r - sFrac) / Math.max(1e-4, r);
+              f = Math.min(f, Math.max(0.08, Math.sqrt(Math.max(0, 1 - t * t))));
+            }
+            if (sFrac > 1 - r) {
+              const t = (sFrac - (1 - r)) / Math.max(1e-4, r);
+              f = Math.min(f, Math.max(0.08, Math.sqrt(Math.max(0, 1 - t * t))));
+            }
+          }
+          const spanMm = Math.max(10, (z.u1 - z.u0) * (cfg.wingspan / 2));
+          if (ailInAng !== 0) {
+            const dxIn = Math.tan((ailInAng * Math.PI) / 180) * baseW;
+            const dFromIn = sFrac * spanMm;
+            if (dxIn > 0 && dFromIn < dxIn) f = Math.min(f, Math.max(0.08, dFromIn / Math.max(1, dxIn)));
+            else if (dxIn < 0 && dFromIn < -dxIn) f = Math.max(f, 1 + (1 - dFromIn / Math.max(1, -dxIn)) * 0.2);
+          }
+          if (ailOutAng !== 0) {
+            const dxOut = Math.tan((ailOutAng * Math.PI) / 180) * baseW;
+            const dFromOut = (1 - sFrac) * spanMm;
+            if (dxOut > 0 && dFromOut < dxOut) f = Math.min(f, Math.max(0.08, dFromOut / Math.max(1, dxOut)));
+            else if (dxOut < 0 && dFromOut < -dxOut) f = Math.max(f, 1 + (1 - dFromOut / Math.max(1, -dxOut)) * 0.2);
+          }
+          xTe = xh + Math.max(2, baseW * f);
+        }
+        return ([[xh, vL], [xTe, vT], [xh, vU]] as Vec2[]).map(([u, v]) => new THREE.Vector3(u, v, 0).applyMatrix4(m));
       };
       const cAvg = (cfg.rootChord + cfg.tipChord) / 2;
       const hH = getAirfoilMidAndHeightAt(foil, fxH).thickness * cAvg;
@@ -167,6 +202,14 @@ export function buildStickParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): 
         sectionArea: subW * Math.max(4, hH),
         pieces: ([-1, 1] as const).map((side) => halfAt(side, z.inner, hingeRing)),
       });
+      const ailUs = customAilShape
+        ? Array.from({ length: 17 }, (_, k) => {
+            const t = k / 16;
+            // Sine-biased endpoints for crisp oval curves
+            const s = 0.5 - 0.5 * Math.cos(Math.PI * t);
+            return z.u0 + (z.u1 - z.u0) * s;
+          })
+        : z.inner;
       sticks.push({
         id: isFlap ? 'flap_stock' : 'aileron_stock',
         label: isFlap ? 'Flap (balsa baji)' : cfg.hasTail ? 'Aileron (balsa baji)' : 'Elevon (balsa baji)',
@@ -174,7 +217,12 @@ export function buildStickParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): 
         material: 'balsa_strip',
         sectionLabel: `▲ ${Math.round(aW)}×${Math.max(3, Math.round(hH))}`,
         sectionArea: 0.5 * aW * Math.max(3, hH),
-        pieces: ([-1, 1] as const).map((side) => halfAt(side, z.inner, aileronRing)),
+        pieces: ([-1, 1] as const).map((side) =>
+          ailUs.map((u) => {
+            const sFrac = (u - z.u0) / Math.max(1e-4, z.u1 - z.u0);
+            return aileronRing(getWingStation3D(cfg, u, side, null, false), sFrac);
+          })
+        ),
       });
     }
   }

@@ -4,7 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import { Environment, Lightformer } from '@react-three/drei';
 import { usePlaneStore } from '../../store/usePlaneStore';
 import { getFuseDimsAtX } from '../../core/aero/weightAndBalance';
-import { getCessnaStations, getCessnaV2WindowXs } from '../../core/geometry/fuselageShape';
+import { getCessnaStations, getCessnaV2WindowXs, getFuselagePodLength } from '../../core/geometry/fuselageShape';
 import { getLandingGear } from '../../core/parts/structuralParts';
 import type { MotorSize } from '../../core/hardware/componentSizes';
 import { buildCanopyGeometry, buildPropellerGeometry, buildSpinnerGeometry } from './partsGeometry';
@@ -139,20 +139,38 @@ export const LandingGear3D: React.FC<{ gear: NonNullable<ReturnType<typeof getLa
     );
   }
 
+  // Taildragger (e.g. Piper J-3 Cub): 2 large main wheels in front + 1 small tailwheel at the back
+  const tailX = Math.max(gear.x + 60, getFuselagePodLength(cfg) - 8);
+  const tailDims = getFuseDimsAtX(cfg, tailX);
+  const tailBottomY = tailDims.zc - tailDims.h / 2 + 2;
+  const rTail = gear.tailWheelDia / 2;
+  const tailAxleY = tailBottomY - rTail - 10;
+  const tailTop = new THREE.Vector3(tailX - 4, tailBottomY, 0);
+  const tailAxle = new THREE.Vector3(tailX + 8, tailAxleY, 0);
+
   return (
     <group>
       {([-1, 1] as const).map((s) => {
-        const top = new THREE.Vector3(gear.x, gear.bottomY, s * (gear.plateW / 2 - 7));
+        const topFwd = new THREE.Vector3(gear.x - 10, gear.bottomY, s * (gear.plateW / 2 - 6));
+        const topAft = new THREE.Vector3(gear.x + 14, gear.bottomY, s * (gear.plateW / 2 - 6));
         const knee = new THREE.Vector3(gear.x - 6, axleY, s * (gear.track / 2 - 6));
         const axleEnd = new THREE.Vector3(gear.x - 6, axleY, s * (gear.track / 2 + r * 0.45));
         return (
           <group key={s}>
-            <Rod a={top} b={knee} r={gear.wireDia / 2} color="#9ca3af" />
+            <Rod a={topFwd} b={knee} r={gear.wireDia / 2} color="#9ca3af" />
+            <Rod a={topAft} b={knee} r={gear.wireDia / 2} color="#9ca3af" />
             <Rod a={knee} b={axleEnd} r={gear.wireDia / 2} color="#9ca3af" />
             <Wheel pos={[gear.x - 6, axleY, s * (gear.track / 2 + r * 0.2)]} r={r} />
           </group>
         );
       })}
+      {/* Small rear tailwheel */}
+      {cfg.hasTail && (
+        <>
+          <Rod a={tailTop} b={tailAxle} r={Math.max(1.2, gear.wireDia * 0.4)} color="#9ca3af" />
+          <Wheel pos={[tailX + 8, tailAxleY, 0]} r={rTail} />
+        </>
+      )}
     </group>
   );
 };

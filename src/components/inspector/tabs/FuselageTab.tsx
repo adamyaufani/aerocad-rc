@@ -117,7 +117,8 @@ export const FuselageTab: React.FC = () => {
           if (!gear) return null;
           return (
             <div className="mono" style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 6, lineHeight: 1.5 }}>
-              Roda utama: Ø{gear.wheelDia} mm ×2{cfg.tricycleGear ? ` · Roda hidung: Ø${gear.noseWheelDia} mm` : ''}
+              Roda utama: Ø{gear.wheelDia} mm ×2
+              {cfg.tricycleGear ? ` · Roda hidung: Ø${gear.noseWheelDia} mm` : ` · Roda ekor: Ø${gear.tailWheelDia} mm`}
               <br />
               Kawat kaki: Ø{gear.wireDia} mm · Track: {gear.track} mm
               <br />
@@ -243,6 +244,10 @@ export const FuselageTab: React.FC = () => {
             )}
             <SliderControl label={getTailType(cfg) === 'v_tail' ? 'V-Tail Span (Proyeksi)' : 'H-Stab Span'} value={cfg.hStabSpan} min={160} max={750} step={10} unit=" mm" onChange={(v) => updateConfig({ hStabSpan: v })} />
             <SliderControl label={getTailType(cfg) === 'v_tail' ? 'V-Tail Chord' : 'H-Stab Chord'} value={cfg.hStabChord} min={60} max={240} step={5} unit=" mm" onChange={(v) => updateConfig({ hStabChord: v })} />
+            <SliderControl label="Sweep / Kemiringan H-Stab" value={cfg.hStabSweepDeg ?? 0} min={-15} max={35} step={1} unit="°" onChange={(v) => updateConfig({ hStabSweepDeg: v })} />
+            <SliderControl label="Rounded / Oval H-Stab" value={cfg.hStabRoundPct ?? 22} min={0} max={100} step={5} unit="%" onChange={(v) => updateConfig({ hStabRoundPct: v })} />
+            <SliderControl label="Lebar Chord Elevator" value={cfg.elevatorChordPct ?? 30} min={20} max={55} step={1} unit="% C" onChange={(v) => updateConfig({ elevatorChordPct: v })} />
+            <SliderControl label="Rounded / Oval Elevator" value={cfg.elevatorTeRoundPct ?? 0} min={0} max={100} step={5} unit="%" onChange={(v) => updateConfig({ elevatorTeRoundPct: v })} />
             {getTailType(cfg) === 'v_tail' && (
               <SliderControl label="Sudut V-Tail" value={getVTailAngleDeg(cfg)} min={20} max={55} step={1} unit="°" onChange={(v) => updateConfig({ vTailAngleDeg: v })} />
             )}
@@ -334,6 +339,11 @@ export const FuselageTab: React.FC = () => {
                 <>
                   <SliderControl label="V-Stab Root Chord" value={cfg.vStabRoot} min={50} max={300} step={5} unit=" mm" onChange={(v) => updateConfig({ vStabRoot: v })} />
                   <SliderControl label="V-Stab Tip Chord" value={getEffectiveVStabTip(cfg)} min={25} max={Math.max(30, cfg.vStabRoot)} step={5} unit=" mm" onChange={(v) => updateConfig({ vStabTip: Math.min(cfg.vStabRoot, v) })} />
+                  <SliderControl label="Sweep / Kemiringan Fin" value={getFinSweepDeg(cfg)} min={-10} max={40} step={1} unit="°" onChange={(v) => updateConfig({ vStabSweepDeg: v })} />
+                  <SliderControl label="Rounded / Oval Fin" value={cfg.vStabRoundPct ?? 28} min={0} max={100} step={5} unit="%" onChange={(v) => updateConfig({ vStabRoundPct: v })} />
+                  <SliderControl label="Lebar Chord Rudder" value={cfg.vStabRudderPct ?? 35} min={20} max={60} step={1} unit="% C" onChange={(v) => updateConfig({ vStabRudderPct: v })} />
+                  <SliderControl label="Sudut / Kemiringan Rudder" value={cfg.rudderAngleDeg ?? 0} min={-15} max={25} step={1} unit="°" onChange={(v) => updateConfig({ rudderAngleDeg: v })} />
+                  <SliderControl label="Rounded / Oval Rudder" value={cfg.rudderTeRoundPct ?? 0} min={0} max={100} step={5} unit="%" onChange={(v) => updateConfig({ rudderTeRoundPct: v })} />
                 </>
               )}
             </>

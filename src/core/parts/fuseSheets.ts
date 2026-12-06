@@ -42,7 +42,7 @@ export function getTailSheetPlan(cfg: PlaneConfig): { x0: number; x0Top: number;
   const deck = getTurtleDeckSpan(cfg);
   const tF = getMaterial(cfg.materials.fuselage).thicknessMm;
   const deckEnd = deck ? Math.max(...getFormerStationsX(cfg).filter((f) => f <= deck.x1)) + tF / 2 + 0.2 : -Infinity;
-  const x0Top = Math.max(cs ? Math.max(x0, cs.rearStepEnd) : x0, deckEnd);
+  const x0Top = Math.max(cs ? Math.max(x0, cfg.planeType === 'piper_j3' ? cs.cabinEnd : cs.rearStepEnd) : x0, deckEnd);
   const x0Bot = cs ? Math.min(x0, cs.cowlEnd) : x0;
   const x1 = getFuselagePodLength(cfg);
   return x1 - x0Top > 30 ? { x0, x0Top, x0Bot, x1 } : null;
@@ -88,7 +88,7 @@ export function getTurtleDeckPlan(cfg: PlaneConfig) {
  */
 export function getRearWindowHatchPlan(cfg: PlaneConfig) {
   const sp = getTailSheetPlan(cfg);
-  if (!sp || !isCessnaKit(cfg)) return null;
+  if (!sp || !isCessnaKit(cfg) || cfg.planeType === 'piper_j3') return null;
   const cs = getCessnaStations(cfg);
   const tF = getMaterial(cfg.materials.fuselage).thicknessMm;
   const x0 = cs.cabinEnd + tF / 2 + 0.5;

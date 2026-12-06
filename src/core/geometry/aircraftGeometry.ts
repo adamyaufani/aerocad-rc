@@ -36,8 +36,6 @@ import { getBuildStyle } from '../buildStyle';
 import { getTurtleDeckPlan } from '../parts/fuseSheets';
 import {
   FIN_DORSAL_T,
-  FIN_TOP_ROUND_T,
-  STAB_TIP_ROUND_U,
   finStation,
   getTailFrame,
   spanStations,
@@ -361,7 +359,7 @@ export function buildAircraftMeshes(
   const builtupTail = parts.some((p) => TAIL_KINDS.includes(p.kind));
 
   if (tf.hasStab && !builtupTail) {
-    const uRh = STAB_TIP_ROUND_U;
+    const uRh = tf.stabRoundU;
     const hUs = spanStations(8, uRh, 10);
     const isVTail = tf.tailType === 'v_tail';
     const sinV = isVTail ? Math.sin(tf.vTailAngleRad) : 0;
@@ -412,7 +410,7 @@ export function buildAircraftMeshes(
   // Vertical Stabilizer(s): vertical rudder hinge line, dorsal fillet at the root, rounded top.
   if (tf.hasFin && !builtupTail) {
     const dorsalH = FIN_DORSAL_T;
-    const vTs = [0, 0.04, 0.09, 0.15, 0.22, ...spanStations(8, FIN_TOP_ROUND_T, 10).filter((t) => t > dorsalH)];
+    const vTs = [0, 0.04, 0.09, 0.15, 0.22, ...spanStations(8, tf.finRoundT, 10).filter((t) => t > dorsalH)];
     if (!vTs.includes(dorsalH)) vTs.splice(5, 0, dorsalH);
 
     for (const zOff of tf.finZ) {

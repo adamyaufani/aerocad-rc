@@ -1,7 +1,7 @@
 import type { PlaneConfig } from '../types';
 import { getMotorSize } from '../hardware/componentSizes';
 import { getMaterial } from '../materials/materials';
-import { ELEVATOR_HINGE_FRAC, getFuseDimsAtX, getFuselagePodLength } from './fuselageShape';
+import { getElevatorHingeFrac, getFuseDimsAtX, getFuselagePodLength } from './fuselageShape';
 import { filletCorner, getTwinBoomZ } from './stations';
 
 /**
@@ -16,6 +16,18 @@ import { filletCorner, getTwinBoomZ } from './stations';
 export const STAB_TIP_ROUND_U = 0.78;
 export const FIN_TOP_ROUND_T = 0.72;
 export const FIN_DORSAL_T = 0.3;
+
+export function getStabTipRoundU(cfg: PlaneConfig): number {
+  if (cfg.hStabRoundPct === undefined) return STAB_TIP_ROUND_U;
+  const pct = Math.min(100, Math.max(0, cfg.hStabRoundPct));
+  return pct === 0 ? 1 : Math.max(0.05, 1 - pct / 100);
+}
+
+export function getFinTopRoundT(cfg: PlaneConfig): number {
+  if (cfg.vStabRoundPct === undefined) return FIN_TOP_ROUND_T;
+  const pct = Math.min(100, Math.max(0, cfg.vStabRoundPct));
+  return pct === 0 ? 1 : Math.max(0.05, 1 - pct / 100);
+}
 
 /** Elliptical rounding factor for a tip that starts blending at uR. */
 export function roundedTipFactor(u: number, uR: number): number {
@@ -87,6 +99,10 @@ export interface TailFrame {
   finZ: number[];
   hasStab: boolean;
   hasFin: boolean;
+  stabRoundU: number;
+  stabSweepTan: number;
+  elevTeRoundPct: number;
+  finRoundT: number;
 }
 
 /** Root trailing-edge X of a tailless flying wing's centre fin, shifted forward to clear any pusher prop. */
@@ -132,15 +148,25 @@ export function getTailFrame(cfg: PlaneConfig): TailFrame {
     finZ: cfg.hasTwinBoom ? [-getTwinBoomZ(cfg), getTwinBoomZ(cfg)] : [0],
     hasStab: cfg.hasTail && cfg.hStabSpan > 20 && cfg.hStabChord > 20,
     hasFin: tailType !== 'v_tail' && cfg.vStabHeight > 20 && cfg.vStabRoot > 20,
+    stabRoundU: getStabTipRoundU(cfg),
+    stabSweepTan: cfg.hStabSweepDeg ? Math.tan((cfg.hStabSweepDeg * Math.PI) / 180) : 0,
+    elevTeRoundPct: Math.min(100, Math.max(0, cfg.elevatorTeRoundPct ?? 0)),
+    finRoundT: getFinTopRoundT(cfg),
   };
 }
 
 /** Stab section at |span fraction| u: world LE x and chord (rounded tip pulls the LE back). */
 export function stabStation(tf: TailFrame, u: number): { xLE: number; chord: number } {
   const cBase = tf.c0 + (tf.c1 - tf.c0) * u;
-  const xBase = tf.hX + (tf.c0 - cBase) * 0.55;
-  const f = roundedTipFactor(u, STAB_TIP_ROUND_U);
-  return { xLE: xBase + cBase * (1 - f) * 0.75, chord: cBase * f };
+  const xBase = tf.hX + (tf.c0 - cBase) * 0.55 + tf.stabSweepTan * u * tf.hHalf;
+  const f = roundedTipFactor(u, tf.stabRoundU);
+  const xLE = xBase + cBase * (1 - f) * 0.75;
+  let chord = cBase * f;
+  if (tf.elevTeRoundPct > 0) {
+    const tePull = (tf.elevTeRoundPct / 100) * cBase * (1 - Math.sqrt(Math.max(0, 1 - u * u))) * 0.35;
+    chord = Math.max(4, chord - tePull);
+  }
+  return { xLE, chord };
 }
 
 /**
@@ -219,8 +245,10 @@ export function finStation(cfg: PlaneConfig, tf: TailFrame, t: number): { xLE: n
 function finChord(cfg: PlaneConfig, t: number): { chord: number; thickRef: number } {
   const cTip = getEffectiveVStabTip(cfg);
   const cBase = cfg.vStabRoot + (cTip - cfg.vStabRoot) * t;
-  const thickRef = cBase * roundedTipFactor(t, FIN_TOP_ROUND_T);
-  const fillet = t < FIN_DORSAL_T ? cfg.vStabRoot * 0.5 * (1 - t / FIN_DORSAL_T) ** 2 : 0;
+  const tR = getFinTopRoundT(cfg);
+  const thickRef = cBase * roundedTipFactor(t, tR);
+  const filletScale = cfg.vStabRoundPct !== undefined && cfg.vStabRoundPct >= 65 ? 0.25 : 0.5;
+  const fillet = t < FIN_DORSAL_T ? cfg.vStabRoot * filletScale * (1 - t / FIN_DORSAL_T) ** 2 : 0;
   return { chord: thickRef + fillet, thickRef };
 }
 
@@ -244,7 +272,7 @@ export function getTailHinges(cfg: PlaneConfig) {
   const tf = getTailFrame(cfg);
   const t = getMaterial(cfg.materials.tail).thicknessMm;
   const gap = 1.5;
-  const xElev = tf.hX + tf.c0 * ELEVATOR_HINGE_FRAC;
+  const xElev = tf.hX + tf.c0 * getElevatorHingeFrac(cfg);
   const single = tf.hasStab && tf.hasFin && tf.finZ.length === 1 && tf.tailType === 'conventional';
   const sin = Math.sin((25 * Math.PI) / 180);
   const post = getFuseDimsAtX(cfg, Math.min(xElev, getFuselagePodLength(cfg)));
@@ -276,7 +304,8 @@ export function getTailHinges(cfg: PlaneConfig) {
     };
   }
 
-  const xRud = single ? xElev : tf.L - cfg.vStabRoot * 0.35;
+  const rudFrac = cfg.vStabRudderPct !== undefined ? Math.min(0.6, Math.max(0.2, cfg.vStabRudderPct / 100)) : null;
+  const xRud = rudFrac !== null ? tf.L - cfg.vStabRoot * rudFrac : single ? xElev : tf.L - cfg.vStabRoot * 0.35;
   const rudBottom = single ? post.zc - post.h / 2 - tf.hZ : 0;
   const rudVMin = single ? 4 : 6;
   const rudTopClear = tf.tailType === 't_tail' ? Math.max(rudVMin + 6, cfg.vStabHeight - 8) : Math.max(rudVMin + 6, cfg.vStabHeight - 6);

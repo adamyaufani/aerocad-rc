@@ -40,7 +40,10 @@ export function getLandingGear(cfg: PlaneConfig) {
   const x = cfg.tricycleGear ? Math.max(xTaildragger + 35, cfg.wingOffsetX + cfg.rootChord * 0.42) - 10 : xTaildragger;
   const dims = getFuseDimsAtX(cfg, x);
   const bottomY = dims.zc - dims.h / 2;
-  const wheelDia = Math.round(Math.min(76, Math.max(40, cfg.fuseHeight * 0.55)));
+  const wheelDia =
+    cfg.planeType === 'piper_j3'
+      ? Math.round(Math.min(82, Math.max(52, cfg.fuseHeight * 0.64)))
+      : Math.round(Math.min(76, Math.max(40, cfg.fuseHeight * 0.55)));
   // Ground low enough for the prop tip to clear by 20 mm at the nose
   const noseY = getFuseDimsAtX(cfg, 0).zc;
   const groundY = Math.min(bottomY - wheelDia * 0.9, noseY - cfg.propulsion.propDiaMm / 2 - 20);
@@ -50,10 +53,12 @@ export function getLandingGear(cfg: PlaneConfig) {
     noseX: Math.max(26, getFirewallX(cfg) + 15, Math.min(cfg.noseLength * 0.32, cfg.wingOffsetX - 45)),
     bottomY,
     plateW: Math.max(20, getFuseInnerWidth(cfg, x) - 4),
-    /** Main wheel diameter (mm): from the body height, 40…76 mm */
+    /** Main wheel diameter (mm): from the body height, 40…76 mm (bigger Cub wheels on piper_j3) */
     wheelDia,
     /** Tricycle nose wheel diameter (mm) */
     noseWheelDia: Math.round(wheelDia * 0.78),
+    /** Taildragger rear tailwheel diameter (mm) */
+    tailWheelDia: Math.round(Math.max(16, wheelDia * 0.28)),
     groundY,
     track: Math.round(Math.max(dims.w * 1.6, cfg.wingspan * 0.18)),
     wireDia: cfg.wingspan > 1300 ? 3 : 2.5,

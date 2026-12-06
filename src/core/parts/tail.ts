@@ -5,8 +5,6 @@ import type { PlaneConfig } from '../types';
 import { getMaterial } from '../materials/materials';
 import {
   FIN_DORSAL_T,
-  FIN_TOP_ROUND_T,
-  STAB_TIP_ROUND_U,
   finSweepShift,
   getFinSweepTan,
   finStation,
@@ -194,7 +192,7 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     const vHalf = tf.hHalf / Math.max(0.5, Math.cos(theta));
     const fw = Math.min(8, Math.max(5, tf.c0 * 0.06));
     const xh = hg.xElev - tf.hX;
-    const us = spanStations(10, STAB_TIP_ROUND_U, 10);
+    const us = spanStations(10, tf.stabRoundU, 10);
     const zs = us.map((u) => u * vHalf);
     const st = (z: number) => stabStation(tf, Math.min(1, Math.max(0, z / Math.max(vHalf, 1))));
     const le = (z: number) => st(z).xLE - tf.hX;
@@ -202,7 +200,7 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     const stabBack0 = (z: number) => Math.max(le(z) + 1, Math.min(te(z), xh));
     const ribZ: number[] = [];
     const n = Math.max(2, Math.round(vHalf / 55));
-    for (let k = 0; k <= n; k++) ribZ.push((k / n) * vHalf * STAB_TIP_ROUND_U);
+    for (let k = 0; k <= n; k++) ribZ.push((k / n) * vHalf * Math.max(0.45, tf.stabRoundU));
     const stabOutline = cleanLoop([...zs.map((z) => [le(z), z] as Vec2), ...zs.slice().reverse().map((z) => [stabBack0(z), z] as Vec2)]);
     const stabHoles = latticeOpenings(0, vHalf, le, stabBack0, ribZ, fw, (u, z) => [u, z]);
     const pos = new THREE.Vector3(tf.hX, tf.hY, 0);
@@ -240,7 +238,7 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     // Local u = x − hX (aft), v = z (span). Straight hinge line.
     const fw = Math.min(8, Math.max(5, tf.c0 * 0.06));
     const xh = hg.xElev - tf.hX;
-    const us = spanStations(10, STAB_TIP_ROUND_U, 10);
+    const us = spanStations(10, tf.stabRoundU, 10);
     const zs = [...us.slice(1).reverse().map((u) => -u), ...us].map((u) => u * tf.hHalf);
     const st = (z: number) => stabStation(tf, Math.min(1, Math.abs(z) / Math.max(tf.hHalf, 1)));
     const le = (z: number) => st(z).xLE - tf.hX;
@@ -250,7 +248,7 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     const stabBack = (z: number) => (mp && Math.abs(z) < mp.zCut ? Math.min(stabBack0(z), mp.xStabEnd - tf.hX) : stabBack0(z));
     const ribZ: number[] = [];
     const n = Math.max(2, Math.round(tf.hHalf / 55));
-    for (let k = -n; k <= n; k++) ribZ.push((k / n) * tf.hHalf * STAB_TIP_ROUND_U);
+    for (let k = -n; k <= n; k++) ribZ.push((k / n) * tf.hHalf * Math.max(0.45, tf.stabRoundU));
     let stabOutline = cleanLoop([...zs.map((z) => [le(z), z] as Vec2), ...zs.slice().reverse().map((z) => [stabBack0(z), z] as Vec2)]);
     const stabHoles = latticeOpenings(-tf.hHalf, tf.hHalf, le, stabBack, ribZ, fw, (u, z) => [u, z]);
     if (mp) {
@@ -458,7 +456,7 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     // Swept fin: denser samples along the dorsal fillet, so its curve meets the straight LE without a corner
     const evenLattice = getFinSweepTan(cfg) > 0 || isV2BoxKit(cfg) || !cfg.hasTail;
     const dorsalTs = evenLattice ? Array.from({ length: 12 }, (_, k) => (k * FIN_DORSAL_T) / 12) : [0, 0.05, 0.1, 0.15, 0.2, 0.25];
-    const ts = [...dorsalTs, ...spanStations(10, FIN_TOP_ROUND_T, 10).filter((x) => x >= FIN_DORSAL_T)];
+    const ts = [...dorsalTs, ...spanStations(10, tf.finRoundT, 10).filter((x) => x >= FIN_DORSAL_T)];
     const le = (y: number) => finStation(cfg, tf, Math.min(1, Math.max(0, y / H))).xLE - tf.L;
     const finBack = (y: number) => Math.max(le(y) + 1, hingeU(y));
     let ys = ts.map((x) => x * H).filter((y) => le(y) < hingeU(y) - 2);
@@ -530,19 +528,30 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     // stays behind the post (it is aft of the axis, so it swings clear)
     const rudFront = (y: number) => Math.max(Math.max(hingeU(y), xr) + hingeGap, le(y));
     // Single-fin tail: down to the bottom of the tail post, notched where the elevator wire crosses
+    const rudAngleTan = cfg.rudderAngleDeg ? Math.tan((cfg.rudderAngleDeg * Math.PI) / 180) : 0;
+    const rudOvalFrac = Math.min(1, Math.max(0, (cfg.rudderTeRoundPct ?? 0) / 100));
     const rudTopCap = tf.tailType === 't_tail' ? Math.max(hg.rudBottom + 8, H - 8) : H;
+    const rudBack = (y: number) => {
+      const base = sw(y) + rudAngleTan * (y - hg.rudBottom);
+      if (rudOvalFrac <= 0) return base;
+      const t = Math.min(1, Math.max(0, (y - hg.rudBottom) / Math.max(1, rudTopCap - hg.rudBottom)));
+      const ell = Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2));
+      const chordHere = Math.max(0, base - rudFront(y));
+      return base - rudOvalFrac * chordHere * (1 - ell) * 0.55;
+    };
     const yr = [
       ...new Set([
         hg.rudBottom,
         hg.rudBottom / 2,
         ...ts.map((x) => x * H),
+        ...(rudOvalFrac > 0 ? Array.from({ length: 13 }, (_, k) => hg.rudBottom + ((rudTopCap - hg.rudBottom) * k) / 12) : []),
         ...(tf.tailType === 't_tail' ? [rudTopCap] : []),
         ...(swept || !cfg.hasTail ? ys.slice(-5) : []),
       ]),
     ]
-      .filter((y) => y >= hg.rudBottom && y <= rudTopCap + 0.01 && sw(y) - rudFront(y) > 4)
+      .filter((y) => y >= hg.rudBottom && y <= rudTopCap + 0.01 && rudBack(y) - rudFront(y) > 4)
       .sort((a, b) => a - b);
-    let rudOutline = cleanLoop([...yr.map((y) => [rudFront(y), y] as Vec2), ...yr.slice().reverse().map((y) => [sw(y), y] as Vec2)]);
+    let rudOutline = cleanLoop([...yr.map((y) => [rudFront(y), y] as Vec2), ...yr.slice().reverse().map((y) => [rudBack(y), y] as Vec2)]);
     let rudFloor = yr[0];
     if (mp) {
       const vw = tf.hY - tf.hZ;
@@ -580,8 +589,8 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
           thicknessMm: t,
           outline: rudOutline,
           holes: evenLattice
-            ? latticeOpeningsEven(rudFloor, yr[yr.length - 1], rudFront, sw, ribY, Math.max(4, fw * 0.8))
-            : latticeOpenings(rudFloor, yr[yr.length - 1], rudFront, sw, ribY, Math.max(4, fw * 0.8), (u, y) => [u, y]),
+            ? latticeOpeningsEven(rudFloor, yr[yr.length - 1], rudFront, rudBack, ribY, Math.max(4, fw * 0.8))
+            : latticeOpenings(rudFloor, yr[yr.length - 1], rudFront, rudBack, ribY, Math.max(4, fw * 0.8), (u, y) => [u, y]),
           instances: [fFrame],
         });
     });

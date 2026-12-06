@@ -87,7 +87,7 @@ const roofBlendCache = new WeakMap<PlaneConfig, { xa: number; xb: number; at: (x
 function v2RoofBlend(cfg: PlaneConfig, env: RootEnvelope) {
   if (roofBlendCache.has(cfg)) return roofBlendCache.get(cfg)!;
   let res: { xa: number; xb: number; at: (x: number) => number } | null = null;
-  if (env.side === 'top' && isCessnaV2(cfg)) {
+  if (env.side === 'top' && isCessnaV2(cfg) && cfg.planeType !== 'piper_j3') {
     const { rearStepEnd } = getCessnaStations(cfg);
     const baseTop = (x: number) => {
       const d = baseFuseDimsAtX(cfg, x);
@@ -258,7 +258,10 @@ function baseFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; z
       // Bottom and plan-view sides are straight from the cabin to the tail post.
       const s = Math.min(1, Math.max(0, (x - cabinEnd) / Math.max(xEnd - cabinEnd, 1)));
       const tailSlope = (tailTop - spineTop) / Math.max(xEnd - rearStepEnd, 1);
-      if (x <= rearStepEnd) {
+      if (cfg.planeType === 'piper_j3') {
+        // Piper J-3 Cub: straight continuous dorsal spine from cabin roof / wing TE straight to tail post
+        yTop = cabinTop + (tailTop - cabinTop) * s;
+      } else if (x <= rearStepEnd) {
         // Straight drop from the back of the cabin roof to the spine (simple to cut and sheet)
         const t = Math.min(1, Math.max(0, (x - cabinEnd) / Math.max(rearStepEnd - cabinEnd, 1)));
         yTop = cabinTop + (spineTop - cabinTop) * t;
@@ -343,12 +346,16 @@ export function getFuselagePodLength(cfg: PlaneConfig): number {
 /** Elevator hinge as a fraction of the stab root chord (fixed stab ahead, elevator behind). */
 export const ELEVATOR_HINGE_FRAC = 0.7;
 
+export function getElevatorHingeFrac(cfg: PlaneConfig): number {
+  return cfg.elevatorChordPct !== undefined ? 1 - Math.min(55, Math.max(20, cfg.elevatorChordPct)) / 100 : ELEVATOR_HINGE_FRAC;
+}
+
 /**
  * Tail post X: the elevator hinge line. On a single-fin tail it is also the rudder hinge and the
  * end of the fuselage, so the control surfaces are separate parts hanging behind the body.
  */
 export function getTailPostX(cfg: PlaneConfig): number {
-  return cfg.fuseLength - cfg.hStabChord * (1 - ELEVATOR_HINGE_FRAC);
+  return cfg.fuseLength - cfg.hStabChord * (1 - getElevatorHingeFrac(cfg));
 }
 
 /**

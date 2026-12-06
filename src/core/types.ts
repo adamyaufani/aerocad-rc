@@ -106,6 +106,12 @@ export interface ControlSurfaceConfig {
   spanStartPct: number; // % of half-span (e.g. 20%)
   spanEndPct: number;   // % of half-span (e.g. 92%)
   chordPct: number;     // % of local chord from TE (e.g. 24%)
+  /** Trailing-edge / corner rounding (0 = straight/square, 100 = full oval/elliptical). Default 0. */
+  tipRoundPct?: number;
+  /** Inboard edge slant angle in degrees (-30..+30, 0 = perpendicular). Default 0. */
+  inboardAngleDeg?: number;
+  /** Outboard edge slant angle in degrees (-30..+30, 0 = perpendicular). Default 0. */
+  outboardAngleDeg?: number;
 }
 
 /** Plain trailing-edge flaps, inboard of the ailerons (one servo per wing half, same class as the aileron servo). */
@@ -356,19 +362,33 @@ export interface PlaneConfig {
   vTailAngleDeg?: number;
   hStabSpan: number;
   hStabChord: number;
+  /** H-Stab leading-edge sweep angle (degrees, -15..35). Default 0. */
+  hStabSweepDeg?: number;
+  /** H-Stab tip rounding (0 = square, 22 = default rounded, 100 = full oval/elliptical). */
+  hStabRoundPct?: number;
+  /** Elevator chord as % of H-Stab root chord (25..60, default 42). */
+  elevatorChordPct?: number;
+  /** Elevator trailing-edge rounding/ovality (0 = straight TE, 100 = full oval). Default 0. */
+  elevatorTeRoundPct?: number;
   vStabHeight: number;
   vStabRoot: number;
   vStabTip: number;
   /** Sweep back of the vertical fin's trailing edge (degrees). Absent = model default. */
   vStabSweepDeg?: number;
+  /** Vertical fin top rounding (0 = square, 28 = default rounded, 100 = full oval/elliptical). */
+  vStabRoundPct?: number;
   /** Tailless centre fin tip style: 'rounded' (winglet-like sweeping curve, default) or 'square'. */
   vStabTipStyle?: 'rounded' | 'square';
   /** Tailless centre fin: forward offset from the rear of the pod (mm). Default 0 (auto-clears pusher prop). */
   vStabOffsetMm?: number;
   /** Tailless centre fin: split off a hinged rudder (true, default) or build a one-piece fixed fin (false). */
   vStabRudder?: boolean;
-  /** Rudder chord as % of local fin chord on tailless fins (20..45, default 32). */
+  /** Rudder chord as % of local fin chord (20..60; default 32 tailless, 42 tailed). */
   vStabRudderPct?: number;
+  /** Independent rudder trailing-edge slant angle (degrees, -15..25). Default 0. */
+  rudderAngleDeg?: number;
+  /** Rudder trailing-edge rounding/ovality (0 = straight TE, 100 = full oval). Default 0. */
+  rudderTeRoundPct?: number;
 
   // Materials, Battery, Propulsion, Electronics
   materials: MaterialAssignment;
