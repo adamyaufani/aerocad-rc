@@ -33,7 +33,7 @@ const RW_KEEPER_W_MM = 14;
 const RW_MAGNET_DIA_MM = 6;
 
 export function getTailSheetPlan(cfg: PlaneConfig): { x0: number; x0Top: number; x0Bot: number; x1: number } | null {
-  if (!getFuseSideThickness(cfg) || !cfg.hasTail || cfg.hasTwinBoom) return null;
+  if (!getFuseSideThickness(cfg) || cfg.fuseShape === 'chamfered' || !cfg.hasTail || cfg.hasTwinBoom) return null;
   /** Lightening starts here (just behind the wing) */
   const x0 = cfg.wingOffsetX + cfg.rootChord + 3;
   const cs = isCessnaKit(cfg) ? getCessnaStations(cfg) : null;
@@ -176,7 +176,10 @@ export function buildTailSheets(cfg: PlaneConfig, finTabs: number[], tabLen: num
     // side-wall glue land, the formers and each other
     // Cessna 172 v2 (lighter): one opening per side per bay (no cross ribs), a narrower glue land, and a
     // narrow centre rib under the body where no fin tabs land
-    const light = cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_chamfer_deck';
+    const light =
+      cfg.planeType === 'cessna172_v2' ||
+      cfg.planeType === 'cessna172_chamfer_deck' ||
+      cfg.planeType === 'cessna172_chamfer';
     const halfAt = (x: number) => getFuseDimsAtX(cfg, x).w / 2;
     const ribHalf = light && which === 'bot' ? 3 : Math.max(5, finT / 2 + 4);
     const land = sideT + (light ? 3 : 4);

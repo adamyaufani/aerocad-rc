@@ -451,7 +451,10 @@ export function cessnaV2PostCentreX(cfg: PlaneConfig): number {
 /** Cessna 172 v2 / Foam kit: the reshaped side view (chin, deeper belly, long rear slope). */
 export function isCessnaV2(cfg: PlaneConfig): boolean {
   return (
-    (cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_foam' || cfg.planeType === 'cessna172_chamfer_deck') &&
+    (cfg.planeType === 'cessna172_v2' ||
+      cfg.planeType === 'cessna172_foam' ||
+      cfg.planeType === 'cessna172_chamfer_deck' ||
+      cfg.planeType === 'cessna172_chamfer') &&
     isCessnaKit(cfg)
   );
 }
@@ -498,7 +501,11 @@ function cessnaV2BottomY(cfg: PlaneConfig, x: number, xEnd: number, tailBot: num
  * ply motor box in front of the firewall for a custom cowl.
  */
 export function isCessnaKit(cfg: PlaneConfig): boolean {
-  return cfg.fuseProfile === 'cessna_cabin' && cfg.fuseShape === 'box' && (getBuildStyle(cfg) === 'builtup' || cfg.planeType === 'cessna172_foam');
+  return (
+    cfg.fuseProfile === 'cessna_cabin' &&
+    (cfg.fuseShape === 'box' || cfg.planeType === 'cessna172_chamfer') &&
+    (getBuildStyle(cfg) === 'builtup' || cfg.planeType === 'cessna172_foam')
+  );
 }
 
 /** Default motor box length (mm): the motor's body length, 25–60 mm. */
@@ -511,7 +518,13 @@ export function getAutoMotorBoxMm(cfg: PlaneConfig): number {
  * motor where they were); the body and its firewall start this far aft, and the box bridges the gap.
  */
 export function getMotorBoxLen(cfg: PlaneConfig): number {
-  if (cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_foam' || cfg.planeType === 'cessna172_chamfer_deck') return 0;
+  if (
+    cfg.planeType === 'cessna172_v2' ||
+    cfg.planeType === 'cessna172_foam' ||
+    cfg.planeType === 'cessna172_chamfer_deck' ||
+    cfg.planeType === 'cessna172_chamfer'
+  )
+    return 0;
   return motorSetback(cfg);
 }
 
@@ -527,7 +540,10 @@ function motorSetback(cfg: PlaneConfig): number {
  * bolts straight onto the laminated firewall's front face.
  */
 export function getMotorBayLen(cfg: PlaneConfig): number {
-  return cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_foam' || cfg.planeType === 'cessna172_chamfer_deck'
+  return cfg.planeType === 'cessna172_v2' ||
+    cfg.planeType === 'cessna172_foam' ||
+    cfg.planeType === 'cessna172_chamfer_deck' ||
+    cfg.planeType === 'cessna172_chamfer'
     ? motorSetback(cfg)
     : 0;
 }

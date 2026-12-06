@@ -75,7 +75,10 @@ export function getServoTrayPlan(cfg: PlaneConfig) {
   const tF = getMaterial(cfg.materials.fuselage).thicknessMm;
   const formers = getFormerStationsX(cfg);
   const cabinBack =
-    (cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_foam' || cfg.planeType === 'cessna172_chamfer_deck') &&
+    (cfg.planeType === 'cessna172_v2' ||
+      cfg.planeType === 'cessna172_foam' ||
+      cfg.planeType === 'cessna172_chamfer_deck' ||
+      cfg.planeType === 'cessna172_chamfer') &&
     isCessnaKit(cfg)
       ? getCessnaStations(cfg).cabinBack
       : null;
@@ -110,7 +113,10 @@ export function getTailServoX(cfg: PlaneConfig): number {
   // Cessna 172 v2: the cabin openings run back to the bulkhead behind the rear window, so the tray
   // sits behind it (in the rear-window hatch bay)
   const back =
-    (cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_foam' || cfg.planeType === 'cessna172_chamfer_deck') &&
+    (cfg.planeType === 'cessna172_v2' ||
+      cfg.planeType === 'cessna172_foam' ||
+      cfg.planeType === 'cessna172_chamfer_deck' ||
+      cfg.planeType === 'cessna172_chamfer') &&
     isCessnaKit(cfg)
       ? getCessnaStations(cfg).cabinBack
       : null;

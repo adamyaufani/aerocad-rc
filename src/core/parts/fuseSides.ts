@@ -34,7 +34,11 @@ import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from
 
 /** Side sheet thickness (mm), or null when this fuselage has no side walls. */
 export function getFuseSideThickness(cfg: PlaneConfig): number | null {
-  if ((getBuildStyle(cfg) !== 'builtup' && cfg.planeType !== 'cessna172_foam') || cfg.fuseShape !== 'box') return null;
+  if (
+    (getBuildStyle(cfg) !== 'builtup' && cfg.planeType !== 'cessna172_foam') ||
+    (cfg.fuseShape !== 'box' && cfg.planeType !== 'cessna172_chamfer')
+  )
+    return null;
   return fuseSideSpec(cfg).thicknessMm;
 }
 
@@ -117,7 +121,10 @@ const V2_SILL_WEB_MM = 11;
 function getV2CabinPlan(cfg: PlaneConfig, dev: ReturnType<typeof developSide>, rootLoop: Vec2[]) {
   if (
     !isCessnaKit(cfg) ||
-    (cfg.planeType !== 'cessna172_v2' && cfg.planeType !== 'cessna172_foam' && cfg.planeType !== 'cessna172_chamfer_deck') ||
+    (cfg.planeType !== 'cessna172_v2' &&
+      cfg.planeType !== 'cessna172_foam' &&
+      cfg.planeType !== 'cessna172_chamfer_deck' &&
+      cfg.planeType !== 'cessna172_chamfer') ||
     rootLoop.length < 3
   )
     return null;
@@ -226,10 +233,15 @@ export function buildFuseSides(
   // Developed outline: top edge nose → tail, bottom edge tail → nose (v = world Y)
   const top: Vec2[] = [];
   const bot: Vec2[] = [];
+  const chamferTailFrac = (x: number) =>
+    cfg.planeType === 'cessna172_chamfer'
+      ? 0.28 * Math.min(1, Math.max(0, (x - getCessnaStations(cfg).rearStepEnd) / 20))
+      : 0;
   dev.xs.forEach((x, i) => {
     const d = getFuseDimsAtX(cfg, x);
-    top.push([dev.us[i], getSideWallTopY(cfg, x)]);
-    bot.push([dev.us[i], d.zc - d.h / 2]);
+    const c = chamferTailFrac(x);
+    top.push([dev.us[i], getSideWallTopY(cfg, x) - c * (d.h / 2)]);
+    bot.push([dev.us[i], d.zc - d.h / 2 + c * (d.h / 2)]);
   });
   let outline = cleanLoop([...top, ...bot.reverse()]);
   const holes: PartHole[] = [];
@@ -452,7 +464,11 @@ export function buildFuseSides(
     keep.push(topKeep);
     const edgeAt = (x: number) => {
       const d = getFuseDimsAtX(cfg, x);
-      return { top: getSideWallTopY(cfg, x) - frameV, bot: d.zc - d.h / 2 + frameV };
+      const c = chamferTailFrac(x);
+      return {
+        top: getSideWallTopY(cfg, x) - c * (d.h / 2) - frameV,
+        bot: d.zc - d.h / 2 + c * (d.h / 2) + frameV,
+      };
     };
     const diagW = Math.max(5, longeronMm + 2);
     // Cessna kit: scale door and rear windows under the wing instead of a truss, framed by solid sheet;
@@ -474,10 +490,11 @@ export function buildFuseSides(
     // rear bays, and the solid panels (nose bay, under the windshield, below the window sills) get
     // rounded-rectangle lightening windows, as on a ply cabin side.
     const isFoamBox = cfg.planeType === 'cessna172_foam';
-    const v2 = cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_chamfer_deck' || isFoamBox;
+    const isChamferCessna = cfg.planeType === 'cessna172_chamfer';
+    const v2 = cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_chamfer_deck' || isChamferCessna || isFoamBox;
     const panelRegions: [number, number, number, number][] = [];
     const sorted = [...stations].sort((a, b) => a.x - b.x);
-    if (v2 && !isFoamBox && cs && sorted.length > 2) {
+    if (v2 && !isFoamBox && !isChamferCessna && cs && sorted.length > 2) {
       // Nose bay: keep a 25 mm solid band behind the firewall (motor and nose-gear loads), holes behind it
       const [fw, f1] = sorted;
       const xa = dev.xAt(dev.uAt(fw.x) + fw.t / 2 + 25);
@@ -534,7 +551,7 @@ export function buildFuseSides(
       // Openings under the windows, split at any former they cross
       const lowTop = sill - V2_SILL_WEB_MM;
       const lowBot = -cfg.fuseHeight * 0.288;
-      if (!isFoamBox && lowTop - lowBot > 15) {
+      if (!isFoamBox && !isChamferCessna && lowTop - lowBot > 15) {
         const posts = stations
           .filter((st) => dev.uAt(st.x) > uf0 && dev.uAt(st.x) < ur1)
           .map((st) => rectUV(dev.uAt(st.x) - st.t / 2 - 5, dev.uAt(st.x) + st.t / 2 + 5, -1e3, 1e3));

@@ -347,7 +347,8 @@ describe('designer studio mode & component taxonomy', () => {
 
     const chamferCfg = PLANE_PRESETS.cessna172_chamfer.config;
     const chamferModel = computeModel(chamferCfg);
-    expect(chamferModel.parts.some((p) => p.id === 'fuse_side')).toBe(false);
+    expect(chamferModel.parts.some((p) => p.id === 'fuse_side')).toBe(true);
+    expect(chamferModel.parts.some((p) => p.id === 'battery_door')).toBe(true);
     expect(chamferModel.parts.some((p) => p.id === 'fuse_keel_bot')).toBe(true);
     const longeron = chamferModel.sticks.find((s) => s.kind === 'longeron')!;
     expect(longeron).toBeDefined();

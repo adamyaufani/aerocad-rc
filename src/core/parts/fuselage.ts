@@ -21,7 +21,7 @@ import { deckFormerCap } from './fuseDeck';
 import { buildJoinTubeBox, buildSparBox, sparBoxSlots } from './sparJoin';
 import { batteryShelfSlots, buildBatteryHatch, buildBatteryShelf, buildCrownSkins, buildDashCrown, getBatteryCentreY, getBatteryShelfPlan } from './batteryHatch';
 import { getTailFrame, stabStation } from '../geometry/tailPlanform';
-import { cleanLoop, clipV, holeInside, polyAreaCentroid, polyHole, vAt } from './polygon';
+import { cleanLoop, clipV, holeInside, pointInside, polyAreaCentroid, polyHole, vAt } from './polygon';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
 /**
@@ -428,6 +428,19 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
       }
     }
     for (const pc of pieces) {
+      const finalHoles = cessnaKit
+        ? pc.holes.filter((h) => {
+            if (h.layer !== 'LONGERON_SLOT' || h.cx === undefined || h.cy === undefined || !h.w || !h.h) return true;
+            const hw = h.w / 2 - 0.01;
+            const hh = h.h / 2 - 0.01;
+            return (
+              pointInside([h.cx - hw, h.cy - hh], pc.outline) &&
+              pointInside([h.cx + hw, h.cy - hh], pc.outline) &&
+              pointInside([h.cx + hw, h.cy + hh], pc.outline) &&
+              pointInside([h.cx - hw, h.cy + hh], pc.outline)
+            );
+          })
+        : pc.holes;
       parts.push({
         id: pc.top ? `former_${i}_top` : `former_${i}`,
         label: isFirewall
@@ -437,7 +450,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
         material,
         thicknessMm: tPly,
         outline: pc.outline,
-        holes: pc.holes,
+        holes: finalHoles,
         instances: Array.from({ length: layers }, (_, k) => stationFrame(x - t / 2 + tPly * (k + 0.5), dims.zc)),
       });
     }
