@@ -11,6 +11,7 @@ import {
   type ComponentCategory,
   type ComponentTaxonomyEntry,
 } from '../../../core/studio/taxonomy';
+import { formatPresetTsSnippet, formatSpecSheetMarkdown } from '../../../core/studio/releaseExport';
 import { isTaillessWing } from '../../../store/presets';
 import { usePlaneStore } from '../../../store/usePlaneStore';
 import { SliderControl } from '../controls';
@@ -36,7 +37,7 @@ export const StudioTab: React.FC<{
 
   const [query, setQuery] = useState('');
   const [catFilter, setCatFilter] = useState<ComponentCategory | 'all'>('all');
-  const [copied, setCopied] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const model = useMemo(() => computeModel(cfg), [cfg]);
   const hiddenSet = useMemo(() => new Set(hiddenPartIds), [hiddenPartIds]);
@@ -74,14 +75,14 @@ export const StudioTab: React.FC<{
     [catFilter, q]
   );
 
-  const handleCopyConfig = async () => {
+  const copyText = async (key: string, text: string, msg: string) => {
     try {
-      await navigator.clipboard.writeText(JSON.stringify(cfg, null, 2));
-      setCopied(true);
-      onNotify?.('PlaneConfig JSON disalin ke clipboard.');
-      setTimeout(() => setCopied(false), 2000);
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      onNotify?.(msg);
+      setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 2000);
     } catch {
-      onNotify?.('Gagal menyalin JSON.');
+      onNotify?.('Gagal menyalin ke clipboard.');
     }
   };
 
@@ -342,11 +343,33 @@ export const StudioTab: React.FC<{
       {/* PRESET / PRODUCTION EXPORT */}
       <div className="panel-section">
         <div className="section-header">
-          <span className="section-title">Production Export</span>
+          <span className="section-title">Base Design &amp; Release Export</span>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 6 }}>
+          <button
+            className="btn btn-primary"
+            style={{ justifyContent: 'center' }}
+            onClick={() => copyText('preset', formatPresetTsSnippet(cfg), 'Kode Preset TS disalin ke clipboard!')}
+            title="Salin blok PresetMeta TypeScript untuk src/store/presets.ts"
+          >
+            <Copy size={12} /> {copiedKey === 'preset' ? 'Tersalin!' : 'Copy Preset TS'}
+          </button>
+          <button
+            className="btn btn-primary"
+            style={{ justifyContent: 'center' }}
+            onClick={() => copyText('spec', formatSpecSheetMarkdown(cfg, wb, aero), 'Spec Sheet & BOM disalin!')}
+            title="Salin spesifikasi pesawat, rekomendasi elektronik, & cut list (Markdown)"
+          >
+            <Copy size={12} /> {copiedKey === 'spec' ? 'Tersalin!' : 'Copy Spec Sheet'}
+          </button>
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
-          <button className="btn btn-primary" style={{ flex: 1, justifyContent: 'center' }} onClick={handleCopyConfig}>
-            <Copy size={12} /> {copied ? 'Tersalin!' : 'Copy JSON'}
+          <button
+            className="btn"
+            style={{ flex: 1, justifyContent: 'center' }}
+            onClick={() => copyText('json', JSON.stringify(cfg, null, 2), 'PlaneConfig JSON disalin ke clipboard.')}
+          >
+            <Copy size={12} /> {copiedKey === 'json' ? 'Tersalin!' : 'Copy JSON'}
           </button>
           <button className="btn" onClick={handleDownloadConfig} title="Unduh .studio.json">
             <Download size={12} /> JSON

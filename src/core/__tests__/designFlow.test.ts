@@ -5,6 +5,8 @@ import { computeModel } from '../model';
 import { computeWeightAndBalance } from '../aero/weightAndBalance';
 import { setWingNoseReach } from '../geometry/fuselageShape';
 import { COMPONENT_TAXONOMY } from '../studio/taxonomy';
+import { formatPresetTsSnippet, formatSpecSheetMarkdown } from '../studio/releaseExport';
+import { solveAerodynamics } from '../aero/aerodynamics';
 
 // New design → customise → reset to base / copy in the other material (store only; no localStorage in node)
 describe('design flow', () => {
@@ -136,5 +138,20 @@ describe('designer studio mode & component taxonomy', () => {
       expect(entry.name.trim().length).toBeGreaterThan(2);
       expect(entry.params.length).toBeGreaterThan(0);
     }
+  });
+
+  it('formats a valid Preset TS snippet and product Spec Sheet', () => {
+    const cfg = PLANE_PRESETS.cessna172_v2.config;
+    const wb = computeWeightAndBalance(cfg);
+    const aero = solveAerodynamics(cfg, wb);
+
+    const ts = formatPresetTsSnippet(cfg);
+    expect(ts).toContain("type: 'cessna172_v2'");
+    expect(ts).toContain(cfg.name);
+
+    const spec = formatSpecSheetMarkdown(cfg, wb, aero);
+    expect(spec).toContain(`# ${cfg.name}`);
+    expect(spec).toContain('Recommended Electronics');
+    expect(spec).toContain('Laser Sheet & Stock Cut List');
   });
 });
