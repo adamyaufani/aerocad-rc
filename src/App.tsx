@@ -130,6 +130,18 @@ export default function App() {
     }
   };
 
+  const handleExportManualPDF = async () => {
+    try {
+      const { generateBuildManualPDF } = await import('./core/exporters/buildManualPdfExporter');
+      const pdfBytes = await generateBuildManualPDF(config, wb);
+      downloadFile(pdfBytes.buffer as ArrayBuffer, `${slug}-buku-panduan-rakit.pdf`, 'application/pdf');
+      notify('Buku Panduan Rakit PDF (4 halaman) berhasil diunduh!');
+    } catch (err) {
+      console.error(err);
+      notify('Gagal membuat Buku Panduan PDF.');
+    }
+  };
+
   const handleExportDXF = async () => {
     const { generateFusionDXF } = await import('./core/exporters/dxfExporter');
     const dxf = generateFusionDXF(config);
@@ -311,6 +323,7 @@ export default function App() {
                 onExportSVG={handleExportSVG}
                 onExportPDF={handleExportPDF}
                 onExportPlanPDF={handleExportPlanPDF}
+                onExportManualPDF={handleExportManualPDF}
                 onExportDXF={handleExportDXF}
               />
             </Suspense>

@@ -12,6 +12,7 @@ import { formatPresetTsSnippet, formatSpecSheetMarkdown } from '../studio/releas
 import { solveAerodynamics } from '../aero/aerodynamics';
 import { build2DCuttingLayout, buildPackedA4Layout } from '../exporters/layout2d';
 import { generateTiledA4PDF } from '../exporters/pdfTiledExporter';
+import { generateBuildManualPDF } from '../exporters/buildManualPdfExporter';
 
 // New design → customise → reset to base / copy in the other material (store only; no localStorage in node)
 describe('design flow', () => {
@@ -315,5 +316,10 @@ describe('designer studio mode & component taxonomy', () => {
     expect(moved.w).toBeCloseTo(first.h, 1);
     expect(moved.h).toBeCloseTo(first.w, 1);
     expect(overridden.parts.some((p) => p.id === second.id)).toBe(false);
+
+    // Multi-page Build Manual PDF (4 pages)
+    const manualBytes = await generateBuildManualPDF(cfg, computeWeightAndBalance(cfg));
+    expect(manualBytes.length).toBeGreaterThan(2000);
+    expect(String.fromCharCode(...manualBytes.slice(0, 5))).toBe('%PDF-');
   });
 });

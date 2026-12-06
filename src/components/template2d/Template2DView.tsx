@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, Eye, EyeOff, FileText, Grid3x3, Map, RotateCcw, RotateCw, Save, Scissors, ZoomIn, ZoomOut } from 'lucide-react';
+import { BookOpen, Download, Eye, EyeOff, FileText, Grid3x3, Map, RotateCcw, RotateCw, Save, Scissors, ZoomIn, ZoomOut } from 'lucide-react';
 import { selectIsDirty, usePlaneStore } from '../../store/usePlaneStore';
 import {
   applyLayout2DOverrides,
@@ -16,6 +16,7 @@ interface Template2DViewProps {
   onExportSVG: () => void;
   onExportPDF: () => void;
   onExportPlanPDF: () => void;
+  onExportManualPDF: () => void;
   onExportDXF: () => void;
 }
 
@@ -27,6 +28,7 @@ export const Template2DView: React.FC<Template2DViewProps> = ({
   onExportSVG,
   onExportPDF,
   onExportPlanPDF,
+  onExportManualPDF,
   onExportDXF,
 }) => {
   const cfg = usePlaneStore((s) => s.config);
@@ -270,6 +272,9 @@ export const Template2DView: React.FC<Template2DViewProps> = ({
             title="Simpan perubahan (Cmd/Ctrl+S)"
           >
             <Save size={13} /> {isDirty || !activeDesignId ? 'Simpan*' : 'Tersimpan'}
+          </button>
+          <button className="btn btn-sm" onClick={onExportManualPDF} title="Buku Panduan Rakit PDF (4 halaman: blueprint, BOM, rakit body & sayap)">
+            <BookOpen size={13} /> Panduan PDF
           </button>
           <button className="btn btn-sm" onClick={onExportPlanPDF}>
             <Map size={13} /> Plan PDF
