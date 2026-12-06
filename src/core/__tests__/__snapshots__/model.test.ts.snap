@@ -850,8 +850,8 @@ exports[`preset jet_edf > style hybrid > matches the key-numbers snapshot 1`] = 
 
 exports[`preset piper_j3 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 851,
-  "cgPctMac": 29.3,
+  "auwG": 850,
+  "cgPctMac": 29.2,
   "cutList": [
     "2x739 Leading Edge",
     "2x317 Trailing Edge (segitiga)",

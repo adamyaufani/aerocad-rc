@@ -529,27 +529,60 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     const rudFront = (y: number) => Math.max(Math.max(hingeU(y), xr) + hingeGap, le(y));
     // Single-fin tail: down to the bottom of the tail post, notched where the elevator wire crosses
     const rudAngleTan = cfg.rudderAngleDeg ? Math.tan((cfg.rudderAngleDeg * Math.PI) / 180) : 0;
-    const rudOvalFrac = Math.min(1, Math.max(0, (cfg.rudderTeRoundPct ?? 0) / 100));
+    const rudTopFrac = Math.min(1, Math.max(0, (cfg.rudderTopRoundPct ?? cfg.rudderTeRoundPct ?? 0) / 100));
+    const rudBotFrac = Math.min(1, Math.max(0, (cfg.rudderBotRoundPct ?? cfg.rudderTeRoundPct ?? 0) / 100));
+    const rudRounded = rudTopFrac > 0 || rudBotFrac > 0;
     const rudTopCap = tf.tailType === 't_tail' ? Math.max(hg.rudBottom + 8, H - 8) : H;
+    const rudSpan = Math.max(1, rudTopCap - hg.rudBottom);
     const rudBack = (y: number) => {
       const base = sw(y) + rudAngleTan * (y - hg.rudBottom);
-      if (rudOvalFrac <= 0) return base;
-      const t = Math.min(1, Math.max(0, (y - hg.rudBottom) / Math.max(1, rudTopCap - hg.rudBottom)));
-      const ell = Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2));
-      const chordHere = Math.max(0, base - rudFront(y));
-      return base - rudOvalFrac * chordHere * (1 - ell) * 0.55;
+      if (!rudRounded) return base;
+      const t = Math.min(1, Math.max(0, (y - hg.rudBottom) / rudSpan));
+      let f = 1;
+      if (rudTopFrac > 0) {
+        const rTop = 0.5 * rudTopFrac;
+        if (t > 1 - rTop) {
+          const s = Math.min(1, (t - (1 - rTop)) / Math.max(1e-4, rTop));
+          f = Math.min(f, Math.max(0.02, Math.sqrt(Math.max(0, 1 - s * s))));
+        }
+      }
+      if (rudBotFrac > 0) {
+        const rBot = 0.5 * rudBotFrac;
+        if (t < rBot) {
+          const s = Math.min(1, (rBot - t) / Math.max(1e-4, rBot));
+          f = Math.min(f, Math.max(0.02, Math.sqrt(Math.max(0, 1 - s * s))));
+        }
+      }
+      const front = rudFront(y);
+      return front + Math.max(0, base - front) * f;
     };
+    const roundSamples: number[] = [];
+    if (rudBotFrac > 0) {
+      const rBot = 0.5 * rudBotFrac;
+      for (let k = 0; k <= 10; k++) {
+        const t = rBot * (1 - Math.cos((Math.PI / 2) * (k / 10)));
+        roundSamples.push(hg.rudBottom + t * rudSpan);
+      }
+    }
+    if (rudTopFrac > 0) {
+      const rTop = 0.5 * rudTopFrac;
+      for (let k = 0; k <= 10; k++) {
+        const t = 1 - rTop + rTop * Math.sin((Math.PI / 2) * (k / 10));
+        roundSamples.push(hg.rudBottom + t * rudSpan);
+      }
+    }
+    const minChord = rudRounded ? 0.5 : 4;
     const yr = [
       ...new Set([
         hg.rudBottom,
         hg.rudBottom / 2,
         ...ts.map((x) => x * H),
-        ...(rudOvalFrac > 0 ? Array.from({ length: 13 }, (_, k) => hg.rudBottom + ((rudTopCap - hg.rudBottom) * k) / 12) : []),
+        ...roundSamples,
         ...(tf.tailType === 't_tail' ? [rudTopCap] : []),
         ...(swept || !cfg.hasTail ? ys.slice(-5) : []),
       ]),
     ]
-      .filter((y) => y >= hg.rudBottom && y <= rudTopCap + 0.01 && rudBack(y) - rudFront(y) > 4)
+      .filter((y) => y >= hg.rudBottom - 0.01 && y <= rudTopCap + 0.01 && rudBack(y) - rudFront(y) > minChord)
       .sort((a, b) => a - b);
     let rudOutline = cleanLoop([...yr.map((y) => [rudFront(y), y] as Vec2), ...yr.slice().reverse().map((y) => [rudBack(y), y] as Vec2)]);
     let rudFloor = yr[0];

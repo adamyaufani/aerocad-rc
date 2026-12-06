@@ -387,8 +387,12 @@ export interface PlaneConfig {
   vStabRudderPct?: number;
   /** Independent rudder trailing-edge slant angle (degrees, -15..25). Default 0. */
   rudderAngleDeg?: number;
-  /** Rudder trailing-edge rounding/ovality (0 = straight TE, 100 = full oval). Default 0. */
+  /** Legacy uniform rudder TE rounding (fallback when top/bottom are unset). */
   rudderTeRoundPct?: number;
+  /** Rudder top (tip) rounding (0 = square tip, 100 = full quarter-ellipse oval top). Default 0. */
+  rudderTopRoundPct?: number;
+  /** Rudder bottom (root) rounding (0 = square root, 100 = full quarter-ellipse oval bottom). Default 0. */
+  rudderBotRoundPct?: number;
 
   // Materials, Battery, Propulsion, Electronics
   materials: MaterialAssignment;

@@ -23,9 +23,11 @@ const HingedFlap: React.FC<{
   angleDeg: number;
   active: boolean;
   tipRoundPct?: number;
+  startRoundPct?: number;
+  endRoundPct?: number;
   inboardAngleDeg?: number;
   outboardAngleDeg?: number;
-}> = ({ h0, h1, aftDir, chordMm, thickMm, angleDeg, active, tipRoundPct = 0, inboardAngleDeg = 0, outboardAngleDeg = 0 }) => {
+}> = ({ h0, h1, aftDir, chordMm, thickMm, angleDeg, active, tipRoundPct = 0, startRoundPct, endRoundPct, inboardAngleDeg = 0, outboardAngleDeg = 0 }) => {
   const { pos, quat, spanLen } = useMemo(() => {
     const mid = new THREE.Vector3().addVectors(h0, h1).multiplyScalar(0.5);
     const axisZ = new THREE.Vector3().subVectors(h1, h0);
@@ -42,9 +44,12 @@ const HingedFlap: React.FC<{
   }, [h0, h1, aftDir, angleDeg]);
 
   const shapedGeo = useMemo(() => {
-    if (!tipRoundPct && !inboardAngleDeg && !outboardAngleDeg) return null;
-    const roundFrac = Math.min(1, Math.max(0, tipRoundPct / 100));
-    const n = 20;
+    const sPct = startRoundPct ?? tipRoundPct;
+    const ePct = endRoundPct ?? tipRoundPct;
+    if (!sPct && !ePct && !inboardAngleDeg && !outboardAngleDeg) return null;
+    const sFrac = Math.min(1, Math.max(0, sPct / 100));
+    const eFrac = Math.min(1, Math.max(0, ePct / 100));
+    const n = 24;
     const half = spanLen / 2;
     const shape = new THREE.Shape();
     shape.moveTo(0, -half);
@@ -52,15 +57,18 @@ const HingedFlap: React.FC<{
       const s = i / n;
       const z = -half + spanLen * s;
       let f = 1;
-      if (roundFrac > 0) {
-        const r = 0.5 * roundFrac;
+      if (sFrac > 0) {
+        const r = 0.5 * sFrac;
         if (s < r) {
           const t = (r - s) / Math.max(1e-4, r);
-          f = Math.min(f, Math.max(0.06, Math.sqrt(Math.max(0, 1 - t * t))));
+          f = Math.min(f, Math.max(0.03, Math.sqrt(Math.max(0, 1 - t * t))));
         }
+      }
+      if (eFrac > 0) {
+        const r = 0.5 * eFrac;
         if (s > 1 - r) {
           const t = (s - (1 - r)) / Math.max(1e-4, r);
-          f = Math.min(f, Math.max(0.06, Math.sqrt(Math.max(0, 1 - t * t))));
+          f = Math.min(f, Math.max(0.03, Math.sqrt(Math.max(0, 1 - t * t))));
         }
       }
       if (inboardAngleDeg !== 0) {
@@ -73,7 +81,7 @@ const HingedFlap: React.FC<{
         const dOut = (1 - s) * spanLen;
         if (dxOut > 0 && dOut < dxOut) f = Math.min(f, Math.max(0.06, dOut / Math.max(1, dxOut)));
       }
-      shape.lineTo(Math.max(1.5, chordMm * f), z);
+      shape.lineTo(Math.max(1.2, chordMm * f), z);
     }
     shape.lineTo(0, half);
     shape.closePath();
@@ -82,7 +90,7 @@ const HingedFlap: React.FC<{
     geo.translate(0, 0, -thickMm / 2);
     geo.rotateX(Math.PI / 2);
     return geo;
-  }, [spanLen, chordMm, thickMm, tipRoundPct, inboardAngleDeg, outboardAngleDeg]);
+  }, [spanLen, chordMm, thickMm, tipRoundPct, startRoundPct, endRoundPct, inboardAngleDeg, outboardAngleDeg]);
 
   return (
     <group position={pos} quaternion={quat}>
@@ -300,7 +308,8 @@ export const ControlSurfaces3D: React.FC<{ stress: WingStressResult; applyFlex: 
             thickMm={4.5}
             angleDeg={yaw * 28}
             active={Math.abs(yaw) > 0.01}
-            tipRoundPct={cfg.rudderTeRoundPct ?? 0}
+            startRoundPct={cfg.rudderBotRoundPct ?? cfg.rudderTeRoundPct ?? 0}
+            endRoundPct={cfg.rudderTopRoundPct ?? cfg.rudderTeRoundPct ?? 0}
             outboardAngleDeg={cfg.rudderAngleDeg ?? 0}
           />
         ))}

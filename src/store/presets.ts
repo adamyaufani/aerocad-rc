@@ -252,7 +252,8 @@ const BASE_PRESETS: Record<
       vStabRoundPct: 85,
       vStabRudderPct: 40,
       rudderAngleDeg: 0,
-      rudderTeRoundPct: 80,
+      rudderTopRoundPct: 90,
+      rudderBotRoundPct: 65,
       materials: { ...DEFAULT_MATERIALS },
       battery: {
         chemistry: 'lipo', cellsS: 3, parallelP: 1, mah: 2200,

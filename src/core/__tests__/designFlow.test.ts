@@ -386,7 +386,8 @@ describe('designer studio mode & component taxonomy', () => {
       vStabRoundPct: 100,
       vStabRudderPct: 45,
       rudderAngleDeg: 8,
-      rudderTeRoundPct: 100,
+      rudderTopRoundPct: 100,
+      rudderBotRoundPct: 80,
       controlSurface: { ...cubCfg.controlSurface, tipRoundPct: 100, inboardAngleDeg: 15, outboardAngleDeg: 15 },
     });
     expect(customTail.parts.some((p) => p.id === 'tail_rudder_0')).toBe(true);

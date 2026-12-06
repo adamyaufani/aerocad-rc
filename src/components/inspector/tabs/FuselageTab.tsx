@@ -343,7 +343,8 @@ export const FuselageTab: React.FC = () => {
                   <SliderControl label="Rounded / Oval Fin" value={cfg.vStabRoundPct ?? 28} min={0} max={100} step={5} unit="%" onChange={(v) => updateConfig({ vStabRoundPct: v })} />
                   <SliderControl label="Lebar Chord Rudder" value={cfg.vStabRudderPct ?? 35} min={20} max={60} step={1} unit="% C" onChange={(v) => updateConfig({ vStabRudderPct: v })} />
                   <SliderControl label="Sudut / Kemiringan Rudder" value={cfg.rudderAngleDeg ?? 0} min={-15} max={25} step={1} unit="°" onChange={(v) => updateConfig({ rudderAngleDeg: v })} />
-                  <SliderControl label="Rounded / Oval Rudder" value={cfg.rudderTeRoundPct ?? 0} min={0} max={100} step={5} unit="%" onChange={(v) => updateConfig({ rudderTeRoundPct: v })} />
+                  <SliderControl label="Rudder Top (Tip) Rounded" value={cfg.rudderTopRoundPct ?? cfg.rudderTeRoundPct ?? 0} min={0} max={100} step={5} unit="%" onChange={(v) => updateConfig({ rudderTopRoundPct: v })} />
+                  <SliderControl label="Rudder Bottom (Root) Rounded" value={cfg.rudderBotRoundPct ?? cfg.rudderTeRoundPct ?? 0} min={0} max={100} step={5} unit="%" onChange={(v) => updateConfig({ rudderBotRoundPct: v })} />
                 </>
               )}
             </>
