@@ -10,7 +10,8 @@ import { buildAircraftMeshes } from '../geometry/aircraftGeometry';
 import { COMPONENT_TAXONOMY } from '../studio/taxonomy';
 import { formatPresetTsSnippet, formatSpecSheetMarkdown } from '../studio/releaseExport';
 import { solveAerodynamics } from '../aero/aerodynamics';
-import { build2DCuttingLayout } from '../exporters/layout2d';
+import { build2DCuttingLayout, buildPackedA4Layout } from '../exporters/layout2d';
+import { generateTiledA4PDF } from '../exporters/pdfTiledExporter';
 
 // New design → customise → reset to base / copy in the other material (store only; no localStorage in node)
 describe('design flow', () => {
@@ -261,5 +262,29 @@ describe('designer studio mode & component taxonomy', () => {
 
     const meshes = buildAircraftMeshes(foam, null, false);
     expect(meshes.wingSkin.attributes.position.count).toBeGreaterThan(0);
+  });
+
+  it('packs 2D parts efficiently for A4 PDF without overlaps and emits valid PDF bytes', async () => {
+    const cfg = PLANE_PRESETS.cessna172_foam.config;
+    const raw = build2DCuttingLayout(cfg);
+    const packed = buildPackedA4Layout(cfg, 186, 273);
+
+    expect(packed.parts.length).toBe(raw.parts.length);
+    expect(packed.sheetW * packed.sheetH).toBeLessThan(raw.sheetW * raw.sheetH);
+
+    // Zero pairwise bounding-box overlap between packed parts (including label height)
+    for (let i = 0; i < packed.parts.length; i++) {
+      const a = packed.parts[i];
+      for (let j = i + 1; j < packed.parts.length; j++) {
+        const b = packed.parts[j];
+        const overlapX = a.x < b.x + b.w && a.x + a.w > b.x;
+        const overlapY = a.y < b.y + b.h + 10 && a.y + a.h + 10 > b.y;
+        expect(overlapX && overlapY, `overlap ${a.id} vs ${b.id}`).toBe(false);
+      }
+    }
+
+    const pdfBytes = await generateTiledA4PDF(cfg);
+    expect(pdfBytes.length).toBeGreaterThan(1000);
+    expect(String.fromCharCode(...pdfBytes.slice(0, 5))).toBe('%PDF-');
   });
 });

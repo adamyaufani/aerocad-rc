@@ -1,22 +1,56 @@
 import type { PlaneConfig } from '../types';
-import { build2DCuttingLayout } from './layout2d';
+import { buildPackedA4Layout } from './layout2d';
 
 const MM_TO_PT = 72 / 25.4;
 
+/** Liang-Barsky clip of a 2D segment against [xMin..xMax, yMin..yMax]. Returns null if outside. */
+function clipSegment(
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  xMin: number,
+  xMax: number,
+  yMin: number,
+  yMax: number,
+): [number, number, number, number] | null {
+  const dx = bx - ax;
+  const dy = by - ay;
+  let t0 = 0;
+  let t1 = 1;
+  const clip = (p: number, q: number) => {
+    if (Math.abs(p) < 1e-9) return q >= 0;
+    const r = q / p;
+    if (p < 0) {
+      if (r > t1) return false;
+      if (r > t0) t0 = r;
+    } else {
+      if (r < t0) return false;
+      if (r < t1) t1 = r;
+    }
+    return true;
+  };
+  if (clip(-dx, ax - xMin) && clip(dx, xMax - ax) && clip(-dy, ay - yMin) && clip(dy, yMax - ay)) {
+    return [ax + t0 * dx, ay + t0 * dy, ax + t1 * dx, ay + t1 * dy];
+  }
+  return null;
+}
+
 /**
  * Generates a real 1:1 scale Multi-Page A4 Tiled PDF ready for home printing.
- * Each A4 page (210 x 297 mm) uses a 190 x 277 mm printable tile with 10mm margins,
- * alignment crosshairs, page grid labels (R1-C1, R1-C2...), and a 100mm calibration bar.
+ * Uses 2D bin-packing (large parts first, small parts tucked into gaps), 5 mm bleed outside
+ * each 186×273 mm tile border, and corner registration circles + crosshairs for accurate taping.
  */
 export async function generateTiledA4PDF(cfg: PlaneConfig): Promise<Uint8Array> {
-  const layout = build2DCuttingLayout(cfg);
-  const { parts, sheetW, sheetH } = layout;
-
   const pageWmm = 210;
   const pageHmm = 297;
-  const padMm = 10;
-  const tileWmm = pageWmm - padMm * 2; // 190 mm
-  const tileHmm = pageHmm - padMm * 2; // 277 mm
+  const padMm = 12;
+  const bleedMm = 5;
+  const tileWmm = pageWmm - padMm * 2; // 186 mm
+  const tileHmm = pageHmm - padMm * 2; // 273 mm
+
+  const layout = buildPackedA4Layout(cfg, tileWmm, tileHmm);
+  const { parts, sheetW, sheetH } = layout;
 
   const cols = Math.max(1, Math.ceil(sheetW / tileWmm));
   const rows = Math.max(1, Math.ceil(sheetH / tileHmm));
@@ -35,15 +69,35 @@ export async function generateTiledA4PDF(cfg: PlaneConfig): Promise<Uint8Array> 
 
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      const page = pdfDoc.addPage([pageWmm * MM_TO_PT, pageHmm * MM_TO_PT]);
       const ox = c * tileWmm;
       const oy = r * tileHmm;
+      const xMin = ox - bleedMm;
+      const xMax = ox + tileWmm + bleedMm;
+      const yMin = oy - bleedMm;
+      const yMax = oy + tileHmm + bleedMm;
+
+      const tileParts = parts.filter(
+        (p) => !(p.x + p.w < xMin || p.x > xMax || p.y + p.h + 10 < yMin || p.y > yMax),
+      );
+      if (tileParts.length === 0 && !(r === 0 && c === 0)) continue;
+
+      const page = pdfDoc.addPage([pageWmm * MM_TO_PT, pageHmm * MM_TO_PT]);
 
       // Convert layout mm (top-down) -> PDF pt (bottom-up) relative to current tile
       const toPdfX = (mmX: number) => (padMm + (mmX - ox)) * MM_TO_PT;
       const toPdfY = (mmY: number) => (pageHmm - padMm - (mmY - oy)) * MM_TO_PT;
 
-      // Printable tile boundary & corner alignment marks
+      // Subtle outer bleed boundary (5 mm outside trim line)
+      page.drawRectangle({
+        x: (padMm - bleedMm) * MM_TO_PT,
+        y: (padMm - bleedMm) * MM_TO_PT,
+        width: (tileWmm + bleedMm * 2) * MM_TO_PT,
+        height: (tileHmm + bleedMm * 2) * MM_TO_PT,
+        borderColor: rgb(0.84, 0.87, 0.91),
+        borderWidth: 0.4,
+      });
+
+      // Printable tile trim boundary
       page.drawRectangle({
         x: padMm * MM_TO_PT,
         y: padMm * MM_TO_PT,
@@ -54,7 +108,7 @@ export async function generateTiledA4PDF(cfg: PlaneConfig): Promise<Uint8Array> 
         borderDashArray: [4, 3],
       });
 
-      // Corner crosshairs for taping A4 pages together accurately
+      // Corner registration circles (bullseyes) + crosshairs for aligning & taping A4 pages
       const corners = [
         [padMm, padMm],
         [pageWmm - padMm, padMm],
@@ -62,15 +116,29 @@ export async function generateTiledA4PDF(cfg: PlaneConfig): Promise<Uint8Array> 
         [pageWmm - padMm, pageHmm - padMm],
       ];
       for (const [cx, cy] of corners) {
+        page.drawCircle({
+          x: cx * MM_TO_PT,
+          y: cy * MM_TO_PT,
+          size: 3.5 * MM_TO_PT,
+          borderColor: darkText,
+          borderWidth: 0.6,
+        });
+        page.drawCircle({
+          x: cx * MM_TO_PT,
+          y: cy * MM_TO_PT,
+          size: 1.5 * MM_TO_PT,
+          borderColor: darkText,
+          borderWidth: 0.5,
+        });
         page.drawLine({
-          start: { x: (cx - 4) * MM_TO_PT, y: cy * MM_TO_PT },
-          end: { x: (cx + 4) * MM_TO_PT, y: cy * MM_TO_PT },
+          start: { x: (cx - 5) * MM_TO_PT, y: cy * MM_TO_PT },
+          end: { x: (cx + 5) * MM_TO_PT, y: cy * MM_TO_PT },
           color: darkText,
           thickness: 0.5,
         });
         page.drawLine({
-          start: { x: cx * MM_TO_PT, y: (cy - 4) * MM_TO_PT },
-          end: { x: cx * MM_TO_PT, y: (cy + 4) * MM_TO_PT },
+          start: { x: cx * MM_TO_PT, y: (cy - 5) * MM_TO_PT },
+          end: { x: cx * MM_TO_PT, y: (cy + 5) * MM_TO_PT },
           color: darkText,
           thickness: 0.5,
         });
@@ -78,37 +146,27 @@ export async function generateTiledA4PDF(cfg: PlaneConfig): Promise<Uint8Array> 
 
       // Page Tile Header in top margin
       page.drawText(
-        `AeroCAD 1:1 Tiled Print — ${cfg.name} | Page R${r + 1}-C${c + 1} (of ${rows}x${cols}) | Print at 100% Actual Size`,
+        `AeroCAD 1:1 Tiled Print — ${cfg.name} | Page R${r + 1}-C${c + 1} (of ${rows}x${cols}) | Bleed ${bleedMm}mm | Print 100%`,
         {
           x: padMm * MM_TO_PT,
-          y: (pageHmm - 7.2) * MM_TO_PT,
+          y: (pageHmm - 5.5) * MM_TO_PT,
           size: 7.5,
           font: fontBold,
           color: darkText,
         }
       );
 
-      // Draw all parts whose bounding box intersects this A4 tile
-      for (const p of parts) {
-        if (p.x + p.w < ox - 5 || p.x > ox + tileWmm + 5 || p.y + p.h < oy - 5 || p.y > oy + tileHmm + 5) {
-          continue;
-        }
+      // Draw all parts whose bounding box intersects this A4 tile (including 5 mm bleed)
+      for (const p of tileParts) {
         const strokeCol = p.material === 'plywood_3mm' ? plyColor : cutColor;
         for (let i = 0; i < p.outline.length; i++) {
           const a = p.outline[i];
           const b = p.outline[(i + 1) % p.outline.length];
-          // Only draw segments inside/near tile
-          if (
-            (a[0] < ox - 10 && b[0] < ox - 10) ||
-            (a[0] > ox + tileWmm + 10 && b[0] > ox + tileWmm + 10) ||
-            (a[1] < oy - 10 && b[1] < oy - 10) ||
-            (a[1] > oy + tileHmm + 10 && b[1] > oy + tileHmm + 10)
-          ) {
-            continue;
-          }
+          const seg = clipSegment(a[0], a[1], b[0], b[1], xMin, xMax, yMin, yMax);
+          if (!seg) continue;
           page.drawLine({
-            start: { x: toPdfX(a[0]), y: toPdfY(a[1]) },
-            end: { x: toPdfX(b[0]), y: toPdfY(b[1]) },
+            start: { x: toPdfX(seg[0]), y: toPdfY(seg[1]) },
+            end: { x: toPdfX(seg[2]), y: toPdfY(seg[3]) },
             color: strokeCol,
             thickness: 1.0,
           });
@@ -117,9 +175,11 @@ export async function generateTiledA4PDF(cfg: PlaneConfig): Promise<Uint8Array> 
         // Engraved part code
         for (const line of p.engrave ?? []) {
           for (let i = 1; i < line.length; i++) {
+            const seg = clipSegment(line[i - 1][0], line[i - 1][1], line[i][0], line[i][1], xMin, xMax, yMin, yMax);
+            if (!seg) continue;
             page.drawLine({
-              start: { x: toPdfX(line[i - 1][0]), y: toPdfY(line[i - 1][1]) },
-              end: { x: toPdfX(line[i][0]), y: toPdfY(line[i][1]) },
+              start: { x: toPdfX(seg[0]), y: toPdfY(seg[1]) },
+              end: { x: toPdfX(seg[2]), y: toPdfY(seg[3]) },
               color: holeColor,
               thickness: 0.6,
             });
@@ -132,16 +192,18 @@ export async function generateTiledA4PDF(cfg: PlaneConfig): Promise<Uint8Array> 
             for (let i = 0; i < h.points.length; i++) {
               const a = h.points[i];
               const b = h.points[(i + 1) % h.points.length];
+              const seg = clipSegment(a[0], a[1], b[0], b[1], xMin, xMax, yMin, yMax);
+              if (!seg) continue;
               page.drawLine({
-                start: { x: toPdfX(a[0]), y: toPdfY(a[1]) },
-                end: { x: toPdfX(b[0]), y: toPdfY(b[1]) },
+                start: { x: toPdfX(seg[0]), y: toPdfY(seg[1]) },
+                end: { x: toPdfX(seg[2]), y: toPdfY(seg[3]) },
                 color: strokeCol,
                 thickness: 0.9,
               });
             }
             continue;
           }
-          if (h.cx < ox - 15 || h.cx > ox + tileWmm + 15 || h.cy < oy - 15 || h.cy > oy + tileHmm + 15) continue;
+          if (h.cx < xMin || h.cx > xMax || h.cy < yMin || h.cy > yMax) continue;
           if (h.shape === 'round') {
             page.drawCircle({
               x: toPdfX(h.cx),

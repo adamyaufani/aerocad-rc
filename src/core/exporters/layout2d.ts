@@ -396,3 +396,126 @@ export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
       (parts.some((p) => p.cutOutline) ? ' • +jig tab: rakit di papan datar, potong tab setelah lem kering' : ''),
   };
 }
+
+function translatePart2D(p: Part2D, nx: number, ny: number): Part2D {
+  const dx = nx - p.x;
+  const dy = ny - p.y;
+  if (Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6) return p;
+  return {
+    ...p,
+    x: nx,
+    y: ny,
+    cx: p.cx + dx,
+    cy: p.cy + dy,
+    outline: p.outline.map(([px, py]) => [px + dx, py + dy]),
+    holes: p.holes.map((h) => ({
+      ...h,
+      cx: h.cx + dx,
+      cy: h.cy + dy,
+      points: h.points?.map(([px, py]) => [px + dx, py + dy]),
+    })),
+    engrave: p.engrave?.map((line) => line.map(([px, py]) => [px + dx, py + dy])),
+  };
+}
+
+/**
+ * 2D bin-packed layout optimised for tiled A4 printing: places large parts first and tucks smaller
+ * parts into remaining empty rectangles without overlapping parts or labels.
+ */
+export function buildPackedA4Layout(cfg: PlaneConfig, tileWmm = 186, tileHmm = 273): Layout2DSheet {
+  const base = build2DCuttingLayout(cfg);
+  if (base.parts.length === 0) return base;
+
+  const pad = 4;
+  const gap = 7;
+  const labelH = 11;
+  const maxPartW = Math.max(...base.parts.map((p) => p.w));
+  const cols = Math.max(1, Math.ceil((maxPartW + pad * 2) / tileWmm));
+  const sheetW = cols * tileWmm;
+
+  const isMultiTile = (p: Part2D) => p.w > tileWmm - pad * 2 || p.h + labelH > tileHmm - pad * 2;
+  const sorted = [...base.parts].sort((a, b) => {
+    const ma = isMultiTile(a) ? 1 : 0;
+    const mb = isMultiTile(b) ? 1 : 0;
+    if (ma !== mb) return mb - ma;
+    return b.w * b.h - a.w * a.h;
+  });
+
+  type Rect = { x: number; y: number; w: number; h: number };
+  let free: Rect[] = [{ x: pad, y: pad, w: sheetW - pad * 2, h: 100000 }];
+  const placed: Part2D[] = [];
+
+  for (const part of sorted) {
+    const bw = part.w + gap;
+    const bh = part.h + labelH + gap;
+    const singleTile = !isMultiTile(part);
+
+    let best: { x: number; y: number; cross: number; row: number; waste: number } | null = null;
+    const tryPos = (nx: number, ny: number, fr: Rect) => {
+      if (nx < fr.x - 1e-6 || ny < fr.y - 1e-6 || nx + bw > fr.x + fr.w + 1e-6 || ny + bh > fr.y + fr.h + 1e-6) return;
+      const crossX = Math.floor(nx / tileWmm) !== Math.floor((nx + part.w) / tileWmm) ? 1 : 0;
+      const crossY = Math.floor(ny / tileHmm) !== Math.floor((ny + part.h + labelH) / tileHmm) ? 1 : 0;
+      const cross = singleTile ? crossX + crossY : 0;
+      const row = Math.floor(ny / tileHmm);
+      const waste = fr.w * fr.h - bw * bh;
+      if (
+        !best ||
+        cross < best.cross ||
+        (cross === best.cross &&
+          (row < best.row ||
+            (row === best.row && (ny < best.y - 0.5 || (Math.abs(ny - best.y) <= 0.5 && (nx < best.x - 0.5 || (Math.abs(nx - best.x) <= 0.5 && waste < best.waste)))))))
+      ) {
+        best = { x: nx, y: ny, cross, row, waste };
+      }
+    };
+
+    for (const fr of free) {
+      if (bw > fr.w + 1e-6 || bh > fr.h + 1e-6) continue;
+      tryPos(fr.x, fr.y, fr);
+      if (singleTile) {
+        const nextTileX = Math.ceil(fr.x / tileWmm) * tileWmm + pad;
+        const nextTileY = Math.ceil(fr.y / tileHmm) * tileHmm + pad;
+        tryPos(nextTileX, fr.y, fr);
+        tryPos(fr.x, nextTileY, fr);
+        tryPos(nextTileX, nextTileY, fr);
+      }
+    }
+
+    const pos = best ?? { x: pad, y: Math.max(...placed.map((q) => q.y + q.h + labelH + gap), pad) };
+    placed.push(translatePart2D(part, pos.x, pos.y));
+
+    const px0 = pos.x;
+    const py0 = pos.y;
+    const px1 = pos.x + bw;
+    const py1 = pos.y + bh;
+    const nextFree: Rect[] = [];
+    for (const fr of free) {
+      const fx1 = fr.x + fr.w;
+      const fy1 = fr.y + fr.h;
+      if (px1 <= fr.x || px0 >= fx1 || py1 <= fr.y || py0 >= fy1) {
+        nextFree.push(fr);
+        continue;
+      }
+      if (px0 > fr.x) nextFree.push({ x: fr.x, y: fr.y, w: px0 - fr.x, h: fr.h });
+      if (px1 < fx1) nextFree.push({ x: px1, y: fr.y, w: fx1 - px1, h: fr.h });
+      if (py0 > fr.y) nextFree.push({ x: fr.x, y: fr.y, w: fr.w, h: py0 - fr.y });
+      if (py1 < fy1) nextFree.push({ x: fr.x, y: py1, w: fr.w, h: fy1 - py1 });
+    }
+    // Prune rectangles wholly contained inside another free rectangle
+    free = nextFree.filter(
+      (a, i) =>
+        a.w > 8 &&
+        a.h > 8 &&
+        !nextFree.some((b, j) => i !== j && b.x <= a.x + 1e-4 && b.y <= a.y + 1e-4 && b.x + b.w >= a.x + a.w - 1e-4 && b.y + b.h >= a.y + a.h - 1e-4),
+    );
+  }
+
+  const maxY = Math.max(...placed.map((p) => p.y + p.h + labelH + pad), tileHmm);
+  return {
+    ...base,
+    parts: placed,
+    sheetW,
+    sheetH: Math.ceil(maxY),
+    margin: pad,
+  };
+}
