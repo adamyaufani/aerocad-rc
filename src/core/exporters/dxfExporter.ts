@@ -1,5 +1,5 @@
 import type { PlaneConfig } from '../types';
-import { build2DCuttingLayout } from './layout2d';
+import { applyLayout2DOverrides, build2DCuttingLayout } from './layout2d';
 
 /**
  * Generates an AutoCAD R12 ASCII DXF file in exact millimeters ($INSUNITS = 4)
@@ -7,7 +7,7 @@ import { build2DCuttingLayout } from './layout2d';
  * SPAR_HOLES, EDF_DUCT, STRAP_SLOTS). Opens directly in Fusion 360 (Insert -> Insert DXF) and LightBurn.
  */
 export function generateFusionDXF(cfg: PlaneConfig): string {
-  const layout = build2DCuttingLayout(cfg);
+  const layout = applyLayout2DOverrides(build2DCuttingLayout(cfg), cfg);
   const { parts, sheetH } = layout;
 
   const out: string[] = [

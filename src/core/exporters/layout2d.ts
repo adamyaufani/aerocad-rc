@@ -442,6 +442,109 @@ function rotatePart2D90(p: Part2D): Part2D {
   };
 }
 
+function rotatePart2DAngle(p: Part2D, deg: number): Part2D {
+  const normDeg = ((deg % 360) + 360) % 360;
+  if (normDeg === 0) return p;
+  if (normDeg === 90) return rotatePart2D90(p);
+  const rad = (normDeg * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const rotPt = (px: number, py: number): [number, number] => {
+    const lx = px - p.x;
+    const ly = py - p.y;
+    return [lx * cos - ly * sin, lx * sin + ly * cos];
+  };
+  const rOut = p.outline.map(([px, py]) => rotPt(px, py));
+  const minX = Math.min(...rOut.map((q) => q[0]));
+  const maxX = Math.max(...rOut.map((q) => q[0]));
+  const minY = Math.min(...rOut.map((q) => q[1]));
+  const maxY = Math.max(...rOut.map((q) => q[1]));
+  const shift = ([px, py]: [number, number]): [number, number] => [px - minX, py - minY];
+  const shiftPt = (px: number, py: number): [number, number] => shift(rotPt(px, py));
+  return {
+    ...p,
+    x: 0,
+    y: 0,
+    w: maxX - minX,
+    h: maxY - minY,
+    cx: shiftPt(p.cx, p.cy)[0],
+    cy: shiftPt(p.cx, p.cy)[1],
+    outline: rOut.map(shift),
+    holes: p.holes.map((h) => {
+      if (h.shape === 'poly' && h.points) {
+        const pts = h.points.map(([px, py]) => shiftPt(px, py));
+        const [cx, cy] = shiftPt(h.cx, h.cy);
+        return { ...h, cx, cy, points: pts };
+      }
+      // Convert axis-aligned rect/square holes to rotated poly when not a multiple of 90°
+      if (h.shape === 'square' && normDeg % 90 !== 0) {
+        const hw = h.w / 2;
+        const hh = h.h / 2;
+        const pts = [
+          shiftPt(h.cx - hw, h.cy - hh),
+          shiftPt(h.cx + hw, h.cy - hh),
+          shiftPt(h.cx + hw, h.cy + hh),
+          shiftPt(h.cx - hw, h.cy + hh),
+        ];
+        const [cx, cy] = shiftPt(h.cx, h.cy);
+        return { ...h, shape: 'poly', cx, cy, points: pts };
+      }
+      const [cx, cy] = shiftPt(h.cx, h.cy);
+      return { ...h, cx, cy, w: normDeg % 180 === 90 ? h.h : h.w, h: normDeg % 180 === 90 ? h.w : h.h };
+    }),
+    engrave: p.engrave?.map((line) => line.map(([px, py]) => shiftPt(px, py))),
+  };
+}
+
+/** Apply manual user position, rotation, and hide overrides from `cfg.layout2dOverrides`. */
+export function applyLayout2DOverrides(
+  sheet: Layout2DSheet,
+  cfg: PlaneConfig,
+  tileWmm = 186,
+  tileHmm = 273,
+): Layout2DSheet {
+  const ov = cfg.layout2dOverrides;
+  if (!ov || Object.keys(ov).length === 0) return sheet;
+  const parts: Part2D[] = [];
+  for (const p of sheet.parts) {
+    const o = ov[p.id];
+    if (o?.hidden) continue;
+    let next = p;
+    if (o?.rotDeg) {
+      next = translatePart2D(rotatePart2DAngle(next, o.rotDeg), next.x, next.y);
+    }
+    if (o) {
+      next = translatePart2D(next, o.x, o.y);
+    }
+    parts.push(next);
+  }
+  const sheetW = parts.length
+    ? Math.max(sheet.sheetW, Math.ceil(Math.max(...parts.map((p) => p.x + p.w + 2)) / tileWmm) * tileWmm)
+    : tileWmm;
+  const sheetH = parts.length
+    ? Math.max(tileHmm, Math.ceil(Math.max(...parts.map((p) => p.y + p.h + 2))))
+    : tileHmm;
+  return { ...sheet, parts, sheetW, sheetH };
+}
+
+/** Count non-empty A4 tiles (matching pdfTiledExporter page skipping). */
+export function countActiveA4Pages(sheet: Layout2DSheet, tileWmm = 186, tileHmm = 273, bleedMm = 5): number {
+  const cols = Math.max(1, Math.ceil(sheet.sheetW / tileWmm));
+  const rows = Math.max(1, Math.ceil(sheet.sheetH / tileHmm));
+  let count = 0;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const ox = c * tileWmm;
+      const oy = r * tileHmm;
+      const hasPart = sheet.parts.some(
+        (p) => !(p.x + p.w < ox - bleedMm || p.x > ox + tileWmm + bleedMm || p.y + p.h < oy - bleedMm || p.y > oy + tileHmm + bleedMm),
+      );
+      if (hasPart || (r === 0 && c === 0)) count++;
+    }
+  }
+  return count;
+}
+
 /**
  * 2D bin-packed layout optimised for tiled A4 printing: places large parts first, tries 0°/90°
  * rotation for best fit, and tucks smaller parts tightly into remaining empty rectangles.
@@ -547,11 +650,12 @@ export function buildPackedA4Layout(cfg: PlaneConfig, tileWmm = 186, tileHmm = 2
   }
 
   const maxY = Math.max(...placed.map((p) => p.y + p.h + pad), tileHmm);
-  return {
+  const packed: Layout2DSheet = {
     ...base,
     parts: placed,
     sheetW,
     sheetH: Math.ceil(maxY),
     margin: pad,
   };
+  return applyLayout2DOverrides(packed, cfg, tileWmm, tileHmm);
 }

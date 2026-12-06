@@ -286,5 +286,22 @@ describe('designer studio mode & component taxonomy', () => {
     const pdfBytes = await generateTiledA4PDF(cfg);
     expect(pdfBytes.length).toBeGreaterThan(1000);
     expect(String.fromCharCode(...pdfBytes.slice(0, 5))).toBe('%PDF-');
+
+    // Manual 2D overrides: move, rotate 90°, and hide a part
+    const first = packed.parts[0];
+    const second = packed.parts[1];
+    const overridden = buildPackedA4Layout({
+      ...cfg,
+      layout2dOverrides: {
+        [first.id]: { x: 15, y: 25, rotDeg: 90 },
+        [second.id]: { x: 0, y: 0, hidden: true },
+      },
+    });
+    const moved = overridden.parts.find((p) => p.id === first.id)!;
+    expect(moved.x).toBe(15);
+    expect(moved.y).toBe(25);
+    expect(moved.w).toBeCloseTo(first.h, 1);
+    expect(moved.h).toBeCloseTo(first.w, 1);
+    expect(overridden.parts.some((p) => p.id === second.id)).toBe(false);
   });
 });

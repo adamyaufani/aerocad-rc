@@ -1,5 +1,5 @@
 import type { PlaneConfig } from '../types';
-import { build2DCuttingLayout, type Layout2DSheet } from './layout2d';
+import { applyLayout2DOverrides, build2DCuttingLayout, type Layout2DSheet } from './layout2d';
 
 const MAT_FILL: Record<string, string> = {
   polyfoam_5mm: '#f1f5f9',
@@ -23,7 +23,7 @@ export function generateTemplateSVG(
   cfg: PlaneConfig,
   showA4Grid = false
 ): { svg: string; layout: Layout2DSheet } {
-  const layout = build2DCuttingLayout(cfg);
+  const layout = applyLayout2DOverrides(build2DCuttingLayout(cfg), cfg);
   const { parts, sheetW, sheetH, margin, title, subtitle } = layout;
 
   const out: string[] = [];

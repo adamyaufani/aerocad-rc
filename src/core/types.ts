@@ -379,6 +379,9 @@ export interface PlaneConfig {
   /** Optional per-part overrides keyed by StructuralPart.id (e.g. 'rib_0', 'former_2'). */
   partOverrides?: Record<string, PartOverride>;
 
+  /** Optional custom 2D sheet placement overrides keyed by Part2D id (position in mm, rotation, visibility). */
+  layout2dOverrides?: Record<string, { x: number; y: number; rotDeg?: number; hidden?: boolean }>;
+
   /** Hand-drawn sketch sheets (cutouts applied to parts + notes). */
   sketches?: SketchSheet[];
 }
