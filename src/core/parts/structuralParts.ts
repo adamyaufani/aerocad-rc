@@ -32,6 +32,7 @@ export function buildStructuralParts(cfg: PlaneConfig, opts: PartBuildOptions = 
     ...(wing.dihedralGauge ? [wing.dihedralGauge] : []),
     ...(wing.aileron ? [wing.aileron] : []),
     ...(wing.flap ? [wing.flap] : []),
+    ...(wing.wingSkin ? [wing.wingSkin] : []),
     ...buildTailParts(cfg),
     ...wl.winglets,
     ...buildWingTipParts(cfg),

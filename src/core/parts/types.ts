@@ -23,6 +23,7 @@ export type PartKind =
   | 'fuse_keel'
   | 'battery_tray'
   | 'wing_joiner'
+  | 'wing_skin'
   | 'wing_aileron'
   | 'wing_flap'
   | 'tail_stab'

@@ -689,7 +689,7 @@ const CESSNA_FOAM: PresetMeta = {
       motorThrustG: 940,
       propDiaMm: 229,
     },
-    materials: { ...DEFAULT_MATERIALS },
+    materials: { ...DEFAULT_MATERIALS, wingSkin: 'polyfoam_3mm' },
   },
 };
 

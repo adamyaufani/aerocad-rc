@@ -148,7 +148,9 @@ export async function generateBuildManualPDF(
 
     const proj = (v: THREE.Vector3) => projectIso(v, cosY, sinY, cosP, sinP);
 
-    const partLoops = parts.map((part) => ({
+    const partLoops = parts
+      .filter((part) => part.kind !== 'wing_skin')
+      .map((part) => ({
       part,
       isHi: hiSet ? hiSet.has(part.kind) : true,
       isCtx: ctxSet ? ctxSet.has(part.kind) : !hiSet,

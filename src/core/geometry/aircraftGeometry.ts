@@ -457,10 +457,12 @@ export function buildAircraftMeshes(
   }
 
   // Build each structural part geometry ONCE (reused by 3D clickable viewport & Binary STL export)
-  const partMeshes: PartMeshItem[] = parts.map((part) => ({
-    part,
-    geometry: buildPartsGeometry([part]),
-  }));
+  const partMeshes: PartMeshItem[] = parts
+    .filter((part) => part.kind !== 'wing_skin')
+    .map((part) => ({
+      part,
+      geometry: buildPartsGeometry([part]),
+    }));
 
   // Built-up tail film covering plates (outline without lattice openings)
   const tailParts = ofKind(...TAIL_KINDS);

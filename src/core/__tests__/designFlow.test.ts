@@ -261,6 +261,13 @@ describe('designer studio mode & component taxonomy', () => {
     expect(stab.thicknessMm).toBe(5);
     expect(stab.holes).toHaveLength(0);
 
+    // 3mm polyfoam wing skin sheet (2x left/right)
+    const wingSkinPart = m.parts.find((p) => p.id === 'wing_skin')!;
+    expect(wingSkinPart).toBeDefined();
+    expect(wingSkinPart.material).toBe('polyfoam_3mm');
+    expect(wingSkinPart.thicknessMm).toBe(3);
+    expect(wingSkinPart.instances).toHaveLength(2);
+
     const meshes = buildAircraftMeshes(foam, null, false);
     expect(meshes.wingSkin.attributes.position.count).toBeGreaterThan(0);
   });

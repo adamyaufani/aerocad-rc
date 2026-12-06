@@ -249,7 +249,7 @@ export function buildWingParts(
   foil: ReturnType<typeof generateAirfoil>,
   stress: WingStressResult | null,
   applyFlex: boolean
-): { ribs: StructuralPart[]; joiner: StructuralPart | null; lockTab: StructuralPart | null; dihedralGauge: StructuralPart | null; aileron: StructuralPart | null; flap: StructuralPart | null; servo: StructuralPart[] } {
+): { ribs: StructuralPart[]; joiner: StructuralPart | null; lockTab: StructuralPart | null; dihedralGauge: StructuralPart | null; aileron: StructuralPart | null; flap: StructuralPart | null; wingSkin: StructuralPart | null; servo: StructuralPart[] } {
   const parts: StructuralPart[] = [];
   // ---- WING RIBS (+ joiner slot, spar notches, jig tabs) ----
   const halfRibs = Math.max(1, Math.floor((cfg.ribCount - 1) / 2));
@@ -716,6 +716,39 @@ export function buildWingParts(
     };
   }
 
+  // Polyfoam 3mm wing skin sheet (flat developed wrap around the leading edge, 2× left/right)
+  let wingSkin: StructuralPart | null = null;
+  if (cfg.planeType === 'cessna172_foam' && cfg.materials.wingSkin !== 'film_covering') {
+    const uRoot = getWingRootU(cfg);
+    const stRoot = getWingStation3D(cfg, uRoot, 1, stress, applyFlex);
+    const stTip = getWingStation3D(cfg, 1, 1, stress, applyFlex);
+    const spanLen = Math.max(40, (1 - uRoot) * (cfg.wingspan / 2));
+    const arcLen = (pts: [number, number][]) => {
+      let s = 0;
+      for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      return Math.max(1, s);
+    };
+    const arcUp = arcLen(foil.upper as [number, number][]);
+    const arcLo = arcLen(foil.lower as [number, number][]);
+    const skinMat = getMaterial(cfg.materials.wingSkin);
+    const skinSpec = resolvePartSpec(cfg, 'wing_skin', cfg.materials.wingSkin, skinMat.thicknessMm);
+    const rootPos = new THREE.Vector3(stRoot.xLE, stRoot.yBase, stRoot.z);
+    wingSkin = {
+      id: 'wing_skin',
+      label: 'Kulit Sayap (lipat di LE)',
+      kind: 'wing_skin',
+      ...skinSpec,
+      outline: [
+        [0, -stRoot.chord * arcLo],
+        [spanLen, -stTip.chord * arcLo],
+        [spanLen, stTip.chord * arcUp],
+        [0, stRoot.chord * arcUp],
+      ],
+      holes: [],
+      instances: [frame(Z, X, Y, rootPos), frame(NEG(Z), X, Y, new THREE.Vector3(stRoot.xLE, stRoot.yBase, -stRoot.z))],
+    };
+  }
+
   return {
     ribs,
     joiner: sparJoin || tube ? null : parts[0],
@@ -723,6 +756,7 @@ export function buildWingParts(
     dihedralGauge,
     aileron,
     flap,
+    wingSkin,
     servo: servoBays.flatMap((b) => buildWingServoParts(cfg, b)),
   };
 }

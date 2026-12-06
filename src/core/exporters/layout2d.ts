@@ -114,6 +114,8 @@ export function partCode(part: StructuralPart): string {
       return part.id.includes('bot') ? 'KEEL B' : part.id.includes('fwd') ? 'KEEL TF' : part.id.includes('aft') ? 'KEEL TA' : 'KEEL T';
     case 'wing_aileron':
       return part.label.toUpperCase().startsWith('ELEVON') ? 'ELVN' : 'AIL';
+    case 'wing_skin':
+      return 'WSK';
     case 'wing_flap':
       return 'FLAP';
     case 'winglet':
@@ -331,7 +333,7 @@ export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
   }
   // Long parts (fuselage side walls, tail sheets) go in rows under the columns so the sheet doesn't
   // widen; shorter ones share a row when they fit within the sheet width
-  const longParts = parts.filter((p) => p.kind === 'fuse_side' || p.kind === 'fuse_sheet');
+  const longParts = parts.filter((p) => p.kind === 'fuse_side' || p.kind === 'fuse_sheet' || p.kind === 'wing_skin');
   const spanU = (p: StructuralPart) => {
     const us = (p.cutOutline ?? p.outline).map((q) => q[0]);
     return Math.max(...us) - Math.min(...us) + 2;
