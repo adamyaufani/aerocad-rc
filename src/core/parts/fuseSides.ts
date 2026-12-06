@@ -115,7 +115,12 @@ const V2_SILL_WEB_MM = 11;
  * - the windows' sill is a fixed height over the thrust line, their head a margin under the root rib.
  */
 function getV2CabinPlan(cfg: PlaneConfig, dev: ReturnType<typeof developSide>, rootLoop: Vec2[]) {
-  if (!isCessnaKit(cfg) || (cfg.planeType !== 'cessna172_v2' && cfg.planeType !== 'cessna172_foam') || rootLoop.length < 3) return null;
+  if (
+    !isCessnaKit(cfg) ||
+    (cfg.planeType !== 'cessna172_v2' && cfg.planeType !== 'cessna172_foam' && cfg.planeType !== 'cessna172_chamfer_deck') ||
+    rootLoop.length < 3
+  )
+    return null;
   const cs = getCessnaStations(cfg);
   if (cs.cabinBack === null) return null;
   const wx = getCessnaV2WindowXs(cfg);
@@ -469,7 +474,7 @@ export function buildFuseSides(
     // rear bays, and the solid panels (nose bay, under the windshield, below the window sills) get
     // rounded-rectangle lightening windows, as on a ply cabin side.
     const isFoamBox = cfg.planeType === 'cessna172_foam';
-    const v2 = cfg.planeType === 'cessna172_v2' || isFoamBox;
+    const v2 = cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_chamfer_deck' || isFoamBox;
     const panelRegions: [number, number, number, number][] = [];
     const sorted = [...stations].sort((a, b) => a.x - b.x);
     if (v2 && !isFoamBox && cs && sorted.length > 2) {

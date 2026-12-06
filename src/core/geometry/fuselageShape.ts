@@ -31,8 +31,11 @@ export function getFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: num
 export function getTurtleDeckSpan(cfg: PlaneConfig): { x0: number; x1: number; heightAt: (x: number) => number } | null {
   const td = cfg.turtleDeck;
   if (!td?.enabled || cfg.fuseShape !== 'box' || getBuildStyle(cfg) !== 'builtup') return null;
-  if (!cfg.hasTail || cfg.hasTwinBoom || cfg.fuseProfile === 'cessna_cabin') return null;
-  const x0 = cfg.wingOffsetX + cfg.rootChord + 3;
+  if (!cfg.hasTail || cfg.hasTwinBoom) return null;
+  const x0 =
+    cfg.fuseProfile === 'cessna_cabin'
+      ? Math.max(getCessnaStations(cfg).rearStepEnd + 3, cfg.wingOffsetX + cfg.rootChord + 3)
+      : cfg.wingOffsetX + cfg.rootChord + 3;
   const x1 = Math.min(getFinRootLeX(cfg) - 2, getFuselagePodLength(cfg));
   if (x1 - x0 < 60) return null;
   const h0 = outerFuseDimsAtX(cfg, x0).h;
@@ -61,7 +64,7 @@ export function outerFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: n
   // where the airfoil drops under the cabin roof line before the slope starts)
   const blend = v2RoofBlend(cfg, env);
   if (blend && x >= blend.xa && x <= blend.xb) {
-    const top = blend.at(x);
+    const top = x <= env.x1 ? Math.max(blend.at(x), env.at(x)) : blend.at(x);
     const bot = d.zc - d.h / 2;
     return { w: d.w, h: top - bot, zc: (top + bot) / 2 };
   }
@@ -447,7 +450,10 @@ export function cessnaV2PostCentreX(cfg: PlaneConfig): number {
 
 /** Cessna 172 v2 / Foam kit: the reshaped side view (chin, deeper belly, long rear slope). */
 export function isCessnaV2(cfg: PlaneConfig): boolean {
-  return (cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_foam') && isCessnaKit(cfg);
+  return (
+    (cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_foam' || cfg.planeType === 'cessna172_chamfer_deck') &&
+    isCessnaKit(cfg)
+  );
 }
 
 /**
@@ -505,7 +511,7 @@ export function getAutoMotorBoxMm(cfg: PlaneConfig): number {
  * motor where they were); the body and its firewall start this far aft, and the box bridges the gap.
  */
 export function getMotorBoxLen(cfg: PlaneConfig): number {
-  if (cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_foam') return 0;
+  if (cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_foam' || cfg.planeType === 'cessna172_chamfer_deck') return 0;
   return motorSetback(cfg);
 }
 
@@ -521,7 +527,9 @@ function motorSetback(cfg: PlaneConfig): number {
  * bolts straight onto the laminated firewall's front face.
  */
 export function getMotorBayLen(cfg: PlaneConfig): number {
-  return cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_foam' ? motorSetback(cfg) : 0;
+  return cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_foam' || cfg.planeType === 'cessna172_chamfer_deck'
+    ? motorSetback(cfg)
+    : 0;
 }
 
 /** X (mm from nose) where the fuselage body (side walls, skin) starts: behind the motor box, else 0. */

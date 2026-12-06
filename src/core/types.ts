@@ -7,6 +7,10 @@ export type PlaneType =
   | 'cessna172_v2'
   /** Dedicated polyfoam 5mm Cessna 172 kit (solid sidewalls with cabin windows, top/bottom walls). */
   | 'cessna172_foam'
+  /** Cessna 172 balsa box cabin + chamfered stringer turtle deck on the rear spine. */
+  | 'cessna172_chamfer_deck'
+  /** Cessna 172 full octagonal chamfered balsa fuselage (keels + 8 corner stringers). */
+  | 'cessna172_chamfer'
   | 'aerobatic'
   | 'glider'
   | 'plank'

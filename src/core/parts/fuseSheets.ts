@@ -42,7 +42,7 @@ export function getTailSheetPlan(cfg: PlaneConfig): { x0: number; x0Top: number;
   const deck = getTurtleDeckSpan(cfg);
   const tF = getMaterial(cfg.materials.fuselage).thicknessMm;
   const deckEnd = deck ? Math.max(...getFormerStationsX(cfg).filter((f) => f <= deck.x1)) + tF / 2 + 0.2 : -Infinity;
-  const x0Top = cs ? Math.max(x0, cs.rearStepEnd) : Math.max(x0, deckEnd);
+  const x0Top = Math.max(cs ? Math.max(x0, cs.rearStepEnd) : x0, deckEnd);
   const x0Bot = cs ? Math.min(x0, cs.cowlEnd) : x0;
   const x1 = getFuselagePodLength(cfg);
   return x1 - x0Top > 30 ? { x0, x0Top, x0Bot, x1 } : null;
@@ -92,7 +92,7 @@ export function getRearWindowHatchPlan(cfg: PlaneConfig) {
   const cs = getCessnaStations(cfg);
   const tF = getMaterial(cfg.materials.fuselage).thicknessMm;
   const x0 = cs.cabinEnd + tF / 2 + 0.5;
-  const x1 = sp.x0Top - 0.5;
+  const x1 = cs.rearStepEnd - 0.5;
   if (x1 - x0 < 50) return null;
   const keepers = [x0, cs.rearStepEnd - tF / 2 - RW_KEEPER_D_MM].map((kx) => ({
     x0: kx,
@@ -176,7 +176,7 @@ export function buildTailSheets(cfg: PlaneConfig, finTabs: number[], tabLen: num
     // side-wall glue land, the formers and each other
     // Cessna 172 v2 (lighter): one opening per side per bay (no cross ribs), a narrower glue land, and a
     // narrow centre rib under the body where no fin tabs land
-    const light = cfg.planeType === 'cessna172_v2';
+    const light = cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_chamfer_deck';
     const halfAt = (x: number) => getFuseDimsAtX(cfg, x).w / 2;
     const ribHalf = light && which === 'bot' ? 3 : Math.max(5, finT / 2 + 4);
     const land = sideT + (light ? 3 : 4);

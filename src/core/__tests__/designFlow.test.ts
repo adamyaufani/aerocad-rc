@@ -337,4 +337,20 @@ describe('designer studio mode & component taxonomy', () => {
     expect(manualBytes.length).toBeGreaterThan(2000);
     expect(String.fromCharCode(...manualBytes.slice(0, 5))).toBe('%PDF-');
   });
+
+  it('builds both Cessna 172 chamfer variants (turtle deck & full octagonal chamfered)', () => {
+    const deckCfg = PLANE_PRESETS.cessna172_chamfer_deck.config;
+    const deckModel = computeModel(deckCfg);
+    expect(deckModel.parts.some((p) => p.id === 'fuse_side')).toBe(true);
+    expect(deckModel.sticks.some((s) => s.kind === 'stringer')).toBe(true);
+    expect(deckModel.parts.some((p) => p.id === 'battery_door')).toBe(true);
+
+    const chamferCfg = PLANE_PRESETS.cessna172_chamfer.config;
+    const chamferModel = computeModel(chamferCfg);
+    expect(chamferModel.parts.some((p) => p.id === 'fuse_side')).toBe(false);
+    expect(chamferModel.parts.some((p) => p.id === 'fuse_keel_bot')).toBe(true);
+    const longeron = chamferModel.sticks.find((s) => s.kind === 'longeron')!;
+    expect(longeron).toBeDefined();
+    expect(longeron.pieces.length).toBeGreaterThanOrEqual(4);
+  });
 });

@@ -67,7 +67,10 @@ function makeElec(opts: {
   };
 }
 
-const BASE_PRESETS: Record<Exclude<PlaneType, 'cessna172_v2' | 'cessna172_foam' | 'trainer_v2'>, PresetMeta> = {
+const BASE_PRESETS: Record<
+  Exclude<PlaneType, 'cessna172_v2' | 'cessna172_foam' | 'cessna172_chamfer_deck' | 'cessna172_chamfer' | 'trainer_v2'>,
+  PresetMeta
+> = {
   trainer: {
     type: 'trainer',
     title: 'Trainer High-Wing (lama)',
@@ -694,6 +697,44 @@ const CESSNA_FOAM: PresetMeta = {
 };
 
 /**
+ * Option A: Cessna 172 balsa box cabin + chamfered stringer turtle deck on the rear spine.
+ */
+const CESSNA_CHAMFER_DECK: PresetMeta = {
+  type: 'cessna172_chamfer_deck',
+  title: 'Cessna 172 (Turtle Deck)',
+  subtitle: 'Balsa box kabin berjendela + punggung ekor chamfered (stringer turtle deck)',
+  config: {
+    ...structuredClone(BASE_PRESETS.cessna172.config),
+    planeType: 'cessna172_chamfer_deck',
+    name: 'Skyhawk 172 Turtle Deck (1400)',
+    buildStyle: 'builtup',
+    fuseShape: 'box',
+    turtleDeck: { enabled: true, heightMm: 16, topWidthPct: 68, stringerMm: 5 },
+  },
+};
+
+/**
+ * Option B: Cessna 172 full octagonal chamfered balsa fuselage (top/bottom keels + 8 corner stringers).
+ */
+const CESSNA_CHAMFER: PresetMeta = {
+  type: 'cessna172_chamfer',
+  title: 'Cessna 172 (Chamfered)',
+  subtitle: 'Full balsa chamfered oktagonal: former segi-8, keel atas/bawah & 8 longeron stringer',
+  config: {
+    ...structuredClone(BASE_PRESETS.cessna172.config),
+    planeType: 'cessna172_chamfer',
+    name: 'Skyhawk 172 Chamfered (1650)',
+    buildStyle: 'builtup',
+    fuseShape: 'chamfered',
+    wingspan: 1650,
+    rootChord: 230,
+    fuseLength: 1080,
+    fuseWidth: 114,
+    fuseHeight: 140,
+  },
+};
+
+/**
  * Trainer v2: a copy of the Trainer preset with a turtle deck (chamfered top corners) on the tail, built
  * as deck formers + stringers over the box. The original Trainer stays a plain box.
  */
@@ -714,6 +755,8 @@ const COPIES: Partial<Record<PlaneType, [PlaneType, PresetMeta][]>> = {
   cessna172: [
     ['cessna172_v2', CESSNA_V2],
     ['cessna172_foam', CESSNA_FOAM],
+    ['cessna172_chamfer_deck', CESSNA_CHAMFER_DECK],
+    ['cessna172_chamfer', CESSNA_CHAMFER],
   ],
 };
 
@@ -737,6 +780,8 @@ export const PLANE_PRESETS = Object.fromEntries(
 export type ModelStatus = 'ready' | 'soon' | 'hidden';
 export const MODEL_STATUS: Record<PlaneType, ModelStatus> = {
   cessna172_v2: 'ready',
+  cessna172_chamfer_deck: 'ready',
+  cessna172_chamfer: 'ready',
   cessna172_foam: 'ready',
   flying_wing: 'ready',
   trainer_v2: 'soon',
@@ -769,6 +814,8 @@ const WING_MOUNTS: Record<PlaneType, WingMount[]> = {
   cessna172: ['high'],
   cessna172_v2: ['high'],
   cessna172_foam: ['high'],
+  cessna172_chamfer_deck: ['high'],
+  cessna172_chamfer: ['high'],
   aerobatic: ['low', 'mid'],
   glider: ['high'],
   plank: [],

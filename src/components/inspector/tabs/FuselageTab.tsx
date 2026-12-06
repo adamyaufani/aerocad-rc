@@ -46,7 +46,11 @@ export const FuselageTab: React.FC = () => {
         )}
         {isCessnaKit(cfg) && cfg.propulsion.mode === 'single_tractor' && (
           <SliderControl
-            label={cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_foam' ? 'Ruang Motor (ujung hidung → firewall; 0 = tanpa)' : 'Motor Box (untuk cowl custom; 0 = tanpa)'}
+            label={
+              cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_foam' || cfg.planeType === 'cessna172_chamfer_deck'
+                ? 'Ruang Motor (ujung hidung → firewall; 0 = tanpa)'
+                : 'Motor Box (untuk cowl custom; 0 = tanpa)'
+            }
             value={cfg.motorBoxMm ?? getAutoMotorBoxMm(cfg)}
             min={0}
             max={Math.max(20, Math.round(getCessnaStations(cfg).cowlEnd - 20))}
