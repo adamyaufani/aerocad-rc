@@ -26,9 +26,6 @@ export const StudioTab: React.FC<{
     config: cfg,
     updateConfig,
     updateControlSurface,
-    controlInput,
-    setControlInput,
-    resetControlInput,
     selectedPartId,
     setSelectedPartId,
     hiddenPartIds,
@@ -221,22 +218,6 @@ export const StudioTab: React.FC<{
             );
           })}
         </div>
-      </div>
-
-      {/* LIVE KINEMATIC LINKAGE TEST */}
-      <div className="panel-section">
-        <div className="section-header">
-          <span className="section-title">Live Linkage &amp; Steering Test</span>
-          <button className="btn btn-sm" onClick={resetControlInput} title="Kembalikan semua ke posisi netral">
-            <RotateCcw size={11} /> Center
-          </button>
-        </div>
-        <SliderControl label="Roll (Aileron / Elevon)" value={Math.round(controlInput.roll * 100)} min={-100} max={100} step={5} unit="%" onChange={(v) => setControlInput({ roll: v / 100 })} />
-        <SliderControl label="Pitch (Elevator / Elevon)" value={Math.round(controlInput.pitch * 100)} min={-100} max={100} step={5} unit="%" onChange={(v) => setControlInput({ pitch: v / 100 })} />
-        <SliderControl label="Yaw (Rudder + Nose Gear)" value={Math.round(controlInput.yaw * 100)} min={-100} max={100} step={5} unit="%" onChange={(v) => setControlInput({ yaw: v / 100 })} />
-        {cfg.flaps?.enabled && (
-          <SliderControl label="Flaps" value={Math.round(controlInput.flap * 100)} min={0} max={100} step={5} unit="%" onChange={(v) => setControlInput({ flap: v / 100 })} />
-        )}
       </div>
 
       {/* MICRO-GEOMETRY: FUSELAGE & CANOPY */}

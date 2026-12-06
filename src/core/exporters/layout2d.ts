@@ -107,7 +107,7 @@ export function partCode(part: StructuralPart): string {
     case 'battery_tray':
       return 'TRAY';
     case 'wing_joiner':
-      return part.id === 'wing_lock_tab' ? 'LOCK' : part.id === 'spar_box_plate' ? 'SBOX' : part.id === 'spar_box_cap' ? 'SCAP' : 'JOIN';
+      return part.id === 'wing_lock_tab' ? 'LOCK' : part.id === 'wing_dihedral_gauge' ? 'DIH' : part.id === 'spar_box_plate' ? 'SBOX' : part.id === 'spar_box_cap' ? 'SCAP' : 'JOIN';
     case 'tail_stab':
       return 'STAB';
     case 'fuse_keel':
@@ -132,7 +132,7 @@ export function partCode(part: StructuralPart): string {
       return f + (part.id.endsWith('servo_bearer') ? 'BRG' : part.id.endsWith('servo_block') ? 'SBLK' : part.id.endsWith('_L') ? 'HATCH L' : 'HATCH R');
     }
     case 'hardpoint':
-      return part.id === 'hp_servo_tray' ? 'SERVO' : part.id === 'hp_steer_tray' ? 'STEER' : part.id === 'battery_hatch_keeper' ? 'BMAG' : part.id === 'rear_window_keeper' ? 'RMAG' : part.id === 'battery_door_keeper' ? 'DMAG' : part.id === 'pod_hatch_keeper' ? 'PMAG' : part.id === 'nacelle_hatch_keeper' ? 'NMAG' : part.id === 'nacelle_firewall' ? 'NFW' : part.id === 'nacelle_side_in' ? 'NAC-I' : part.id === 'nacelle_side_out' ? 'NAC-O' : part.id === 'nacelle_top' ? 'NAC-T' : part.id === 'nacelle_bot' ? 'NAC-B' : 'GEAR';
+      return part.id === 'hp_servo_tray' ? 'SERVO' : part.id === 'hp_steer_tray' ? 'STEER' : part.id === 'hp_control_horn' ? 'HORN' : part.id === 'battery_hatch_keeper' ? 'BMAG' : part.id === 'rear_window_keeper' ? 'RMAG' : part.id === 'battery_door_keeper' ? 'DMAG' : part.id === 'pod_hatch_keeper' ? 'PMAG' : part.id === 'nacelle_hatch_keeper' ? 'NMAG' : part.id === 'nacelle_firewall' ? 'NFW' : part.id === 'nacelle_side_in' ? 'NAC-I' : part.id === 'nacelle_side_out' ? 'NAC-O' : part.id === 'nacelle_top' ? 'NAC-T' : part.id === 'nacelle_bot' ? 'NAC-B' : 'GEAR';
   }
 }
 

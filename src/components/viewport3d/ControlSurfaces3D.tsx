@@ -7,29 +7,7 @@ import { generateAirfoil, getAirfoilMidAndHeightAt } from '../../core/airfoil/na
 import { airfoilPointToWorld, getWingStation3D } from '../../core/geometry/aircraftGeometry';
 import { getWingSurfaceZones } from '../../core/geometry/stations';
 import { getTailFrame, getTailHinges } from '../../core/geometry/tailPlanform';
-import { getFuseDimsAtX } from '../../core/geometry/fuselageShape';
-import { getServoSize } from '../../core/hardware/componentSizes';
-import { getTailServoX, getWingServoBays, getWingServoCentres } from '../../core/parts/structuralParts';
 import type { WingStressResult } from '../../core/structure/wingStress';
-
-/** Simple cylindrical rod between two 3D points (pushrods, servo horns, control horns). */
-const LinkageRod: React.FC<{ a: THREE.Vector3; b: THREE.Vector3; r: number; color: string }> = ({ a, b, r, color }) => {
-  const { pos, quat, len } = useMemo(() => {
-    const dir = new THREE.Vector3().subVectors(b, a);
-    const l = Math.max(0.5, dir.length());
-    return {
-      pos: new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5),
-      quat: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()),
-      len: l,
-    };
-  }, [a, b]);
-  return (
-    <mesh position={pos} quaternion={quat}>
-      <cylinderGeometry args={[r, r, len, 8]} />
-      <meshStandardMaterial color={color} metalness={0.3} roughness={0.4} />
-    </mesh>
-  );
-};
 
 /**
  * Helper: renders a hinged 3D control surface flap pivoting around the line from `h0` to `h1`.
@@ -87,7 +65,6 @@ export const ControlSurfaces3D: React.FC<{ stress: WingStressResult; applyFlex: 
   applyFlex,
 }) => {
   const cfg = usePlaneStore((s) => s.config);
-  const showElectronics = usePlaneStore((s) => s.showElectronics);
   const { roll, pitch, yaw, flap } = usePlaneStore((s) => s.controlInput);
   const foil = useMemo(() => generateAirfoil(cfg.airfoil, 18), [cfg.airfoil]);
 
@@ -117,50 +94,6 @@ export const ControlSurfaces3D: React.FC<{ stress: WingStressResult; applyFlex: 
     });
   }, [cfg, foil, stress, applyFlex, roll, pitch, flap]);
 
-  // Wing servo horn -> pushrod -> control horn linkages (live kinematics with deflection)
-  const wingLinkages = useMemo(() => {
-    if (!showElectronics) return [];
-    const bays = getWingServoBays(cfg);
-    const out: { key: string; servoBase: THREE.Vector3; servoTip: THREE.Vector3; hornBase: THREE.Vector3; hornTip: THREE.Vector3 }[] = [];
-    for (const bay of bays) {
-      const centres = getWingServoCentres(cfg, bay);
-      for (let idx = 0; idx < centres.length; idx++) {
-        const sc = centres[idx];
-        const side = sc.z >= 0 ? 1 : -1;
-        const surf = ailerons.find((a) => a.kind === bay.kind && a.side === side);
-        if (!surf) continue;
-        // Project servo span z onto the hinge line segment h0..h1
-        const hz = Math.max(Math.min(surf.h0.z, surf.h1.z), Math.min(Math.max(surf.h0.z, surf.h1.z), sc.z));
-        const t = Math.abs(surf.h1.z - surf.h0.z) > 1e-3 ? (hz - surf.h0.z) / (surf.h1.z - surf.h0.z) : 0.5;
-        const hingePt = new THREE.Vector3().lerpVectors(surf.h0, surf.h1, t);
-        const rad = (surf.deg * Math.PI) / 180;
-        const hornLen = 14;
-        const hornOff = 8;
-        // Control horn sticks down from the flap, rotating around +Z with surface deflection
-        const hxLocal = hornOff;
-        const hyLocal = -hornLen;
-        const hornTip = new THREE.Vector3(
-          hingePt.x + hxLocal * Math.cos(rad) - hyLocal * Math.sin(rad),
-          hingePt.y + hxLocal * Math.sin(rad) + hyLocal * Math.cos(rad),
-          hingePt.z
-        );
-        const hornBase = new THREE.Vector3(
-          hingePt.x + hornOff * Math.cos(rad),
-          hingePt.y + hornOff * Math.sin(rad),
-          hingePt.z
-        );
-        const servoBase = new THREE.Vector3(sc.x, sc.y - 3, sc.z);
-        const servoTip = new THREE.Vector3(
-          servoBase.x - hornLen * Math.sin(rad),
-          servoBase.y - hornLen * Math.cos(rad),
-          servoBase.z
-        );
-        out.push({ key: `link_${bay.kind}_${side}_${idx}`, servoBase, servoTip, hornBase, hornTip });
-      }
-    }
-    return out;
-  }, [cfg, showElectronics, ailerons]);
-
   const tail = useMemo(() => getTailFrame(cfg), [cfg]);
 
   const hinges = useMemo(() => getTailHinges(cfg), [cfg]);
@@ -179,73 +112,6 @@ export const ControlSurfaces3D: React.FC<{ stress: WingStressResult; applyFlex: 
     [hinges.notchHalf, elevHalf]
   );
   const finZs = tail.finZ;
-
-  // Tail servo horn -> pushrod -> elevator/rudder control horn linkages
-  const tailLinkages = useMemo(() => {
-    if (!showElectronics || !cfg.electronics.tailServos.enabled) return [];
-    const out: { key: string; servoBase: THREE.Vector3; servoTip: THREE.Vector3; hornBase: THREE.Vector3; hornTip: THREE.Vector3 }[] = [];
-    const ts = cfg.electronics.tailServos;
-    const sv = getServoSize(ts.weightG);
-    const sx = getTailServoX(cfg);
-    const sy = getFuseDimsAtX(cfg, sx).zc;
-    const hornLen = 13;
-
-    // 1. Elevator linkage (pitch)
-    if (tail.hasStab && elevSpans.length > 0) {
-      const zServo = ts.count >= 2 ? -(sv.thickMm / 2 + 3) : 0;
-      const [z0, z1] = elevSpans[0];
-      const zHorn = Math.abs(z0) < Math.abs(z1) ? z0 - (z0 < 0 ? 10 : -10) : (z0 + z1) / 2;
-      const pRad = (-pitch * 25 * Math.PI) / 180;
-      const servoBase = new THREE.Vector3(sx, sy + sv.heightMm * 0.4, zServo);
-      const servoTip = new THREE.Vector3(
-        servoBase.x - hornLen * Math.sin(pRad),
-        servoBase.y + hornLen * Math.cos(pRad),
-        servoBase.z
-      );
-      const hornOff = 8;
-      const hornBase = new THREE.Vector3(
-        elevHingeX + hornOff * Math.cos(pRad),
-        tail.hY + hornOff * Math.sin(pRad),
-        zHorn
-      );
-      const hornTip = new THREE.Vector3(
-        elevHingeX + hornOff * Math.cos(pRad) - hornLen * Math.sin(pRad),
-        tail.hY + hornOff * Math.sin(pRad) + hornLen * Math.cos(pRad),
-        zHorn
-      );
-      out.push({ key: 'link_elev', servoBase, servoTip, hornBase, hornTip });
-    }
-
-    // 2. Rudder linkage (yaw) on single-fin or tailless centre-fin aircraft
-    if (tail.hasFin && hinges.hasRudder && finZs.length === 1) {
-      const zOff = finZs[0];
-      const zServo = ts.count >= 2 ? sv.thickMm / 2 + 3 : 0;
-      const yRad = (yaw * 28 * Math.PI) / 180;
-      const servoBase = new THREE.Vector3(sx, sy + sv.heightMm * 0.4, zServo);
-      const servoTip = new THREE.Vector3(
-        servoBase.x - hornLen * Math.sin(yRad),
-        servoBase.y + hornLen * 0.25,
-        servoBase.z + hornLen * Math.cos(yRad)
-      );
-      const rudMidV2 = (hinges.rudVMin + hinges.rudVMax) * 0.35;
-      const hingeX = hinges.rudHingeAt(rudMidV2) + hinges.gap / 2;
-      const hornY = tail.hZ + rudMidV2;
-      const hornOff = 8;
-      const hornBase = new THREE.Vector3(
-        hingeX + hornOff * Math.cos(yRad),
-        hornY,
-        zOff + hornOff * Math.sin(yRad)
-      );
-      const hornTip = new THREE.Vector3(
-        hingeX + hornOff * Math.cos(yRad) - hornLen * Math.sin(yRad),
-        hornY,
-        zOff + hornOff * Math.sin(yRad) + hornLen * Math.cos(yRad)
-      );
-      out.push({ key: 'link_rud', servoBase, servoTip, hornBase, hornTip });
-    }
-
-    return out;
-  }, [showElectronics, cfg, tail, elevSpans, elevHingeX, pitch, hinges, finZs, yaw]);
 
   // Build 3D CA Hinges (15×20×0.8mm mylar tabs) bridging the 1.5mm hinge gap on Ailerons, Elevator & Rudder
   const caHinges = useMemo(() => {
@@ -293,15 +159,6 @@ export const ControlSurfaces3D: React.FC<{ stress: WingStressResult; applyFlex: 
           <boxGeometry args={[18, 1.0, 14]} />
           <meshStandardMaterial color="#e2e8f0" roughness={0.4} metalness={0.1} />
         </mesh>
-      ))}
-
-      {/* Live 3D Wing & Tail Servo Horn -> Pushrod -> Control Horn Linkages */}
-      {[...wingLinkages, ...tailLinkages].map((l) => (
-        <group key={l.key}>
-          <LinkageRod a={l.servoBase} b={l.servoTip} r={1.3} color="#f8fafc" />
-          <LinkageRod a={l.hornBase} b={l.hornTip} r={1.3} color="#f59e0b" />
-          <LinkageRod a={l.servoTip} b={l.hornTip} r={0.85} color="#cbd5e1" />
-        </group>
       ))}
 
       {/* Wing Ailerons / Elevons (animated when deflected) */}

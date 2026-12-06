@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { getMaterial } from '../materials/materials';
 import { getCessnaStations, getFormerStationsX, getFirewallX, getFuseDimsAtX, isCessnaKit, isV2BoxKit } from '../geometry/fuselageShape';
+import { getFlapSpanU, getWingSurfaceZones } from '../geometry/stations';
+import { getTailFrame, getTailHinges } from '../geometry/tailPlanform';
+import { getBuildStyle } from '../buildStyle';
 import { getFuseInnerWidth, getFuseSideThickness } from './fuseSides';
 import { unionPolygons } from './clipper';
 import { getServoSize } from '../hardware/componentSizes';
@@ -246,6 +249,46 @@ export function buildHardpoints(cfg: PlaneConfig): StructuralPart[] {
       holes,
       instances: [horiz(lg.x - L / 2, lg.bottomY + lon + t / 2)],
     });
+  }
+
+  // Laser-cut plywood control horns (built-up): one per active control surface (ailerons, flaps, elevator, rudder)
+  if (getBuildStyle(cfg) === 'builtup') {
+    const zones = getWingSurfaceZones(cfg);
+    const tf = getTailFrame(cfg);
+    const hg = getTailHinges(cfg);
+    const hornCount =
+      (zones.some((z) => z.kind === 'aileron') ? 2 : 0) +
+      (zones.some((z) => z.kind === 'flap') && getFlapSpanU(cfg) ? 2 : 0) +
+      (tf.hasStab ? 1 : 0) +
+      (tf.hasFin && hg.hasRudder ? 1 : 0);
+    if (hornCount > 0) {
+      const hornMat = 'plywood_1_5mm' as const;
+      const hornT = getMaterial(hornMat).thicknessMm;
+      const baseX = cfg.wingOffsetX + cfg.rootChord * 0.65;
+      const baseY = getFuseDimsAtX(cfg, baseX).zc;
+      const hornInstances = Array.from({ length: hornCount }, (_, idx) =>
+        frame(X, Y, Z, new THREE.Vector3(baseX, baseY, (idx - (hornCount - 1) / 2) * (hornT + 4)))
+      );
+      out.push({
+        id: 'hp_control_horn',
+        label: 'Control Horn (ply 1.5mm, 3 lubang clevis)',
+        kind: 'hardpoint',
+        material: hornMat,
+        thicknessMm: hornT,
+        outline: [
+          [-9, 0],
+          [9, 0],
+          [9, 3.5],
+          [4, 4.5],
+          [2.5, 16],
+          [-2.5, 16],
+          [-5.5, 4.5],
+          [-9, 3.5],
+        ],
+        holes: [9.5, 12, 14.2].map((cy) => ({ shape: 'round' as const, cx: 0, cy, w: 1.6, h: 1.6, layer: 'SCREW_PILOT' })),
+        instances: hornInstances,
+      });
+    }
   }
   return out;
 }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
+import { getBuildStyle } from '../buildStyle';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { getTubeLock, getWingJoinTube } from '../geometry/joinTube';
@@ -248,7 +249,7 @@ export function buildWingParts(
   foil: ReturnType<typeof generateAirfoil>,
   stress: WingStressResult | null,
   applyFlex: boolean
-): { ribs: StructuralPart[]; joiner: StructuralPart | null; lockTab: StructuralPart | null; aileron: StructuralPart | null; flap: StructuralPart | null; servo: StructuralPart[] } {
+): { ribs: StructuralPart[]; joiner: StructuralPart | null; lockTab: StructuralPart | null; dihedralGauge: StructuralPart | null; aileron: StructuralPart | null; flap: StructuralPart | null; servo: StructuralPart[] } {
   const parts: StructuralPart[] = [];
   // ---- WING RIBS (+ joiner slot, spar notches, jig tabs) ----
   const halfRibs = Math.max(1, Math.floor((cfg.ribCount - 1) / 2));
@@ -689,5 +690,37 @@ export function buildWingParts(
   const aileron = ailZone ? surfacePanel(ailZone) : null;
   const flap = flapZone ? surfacePanel(flapZone) : null;
 
-  return { ribs, joiner: sparJoin || tube ? null : parts[0], lockTab: lock ? parts[sparJoin ? 0 : 1] : tubeLock ? parts[0] : null, aileron, flap, servo: servoBays.flatMap((b) => buildWingServoParts(cfg, b)) };
+  // Built-up dihedral angle gauge (jig) for setting exact wing dihedral on the building board
+  let dihedralGauge: StructuralPart | null = null;
+  if (getBuildStyle(cfg) === 'builtup' && Math.abs(cfg.dihedralDeg) >= 0.5) {
+    const rad = (Math.abs(cfg.dihedralDeg) * Math.PI) / 180;
+    const baseW = 60;
+    const footH = 12;
+    const tipH = footH + Math.round(baseW * Math.tan(rad) * 10) / 10;
+    const gSpec = resolvePartSpec(cfg, 'wing_dihedral_gauge', cfg.materials.wingRibs, cfg.ribThickness);
+    dihedralGauge = {
+      id: 'wing_dihedral_gauge',
+      label: `Mal Sudut Dihedral (${Math.abs(cfg.dihedralDeg)}°)`,
+      kind: 'wing_joiner',
+      ...gSpec,
+      outline: [
+        [0, 0],
+        [baseW, 0],
+        [baseW, tipH],
+        [0, footH],
+      ],
+      holes: [],
+      instances: [frame(Z, Y, NEG(X), new THREE.Vector3(joiner.x, joiner.yAt(0) - footH, 12))],
+    };
+  }
+
+  return {
+    ribs,
+    joiner: sparJoin || tube ? null : parts[0],
+    lockTab: lock ? parts[sparJoin ? 0 : 1] : tubeLock ? parts[0] : null,
+    dihedralGauge,
+    aileron,
+    flap,
+    servo: servoBays.flatMap((b) => buildWingServoParts(cfg, b)),
+  };
 }
