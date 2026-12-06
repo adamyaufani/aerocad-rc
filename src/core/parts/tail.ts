@@ -98,7 +98,7 @@ function latticeOpeningsEven(sMin: number, sMax: number, front: (s: number) => n
  *   half's leading edge, the bent ends go aft into a slot in each half.
  */
 export function getTailMountPlan(cfg: PlaneConfig) {
-  if (getBuildStyle(cfg) !== 'builtup') return null;
+  if (getBuildStyle(cfg) !== 'builtup' && cfg.planeType !== 'cessna172_foam') return null;
   const hg = getTailHinges(cfg);
   if (!hg.single) return null;
   const tf = getTailFrame(cfg);
@@ -174,7 +174,10 @@ export function hasFoamTail(cfg: PlaneConfig): boolean {
 export function buildTailParts(cfg: PlaneConfig): StructuralPart[] {
   if (getBuildStyle(cfg) === 'builtup') return buildLatticeTail(cfg);
   if (!hasFoamTail(cfg)) return [];
-  return buildLatticeTail(cfg).map((p) => ({ ...p, holes: [] }));
+  return buildLatticeTail(cfg).map((p) => ({
+    ...p,
+    holes: p.holes.filter((h) => h.layer !== 'LIGHTENING_HOLES'),
+  }));
 }
 
 export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {

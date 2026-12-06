@@ -256,10 +256,14 @@ describe('designer studio mode & component taxonomy', () => {
       expect(sh.holes.some((h) => h.layer === 'LIGHTENING_HOLES')).toBe(false);
     }
 
-    // Solid 5mm foam tail sheets (no lattice holes)
+    // Solid 5mm foam tail sheets (no lattice holes, but keeps FIN_TAB_SLOT) and sidewall STAB_SLOT
     const stab = m.parts.find((p) => p.id === 'tail_stab')!;
     expect(stab.thicknessMm).toBe(5);
-    expect(stab.holes).toHaveLength(0);
+    expect(stab.holes.some((h) => h.layer === 'LIGHTENING_HOLES')).toBe(false);
+    expect(stab.holes.some((h) => h.layer === 'FIN_TAB_SLOT')).toBe(true);
+    expect(leftFoam.holes.some((h) => h.layer === 'STAB_SLOT')).toBe(true);
+    const topWall = m.parts.find((p) => p.id === 'fuse_top')!;
+    expect(topWall.holes.some((h) => h.layer === 'FIN_TAB_SLOT')).toBe(true);
 
     // 3mm polyfoam wing skin sheet (2x left/right)
     const wingSkinPart = m.parts.find((p) => p.id === 'wing_skin')!;

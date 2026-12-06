@@ -212,12 +212,13 @@ exports[`preset cessna172_foam > style builtup > matches the key-numbers snapsho
 
 exports[`preset cessna172_foam > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 851,
-  "cgPctMac": 30.1,
+  "auwG": 845,
+  "cgPctMac": 27.8,
   "cutList": [
     "2x409 Wing Strut",
     "2x411 Wing Strut",
     "2x193 Pin Anti-putar Sayap",
+    "1x155 Kawat U Joiner Elevator (lurus 128 mm, kaki 14 mm)",
     "1x36 Pushrod Steering Roda Hidung (incl. Z-bend)",
     "1x1490 Main Spar",
     "1x1490 Rear Spar",
@@ -241,11 +242,12 @@ exports[`preset cessna172_foam > style hybrid > matches the key-numbers snapshot
   },
   "sheet": [
     1447,
-    2419,
+    2426,
   ],
   "sticks": [
     "wing_strut:409/411/409/411",
     "wing_pin:192/192",
+    "elev_joiner:155",
     "steer_pushrod:36",
   ],
 }
@@ -305,8 +307,8 @@ exports[`preset cessna172_v2 > style builtup > matches the key-numbers snapshot 
 
 exports[`preset cessna172_v2 > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 706,
-  "cgPctMac": 22.7,
+  "auwG": 698,
+  "cgPctMac": 18.7,
   "cutList": [
     "2x376 Wing Strut",
     "2x379 Wing Strut",
