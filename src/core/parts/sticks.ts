@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
-import { getFormerStationsX, getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
+import { getCessnaStations, getFormerStationsX, getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
 import { getFormerPoly2D, getWingRibU, getWingRootU, getWingStation3D, getWingSurfaceZones } from '../geometry/stations';
 import { getLongeronCentres, getLongeronSize, getWingStock } from './builtupStock';
 import { getFuseInnerWidth } from './fuseSides';
@@ -182,7 +182,11 @@ export function buildStickParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): 
   const s = getLongeronSize(cfg);
   if (s) {
     const podLen = getFuselagePodLength(cfg);
-    const stations = getFormerStationsX(cfg).map((x) => Math.min(Math.max(x, 0.5), podLen - 0.5));
+    const allStations = getFormerStationsX(cfg).map((x) => Math.min(Math.max(x, 0.5), podLen - 0.5));
+    const stations =
+      cfg.planeType === 'cessna172_chamfer'
+        ? allStations.filter((x) => x >= getCessnaStations(cfg).rearStepEnd - 1)
+        : allStations;
     const pieces: THREE.Vector3[][][] = [[], [], [], []];
     for (const x of stations) {
       const dims = getFuseDimsAtX(cfg, x);

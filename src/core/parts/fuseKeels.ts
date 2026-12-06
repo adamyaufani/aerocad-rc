@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { getBuildStyle } from '../buildStyle';
 import { getMaterial } from '../materials/materials';
-import { getFormerStationsX, getFuseDimsAtX } from '../geometry/fuselageShape';
+import { getCessnaStations, getFormerStationsX, getFuseDimsAtX } from '../geometry/fuselageShape';
 import { subtractPolygon } from './clipper';
 import { X, Y, Z, frame } from './frames';
 import { cleanLoop } from './polygon';
@@ -30,6 +30,11 @@ export function getKeelSpec(cfg: PlaneConfig, stations: { x: number }[]): KeelSp
   const depth = Math.max(8, Math.min(13, Math.round(cfg.fuseHeight * 0.1)));
   const xStart = stations[0].x;
   const xEnd = stations[stations.length - 1].x;
+  if (cfg.planeType === 'cessna172_chamfer') {
+    const xTailStart = getCessnaStations(cfg).rearStepEnd;
+    const top: [number, number][] = [[Math.max(cfg.wingOffsetX + cfg.rootChord + 2, xTailStart), xEnd]];
+    return { t, depth, slotFrac: 0.52, bottom: [xTailStart, xEnd], top: top.filter(([a, b]) => b - a >= 35) };
+  }
   const top: [number, number][] =
     cfg.wingMount === 'high'
       ? [
@@ -67,6 +72,8 @@ export function buildFuseKeels(
 ): StructuralPart[] {
   if (getBuildStyle(cfg) !== 'builtup' || cfg.fuseShape === 'box') return [];
   if (stations.length < 3) return [];
+  const spec = getKeelSpec(cfg, stations);
+  if (!spec) return [];
 
   const material = cfg.materials.fuselage;
   const t = getMaterial(material).thicknessMm;
@@ -133,23 +140,23 @@ export function buildFuseKeels(
   };
 
   const out: StructuralPart[] = [];
-  const xStart = stations[0].x;
-  const xEnd = stations[stations.length - 1].x;
-
-  // 1. Full-length Bottom Keel (nose firewall -> tail post)
-  const botKeel = makeKeel('fuse_keel_bot', 'Bottom Keel (Lunas Bawah)', xStart, xEnd, 'bottom');
-  if (botKeel) out.push(botKeel);
+  if (spec.bottom) {
+    const botKeel = makeKeel('fuse_keel_bot', 'Bottom Keel (Lunas Bawah)', spec.bottom[0], spec.bottom[1], 'bottom');
+    if (botKeel) out.push(botKeel);
+  }
 
   // 2. Top Keel: on high-wing planes, split around the wing saddle so it never collides with the wing
   if (cfg.wingMount === 'high') {
+    const xStart = stations[0].x;
+    const xEnd = stations[stations.length - 1].x;
     const fwdEnd = cfg.wingOffsetX - 2;
-    const aftStart = cfg.wingOffsetX + cfg.rootChord + 2;
-    const topFwd = makeKeel('fuse_keel_top_fwd', 'Top Keel Depan (Cowl)', xStart, fwdEnd, 'top');
+    const aftStart = Math.max(cfg.wingOffsetX + cfg.rootChord + 2, spec.bottom ? spec.bottom[0] : xStart);
+    const topFwd = cfg.planeType === 'cessna172_chamfer' ? null : makeKeel('fuse_keel_top_fwd', 'Top Keel Depan (Cowl)', xStart, fwdEnd, 'top');
     const topAft = makeKeel('fuse_keel_top_aft', 'Top Keel Belakang (Spine)', aftStart, xEnd, 'top');
     if (topFwd) out.push(topFwd);
     if (topAft) out.push(topAft);
-  } else {
-    const topKeel = makeKeel('fuse_keel_top', 'Top Keel (Punggung Atas)', xStart, xEnd, 'top');
+  } else if (spec.top.length > 0) {
+    const topKeel = makeKeel('fuse_keel_top', 'Top Keel (Punggung Atas)', spec.top[0][0], spec.top[0][1], 'top');
     if (topKeel) out.push(topKeel);
   }
 

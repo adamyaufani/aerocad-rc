@@ -101,7 +101,9 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     const dims = getFuseDimsAtX(cfg, x);
     // Between the side walls (when present) the former is narrower than the skin line
     const fw = getFuseInnerWidth(cfg, x);
-    let outline = getFormerPoly2D(fw, dims.h, 0, cfg.fuseShape).map(([pz, py]) => [pz, py] as Vec2);
+    const formerShape =
+      cfg.planeType === 'cessna172_chamfer' && x <= (cessna?.rearStepEnd ?? Infinity) + 1 ? 'box' : cfg.fuseShape;
+    let outline = getFormerPoly2D(fw, dims.h, 0, formerShape).map(([pz, py]) => [pz, py] as Vec2);
     if (lowTop !== null) outline = cleanLoop(clipV(outline, -Infinity, lowTop - dims.zc));
     // Cessna kit: the low side wall stops below the deck line; above it the former widens to the full
     // body width (balsa sheeting lands on it), so it stands at the real nose / cabin height
@@ -121,10 +123,12 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
       outline = cleanLoop(clipV(outline, -Infinity, cessna.cowlTop - dims.zc));
     }
     const holes: PartHole[] = [];
-    if (longeron) {
-      if (cfg.fuseShape === 'box') outline = notchedBoxOutline(fw, dims.h, longeron);
+    const hasLongeron =
+      longeron && (cfg.planeType !== 'cessna172_chamfer' || x > (cessna?.rearStepEnd ?? -Infinity) + 1);
+    if (hasLongeron) {
+      if (formerShape === 'box') outline = notchedBoxOutline(fw, dims.h, longeron);
       else
-        for (const [cu, cv] of getLongeronCentres(outline, fw, dims.h, cfg.fuseShape, longeron))
+        for (const [cu, cv] of getLongeronCentres(outline, fw, dims.h, formerShape, longeron))
           holes.push({ shape: 'square', cx: cu, cy: cv, w: longeron + SLOT_CLEARANCE_MM, h: longeron + SLOT_CLEARANCE_MM, layer: 'LONGERON_SLOT' });
     }
     // Cessna kit cowl formers (firewall to windshield base): rounded crown from the side-wall top to the

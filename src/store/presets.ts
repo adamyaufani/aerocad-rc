@@ -723,10 +723,12 @@ const CESSNA_CHAMFER: PresetMeta = {
   config: {
     ...structuredClone(BASE_PRESETS.cessna172.config),
     planeType: 'cessna172_chamfer',
-    name: 'Skyhawk 172 Chamfered (1425)',
+    name: 'Skyhawk 172 Chamfered (1500)',
     buildStyle: 'builtup',
     fuseShape: 'chamfered',
-    wingspan: 1425,
+    wingspan: 1500,
+    rootChord: 210,
+    fuseLength: 995,
   },
 };
 
