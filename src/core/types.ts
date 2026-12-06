@@ -312,6 +312,14 @@ export interface PlaneConfig {
   tailTaperSide?: number;
   /** Cross-section scale at the firewall (cowl size). Default 0.48; ~0.8 gives a blunt bush-plane cowl. */
   noseCowlScale?: number;
+  /** Plan-view (top) nose tip width fraction of body width (0.2..1). Defaults to noseCowlScale. */
+  noseTaperPlan?: number;
+  /** Side-view upper nose tip height fraction (0..1; 1 = level top line). */
+  noseTopTaper?: number;
+  /** Side-view lower nose tip depth fraction (0..1; 1 = flat belly). */
+  noseBotTaper?: number;
+  /** Nose profile curve from tip to cabin: 'rounded' (elliptical, default) or 'square' (straight/faceted taper). */
+  noseTipStyle?: 'rounded' | 'square';
   /** 0…1: how much of the tail-cone height taper comes from the bottom (1 = level top line). Absent = legacy. */
   tailUpsweep?: number;
   formerCount: number;

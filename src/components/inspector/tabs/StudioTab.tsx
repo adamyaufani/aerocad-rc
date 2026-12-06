@@ -224,9 +224,47 @@ export const StudioTab: React.FC<{
       {/* MICRO-GEOMETRY: FUSELAGE & CANOPY */}
       <div className="panel-section">
         <div className="section-header">
-          <span className="section-title">Micro-Geometry: Fuselage &amp; Canopy</span>
+          <span className="section-title">Micro-Geometry: Fuselage &amp; Nose</span>
+        </div>
+        <div className="select-row">
+          <label>Nose Tip Style</label>
+          <div className="pill-group" style={{ width: 170 }}>
+            {(['rounded', 'square'] as const).map((t) => (
+              <button
+                key={t}
+                className={`pill-btn ${(cfg.noseTipStyle ?? 'rounded') === t ? 'active' : ''}`}
+                onClick={() => updateConfig({ noseTipStyle: t })}
+              >
+                {t.toUpperCase()}
+              </button>
+            ))}
+          </div>
         </div>
         <SliderControl label="Nose Length" value={cfg.noseLength} min={50} max={360} step={5} unit=" mm" onChange={(v) => updateConfig({ noseLength: v })} />
+        <SliderControl
+          label="Nose Taper (Plan/Top)"
+          value={Number((cfg.noseTaperPlan ?? cfg.noseCowlScale ?? 0.48).toFixed(2))}
+          min={0.2}
+          max={1}
+          step={0.02}
+          onChange={(v) => updateConfig({ noseTaperPlan: v })}
+        />
+        <SliderControl
+          label="Nose Top Taper (Side)"
+          value={Number((cfg.noseTopTaper ?? cfg.noseCowlScale ?? 0.48).toFixed(2))}
+          min={0.05}
+          max={1}
+          step={0.02}
+          onChange={(v) => updateConfig({ noseTopTaper: v })}
+        />
+        <SliderControl
+          label="Nose Bottom Taper (Side)"
+          value={Number((cfg.noseBotTaper ?? cfg.noseCowlScale ?? 0.48).toFixed(2))}
+          min={0.05}
+          max={1}
+          step={0.02}
+          onChange={(v) => updateConfig({ noseBotTaper: v })}
+        />
         <SliderControl label="Nose Cowl Scale" value={Number((cfg.noseCowlScale ?? 0.48).toFixed(2))} min={0.35} max={0.95} step={0.02} onChange={(v) => updateConfig({ noseCowlScale: v })} />
         {isCessnaKit(cfg) && (
           <SliderControl

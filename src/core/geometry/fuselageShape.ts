@@ -224,13 +224,15 @@ function baseFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; z
       wScale = V2_NOSE_W + (0.94 - V2_NOSE_W) * e;
     } else if (x <= cowlEnd) {
       const k = Math.min(1, Math.max(0, x / Math.max(cowlEnd, 1)));
-      const ell = Math.sqrt(1 - (1 - k) * (1 - k));
-      // Rounded cowling nose: front spinner sits near cowl centreline, swells smoothly to cowl deck & belly
-      const frontTop = cowlTop * (0.45 + 0.55 * n0);
-      const frontBot = -H * 0.50 * (0.45 + 0.55 * n0);
+      const ell = (cfg.noseTipStyle ?? 'rounded') === 'square' ? k : Math.sqrt(1 - (1 - k) * (1 - k));
+      const w0 = cfg.noseTaperPlan ?? n0;
+      const frontTop =
+        cfg.noseTopTaper !== undefined ? cowlTop * cfg.noseTopTaper : cowlTop * (0.45 + 0.55 * n0);
+      const frontBot =
+        cfg.noseBotTaper !== undefined ? -H * 0.5 * cfg.noseBotTaper : -H * 0.5 * (0.45 + 0.55 * n0);
       yTop = frontTop + (cowlTop - frontTop) * ell;
       yBot = frontBot + (-H * 0.48 - frontBot) * ell;
-      wScale = n0 + (0.94 - n0) * ell;
+      wScale = w0 + (0.94 - w0) * ell;
     } else if (x <= wingStart) {
       // Windshield ramp up to the high-wing cabin roof
       const s = smoothstep((x - cowlEnd) / Math.max(wingStart - cowlEnd, 1));
@@ -270,13 +272,23 @@ function baseFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; z
   let zShift = 0;
 
   if (x <= nose) {
-    // Elliptical nose: rounded bulb at the firewall, zero slope where it meets the cabin (no kink)
+    // Nose: elliptical ('rounded') or straight faceted ('square'), with independent plan/top/bottom taper
     const k = Math.min(1, Math.max(0, x / Math.max(nose, 1)));
-    const smooth = Math.sqrt(1 - (1 - k) * (1 - k));
+    const smooth = (cfg.noseTipStyle ?? 'rounded') === 'square' ? k : Math.sqrt(1 - (1 - k) * (1 - k));
     const n0 = cfg.noseCowlScale ?? 0.48;
-    wScale = n0 + (1 - n0) * smooth;
-    hScale = n0 + (1 - n0) * smooth;
-    zShift = -H * 0.06 * ((1 - n0) / 0.52) * (1 - smooth);
+    const w0 = cfg.noseTaperPlan ?? n0;
+    wScale = w0 + (1 - w0) * smooth;
+    if (cfg.noseTopTaper !== undefined || cfg.noseBotTaper !== undefined) {
+      const yTopFront = (H / 2) * (cfg.noseTopTaper ?? n0);
+      const yBotFront = -(H / 2) * (cfg.noseBotTaper ?? n0);
+      const yTop = yTopFront + (H / 2 - yTopFront) * smooth;
+      const yBot = yBotFront + (-H / 2 - yBotFront) * smooth;
+      hScale = Math.max(0.12, (yTop - yBot) / Math.max(H, 1));
+      zShift = (yTop + yBot) / 2;
+    } else {
+      hScale = n0 + (1 - n0) * smooth;
+      zShift = -H * 0.06 * ((1 - n0) / 0.52) * (1 - smooth);
+    }
   } else if (x > wingEnd) {
     // Tail cone. With a tail: smoothstep, blending tangentially out of the wing section and into the
     // tail post. Tailless pod: convex (ease-in, tangent at the wing, closing faster toward the end); a

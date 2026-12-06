@@ -3,7 +3,7 @@ import { selectIsDirty, usePlaneStore } from '../../store/usePlaneStore';
 import { PLANE_PRESETS, WING_VARIANTS } from '../../store/presets';
 import { computeModel } from '../model';
 import { computeWeightAndBalance } from '../aero/weightAndBalance';
-import { setWingNoseReach } from '../geometry/fuselageShape';
+import { getFuseDimsAtX, setWingNoseReach } from '../geometry/fuselageShape';
 import { COMPONENT_TAXONOMY } from '../studio/taxonomy';
 import { formatPresetTsSnippet, formatSpecSheetMarkdown } from '../studio/releaseExport';
 import { solveAerodynamics } from '../aero/aerodynamics';
@@ -153,5 +153,21 @@ describe('designer studio mode & component taxonomy', () => {
     expect(spec).toContain(`# ${cfg.name}`);
     expect(spec).toContain('Recommended Electronics');
     expect(spec).toContain('Laser Sheet & Stock Cut List');
+  });
+
+  it('applies independent nose plan/top/bottom tapers and square/rounded tip style', () => {
+    const base = PLANE_PRESETS.flying_wing.config;
+    const sculpted = {
+      ...base,
+      noseTipStyle: 'square' as const,
+      noseTaperPlan: 0.3,
+      noseTopTaper: 0.9,
+      noseBotTaper: 0.2,
+    };
+    const d0 = getFuseDimsAtX(sculpted, 0);
+    const dMid = getFuseDimsAtX(sculpted, sculpted.noseLength * 0.5);
+    expect(d0.w).toBeCloseTo(base.fuseWidth * 0.3, 1);
+    expect(d0.zc).toBeGreaterThan(0); // level top (0.9) + swept-up chin (0.2) shifts centre up
+    expect(dMid.w).toBeCloseTo(base.fuseWidth * (0.3 + 1) / 2, 1); // linear square taper at midpoint
   });
 });
