@@ -283,6 +283,18 @@ describe('designer studio mode & component taxonomy', () => {
       }
     }
 
+    const overRows = new Map<string, Set<number>>();
+    for (const p of packed.parts) {
+      const r0 = Math.floor(p.y / 273);
+      const r1 = Math.floor((p.y + p.h) / 273);
+      const s = overRows.get(p.material) ?? new Set<number>();
+      for (let r = r0; r <= r1; r++) s.add(r);
+      overRows.set(p.material, s);
+    }
+    const foamRows = overRows.get('polyfoam_5mm') ?? new Set();
+    const plyRows = overRows.get('plywood_3mm') ?? new Set();
+    for (const r of plyRows) expect(foamRows.has(r)).toBe(false);
+
     const pdfBytes = await generateTiledA4PDF(cfg);
     expect(pdfBytes.length).toBeGreaterThan(1000);
     expect(String.fromCharCode(...pdfBytes.slice(0, 5))).toBe('%PDF-');

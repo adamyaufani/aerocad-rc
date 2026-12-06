@@ -562,91 +562,112 @@ export function buildPackedA4Layout(cfg: PlaneConfig, tileWmm = 186, tileHmm = 2
   const fitsSingleTile = (w: number, h: number) =>
     (w <= tileWmm - pad * 2 && h <= tileHmm - pad * 2) || (h <= tileWmm - pad * 2 && w <= tileHmm - pad * 2);
 
-  const sorted = [...base.parts].sort((a, b) => {
-    const ma = fitsSingleTile(a.w, a.h) ? 0 : 1;
-    const mb = fitsSingleTile(b.w, b.h) ? 0 : 1;
-    if (ma !== mb) return mb - ma;
-    return b.w * b.h - a.w * a.h;
-  });
+  // Group parts by material so different materials (e.g. Polyfoam 5mm vs Plywood 3mm) start on
+  // separate A4 page rows and are never mixed on the same cutting sheet.
+  const groups = new Map<MaterialId, Part2D[]>();
+  for (const p of base.parts) {
+    const arr = groups.get(p.material) ?? [];
+    arr.push(p);
+    groups.set(p.material, arr);
+  }
+  const orderedGroups = [...groups.values()].sort(
+    (a, b) => b.reduce((s, p) => s + p.w * p.h, 0) - a.reduce((s, p) => s + p.w * p.h, 0),
+  );
 
   type Rect = { x: number; y: number; w: number; h: number };
-  let free: Rect[] = [{ x: pad, y: pad, w: sheetW - pad * 2, h: 100000 }];
   const placed: Part2D[] = [];
+  let groupStartY = 0;
 
-  for (const part of sorted) {
-    const singleTile = fitsSingleTile(part.w, part.h);
-    const rot90 = rotatePart2D90(part);
-    const variants: Part2D[] = Math.abs(part.w - part.h) < 1 ? [part] : [part, rot90];
+  for (const groupParts of orderedGroups) {
+    const sorted = [...groupParts].sort((a, b) => {
+      const ma = fitsSingleTile(a.w, a.h) ? 0 : 1;
+      const mb = fitsSingleTile(b.w, b.h) ? 0 : 1;
+      if (ma !== mb) return mb - ma;
+      return b.w * b.h - a.w * a.h;
+    });
 
-    let best: { variant: Part2D; x: number; y: number; bw: number; bh: number; cross: number; row: number; waste: number } | null = null;
-    const tryPos = (variant: Part2D, nx: number, ny: number, bw: number, bh: number, fr: Rect) => {
-      if (nx < fr.x - 1e-6 || ny < fr.y - 1e-6 || nx + bw > fr.x + fr.w + 1e-6 || ny + bh > fr.y + fr.h + 1e-6) return;
-      const crossX = Math.floor(nx / tileWmm) !== Math.floor((nx + variant.w) / tileWmm) ? 1 : 0;
-      const crossY = Math.floor(ny / tileHmm) !== Math.floor((ny + variant.h) / tileHmm) ? 1 : 0;
-      const cross = singleTile ? crossX + crossY : 0;
-      const row = Math.floor(ny / tileHmm);
-      const waste = fr.w * fr.h - bw * bh;
-      if (
-        !best ||
-        cross < best.cross ||
-        (cross === best.cross &&
-          (row < best.row ||
-            (row === best.row && (ny < best.y - 0.5 || (Math.abs(ny - best.y) <= 0.5 && (nx < best.x - 0.5 || (Math.abs(nx - best.x) <= 0.5 && waste < best.waste)))))))
-      ) {
-        best = { variant, x: nx, y: ny, bw, bh, cross, row, waste };
-      }
-    };
+    let free: Rect[] = [{ x: pad, y: groupStartY + pad, w: sheetW - pad * 2, h: 100000 }];
+    const groupPlaced: Part2D[] = [];
 
-    for (const variant of variants) {
-      const bw = variant.w + gap;
-      const bh = variant.h + gap;
-      for (const fr of free) {
-        if (bw > fr.w + 1e-6 || bh > fr.h + 1e-6) continue;
-        tryPos(variant, fr.x, fr.y, bw, bh, fr);
-        if (singleTile) {
-          const nextTileX = Math.ceil(fr.x / tileWmm) * tileWmm + pad;
-          const nextTileY = Math.ceil(fr.y / tileHmm) * tileHmm + pad;
-          tryPos(variant, nextTileX, fr.y, bw, bh, fr);
-          tryPos(variant, fr.x, nextTileY, bw, bh, fr);
-          tryPos(variant, nextTileX, nextTileY, bw, bh, fr);
+    for (const part of sorted) {
+      const singleTile = fitsSingleTile(part.w, part.h);
+      const rot90 = rotatePart2D90(part);
+      const variants: Part2D[] = Math.abs(part.w - part.h) < 1 ? [part] : [part, rot90];
+
+      let best: { variant: Part2D; x: number; y: number; bw: number; bh: number; cross: number; row: number; waste: number } | null = null;
+      const tryPos = (variant: Part2D, nx: number, ny: number, bw: number, bh: number, fr: Rect) => {
+        if (nx < fr.x - 1e-6 || ny < fr.y - 1e-6 || nx + bw > fr.x + fr.w + 1e-6 || ny + bh > fr.y + fr.h + 1e-6) return;
+        const crossX = Math.floor(nx / tileWmm) !== Math.floor((nx + variant.w) / tileWmm) ? 1 : 0;
+        const crossY = Math.floor(ny / tileHmm) !== Math.floor((ny + variant.h) / tileHmm) ? 1 : 0;
+        const cross = singleTile ? crossX + crossY : 0;
+        const row = Math.floor(ny / tileHmm);
+        const waste = fr.w * fr.h - bw * bh;
+        if (
+          !best ||
+          cross < best.cross ||
+          (cross === best.cross &&
+            (row < best.row ||
+              (row === best.row && (ny < best.y - 0.5 || (Math.abs(ny - best.y) <= 0.5 && (nx < best.x - 0.5 || (Math.abs(nx - best.x) <= 0.5 && waste < best.waste)))))))
+        ) {
+          best = { variant, x: nx, y: ny, bw, bh, cross, row, waste };
+        }
+      };
+
+      for (const variant of variants) {
+        const bw = variant.w + gap;
+        const bh = variant.h + gap;
+        for (const fr of free) {
+          if (bw > fr.w + 1e-6 || bh > fr.h + 1e-6) continue;
+          tryPos(variant, fr.x, fr.y, bw, bh, fr);
+          if (singleTile) {
+            const nextTileX = Math.ceil(fr.x / tileWmm) * tileWmm + pad;
+            const nextTileY = Math.ceil(fr.y / tileHmm) * tileHmm + pad;
+            tryPos(variant, nextTileX, fr.y, bw, bh, fr);
+            tryPos(variant, fr.x, nextTileY, bw, bh, fr);
+            tryPos(variant, nextTileX, nextTileY, bw, bh, fr);
+          }
         }
       }
-    }
 
-    const fallbackY = Math.max(...placed.map((q) => q.y + q.h + gap), pad);
-    const chosen = best ?? {
-      variant: part.w <= sheetW - pad * 2 ? part : rot90.w <= sheetW - pad * 2 ? rot90 : part,
-      x: pad,
-      y: fallbackY,
-      bw: part.w + gap,
-      bh: part.h + gap,
-    };
-    placed.push(translatePart2D(chosen.variant, chosen.x, chosen.y));
+      const fallbackY = Math.max(...groupPlaced.map((q) => q.y + q.h + gap), groupStartY + pad);
+      const chosen = best ?? {
+        variant: part.w <= sheetW - pad * 2 ? part : rot90.w <= sheetW - pad * 2 ? rot90 : part,
+        x: pad,
+        y: fallbackY,
+        bw: part.w + gap,
+        bh: part.h + gap,
+      };
+      const placedPart = translatePart2D(chosen.variant, chosen.x, chosen.y);
+      groupPlaced.push(placedPart);
+      placed.push(placedPart);
 
-    const px0 = chosen.x;
-    const py0 = chosen.y;
-    const px1 = chosen.x + chosen.bw;
-    const py1 = chosen.y + chosen.bh;
-    const nextFree: Rect[] = [];
-    for (const fr of free) {
-      const fx1 = fr.x + fr.w;
-      const fy1 = fr.y + fr.h;
-      if (px1 <= fr.x || px0 >= fx1 || py1 <= fr.y || py0 >= fy1) {
-        nextFree.push(fr);
-        continue;
+      const px0 = chosen.x;
+      const py0 = chosen.y;
+      const px1 = chosen.x + chosen.bw;
+      const py1 = chosen.y + chosen.bh;
+      const nextFree: Rect[] = [];
+      for (const fr of free) {
+        const fx1 = fr.x + fr.w;
+        const fy1 = fr.y + fr.h;
+        if (px1 <= fr.x || px0 >= fx1 || py1 <= fr.y || py0 >= fy1) {
+          nextFree.push(fr);
+          continue;
+        }
+        if (px0 > fr.x) nextFree.push({ x: fr.x, y: fr.y, w: px0 - fr.x, h: fr.h });
+        if (px1 < fx1) nextFree.push({ x: px1, y: fr.y, w: fx1 - px1, h: fr.h });
+        if (py0 > fr.y) nextFree.push({ x: fr.x, y: fr.y, w: fr.w, h: py0 - fr.y });
+        if (py1 < fy1) nextFree.push({ x: fr.x, y: py1, w: fr.w, h: fy1 - py1 });
       }
-      if (px0 > fr.x) nextFree.push({ x: fr.x, y: fr.y, w: px0 - fr.x, h: fr.h });
-      if (px1 < fx1) nextFree.push({ x: px1, y: fr.y, w: fx1 - px1, h: fr.h });
-      if (py0 > fr.y) nextFree.push({ x: fr.x, y: fr.y, w: fr.w, h: py0 - fr.y });
-      if (py1 < fy1) nextFree.push({ x: fr.x, y: py1, w: fr.w, h: fy1 - py1 });
+      free = nextFree.filter(
+        (a, i) =>
+          a.w > 6 &&
+          a.h > 6 &&
+          !nextFree.some((b, j) => i !== j && b.x <= a.x + 1e-4 && b.y <= a.y + 1e-4 && b.x + b.w >= a.x + a.w - 1e-4 && b.y + b.h >= a.y + a.h - 1e-4),
+      );
     }
-    // Prune rectangles wholly contained inside another free rectangle
-    free = nextFree.filter(
-      (a, i) =>
-        a.w > 6 &&
-        a.h > 6 &&
-        !nextFree.some((b, j) => i !== j && b.x <= a.x + 1e-4 && b.y <= a.y + 1e-4 && b.x + b.w >= a.x + a.w - 1e-4 && b.y + b.h >= a.y + a.h - 1e-4),
-    );
+
+    const groupMaxY = Math.max(...groupPlaced.map((p) => p.y + p.h + pad), groupStartY + tileHmm);
+    groupStartY = Math.ceil(groupMaxY / tileHmm) * tileHmm;
   }
 
   const maxY = Math.max(...placed.map((p) => p.y + p.h + pad), tileHmm);

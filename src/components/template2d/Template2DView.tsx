@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, Eye, EyeOff, FileText, Grid3x3, Map, RotateCcw, RotateCw, Scissors, ZoomIn, ZoomOut } from 'lucide-react';
-import { usePlaneStore } from '../../store/usePlaneStore';
+import { Download, Eye, EyeOff, FileText, Grid3x3, Map, RotateCcw, RotateCw, Save, Scissors, ZoomIn, ZoomOut } from 'lucide-react';
+import { selectIsDirty, usePlaneStore } from '../../store/usePlaneStore';
 import {
   applyLayout2DOverrides,
   build2DCuttingLayout,
@@ -31,6 +31,10 @@ export const Template2DView: React.FC<Template2DViewProps> = ({
 }) => {
   const cfg = usePlaneStore((s) => s.config);
   const updateConfig = usePlaneStore((s) => s.updateConfig);
+  const isDirty = usePlaneStore(selectIsDirty);
+  const activeDesignId = usePlaneStore((s) => s.activeDesignId);
+  const saveDesign = usePlaneStore((s) => s.saveDesign);
+  const saveDesignAs = usePlaneStore((s) => s.saveDesignAs);
   const [subMode, setSubMode] = useState<'parts' | 'plan'>('parts');
   const [packMode, setPackMode] = useState(true);
   const [zoom, setZoom] = useState(1.0);
@@ -257,6 +261,16 @@ export const Template2DView: React.FC<Template2DViewProps> = ({
             <ZoomIn size={13} />
           </button>
 
+          <button
+            className="btn btn-sm"
+            disabled={!!activeDesignId && !isDirty}
+            onClick={() => {
+              if (!saveDesign()) saveDesignAs(cfg.name);
+            }}
+            title="Simpan perubahan (Cmd/Ctrl+S)"
+          >
+            <Save size={13} /> {isDirty || !activeDesignId ? 'Simpan*' : 'Tersimpan'}
+          </button>
           <button className="btn btn-sm" onClick={onExportPlanPDF}>
             <Map size={13} /> Plan PDF
           </button>

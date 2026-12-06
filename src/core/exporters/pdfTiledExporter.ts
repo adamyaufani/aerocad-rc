@@ -1,4 +1,5 @@
 import type { PlaneConfig } from '../types';
+import { getMaterial } from '../materials/materials';
 import { buildPackedA4Layout } from './layout2d';
 
 const MM_TO_PT = 72 / 25.4;
@@ -144,8 +145,9 @@ export async function generateTiledA4PDF(cfg: PlaneConfig): Promise<Uint8Array> 
       }
 
       // Page Tile Header in top margin
+      const mats = [...new Set(tileParts.map((p) => getMaterial(p.material).shortName))].join(', ');
       page.drawText(
-        `AeroCAD 1:1 Tiled Print — ${cfg.name} | Page R${r + 1}-C${c + 1} (of ${rows}x${cols}) | Bleed ${bleedMm}mm | Print 100%`,
+        `AeroCAD 1:1 — ${cfg.name} | ${mats || 'Sheet'} | R${r + 1}-C${c + 1} (${rows}x${cols}) | Bleed ${bleedMm}mm | 100%`,
         {
           x: padMm * MM_TO_PT,
           y: (pageHmm - 5.5) * MM_TO_PT,
