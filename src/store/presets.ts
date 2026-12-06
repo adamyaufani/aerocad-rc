@@ -719,13 +719,14 @@ const CESSNA_CHAMFER_DECK: PresetMeta = {
 const CESSNA_CHAMFER: PresetMeta = {
   type: 'cessna172_chamfer',
   title: 'Cessna 172 (Chamfered)',
-  subtitle: 'Balsa chamfered oktagonal: wall kabin full + pintu, wall ekor parsial, keel & longeron',
+  subtitle: 'Balsa chamfered oktagonal: wall kabin full + pintu, ekor full rangka keel & longeron',
   config: {
     ...structuredClone(BASE_PRESETS.cessna172.config),
     planeType: 'cessna172_chamfer',
-    name: 'Skyhawk 172 Chamfered (1400)',
+    name: 'Skyhawk 172 Chamfered (1425)',
     buildStyle: 'builtup',
     fuseShape: 'chamfered',
+    wingspan: 1425,
   },
 };
 

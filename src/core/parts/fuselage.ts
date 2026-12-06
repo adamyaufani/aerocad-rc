@@ -394,7 +394,8 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     // of the wing (checked across the former's thickness). End formers sit flush with the sheet ends;
     // a motor-box firewall still keys in, its tabs sitting in open notches at the walls' front edge (the v2
     // laminated firewall stands inside the walls, which run on round the motor).
-    if (sideT && (i > 0 || (isFirewall && (box || layers > 1))) && i < n - 1) {
+    const hasSideAtX = sideT && (cfg.planeType !== 'cessna172_chamfer' || x <= (cessna?.rearStepEnd ?? Infinity) + 1);
+    if (hasSideAtX && (i > 0 || (isFirewall && (box || layers > 1))) && i < n - 1) {
       let wLow = Infinity;
       let wHigh = -Infinity;
       for (const dx of [-t / 2 - 1, 0, t / 2 + 1]) {
@@ -463,7 +464,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
       for (const u of tray.tabU) sideSlots.push({ x: tray.x0 + u, t: tray.tabLen, yc: tray.yMid, h: tray.t });
   }
   // The stab slides through a slot in each side wall (from its leading edge at the wall to the cut-back)
-  if (tailMount && sideT) {
+  if (tailMount && sideT && cfg.planeType !== 'cessna172_chamfer') {
     const sb = tailMount.stab;
     const zw = getFuseDimsAtX(cfg, sb.x0).w / 2;
     const st = stabStation(getTailFrame(cfg), Math.min(1, zw / Math.max(cfg.hStabSpan / 2, 1)));
