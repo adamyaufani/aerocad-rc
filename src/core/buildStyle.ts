@@ -42,12 +42,15 @@ export function applyBuildStyle(cfg: PlaneConfig, style: BuildStyle): PlaneConfi
   const { fuseSkin: _drop, ...rest } = cfg.materials;
   void _drop;
   const foamy = (id: string) => id === 'film_covering' || id === 'balsa_3mm';
+  const wingRibs = foamy(cfg.materials.wingRibs) ? 'polyfoam_5mm' : cfg.materials.wingRibs;
   return {
     ...cfg,
     buildStyle: 'hybrid',
+    ribThickness: wingRibs === 'polyfoam_5mm' ? 5 : cfg.ribThickness,
     materials: {
       ...rest,
       wingSkin: foamy(cfg.materials.wingSkin) ? 'polyfoam_5mm' : cfg.materials.wingSkin,
+      wingRibs,
       fuselage: foamy(cfg.materials.fuselage) ? 'polyfoam_5mm' : cfg.materials.fuselage,
       tail: foamy(cfg.materials.tail) ? 'polyfoam_5mm' : cfg.materials.tail,
     },

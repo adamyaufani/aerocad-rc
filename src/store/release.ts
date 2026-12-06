@@ -7,7 +7,7 @@ import { MODEL_STATUS, type ModelStatus } from './presets';
  */
 export const STYLE_STATUS: Record<BuildStyle, Exclude<ModelStatus, 'hidden'>> = {
   builtup: 'ready',
-  hybrid: 'soon',
+  hybrid: 'ready',
 };
 
 const PREVIEW_KEY = 'aerocad.preview';
