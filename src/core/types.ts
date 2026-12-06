@@ -342,6 +342,10 @@ export interface PlaneConfig {
   // Tail (Empennage)
   hasTail: boolean;
   hasTwinBoom: boolean;
+  /** Empennage configuration for tailed aircraft: 'conventional' (default), 't_tail', or 'v_tail'. */
+  tailType?: 'conventional' | 't_tail' | 'v_tail';
+  /** V-Tail dihedral angle per side from horizontal (degrees, default 38). */
+  vTailAngleDeg?: number;
   hStabSpan: number;
   hStabChord: number;
   vStabHeight: number;

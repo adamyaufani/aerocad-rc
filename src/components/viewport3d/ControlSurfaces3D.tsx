@@ -98,8 +98,12 @@ export const ControlSurfaces3D: React.FC<{ stress: WingStressResult; applyFlex: 
 
   const hinges = useMemo(() => getTailHinges(cfg), [cfg]);
   const elevHingeX = hinges.xElev;
-  const elevChord = Math.max(8, tail.L - elevHingeX);
+  const elevChord = Math.max(8, tail.hX + tail.c0 - elevHingeX);
   const elevHalf = Math.max(20, tail.hHalf * 0.92);
+  const isVTail = tail.tailType === 'v_tail';
+  const vTailSin = isVTail ? Math.sin(tail.vTailAngleRad) : 0;
+  const vTailCos = isVTail ? Math.cos(tail.vTailAngleRad) : 1;
+  const vTailSpan = isVTail ? elevHalf / Math.max(0.5, vTailCos) : elevHalf;
 
   const rudMidV = (hinges.rudVMin + hinges.rudVMax) / 2;
   const rudChord = hinges.rudChordAt(rudMidV);
@@ -133,9 +137,17 @@ export const ControlSurfaces3D: React.FC<{ stress: WingStressResult; applyFlex: 
     const aft = new THREE.Vector3(1, 0, 0);
     for (const a of ailerons) addHingesAlong(`hinge_${a.key}`, a.h0, a.h1, aft);
     if (tail.hasStab) {
-      elevSpans.forEach(([z0, z1], k) =>
-        addHingesAlong(`hinge_elev_${k}`, new THREE.Vector3(elevHingeX, tail.hY, z0), new THREE.Vector3(elevHingeX, tail.hY, z1), aft)
-      );
+      if (isVTail) {
+        for (const side of [-1, 1] as const) {
+          const p0 = new THREE.Vector3(elevHingeX, tail.hY + 4 * vTailSin, side * 4 * vTailCos);
+          const p1 = new THREE.Vector3(elevHingeX, tail.hY + vTailSpan * vTailSin, side * vTailSpan * vTailCos);
+          addHingesAlong(`hinge_vtail_${side}`, side === 1 ? p0 : p1, side === 1 ? p1 : p0, aft);
+        }
+      } else {
+        elevSpans.forEach(([z0, z1], k) =>
+          addHingesAlong(`hinge_elev_${k}`, new THREE.Vector3(elevHingeX, tail.hY, z0), new THREE.Vector3(elevHingeX, tail.hY, z1), aft)
+        );
+      }
     }
     if (tail.hasFin && hinges.hasRudder) {
       const halfGap = hinges.gap / 2;
@@ -149,7 +161,7 @@ export const ControlSurfaces3D: React.FC<{ stress: WingStressResult; applyFlex: 
       });
     }
     return items;
-  }, [ailerons, tail, elevHingeX, elevSpans, hinges, rudHingeY0, rudHingeY1, finZs]);
+  }, [ailerons, tail, elevHingeX, elevSpans, hinges, rudHingeY0, rudHingeY1, finZs, isVTail, vTailSin, vTailCos, vTailSpan]);
 
   return (
     <group>
@@ -176,21 +188,39 @@ export const ControlSurfaces3D: React.FC<{ stress: WingStressResult; applyFlex: 
           />
         ))}
 
-      {/* Elevator (H-Stab) */}
+      {/* Elevator (H-Stab) or Ruddervators (V-Tail) */}
       {anyActive &&
         tail.hasStab &&
-        elevSpans.map(([z0, z1]) => (
-          <HingedFlap
-            key={`elev_${z0}`}
-            h0={new THREE.Vector3(elevHingeX, tail.hY, z0)}
-            h1={new THREE.Vector3(elevHingeX, tail.hY, z1)}
-            aftDir={new THREE.Vector3(1, 0, 0)}
-            chordMm={elevChord}
-            thickMm={4.5}
-            angleDeg={-pitch * 25}
-            active={Math.abs(pitch) > 0.01}
-          />
-        ))}
+        (isVTail
+          ? ([-1, 1] as const).map((side) => {
+              const p0 = new THREE.Vector3(elevHingeX, tail.hY + 4 * vTailSin, side * 4 * vTailCos);
+              const p1 = new THREE.Vector3(elevHingeX, tail.hY + vTailSpan * vTailSin, side * vTailSpan * vTailCos);
+              const deg = Math.max(-28, Math.min(28, -pitch * 22 + side * yaw * 22));
+              return (
+                <HingedFlap
+                  key={`vtail_${side}`}
+                  h0={side === 1 ? p0 : p1}
+                  h1={side === 1 ? p1 : p0}
+                  aftDir={new THREE.Vector3(1, 0, 0)}
+                  chordMm={elevChord}
+                  thickMm={4.5}
+                  angleDeg={deg}
+                  active={Math.abs(deg) > 0.25}
+                />
+              );
+            })
+          : elevSpans.map(([z0, z1]) => (
+              <HingedFlap
+                key={`elev_${z0}`}
+                h0={new THREE.Vector3(elevHingeX, tail.hY, z0)}
+                h1={new THREE.Vector3(elevHingeX, tail.hY, z1)}
+                aftDir={new THREE.Vector3(1, 0, 0)}
+                chordMm={elevChord}
+                thickMm={4.5}
+                angleDeg={-pitch * 25}
+                active={Math.abs(pitch) > 0.01}
+              />
+            )))}
 
       {/* Rudder(s) (V-Stab) */}
       {anyActive &&

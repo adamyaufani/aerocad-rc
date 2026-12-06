@@ -218,10 +218,19 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   // 7. Tail & Winglets / Twin Booms
   let tailMassG = 0;
   let tailX = cfg.fuseLength - cfg.hStabChord * 0.5;
-  const hAreaMm2 = cfg.hasTail ? cfg.hStabSpan * cfg.hStabChord : 0;
-  const vAreaMm2 = cfg.hasTail
-    ? ((cfg.vStabRoot + cfg.vStabTip) / 2) * cfg.vStabHeight
-    : ((cfg.vStabRoot + cfg.vStabTip) / 2) * cfg.vStabHeight * (cfg.hasWinglets ? 1.4 : 0.9);
+  const isVTail = cfg.hasTail && !cfg.hasTwinBoom && cfg.tailType === 'v_tail';
+  const vTailRad = isVTail ? (Math.min(60, Math.max(20, cfg.vTailAngleDeg ?? 38)) * Math.PI) / 180 : 0;
+  const vTailPanelArea = isVTail ? (cfg.hStabSpan * cfg.hStabChord) / Math.max(0.5, Math.cos(vTailRad)) : 0;
+  const hAreaMm2 = !cfg.hasTail
+    ? 0
+    : isVTail
+      ? vTailPanelArea * Math.cos(vTailRad) * Math.cos(vTailRad)
+      : cfg.hStabSpan * cfg.hStabChord;
+  const vAreaMm2 = isVTail
+    ? vTailPanelArea * Math.sin(vTailRad) * Math.sin(vTailRad)
+    : cfg.hasTail
+      ? ((cfg.vStabRoot + cfg.vStabTip) / 2) * cfg.vStabHeight
+      : ((cfg.vStabRoot + cfg.vStabTip) / 2) * cfg.vStabHeight * (cfg.hasWinglets ? 1.4 : 0.9);
 
   const tailParts = parts.filter((p) => TAIL_KINDS.includes(p.kind));
   if (tailParts.length) {

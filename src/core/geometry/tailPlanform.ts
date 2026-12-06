@@ -53,7 +53,20 @@ export function getFinSweepTan(cfg: PlaneConfig): number {
   return deg ? Math.tan((deg * Math.PI) / 180) : 0;
 }
 
+/** Empennage configuration for tailed aircraft. */
+export function getTailType(cfg: PlaneConfig): 'conventional' | 't_tail' | 'v_tail' {
+  if (!cfg.hasTail || cfg.hasTwinBoom) return 'conventional';
+  return cfg.tailType ?? 'conventional';
+}
+
+/** V-Tail dihedral angle per side from horizontal (degrees, clamped 20..60, default 38). */
+export function getVTailAngleDeg(cfg: PlaneConfig): number {
+  return Math.min(60, Math.max(20, cfg.vTailAngleDeg ?? 38));
+}
+
 export interface TailFrame {
+  tailType: 'conventional' | 't_tail' | 'v_tail';
+  vTailAngleRad: number;
   /** Fin root / tail post height (world Y) */
   hZ: number;
   /** Horizontal stab mid-plane height (world Y) */
@@ -87,21 +100,32 @@ function getTaillessFinRootTeX(cfg: PlaneConfig, podLen: number, hZ: number): nu
 }
 
 export function getTailFrame(cfg: PlaneConfig): TailFrame {
+  const tailType = getTailType(cfg);
+  const vTailAngleRad = tailType === 'v_tail' ? (getVTailAngleDeg(cfg) * Math.PI) / 180 : 0;
   const podLen = getFuselagePodLength(cfg);
   const lastDims = getFuseDimsAtX(cfg, podLen);
   const hZ = lastDims.zc + lastDims.h * 0.25;
   const L = !cfg.hasTail && !cfg.hasTwinBoom ? getTaillessFinRootTeX(cfg, podLen, hZ) : cfg.fuseLength;
+  const tTailH = Math.max(20, cfg.vStabHeight);
+  const hY = cfg.hasTwinBoom
+    ? hZ + cfg.vStabHeight * 0.85
+    : tailType === 't_tail'
+      ? hZ + tTailH
+      : hZ;
+  const dxTop = tailType === 't_tail' ? getFinSweepTan(cfg) * tTailH : 0;
   return {
+    tailType,
+    vTailAngleRad,
     hZ,
-    hY: cfg.hasTwinBoom ? hZ + cfg.vStabHeight * 0.85 : hZ,
-    hX: cfg.fuseLength - cfg.hStabChord,
+    hY,
+    hX: cfg.fuseLength + dxTop - cfg.hStabChord,
     hHalf: cfg.hStabSpan / 2,
     c0: cfg.hStabChord,
     c1: cfg.hStabChord * 0.82,
     L,
     finZ: cfg.hasTwinBoom ? [-getTwinBoomZ(cfg), getTwinBoomZ(cfg)] : [0],
     hasStab: cfg.hasTail && cfg.hStabSpan > 20 && cfg.hStabChord > 20,
-    hasFin: cfg.vStabHeight > 20 && cfg.vStabRoot > 20,
+    hasFin: tailType !== 'v_tail' && cfg.vStabHeight > 20 && cfg.vStabRoot > 20,
   };
 }
 
@@ -119,7 +143,8 @@ export function stabStation(tf: TailFrame, u: number): { xLE: number; chord: num
  */
 export function finSweepShift(cfg: PlaneConfig, tf: TailFrame, v: number): number {
   const k = getFinSweepTan(cfg);
-  return k ? k * (v - (tf.hY - tf.hZ)) : 0;
+  if (!k) return 0;
+  return tf.tailType === 't_tail' ? k * v : k * (v - (tf.hY - tf.hZ));
 }
 
 /**
@@ -214,7 +239,7 @@ export function getTailHinges(cfg: PlaneConfig) {
   const t = getMaterial(cfg.materials.tail).thicknessMm;
   const gap = 1.5;
   const xElev = tf.hX + tf.c0 * ELEVATOR_HINGE_FRAC;
-  const single = tf.hasStab && tf.hasFin && tf.finZ.length === 1;
+  const single = tf.hasStab && tf.hasFin && tf.finZ.length === 1 && tf.tailType === 'conventional';
   const sin = Math.sin((25 * Math.PI) / 180);
   const post = getFuseDimsAtX(cfg, Math.min(xElev, getFuselagePodLength(cfg)));
 
@@ -248,7 +273,8 @@ export function getTailHinges(cfg: PlaneConfig) {
   const xRud = single ? xElev : tf.L - cfg.vStabRoot * 0.35;
   const rudBottom = single ? post.zc - post.h / 2 - tf.hZ : 0;
   const rudVMin = single ? 4 : 6;
-  const rudVMax = Math.max(rudVMin + 6, cfg.vStabHeight - 6);
+  const rudTopClear = tf.tailType === 't_tail' ? Math.max(rudVMin + 6, cfg.vStabHeight - 8) : Math.max(rudVMin + 6, cfg.vStabHeight - 6);
+  const rudVMax = rudTopClear;
   return {
     gap,
     xElev,

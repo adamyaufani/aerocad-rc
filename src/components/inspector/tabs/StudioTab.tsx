@@ -9,7 +9,7 @@ import {
   setCessnaNoseLength,
   setWingNoseReach,
 } from '../../../core/geometry/fuselageShape';
-import { getEffectiveVStabTip, getFinSweepDeg } from '../../../core/geometry/tailPlanform';
+import { getEffectiveVStabTip, getFinSweepDeg, getTailType, getVTailAngleDeg } from '../../../core/geometry/tailPlanform';
 import { computeModel } from '../../../core/model';
 import {
   CATEGORY_LABELS,
@@ -398,11 +398,34 @@ export const StudioTab: React.FC<{
         </div>
         {cfg.hasTail && (
           <>
-            <SliderControl label="H-Stab Span" value={cfg.hStabSpan} min={160} max={750} step={10} unit=" mm" onChange={(v) => updateConfig({ hStabSpan: v })} />
-            <SliderControl label="H-Stab Chord" value={cfg.hStabChord} min={60} max={240} step={5} unit=" mm" onChange={(v) => updateConfig({ hStabChord: v })} />
+            {!cfg.hasTwinBoom && (
+              <div className="select-row">
+                <label>Tail Type</label>
+                <div className="pill-group" style={{ width: 178 }}>
+                  {([
+                    ['conventional', 'CONV'],
+                    ['t_tail', 'T-TAIL'],
+                    ['v_tail', 'V-TAIL'],
+                  ] as const).map(([tt, lbl]) => (
+                    <button
+                      key={tt}
+                      className={`pill-btn ${getTailType(cfg) === tt ? 'active' : ''}`}
+                      onClick={() => updateConfig({ tailType: tt })}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <SliderControl label={getTailType(cfg) === 'v_tail' ? 'V-Tail Span (Proj)' : 'H-Stab Span'} value={cfg.hStabSpan} min={160} max={750} step={10} unit=" mm" onChange={(v) => updateConfig({ hStabSpan: v })} />
+            <SliderControl label={getTailType(cfg) === 'v_tail' ? 'V-Tail Chord' : 'H-Stab Chord'} value={cfg.hStabChord} min={60} max={240} step={5} unit=" mm" onChange={(v) => updateConfig({ hStabChord: v })} />
+            {getTailType(cfg) === 'v_tail' && (
+              <SliderControl label="V-Tail Angle" value={getVTailAngleDeg(cfg)} min={20} max={55} step={1} unit="°" onChange={(v) => updateConfig({ vTailAngleDeg: v })} />
+            )}
           </>
         )}
-        {cfg.vStabHeight > 0 && (
+        {cfg.vStabHeight > 0 && getTailType(cfg) !== 'v_tail' && (
           <>
             <SliderControl label="V-Stab Height" value={cfg.vStabHeight} min={40} max={300} step={5} unit=" mm" onChange={(v) => updateConfig({ vStabHeight: v })} />
             <SliderControl label="V-Stab Root" value={cfg.vStabRoot} min={50} max={300} step={5} unit=" mm" onChange={(v) => updateConfig({ vStabRoot: v, vStabTip: Math.min(v, getEffectiveVStabTip(cfg)) })} />

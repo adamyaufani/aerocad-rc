@@ -186,7 +186,54 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
   const hingeGap = hg.gap;
   const mp = getTailMountPlan(cfg);
 
-  if (tf.hasStab) {
+  if (tf.hasStab && tf.tailType === 'v_tail') {
+    const theta = tf.vTailAngleRad;
+    const vHalf = tf.hHalf / Math.max(0.5, Math.cos(theta));
+    const fw = Math.min(8, Math.max(5, tf.c0 * 0.06));
+    const xh = hg.xElev - tf.hX;
+    const us = spanStations(10, STAB_TIP_ROUND_U, 10);
+    const zs = us.map((u) => u * vHalf);
+    const st = (z: number) => stabStation(tf, Math.min(1, Math.max(0, z / Math.max(vHalf, 1))));
+    const le = (z: number) => st(z).xLE - tf.hX;
+    const te = (z: number) => st(z).xLE + st(z).chord - tf.hX;
+    const stabBack0 = (z: number) => Math.max(le(z) + 1, Math.min(te(z), xh));
+    const ribZ: number[] = [];
+    const n = Math.max(2, Math.round(vHalf / 55));
+    for (let k = 0; k <= n; k++) ribZ.push((k / n) * vHalf * STAB_TIP_ROUND_U);
+    const stabOutline = cleanLoop([...zs.map((z) => [le(z), z] as Vec2), ...zs.slice().reverse().map((z) => [stabBack0(z), z] as Vec2)]);
+    const stabHoles = latticeOpenings(0, vHalf, le, stabBack0, ribZ, fw, (u, z) => [u, z]);
+    const pos = new THREE.Vector3(tf.hX, tf.hY, 0);
+    const sin = Math.sin(theta);
+    const cos = Math.cos(theta);
+    const vRight = frame(X, new THREE.Vector3(0, sin, cos), new THREE.Vector3(0, -cos, sin), pos);
+    const vLeft = frame(X, new THREE.Vector3(0, sin, -cos), new THREE.Vector3(0, cos, sin), pos);
+    out.push({
+      id: 'tail_stab',
+      label: 'Stabilo V-Tail',
+      kind: 'tail_stab',
+      material,
+      thicknessMm: t,
+      outline: stabOutline,
+      holes: stabHoles,
+      instances: [vRight, vLeft],
+    });
+    const front = () => xh + hingeGap;
+    const efw = Math.max(4, fw * 0.8);
+    const ze = zs.filter((z) => te(z) - (xh + hingeGap) > 6);
+    if (ze.length > 2) {
+      const elevOutline = cleanLoop([...ze.map((z) => [front(), z] as Vec2), ...ze.slice().reverse().map((z) => [te(z), z] as Vec2)]);
+      out.push({
+        id: 'tail_elevator',
+        label: 'Ruddervator (V-Tail)',
+        kind: 'tail_elevator',
+        material,
+        thicknessMm: t,
+        outline: elevOutline,
+        holes: latticeOpenings(ze[0], ze[ze.length - 1], front, te, ribZ, efw, (u, z) => [u, z]),
+        instances: [vRight, vLeft],
+      });
+    }
+  } else if (tf.hasStab) {
     // Local u = x − hX (aft), v = z (span). Straight hinge line.
     const fw = Math.min(8, Math.max(5, tf.c0 * 0.06));
     const xh = hg.xElev - tf.hX;
@@ -480,8 +527,17 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     // stays behind the post (it is aft of the axis, so it swings clear)
     const rudFront = (y: number) => Math.max(Math.max(hingeU(y), xr) + hingeGap, le(y));
     // Single-fin tail: down to the bottom of the tail post, notched where the elevator wire crosses
-    const yr = [...new Set([hg.rudBottom, hg.rudBottom / 2, ...ts.map((x) => x * H), ...(swept || !cfg.hasTail ? ys.slice(-5) : [])])]
-      .filter((y) => y >= hg.rudBottom && sw(y) - rudFront(y) > 4)
+    const rudTopCap = tf.tailType === 't_tail' ? Math.max(hg.rudBottom + 8, H - 8) : H;
+    const yr = [
+      ...new Set([
+        hg.rudBottom,
+        hg.rudBottom / 2,
+        ...ts.map((x) => x * H),
+        ...(tf.tailType === 't_tail' ? [rudTopCap] : []),
+        ...(swept || !cfg.hasTail ? ys.slice(-5) : []),
+      ]),
+    ]
+      .filter((y) => y >= hg.rudBottom && y <= rudTopCap + 0.01 && sw(y) - rudFront(y) > 4)
       .sort((a, b) => a - b);
     let rudOutline = cleanLoop([...yr.map((y) => [rudFront(y), y] as Vec2), ...yr.slice().reverse().map((y) => [sw(y), y] as Vec2)]);
     let rudFloor = yr[0];

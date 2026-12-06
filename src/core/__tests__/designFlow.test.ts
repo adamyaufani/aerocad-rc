@@ -5,6 +5,8 @@ import { computeModel } from '../model';
 import { applyBuildStyle } from '../buildStyle';
 import { computeWeightAndBalance } from '../aero/weightAndBalance';
 import { getFuseDimsAtX, setWingNoseReach } from '../geometry/fuselageShape';
+import { getTailFrame, getTailHinges } from '../geometry/tailPlanform';
+import { buildAircraftMeshes } from '../geometry/aircraftGeometry';
 import { COMPONENT_TAXONOMY } from '../studio/taxonomy';
 import { formatPresetTsSnippet, formatSpecSheetMarkdown } from '../studio/releaseExport';
 import { solveAerodynamics } from '../aero/aerodynamics';
@@ -182,5 +184,43 @@ describe('designer studio mode & component taxonomy', () => {
     const layout = build2DCuttingLayout(applyBuildStyle(PLANE_PRESETS.trainer_v2.config, 'builtup'));
     const rib = layout.parts.find((p) => p.id === 'rib_1')!;
     expect(rib.engrave?.length ?? 0).toBeGreaterThan(2);
+  });
+
+  it('supports T-Tail and V-Tail empennage configurations in 3D, 2D parts, and W&B', () => {
+    const base = PLANE_PRESETS.glider.config;
+
+    // T-Tail: elevated H-stab at top of fin, one-piece elevator, fin + rudder present
+    const tTail = { ...base, tailType: 't_tail' as const };
+    const tfT = getTailFrame(tTail);
+    const hgT = getTailHinges(tTail);
+    expect(tfT.hY).toBeCloseTo(tfT.hZ + tTail.vStabHeight, 3);
+    expect(tfT.hasFin).toBe(true);
+    expect(hgT.notchHalf).toBe(0);
+    const mT = computeModel(applyBuildStyle(tTail, 'builtup'));
+    expect(mT.parts.some((p) => p.id === 'tail_stab')).toBe(true);
+    expect(mT.parts.some((p) => p.id === 'tail_elevator')).toBe(true);
+    expect(mT.parts.some((p) => p.id === 'tail_fin_0')).toBe(true);
+    expect(mT.parts.some((p) => p.id === 'tail_rudder_0')).toBe(true);
+
+    // V-Tail: 2 angled halves, no separate vertical fin, positive horizontal & vertical tail volumes
+    const vTail = { ...base, tailType: 'v_tail' as const, vTailAngleDeg: 40 };
+    const tfV = getTailFrame(vTail);
+    expect(tfV.hasFin).toBe(false);
+    expect(tfV.vTailAngleRad).toBeCloseTo((40 * Math.PI) / 180, 4);
+    const mV = computeModel(applyBuildStyle(vTail, 'builtup'));
+    const stabV = mV.parts.find((p) => p.id === 'tail_stab')!;
+    const elevV = mV.parts.find((p) => p.id === 'tail_elevator')!;
+    expect(stabV.instances).toHaveLength(2);
+    expect(elevV.instances).toHaveLength(2);
+    expect(mV.parts.some((p) => p.id === 'tail_fin_0')).toBe(false);
+
+    // Hybrid (lofted) V-Tail generates finite tailSkin and null vStab
+    const mVHybrid = buildAircraftMeshes(applyBuildStyle(vTail, 'hybrid'), null, false);
+    expect(mVHybrid.tailSkin!.attributes.position.count).toBeGreaterThan(0);
+    expect(mVHybrid.vStab).toBeNull();
+
+    const wbV = computeWeightAndBalance(vTail);
+    expect(wbV.tailVolumeH).toBeGreaterThan(0.1);
+    expect(wbV.tailVolumeV).toBeGreaterThan(0.01);
   });
 });

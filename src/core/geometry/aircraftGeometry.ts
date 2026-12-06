@@ -363,9 +363,21 @@ export function buildAircraftMeshes(
   if (tf.hasStab && !builtupTail) {
     const uRh = STAB_TIP_ROUND_U;
     const hUs = spanStations(8, uRh, 10);
+    const isVTail = tf.tailType === 'v_tail';
+    const sinV = isVTail ? Math.sin(tf.vTailAngleRad) : 0;
+    const cosV = isVTail ? Math.cos(tf.vTailAngleRad) : 1;
+    const spanHalf = isVTail ? hHalf / Math.max(0.5, cosV) : hHalf;
     const hSection = (u: number, side: -1 | 1) => {
       const { xLE, chord: c } = stabStation(tf, u);
-      return foilSym.loop.map(([fx, fy]) => [xLE + fx * c, hY + fy * c, side * u * hHalf] as [number, number, number]);
+      const s = u * spanHalf;
+      return foilSym.loop.map(([fx, fy]) => {
+        const yOff = fy * c;
+        return [
+          xLE + fx * c,
+          hY + s * sinV + yOff * cosV,
+          side * (s * cosV - yOff * sinV),
+        ] as [number, number, number];
+      });
     };
     for (const side of [-1, 1] as const) {
       for (let k = 0; k < hUs.length - 1; k++) {
@@ -378,20 +390,22 @@ export function buildAircraftMeshes(
       }
     }
     // H-stab ribs (outermost sits where the rounded tip begins)
-    for (const f of [-uRh, -uRh / 2, 0, uRh / 2, uRh]) {
-      const c = c0 + (c1 - c0) * Math.abs(f);
-      const x0 = hX + (c0 - c) * 0.55;
-      const stFake = {
-        u: Math.abs(f),
-        side: (f >= 0 ? 1 : -1) as -1 | 1,
-        z: f * hHalf,
-        chord: c,
-        xLE: x0,
-        yBase: hY,
-        twistRad: 0,
-        stressRatio: 0,
-      };
-      buildExtrudedAirfoilPlate(tailRibsPos, foilSym, stFake, 3);
+    if (!isVTail) {
+      for (const f of [-uRh, -uRh / 2, 0, uRh / 2, uRh]) {
+        const c = c0 + (c1 - c0) * Math.abs(f);
+        const x0 = hX + (c0 - c) * 0.55;
+        const stFake = {
+          u: Math.abs(f),
+          side: (f >= 0 ? 1 : -1) as -1 | 1,
+          z: f * hHalf,
+          chord: c,
+          xLE: x0,
+          yBase: hY,
+          twistRad: 0,
+          stressRatio: 0,
+        };
+        buildExtrudedAirfoilPlate(tailRibsPos, foilSym, stFake, 3);
+      }
     }
   }
 

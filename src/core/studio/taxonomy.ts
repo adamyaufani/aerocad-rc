@@ -247,7 +247,7 @@ export const COMPONENT_TAXONOMY: ComponentTaxonomyEntry[] = [
     labelId: 'H-Stab & Elevator',
     category: 'empennage',
     partMatchers: ['tail_stab', 'tail_elevator', 'stick:elev_joiner'],
-    params: ['hasTail', 'hStabSpan', 'hStabChord', 'materials.tail'],
+    params: ['hasTail', 'tailType', 'vTailAngleDeg', 'hStabSpan', 'hStabChord', 'materials.tail'],
     description: 'Horizontal tailplane and split elevator halves joined by U-shaped music wire.',
   },
   {
