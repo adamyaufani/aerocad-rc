@@ -433,9 +433,10 @@ export function buildWingParts(
       }
       return false;
     };
+    const skipRibLightening = cfg.planeType === 'cessna172_foam';
     let midRow = false;
     let aftRow = false;
-    if (sparSpans.length >= 2) {
+    if (!skipRibLightening && sparSpans.length >= 2) {
       midRow = placeRow(sparSpans[0][1] + ROW_MARGIN, sparSpans[1][0] - ROW_MARGIN);
       // Behind the last spar: up to where the section is still deep enough for a 6.5 mm hole
       const a = sparSpans[sparSpans.length - 1][1] + ROW_MARGIN;
@@ -467,6 +468,7 @@ export function buildWingParts(
     }
     if (midRow) hasMidLighteningHole = true;
 
+    if (!skipRibLightening)
     for (const [fx, wFrac, isMid] of [
       [0.14, 0.08, false],
       ...(midRow ? [] : [[midBayFx, 0.14, true] as const]),

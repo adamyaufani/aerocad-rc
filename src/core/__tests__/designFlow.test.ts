@@ -227,10 +227,15 @@ describe('designer studio mode & component taxonomy', () => {
   it('provides a dedicated Cessna 172 Foam preset with solid sidewalls (windows only) and solid top/bottom walls', () => {
     const foam = PLANE_PRESETS.cessna172_foam.config;
     expect(foam.buildStyle).toBe('hybrid');
-    expect(foam.ribCount).toBe(11);
+    expect(foam.ribCount).toBe(9);
     expect(foam.formerCount).toBe(7);
 
     const m = computeModel(foam);
+    const wingRibs = m.parts.filter((p) => p.kind === 'wing_rib');
+    expect(wingRibs.length).toBeGreaterThan(0);
+    for (const rib of wingRibs) {
+      expect(rib.holes.some((h) => h.layer === 'LIGHTENING_HOLES')).toBe(false);
+    }
     const sides = m.parts.filter((p) => p.id === 'fuse_side' || p.id === 'fuse_side_r');
     expect(sides.length).toBe(2);
     // Solid foam sidewalls: cabin windows & battery door present, no rear truss / nose lightening holes

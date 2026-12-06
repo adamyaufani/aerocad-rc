@@ -680,7 +680,7 @@ const CESSNA_FOAM: PresetMeta = {
     fuseLength: 1010,
     fuseWidth: 108,
     fuseHeight: 134,
-    ribCount: 11,
+    ribCount: 9,
     ribThickness: 5,
     formerCount: 7,
     propulsion: {
