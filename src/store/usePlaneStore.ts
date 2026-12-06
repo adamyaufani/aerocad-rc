@@ -23,7 +23,7 @@ import { keepWingPanels } from '../core/geometry/panelLock';
 
 export type CameraView = 'iso' | 'top' | 'front' | 'right' | 'rear';
 export type WorkspaceTab = '3d' | 'template';
-export type InspectorTab = 'airframe' | 'wing' | 'fuselage' | 'battery' | 'sim';
+export type InspectorTab = 'airframe' | 'wing' | 'fuselage' | 'battery' | 'sim' | 'studio';
 
 interface PlaneStore {
   config: PlaneConfig;
@@ -31,6 +31,7 @@ interface PlaneStore {
   inspectorTab: InspectorTab;
   displayMode: ViewportDisplayMode;
   theme: ThemeMode;
+  studioMode: boolean;
   isOrtho: boolean;
   autoRotate: boolean;
   showCG: boolean;
@@ -59,6 +60,8 @@ interface PlaneStore {
   setWorkspaceTab: (tab: WorkspaceTab) => void;
   setInspectorTab: (tab: InspectorTab) => void;
   setDisplayMode: (mode: ViewportDisplayMode) => void;
+  toggleStudioMode: () => void;
+  setStudioMode: (on: boolean) => void;
   toggleTheme: () => void;
   toggleOrtho: () => void;
   toggleAutoRotate: () => void;
@@ -229,6 +232,7 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
   inspectorTab: 'airframe',
   displayMode: 'xray',
   theme: 'dark',
+  studioMode: typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('studio') === '1',
   isOrtho: false,
   autoRotate: false,
   showCG: true,
@@ -264,6 +268,19 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
   setWorkspaceTab: (workspaceTab) => set({ workspaceTab }),
   setInspectorTab: (inspectorTab) => set({ inspectorTab }),
   setDisplayMode: (displayMode) => set({ displayMode }),
+  toggleStudioMode: () =>
+    set((s) => {
+      const studioMode = !s.studioMode;
+      return {
+        studioMode,
+        inspectorTab: studioMode ? 'studio' : s.inspectorTab === 'studio' ? 'airframe' : s.inspectorTab,
+      };
+    }),
+  setStudioMode: (studioMode) =>
+    set((s) => ({
+      studioMode,
+      inspectorTab: !studioMode && s.inspectorTab === 'studio' ? 'airframe' : s.inspectorTab,
+    })),
   toggleTheme: () => set((s) => ({ theme: s.theme === 'dark' ? 'light' : 'dark' })),
   toggleOrtho: () => set((s) => ({ isOrtho: !s.isOrtho })),
   toggleAutoRotate: () => set((s) => ({ autoRotate: !s.autoRotate })),

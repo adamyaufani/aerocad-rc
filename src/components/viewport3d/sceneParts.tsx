@@ -5,7 +5,7 @@ import { Environment, Lightformer } from '@react-three/drei';
 import { usePlaneStore } from '../../store/usePlaneStore';
 import { getFuseDimsAtX } from '../../core/aero/weightAndBalance';
 import { getCessnaStations, getCessnaV2WindowXs } from '../../core/geometry/fuselageShape';
-import { getLandingGear } from '../../core/parts/structuralParts';
+import { getLandingGear, getSteeringServoPlan } from '../../core/parts/structuralParts';
 import type { MotorSize } from '../../core/hardware/componentSizes';
 import { buildCanopyGeometry, buildPropellerGeometry, buildSpinnerGeometry } from './partsGeometry';
 
@@ -97,6 +97,9 @@ const Wheel: React.FC<{ pos: [number, number, number]; r: number }> = ({ pos, r 
 
 export const LandingGear3D: React.FC<{ gear: NonNullable<ReturnType<typeof getLandingGear>> }> = ({ gear }) => {
   const cfg = usePlaneStore((s) => s.config);
+  const yaw = usePlaneStore((s) => s.controlInput.yaw);
+  const showElectronics = usePlaneStore((s) => s.showElectronics);
+  const steerServo = useMemo(() => getSteeringServoPlan(cfg), [cfg]);
   const r = gear.wheelDia / 2;
   const axleY = gear.groundY + r;
 
@@ -115,6 +118,21 @@ export const LandingGear3D: React.FC<{ gear: NonNullable<ReturnType<typeof getLa
 
     const noseTop = new THREE.Vector3(noseX + 6, noseBottomY, 0);
     const noseAxle = new THREE.Vector3(noseX - 4, noseAxleY, 0);
+    const steerRad = (yaw * 25 * Math.PI) / 180;
+    const tillerLen = 13;
+    const tillerY = steerServo ? steerServo.armY : noseTop.y + 6;
+    const tillerTip = new THREE.Vector3(
+      noseTop.x + tillerLen * Math.sin(steerRad),
+      tillerY,
+      tillerLen * Math.cos(steerRad)
+    );
+    const servoHornTip = steerServo
+      ? new THREE.Vector3(
+          steerServo.xc + tillerLen * Math.sin(steerRad),
+          steerServo.armY,
+          tillerLen * Math.cos(steerRad)
+        )
+      : null;
 
     return (
       <group>
@@ -132,9 +150,26 @@ export const LandingGear3D: React.FC<{ gear: NonNullable<ReturnType<typeof getLa
           );
         })}
 
-        {/* Nose gear: oleo strut + steerable nose wheel */}
-        <Rod a={noseTop} b={noseAxle} r={Math.max(2.4, gear.wireDia * 0.65)} color="#cbd5e1" />
-        <Wheel pos={[noseX - 4, noseAxleY, 0]} r={rNose} />
+        {/* Nose gear: oleo strut + steerable nose wheel (rotates live with Yaw/Steer input) */}
+        <group position={[noseTop.x, 0, 0]} rotation={[0, -steerRad, 0]}>
+          <Rod
+            a={new THREE.Vector3(0, noseTop.y, 0)}
+            b={new THREE.Vector3(noseAxle.x - noseTop.x, noseAxle.y, 0)}
+            r={Math.max(2.4, gear.wireDia * 0.65)}
+            color="#cbd5e1"
+          />
+          <Wheel pos={[noseAxle.x - noseTop.x, noseAxleY, 0]} r={rNose} />
+        </group>
+
+        {/* Nose steering kinematic linkage: tiller arm + servo horn + pushrod */}
+        {showElectronics && servoHornTip && steerServo && (
+          <group>
+            <Rod a={new THREE.Vector3(noseTop.x, noseTop.y, 0)} b={new THREE.Vector3(noseTop.x, tillerY, 0)} r={1.4} color="#94a3b8" />
+            <Rod a={new THREE.Vector3(noseTop.x, tillerY, 0)} b={tillerTip} r={1.3} color="#f8fafc" />
+            <Rod a={new THREE.Vector3(steerServo.xc, steerServo.armY, 0)} b={servoHornTip} r={1.3} color="#f8fafc" />
+            <Rod a={servoHornTip} b={tillerTip} r={0.9} color="#cbd5e1" />
+          </group>
+        )}
       </group>
     );
   }

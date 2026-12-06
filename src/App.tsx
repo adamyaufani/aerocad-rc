@@ -11,6 +11,7 @@ import {
   Menu,
   Moon,
   Save,
+  Sliders,
   Sun,
   X,
 } from 'lucide-react';
@@ -45,8 +46,10 @@ export default function App() {
     workspaceTab,
     displayMode,
     theme,
+    studioMode,
     setWorkspaceTab,
     toggleTheme,
+    toggleStudioMode,
     updateConfig,
     importJSON,
     startOpen,
@@ -248,6 +251,13 @@ export default function App() {
           >
             <Download size={13} /> <span className="btn-label">Source Code</span>
           </a>
+          <button
+            className={`btn ${studioMode ? 'btn-primary' : ''}`}
+            onClick={toggleStudioMode}
+            title="Mode Studio Desainer: outliner komponen, parameter mikro & test kinematik"
+          >
+            <Sliders size={13} /> <span className="btn-label">Studio</span>
+          </button>
           <button
             className="btn btn-icon-only"
             onClick={toggleTheme}

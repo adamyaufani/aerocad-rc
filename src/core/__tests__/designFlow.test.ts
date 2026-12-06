@@ -4,6 +4,7 @@ import { PLANE_PRESETS, WING_VARIANTS } from '../../store/presets';
 import { computeModel } from '../model';
 import { computeWeightAndBalance } from '../aero/weightAndBalance';
 import { setWingNoseReach } from '../geometry/fuselageShape';
+import { COMPONENT_TAXONOMY } from '../studio/taxonomy';
 
 // New design → customise → reset to base / copy in the other material (store only; no localStorage in node)
 describe('design flow', () => {
@@ -110,5 +111,30 @@ describe('3D part visibility state', () => {
     usePlaneStore.getState().togglePartHidden('skin:fuse');
     usePlaneStore.getState().resetToBase();
     expect(usePlaneStore.getState().hiddenPartIds).toEqual([]);
+  });
+});
+
+describe('designer studio mode & component taxonomy', () => {
+  it('toggles studioMode cleanly and restores inspectorTab when closed', () => {
+    const store = usePlaneStore.getState();
+    store.setStudioMode(false);
+    expect(usePlaneStore.getState().studioMode).toBe(false);
+
+    store.toggleStudioMode();
+    expect(usePlaneStore.getState().studioMode).toBe(true);
+    expect(usePlaneStore.getState().inspectorTab).toBe('studio');
+
+    store.toggleStudioMode();
+    expect(usePlaneStore.getState().studioMode).toBe(false);
+    expect(usePlaneStore.getState().inspectorTab).toBe('airframe');
+  });
+
+  it('has unique IDs and non-empty English names in COMPONENT_TAXONOMY', () => {
+    const ids = COMPONENT_TAXONOMY.map((e) => e.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const entry of COMPONENT_TAXONOMY) {
+      expect(entry.name.trim().length).toBeGreaterThan(2);
+      expect(entry.params.length).toBeGreaterThan(0);
+    }
   });
 });

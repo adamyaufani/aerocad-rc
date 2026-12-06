@@ -1,5 +1,5 @@
 import React from 'react';
-import { Activity, BatteryCharging, Box, Layers, Plane } from 'lucide-react';
+import { Activity, BatteryCharging, Box, Layers, Plane, Sliders } from 'lucide-react';
 import { usePlaneStore } from '../../store/usePlaneStore';
 import type { WeightBalanceResult } from '../../core/aero/weightAndBalance';
 import type { WingStressResult } from '../../core/structure/wingStress';
@@ -9,6 +9,7 @@ import { WingTab } from './tabs/WingTab';
 import { FuselageTab } from './tabs/FuselageTab';
 import { ElecCgTab } from './tabs/ElecCgTab';
 import { SimTab } from './tabs/SimTab';
+import { StudioTab } from './tabs/StudioTab';
 
 interface InspectorPanelProps {
   isOpen: boolean;
@@ -22,20 +23,22 @@ interface InspectorPanelProps {
 export const InspectorPanel: React.FC<InspectorPanelProps> = ({ isOpen, wb, stress, aero }) => {
   const inspectorTab = usePlaneStore((s) => s.inspectorTab);
   const setInspectorTab = usePlaneStore((s) => s.setInspectorTab);
+  const studioMode = usePlaneStore((s) => s.studioMode);
+
+  const tabs = [
+    ['airframe', 'Plane', Plane],
+    ['wing', 'Wing', Layers],
+    ['fuselage', 'Body', Box],
+    ['battery', 'Elec/CG', BatteryCharging],
+    ['sim', 'Sim', Activity],
+    ...(studioMode ? ([['studio', 'Studio', Sliders]] as const) : []),
+  ] as const;
 
   return (
     <aside className={`inspector-sidebar ${isOpen ? 'open' : ''}`}>
-      {/* 5 Focused CAD Category Tabs */}
+      {/* Focused CAD Category Tabs (+ Studio Designer Tab when Studio Mode is ON) */}
       <div className="inspector-tabs">
-        {(
-          [
-            ['airframe', 'Plane', Plane],
-            ['wing', 'Wing', Layers],
-            ['fuselage', 'Body', Box],
-            ['battery', 'Elec/CG', BatteryCharging],
-            ['sim', 'Sim', Activity],
-          ] as const
-        ).map(([id, label, Icon]) => (
+        {tabs.map(([id, label, Icon]) => (
           <button
             key={id}
             className={`insp-tab ${inspectorTab === id ? 'active' : ''}`}
@@ -62,6 +65,9 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({ isOpen, wb, stre
 
         {/* ================= TAB 5: SIMULASI STRUKTUR & AERODINAMIKA ================= */}
         {inspectorTab === 'sim' && <SimTab wb={wb} stress={stress} aero={aero} />}
+
+        {/* ================= TAB 6: DESIGNER STUDIO MODE ================= */}
+        {studioMode && inspectorTab === 'studio' && <StudioTab onNotify={() => {}} />}
       </div>
     </aside>
   );
