@@ -494,7 +494,7 @@ export function buildFuseSides(
     const v2 = cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_chamfer_deck' || isChamferCessna || isFoamBox;
     const panelRegions: [number, number, number, number][] = [];
     const sorted = [...stations].sort((a, b) => a.x - b.x);
-    if (v2 && !isFoamBox && !isChamferCessna && cs && sorted.length > 2) {
+    if (v2 && !isFoamBox && cs && sorted.length > 2) {
       // Nose bay: keep a 25 mm solid band behind the firewall (motor and nose-gear loads), holes behind it
       const [fw, f1] = sorted;
       const xa = dev.xAt(dev.uAt(fw.x) + fw.t / 2 + 25);
@@ -551,7 +551,7 @@ export function buildFuseSides(
       // Openings under the windows, split at any former they cross
       const lowTop = sill - V2_SILL_WEB_MM;
       const lowBot = -cfg.fuseHeight * 0.288;
-      if (!isFoamBox && !isChamferCessna && lowTop - lowBot > 15) {
+      if (!isFoamBox && lowTop - lowBot > 15) {
         const posts = stations
           .filter((st) => dev.uAt(st.x) > uf0 && dev.uAt(st.x) < ur1)
           .map((st) => rectUV(dev.uAt(st.x) - st.t / 2 - 5, dev.uAt(st.x) + st.t / 2 + 5, -1e3, 1e3));
