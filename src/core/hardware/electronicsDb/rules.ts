@@ -222,6 +222,7 @@ export const FLYING_STYLE_BY_PLANE_TYPE: Record<PlaneType, FlyingStyle> = {
   cessna172_foam: 'trainer',
   cessna172_chamfer_deck: 'trainer',
   cessna172_chamfer: 'trainer',
+  piper_j3: 'trainer',
   aerobatic: 'aerobatic',
   glider: 'fpv_efficiency',
   flying_wing: 'fpv_efficiency',

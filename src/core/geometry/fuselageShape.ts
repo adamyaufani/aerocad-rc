@@ -454,7 +454,8 @@ export function isCessnaV2(cfg: PlaneConfig): boolean {
     (cfg.planeType === 'cessna172_v2' ||
       cfg.planeType === 'cessna172_foam' ||
       cfg.planeType === 'cessna172_chamfer_deck' ||
-      cfg.planeType === 'cessna172_chamfer') &&
+      cfg.planeType === 'cessna172_chamfer' ||
+      cfg.planeType === 'piper_j3') &&
     isCessnaKit(cfg)
   );
 }
@@ -522,7 +523,8 @@ export function getMotorBoxLen(cfg: PlaneConfig): number {
     cfg.planeType === 'cessna172_v2' ||
     cfg.planeType === 'cessna172_foam' ||
     cfg.planeType === 'cessna172_chamfer_deck' ||
-    cfg.planeType === 'cessna172_chamfer'
+    cfg.planeType === 'cessna172_chamfer' ||
+    cfg.planeType === 'piper_j3'
   )
     return 0;
   return motorSetback(cfg);
@@ -543,7 +545,8 @@ export function getMotorBayLen(cfg: PlaneConfig): number {
   return cfg.planeType === 'cessna172_v2' ||
     cfg.planeType === 'cessna172_foam' ||
     cfg.planeType === 'cessna172_chamfer_deck' ||
-    cfg.planeType === 'cessna172_chamfer'
+    cfg.planeType === 'cessna172_chamfer' ||
+    cfg.planeType === 'piper_j3'
     ? motorSetback(cfg)
     : 0;
 }

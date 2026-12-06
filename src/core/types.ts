@@ -11,6 +11,8 @@ export type PlaneType =
   | 'cessna172_chamfer_deck'
   /** Cessna 172 full octagonal chamfered balsa fuselage (keels + 8 corner stringers). */
   | 'cessna172_chamfer'
+  /** Piper J-3 Cub classic balsa box high-wing taildragger (Hershey-bar wing + cabin windows). */
+  | 'piper_j3'
   | 'aerobatic'
   | 'glider'
   | 'plank'

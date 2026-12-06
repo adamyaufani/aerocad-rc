@@ -127,7 +127,8 @@ function getV2CabinPlan(cfg: PlaneConfig, dev: ReturnType<typeof developSide>, r
     (cfg.planeType !== 'cessna172_v2' &&
       cfg.planeType !== 'cessna172_foam' &&
       cfg.planeType !== 'cessna172_chamfer_deck' &&
-      cfg.planeType !== 'cessna172_chamfer') ||
+      cfg.planeType !== 'cessna172_chamfer' &&
+      cfg.planeType !== 'piper_j3') ||
     rootLoop.length < 3
   )
     return null;
@@ -488,7 +489,12 @@ export function buildFuseSides(
     // rounded-rectangle lightening windows, as on a ply cabin side.
     const isFoamBox = cfg.planeType === 'cessna172_foam';
     const isChamferCessna = cfg.planeType === 'cessna172_chamfer';
-    const v2 = cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_chamfer_deck' || isChamferCessna || isFoamBox;
+    const v2 =
+      cfg.planeType === 'cessna172_v2' ||
+      cfg.planeType === 'cessna172_chamfer_deck' ||
+      isChamferCessna ||
+      cfg.planeType === 'piper_j3' ||
+      isFoamBox;
     const panelRegions: [number, number, number, number][] = [];
     const sorted = [...stations].sort((a, b) => a.x - b.x);
     if (v2 && !isFoamBox && cs && sorted.length > 2) {

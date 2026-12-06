@@ -73,7 +73,8 @@ export function getBatteryDoorSpanX(cfg: PlaneConfig): { x0: number; x1: number 
     (cfg.planeType !== 'cessna172_v2' &&
       cfg.planeType !== 'cessna172_foam' &&
       cfg.planeType !== 'cessna172_chamfer_deck' &&
-      cfg.planeType !== 'cessna172_chamfer') ||
+      cfg.planeType !== 'cessna172_chamfer' &&
+      cfg.planeType !== 'piper_j3') ||
     !isCessnaKit(cfg) ||
     !getFuseSideThickness(cfg)
   )
@@ -118,7 +119,8 @@ export function getBatteryShelfPlan(cfg: PlaneConfig) {
     cfg.planeType === 'cessna172_v2' ||
     cfg.planeType === 'cessna172_foam' ||
     cfg.planeType === 'cessna172_chamfer_deck' ||
-    cfg.planeType === 'cessna172_chamfer'
+    cfg.planeType === 'cessna172_chamfer' ||
+    cfg.planeType === 'piper_j3'
   ) {
     // Cessna 172 v2: low shelf, ~10 mm over the floor, for more room above the pack. It starts behind
     // the steering servo (the pack goes in through the hatch tail first, tilted over the servo)
@@ -327,7 +329,8 @@ export function buildDashCrown(cfg: PlaneConfig): StructuralPart | null {
     (cfg.planeType !== 'cessna172_v2' &&
       cfg.planeType !== 'cessna172_foam' &&
       cfg.planeType !== 'cessna172_chamfer_deck' &&
-      cfg.planeType !== 'cessna172_chamfer') ||
+      cfg.planeType !== 'cessna172_chamfer' &&
+      cfg.planeType !== 'piper_j3') ||
     !isCessnaKit(cfg) ||
     !getFuseSideThickness(cfg)
   )
@@ -460,7 +463,8 @@ export function buildCrownSkins(cfg: PlaneConfig): StructuralPart[] {
   if (
     cfg.planeType !== 'cessna172_v2' &&
     cfg.planeType !== 'cessna172_foam' &&
-    cfg.planeType !== 'cessna172_chamfer_deck'
+    cfg.planeType !== 'cessna172_chamfer_deck' &&
+    cfg.planeType !== 'piper_j3'
   )
     return [];
   const hp = getBatteryHatchPlan(cfg);

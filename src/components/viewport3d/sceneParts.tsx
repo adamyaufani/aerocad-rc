@@ -172,6 +172,7 @@ export const Canopy3D: React.FC<{ ghost: boolean }> = ({ ghost }) => {
         'cessna172_foam',
         'cessna172_chamfer_deck',
         'cessna172_chamfer',
+        'piper_j3',
         'aerobatic',
         'glider',
         'jet_edf',

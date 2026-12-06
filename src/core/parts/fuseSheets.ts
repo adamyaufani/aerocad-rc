@@ -179,7 +179,8 @@ export function buildTailSheets(cfg: PlaneConfig, finTabs: number[], tabLen: num
     const light =
       cfg.planeType === 'cessna172_v2' ||
       cfg.planeType === 'cessna172_chamfer_deck' ||
-      cfg.planeType === 'cessna172_chamfer';
+      cfg.planeType === 'cessna172_chamfer' ||
+      cfg.planeType === 'piper_j3';
     const halfAt = (x: number) => getFuseDimsAtX(cfg, x).w / 2;
     const ribHalf = light && which === 'bot' ? 3 : Math.max(5, finT / 2 + 4);
     const land = sideT + (light ? 3 : 4);

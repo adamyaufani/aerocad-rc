@@ -50,7 +50,8 @@ export const FuselageTab: React.FC = () => {
               cfg.planeType === 'cessna172_v2' ||
               cfg.planeType === 'cessna172_foam' ||
               cfg.planeType === 'cessna172_chamfer_deck' ||
-              cfg.planeType === 'cessna172_chamfer'
+              cfg.planeType === 'cessna172_chamfer' ||
+              cfg.planeType === 'piper_j3'
                 ? 'Ruang Motor (ujung hidung → firewall; 0 = tanpa)'
                 : 'Motor Box (untuk cowl custom; 0 = tanpa)'
             }

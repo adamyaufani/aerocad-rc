@@ -354,4 +354,14 @@ describe('designer studio mode & component taxonomy', () => {
     expect(longeron).toBeDefined();
     expect(longeron.pieces.length).toBeGreaterThanOrEqual(4);
   });
+
+  it('builds Piper J-3 Cub base preset with Hershey-bar wing, taildragger gear, and balsa box cabin', () => {
+    const cubCfg = PLANE_PRESETS.piper_j3.config;
+    expect(cubCfg.tipChord).toBe(cubCfg.rootChord);
+    expect(cubCfg.tricycleGear).toBe(false);
+    const cubModel = computeModel(cubCfg);
+    expect(cubModel.parts.some((p) => p.id === 'fuse_side')).toBe(true);
+    expect(cubModel.parts.some((p) => p.id === 'battery_door')).toBe(true);
+    expect(cubModel.parts.some((p) => p.id === 'tail_fin_0')).toBe(true);
+  });
 });

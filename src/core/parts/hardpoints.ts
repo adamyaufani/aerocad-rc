@@ -25,6 +25,7 @@ export function hasLandingGear(cfg: PlaneConfig): boolean {
     cfg.planeType === 'cessna172_foam' ||
     cfg.planeType === 'cessna172_chamfer_deck' ||
     cfg.planeType === 'cessna172_chamfer' ||
+    cfg.planeType === 'piper_j3' ||
     cfg.planeType === 'aerobatic' ||
     Boolean(cfg.tricycleGear)
   );
@@ -78,7 +79,8 @@ export function getServoTrayPlan(cfg: PlaneConfig) {
     (cfg.planeType === 'cessna172_v2' ||
       cfg.planeType === 'cessna172_foam' ||
       cfg.planeType === 'cessna172_chamfer_deck' ||
-      cfg.planeType === 'cessna172_chamfer') &&
+      cfg.planeType === 'cessna172_chamfer' ||
+      cfg.planeType === 'piper_j3') &&
     isCessnaKit(cfg)
       ? getCessnaStations(cfg).cabinBack
       : null;
@@ -116,7 +118,8 @@ export function getTailServoX(cfg: PlaneConfig): number {
     (cfg.planeType === 'cessna172_v2' ||
       cfg.planeType === 'cessna172_foam' ||
       cfg.planeType === 'cessna172_chamfer_deck' ||
-      cfg.planeType === 'cessna172_chamfer') &&
+      cfg.planeType === 'cessna172_chamfer' ||
+      cfg.planeType === 'piper_j3') &&
     isCessnaKit(cfg)
       ? getCessnaStations(cfg).cabinBack
       : null;

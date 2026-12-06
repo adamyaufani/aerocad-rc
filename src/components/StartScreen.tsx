@@ -21,6 +21,7 @@ const IMAGE_FILE: Partial<Record<PlaneType, string>> = {
   cessna172_foam: 'cessna172',
   cessna172_chamfer_deck: 'cessna172',
   cessna172_chamfer: 'cessna172',
+  piper_j3: 'cessna172',
   aerobatic: 'sport',
   glider: 'glider',
   plank: 'plank',
