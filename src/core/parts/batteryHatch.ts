@@ -69,7 +69,7 @@ export const DOOR_EDGE_MM = 9;
  * pack can slide back on its shelf into the opening and come out sideways. Null for other kits.
  */
 export function getBatteryDoorSpanX(cfg: PlaneConfig): { x0: number; x1: number } | null {
-  if (cfg.planeType !== 'cessna172_v2' || !isCessnaKit(cfg) || !getFuseSideThickness(cfg)) return null;
+  if ((cfg.planeType !== 'cessna172_v2' && cfg.planeType !== 'cessna172_foam') || !isCessnaKit(cfg) || !getFuseSideThickness(cfg)) return null;
   const cs = getCessnaStations(cfg);
   const fx = getFormerStationsX(cfg);
   const tF = getMaterial(cfg.materials.fuselage).thicknessMm;
@@ -106,7 +106,7 @@ export function getBatteryShelfPlan(cfg: PlaneConfig) {
   const floor = d0.zc - d0.h / 2;
   const steer = getSteeringServoPlan(cfg);
   let bottom: number;
-  if (cfg.planeType === 'cessna172_v2') {
+  if (cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_foam') {
     // Cessna 172 v2: low shelf, ~10 mm over the floor, for more room above the pack. It starts behind
     // the steering servo (the pack goes in through the hatch tail first, tilted over the servo)
     if (steer) x0 = Math.max(x0, steer.xc + steer.L / 2 + 3);
@@ -310,7 +310,7 @@ const DASH_WEB_MM = 6;
  * crown at cowl-deck height into the cabin, below the clear windshield (no wood in the view).
  */
 export function buildDashCrown(cfg: PlaneConfig): StructuralPart | null {
-  if (cfg.planeType !== 'cessna172_v2' || !isCessnaKit(cfg) || !getFuseSideThickness(cfg)) return null;
+  if ((cfg.planeType !== 'cessna172_v2' && cfg.planeType !== 'cessna172_foam') || !isCessnaKit(cfg) || !getFuseSideThickness(cfg)) return null;
   const st = getCessnaStations(cfg);
   const x = Math.max(st.cowlEnd + 12, st.wingStart - DASH_AHEAD_OF_POST_MM);
   if (x > st.wingStart - 6) return null;
@@ -436,7 +436,7 @@ function crownSkin(
  * spans the crowns there.
  */
 export function buildCrownSkins(cfg: PlaneConfig): StructuralPart[] {
-  if (cfg.planeType !== 'cessna172_v2') return [];
+  if (cfg.planeType !== 'cessna172_v2' && cfg.planeType !== 'cessna172_foam') return [];
   const hp = getBatteryHatchPlan(cfg);
   if (!hp || !buildDashCrown(cfg)) return [];
   const lidBase = hp.deckY + hp.lid.thicknessMm;

@@ -17,7 +17,7 @@ import type { PartHole, StructuralPart, Vec2 } from './types';
 // ---------------------------------------------------------------------------
 
 export function hasLandingGear(cfg: PlaneConfig): boolean {
-  return cfg.planeType === 'trainer' || cfg.planeType === 'trainer_v2' || cfg.planeType === 'cessna172' || cfg.planeType === 'cessna172_v2' || cfg.planeType === 'aerobatic' || Boolean(cfg.tricycleGear);
+  return cfg.planeType === 'trainer' || cfg.planeType === 'trainer_v2' || cfg.planeType === 'cessna172' || cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_foam' || cfg.planeType === 'aerobatic' || Boolean(cfg.tricycleGear);
 }
 
 /** Main landing gear geometry shared by the gear plate, the 3D legs/wheels and W&B. */
@@ -64,7 +64,7 @@ export function getServoTrayPlan(cfg: PlaneConfig) {
   if (!isV2BoxKit(cfg) || !plan.tabDepth) return plan;
   const tF = getMaterial(cfg.materials.fuselage).thicknessMm;
   const formers = getFormerStationsX(cfg);
-  const cabinBack = cfg.planeType === 'cessna172_v2' && isCessnaKit(cfg) ? getCessnaStations(cfg).cabinBack : null;
+  const cabinBack = (cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_foam') && isCessnaKit(cfg) ? getCessnaStations(cfg).cabinBack : null;
   const back = cabinBack ?? formers.filter((f) => f < xc - plan.sv.lengthMm / 2).pop() ?? null;
   if (back === null) return plan;
   const next = formers.find((f) => f > back + 1);
@@ -95,7 +95,7 @@ export function getTailServoX(cfg: PlaneConfig): number {
   const formers = getFormerStationsX(cfg);
   // Cessna 172 v2: the cabin openings run back to the bulkhead behind the rear window, so the tray
   // sits behind it (in the rear-window hatch bay)
-  const back = cfg.planeType === 'cessna172_v2' && isCessnaKit(cfg) ? getCessnaStations(cfg).cabinBack : null;
+  const back = (cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_foam') && isCessnaKit(cfg) ? getCessnaStations(cfg).cabinBack : null;
   const xMin = back !== null ? back + L / 2 + tF / 2 + 3 : -Infinity;
   const clear = (xc: number) => xc >= xMin && formers.every((f) => Math.abs(f - xc) > L / 2 + tF / 2 + 3);
   const x0 = Math.max(ts.posX, xMin);

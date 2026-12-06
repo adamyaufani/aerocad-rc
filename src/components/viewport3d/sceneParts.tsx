@@ -163,7 +163,7 @@ export const Canopy3D: React.FC<{ ghost: boolean }> = ({ ghost }) => {
   const isCessna = cfg.fuseProfile === 'cessna_cabin';
 
   const geo = useMemo(() => {
-    const hasCabin = ['trainer', 'trainer_v2', 'cessna172', 'cessna172_v2', 'aerobatic', 'glider', 'jet_edf'].includes(cfg.planeType) || isCessna;
+    const hasCabin = ['trainer', 'trainer_v2', 'cessna172', 'cessna172_v2', 'cessna172_foam', 'aerobatic', 'glider', 'jet_edf'].includes(cfg.planeType) || isCessna;
     if (!hasCabin || cfg.hasTwinBoom) return null;
     const L = cfg.fuseLength;
     const cHScale = cfg.canopyHeightScale ?? 1;

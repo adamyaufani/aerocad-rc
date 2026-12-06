@@ -223,4 +223,38 @@ describe('designer studio mode & component taxonomy', () => {
     expect(wbV.tailVolumeH).toBeGreaterThan(0.1);
     expect(wbV.tailVolumeV).toBeGreaterThan(0.01);
   });
+
+  it('provides a dedicated Cessna 172 Foam preset with solid sidewalls (windows only) and solid top/bottom walls', () => {
+    const foam = PLANE_PRESETS.cessna172_foam.config;
+    expect(foam.buildStyle).toBe('hybrid');
+    expect(foam.ribCount).toBe(11);
+    expect(foam.formerCount).toBe(7);
+
+    const m = computeModel(foam);
+    const sides = m.parts.filter((p) => p.id === 'fuse_side' || p.id === 'fuse_side_r');
+    expect(sides.length).toBe(2);
+    // Solid foam sidewalls: cabin windows & battery door present, no rear truss / nose lightening holes
+    const balsaSides = computeModel(applyBuildStyle(PLANE_PRESETS.cessna172_v2.config, 'builtup')).parts.find((p) => p.id === 'fuse_side')!;
+    const leftFoam = sides.find((p) => p.id === 'fuse_side')!;
+    expect(leftFoam.thicknessMm).toBe(5);
+    expect(leftFoam.holes.filter((h) => h.layer === 'LIGHTENING_HOLES').length).toBeLessThanOrEqual(2);
+    expect(leftFoam.holes.filter((h) => h.layer === 'LIGHTENING_HOLES').length).toBeLessThan(
+      balsaSides.holes.filter((h) => h.layer === 'LIGHTENING_HOLES').length,
+    );
+
+    const sheets = m.parts.filter((p) => p.id === 'fuse_top' || p.id === 'fuse_bottom' || p.id === 'fuse_bottom_cabin');
+    expect(sheets.length).toBeGreaterThanOrEqual(2);
+    for (const sh of sheets) {
+      expect(sh.thicknessMm).toBe(5);
+      expect(sh.holes.some((h) => h.layer === 'LIGHTENING_HOLES')).toBe(false);
+    }
+
+    // Solid 5mm foam tail sheets (no lattice holes)
+    const stab = m.parts.find((p) => p.id === 'tail_stab')!;
+    expect(stab.thicknessMm).toBe(5);
+    expect(stab.holes).toHaveLength(0);
+
+    const meshes = buildAircraftMeshes(foam, null, false);
+    expect(meshes.wingSkin.attributes.position.count).toBeGreaterThan(0);
+  });
 });

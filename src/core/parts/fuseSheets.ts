@@ -23,7 +23,8 @@ import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from
 /** Default sheet thickness: 2 mm balsa (lighter than the 3 mm side walls; it only closes the box). */
 const SHEET_T_MM = 2;
 
-const sheetSpec = (cfg: PlaneConfig, id: string) => resolvePartSpec(cfg, id, cfg.materials.fuselage, SHEET_T_MM);
+const sheetSpec = (cfg: PlaneConfig, id: string) =>
+  resolvePartSpec(cfg, id, cfg.materials.fuselage, cfg.planeType === 'cessna172_foam' ? getMaterial(cfg.materials.fuselage).thicknessMm : SHEET_T_MM);
 
 /** Rear-window hatch (Cessna kit): frame width, keeper block size and magnet diameter. */
 const RW_FRAME_MM = 12;
@@ -180,7 +181,7 @@ export function buildTailSheets(cfg: PlaneConfig, finTabs: number[], tabLen: num
     const ribHalf = light && which === 'bot' ? 3 : Math.max(5, finT / 2 + 4);
     const land = sideT + (light ? 3 : 4);
     const minW = 7;
-    const cuts = isHatch ? [] : [xHoles, ...formerXs.filter((f) => f > xHoles + 1 && f < x1 - 1), x1];
+    const cuts = isHatch || cfg.planeType === 'cessna172_foam' ? [] : [xHoles, ...formerXs.filter((f) => f > xHoles + 1 && f < x1 - 1), x1];
     for (let i = 0; i + 1 < cuts.length; i++) {
       const a = cuts[i] + (i === 0 ? 6 : tF / 2 + 5);
       let b = cuts[i + 1] - (i + 2 === cuts.length ? 6 : tF / 2 + 5);

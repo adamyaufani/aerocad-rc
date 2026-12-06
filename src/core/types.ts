@@ -5,6 +5,8 @@ export type PlaneType =
   | 'cessna172'
   /** Copy of the Cessna 172 preset for trying airframe changes without touching the original. */
   | 'cessna172_v2'
+  /** Dedicated polyfoam 5mm Cessna 172 kit (solid sidewalls with cabin windows, top/bottom walls). */
+  | 'cessna172_foam'
   | 'aerobatic'
   | 'glider'
   | 'plank'

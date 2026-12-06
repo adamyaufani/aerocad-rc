@@ -421,7 +421,7 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
         })}
 
       {/* === FUSELAGE SKIN === */}
-      {showSkin && !hiddenSet.has('skin:fuse') && (
+      {showSkin && !hiddenSet.has('skin:fuse') && cfg.planeType !== 'cessna172_foam' && (
         <mesh geometry={meshes.fuseSkin} raycast={isXray || isStress ? NOOP_RAYCAST : undefined}>
           <SkinMaterial
             color={isLight && fuseSkinSpec.id.startsWith('polyfoam') ? '#cbd5e1' : fuseSkinSpec.colorHex}

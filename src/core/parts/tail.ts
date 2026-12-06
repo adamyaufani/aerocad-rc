@@ -167,7 +167,7 @@ const rect = (u0: number, u1: number, v0: number, v1: number): Vec2[] => [
  * airfoil, no lattice openings) from the same outlines as the built-up tail.
  */
 export function hasFoamTail(cfg: PlaneConfig): boolean {
-  return getBuildStyle(cfg) === 'hybrid' && cfg.planeType === 'cessna172_v2' && cfg.hasTail;
+  return getBuildStyle(cfg) === 'hybrid' && (cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_foam') && cfg.hasTail;
 }
 
 /** Tail parts: the built-up lattice tail, or the solid foam-sheet tail (hasFoamTail). */

@@ -42,7 +42,7 @@ export function getEffectiveVStabTip(cfg: PlaneConfig): number {
 /** Fin trailing-edge sweep angle (degrees). */
 export function getFinSweepDeg(cfg: PlaneConfig): number {
   if (cfg.vStabSweepDeg !== undefined) return cfg.vStabSweepDeg;
-  if (cfg.planeType === 'cessna172_v2') return 15;
+  if (cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_foam') return 15;
   if (!cfg.hasTail) return cfg.planeType === 'delta' ? 24 : 18;
   return 0;
 }

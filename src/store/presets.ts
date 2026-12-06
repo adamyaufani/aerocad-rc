@@ -67,7 +67,7 @@ function makeElec(opts: {
   };
 }
 
-const BASE_PRESETS: Record<Exclude<PlaneType, 'cessna172_v2' | 'trainer_v2'>, PresetMeta> = {
+const BASE_PRESETS: Record<Exclude<PlaneType, 'cessna172_v2' | 'cessna172_foam' | 'trainer_v2'>, PresetMeta> = {
   trainer: {
     type: 'trainer',
     title: 'Trainer High-Wing (lama)',
@@ -657,9 +657,40 @@ const BASE_PRESETS: Record<Exclude<PlaneType, 'cessna172_v2' | 'trainer_v2'>, Pr
  */
 const CESSNA_V2: PresetMeta = {
   type: 'cessna172_v2',
-  title: 'Cessna 172 Scale',
-  subtitle: 'High-wing skala: kabin berjendela, strut & tricycle gear, rangka box ringan',
+  title: 'Cessna 172 (Balsa)',
+  subtitle: 'High-wing skala balsa: kabin berjendela, strut & tricycle gear, rangka truss ringan',
   config: { ...structuredClone(BASE_PRESETS.cessna172.config), planeType: 'cessna172_v2', name: 'Skyhawk 172 (1400)' },
+};
+
+/**
+ * Cessna 172 Foam: dedicated polyfoam 5mm kit with solid sidewalls (cabin windows only),
+ * solid 5mm top/bottom walls, solid 5mm foam tail sheets, and sparser ribs/formers.
+ */
+const CESSNA_FOAM: PresetMeta = {
+  type: 'cessna172_foam',
+  title: 'Cessna 172 (Foam)',
+  subtitle: 'High-wing skala polyfoam 5mm: sidewall rapat berjendela, top/bottom wall, ekor solid',
+  config: {
+    ...structuredClone(BASE_PRESETS.cessna172.config),
+    planeType: 'cessna172_foam',
+    name: 'Skyhawk 172 Foam (1520)',
+    buildStyle: 'hybrid',
+    wingspan: 1520,
+    rootChord: 215,
+    fuseLength: 1010,
+    fuseWidth: 108,
+    fuseHeight: 134,
+    ribCount: 11,
+    ribThickness: 5,
+    formerCount: 7,
+    propulsion: {
+      ...structuredClone(BASE_PRESETS.cessna172.config.propulsion),
+      motorWeightG: 54,
+      motorThrustG: 940,
+      propDiaMm: 229,
+    },
+    materials: { ...DEFAULT_MATERIALS },
+  },
 };
 
 /**
@@ -678,16 +709,19 @@ const TRAINER_V2: PresetMeta = {
   },
 };
 
-const COPIES: Partial<Record<PlaneType, [PlaneType, PresetMeta]>> = {
-  trainer: ['trainer_v2', TRAINER_V2],
-  cessna172: ['cessna172_v2', CESSNA_V2],
+const COPIES: Partial<Record<PlaneType, [PlaneType, PresetMeta][]>> = {
+  trainer: [['trainer_v2', TRAINER_V2]],
+  cessna172: [
+    ['cessna172_v2', CESSNA_V2],
+    ['cessna172_foam', CESSNA_FOAM],
+  ],
 };
 
 /** All presets, each experimental copy listed right after its original. */
 export const PLANE_PRESETS = Object.fromEntries(
   Object.entries(BASE_PRESETS).flatMap(([k, v]) => {
-    const copy = COPIES[k as PlaneType];
-    return copy ? [[k, v], copy] : [[k, v]];
+    const copies = COPIES[k as PlaneType];
+    return copies ? [[k, v], ...copies] : [[k, v]];
   }),
 ) as Record<PlaneType, PresetMeta>;
 
@@ -703,6 +737,7 @@ export const PLANE_PRESETS = Object.fromEntries(
 export type ModelStatus = 'ready' | 'soon' | 'hidden';
 export const MODEL_STATUS: Record<PlaneType, ModelStatus> = {
   cessna172_v2: 'ready',
+  cessna172_foam: 'ready',
   flying_wing: 'ready',
   trainer_v2: 'soon',
   aerobatic: 'soon',
@@ -733,6 +768,7 @@ const WING_MOUNTS: Record<PlaneType, WingMount[]> = {
   trainer_v2: ['low', 'mid', 'high'],
   cessna172: ['high'],
   cessna172_v2: ['high'],
+  cessna172_foam: ['high'],
   aerobatic: ['low', 'mid'],
   glider: ['high'],
   plank: [],

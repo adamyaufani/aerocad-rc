@@ -18,6 +18,7 @@ const IMAGE_FILE: Partial<Record<PlaneType, string>> = {
   trainer_v2: 'trainer',
   cessna172: 'cessna172',
   cessna172_v2: 'cessna172',
+  cessna172_foam: 'cessna172',
   aerobatic: 'sport',
   glider: 'glider',
   plank: 'plank',
@@ -118,7 +119,11 @@ export const StartScreen: React.FC = () => {
                     className={`preset-card ${type === p.type ? 'active' : ''}`}
                     disabled={!isModelSelectable(p.type, preview)}
                     title={soon ? `${p.title}: segera hadir` : undefined}
-                    onClick={() => setType(p.type)}
+                    onClick={() => {
+                      setType(p.type);
+                      if (p.type === 'cessna172_foam' && isStyleSelectable('hybrid', preview)) setStyle('hybrid');
+                      else if (p.type === 'cessna172_v2' && isStyleSelectable('builtup', preview)) setStyle('builtup');
+                    }}
                   >
                     {presetImage(p.type) && <img className="preset-card-img" src={presetImage(p.type)} alt="" loading="lazy" />}
                     <span className="preset-card-title">

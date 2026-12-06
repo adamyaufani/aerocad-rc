@@ -158,6 +158,98 @@ exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] 
 }
 `;
 
+exports[`preset cessna172_foam > style builtup > matches the key-numbers snapshot 1`] = `
+{
+  "auwG": 951,
+  "cgPctMac": 39.3,
+  "cutList": [
+    "2x706 Leading Edge",
+    "2x280 Flap Hinge Spar (Sub-TE)",
+    "2x280 Flap (balsa baji)",
+    "2x421 Aileron Hinge Spar (Sub-TE)",
+    "2x421 Aileron (balsa baji)",
+    "2x409 Wing Strut",
+    "2x411 Wing Strut",
+    "2x154 Pin Anti-putar Sayap",
+    "1x153 Kawat U Joiner Elevator (lurus 126 mm, kaki 14 mm)",
+    "1x36 Pushrod Steering Roda Hidung (incl. Z-bend)",
+    "2x745 Main Spar (per belahan, ujung masuk spar box)",
+    "1x1490 Rear Spar",
+  ],
+  "partCopies": {
+    "battery_tray": 1,
+    "firewall": 2,
+    "former": 8,
+    "fuse_sheet": 12,
+    "fuse_side": 3,
+    "hardpoint": 19,
+    "tail_elevator": 2,
+    "tail_fin": 1,
+    "tail_rudder": 1,
+    "tail_stab": 1,
+    "wing_joiner": 9,
+    "wing_rib": 12,
+    "wing_servo": 28,
+    "wing_tip": 8,
+  },
+  "sheet": [
+    1025,
+    2421,
+  ],
+  "sticks": [
+    "le_stock:705/705",
+    "flap_hinge_spar:279/279",
+    "flap_stock:279/279",
+    "ail_hinge_spar:420/420",
+    "aileron_stock:421/421",
+    "wing_strut:409/411/409/411",
+    "wing_pin:153/153",
+    "elev_joiner:153",
+    "steer_pushrod:36",
+  ],
+}
+`;
+
+exports[`preset cessna172_foam > style hybrid > matches the key-numbers snapshot 1`] = `
+{
+  "auwG": 841,
+  "cgPctMac": 29.9,
+  "cutList": [
+    "2x409 Wing Strut",
+    "2x411 Wing Strut",
+    "2x157 Pin Anti-putar Sayap",
+    "1x36 Pushrod Steering Roda Hidung (incl. Z-bend)",
+    "1x1490 Main Spar",
+    "1x1490 Rear Spar",
+  ],
+  "partCopies": {
+    "battery_tray": 1,
+    "firewall": 2,
+    "former": 8,
+    "fuse_sheet": 12,
+    "fuse_side": 3,
+    "hardpoint": 13,
+    "tail_elevator": 2,
+    "tail_fin": 1,
+    "tail_rudder": 1,
+    "tail_stab": 1,
+    "wing_aileron": 2,
+    "wing_flap": 2,
+    "wing_joiner": 3,
+    "wing_rib": 12,
+  },
+  "sheet": [
+    1279,
+    1999,
+  ],
+  "sticks": [
+    "wing_strut:409/411/409/411",
+    "wing_pin:157/157",
+    "steer_pushrod:36",
+  ],
+}
+`;
+
 exports[`preset cessna172_v2 > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 869,

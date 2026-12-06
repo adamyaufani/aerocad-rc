@@ -34,7 +34,7 @@ import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from
 
 /** Side sheet thickness (mm), or null when this fuselage has no side walls. */
 export function getFuseSideThickness(cfg: PlaneConfig): number | null {
-  if (getBuildStyle(cfg) !== 'builtup' || cfg.fuseShape !== 'box') return null;
+  if ((getBuildStyle(cfg) !== 'builtup' && cfg.planeType !== 'cessna172_foam') || cfg.fuseShape !== 'box') return null;
   return fuseSideSpec(cfg).thicknessMm;
 }
 
@@ -115,7 +115,7 @@ const V2_SILL_WEB_MM = 11;
  * - the windows' sill is a fixed height over the thrust line, their head a margin under the root rib.
  */
 function getV2CabinPlan(cfg: PlaneConfig, dev: ReturnType<typeof developSide>, rootLoop: Vec2[]) {
-  if (!isCessnaKit(cfg) || cfg.planeType !== 'cessna172_v2' || rootLoop.length < 3) return null;
+  if (!isCessnaKit(cfg) || (cfg.planeType !== 'cessna172_v2' && cfg.planeType !== 'cessna172_foam') || rootLoop.length < 3) return null;
   const cs = getCessnaStations(cfg);
   if (cs.cabinBack === null) return null;
   const wx = getCessnaV2WindowXs(cfg);
@@ -468,10 +468,11 @@ export function buildFuseSides(
     // Cessna 172 v2 (experimental copy): a lighter wall. The bay behind the cabin gets a truss like the
     // rear bays, and the solid panels (nose bay, under the windshield, below the window sills) get
     // rounded-rectangle lightening windows, as on a ply cabin side.
-    const v2 = cfg.planeType === 'cessna172_v2';
+    const isFoamBox = cfg.planeType === 'cessna172_foam';
+    const v2 = cfg.planeType === 'cessna172_v2' || isFoamBox;
     const panelRegions: [number, number, number, number][] = [];
     const sorted = [...stations].sort((a, b) => a.x - b.x);
-    if (v2 && cs && sorted.length > 2) {
+    if (v2 && !isFoamBox && cs && sorted.length > 2) {
       // Nose bay: keep a 25 mm solid band behind the firewall (motor and nose-gear loads), holes behind it
       const [fw, f1] = sorted;
       const xa = dev.xAt(dev.uAt(fw.x) + fw.t / 2 + 25);
@@ -528,7 +529,7 @@ export function buildFuseSides(
       // Openings under the windows, split at any former they cross
       const lowTop = sill - V2_SILL_WEB_MM;
       const lowBot = -cfg.fuseHeight * 0.288;
-      if (lowTop - lowBot > 15) {
+      if (!isFoamBox && lowTop - lowBot > 15) {
         const posts = stations
           .filter((st) => dev.uAt(st.x) > uf0 && dev.uAt(st.x) < ur1)
           .map((st) => rectUV(dev.uAt(st.x) - st.t / 2 - 5, dev.uAt(st.x) + st.t / 2 + 5, -1e3, 1e3));
@@ -541,6 +542,7 @@ export function buildFuseSides(
     // On single_tractor, keep a 20 mm solid band behind the front firewall for motor & nose-gear loads.
     const startBay = v2 && cs ? 1 : 0;
     for (let i = startBay; i + 2 < sorted.length; i++) {
+      if (isFoamBox) continue;
       const a = sorted[i];
       const b = sorted[i + 1];
       const frontMargin = i === 0 && cfg.propulsion.mode === 'single_tractor' ? 20 : 7;

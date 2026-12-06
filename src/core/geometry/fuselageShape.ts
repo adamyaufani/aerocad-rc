@@ -207,7 +207,7 @@ function baseFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; z
     // Cessna 172 v2 kit: the body from the firewall to the windshield base keeps the windshield-base
     // section (equal crown ribs, an even deck skin). Ahead of the firewall the side walls run on round
     // the motor (the cowl): top and plan width ease in to the nose, the chin is cessnaV2BottomY.
-    const v2Kit = cfg.planeType === 'cessna172_v2' && isCessnaKit(cfg);
+    const v2Kit = isCessnaV2(cfg);
     const xFw = v2Kit ? getFirewallX(cfg) : 0;
     if (x <= cowlEnd && v2Kit && x >= xFw - 1e-6) {
       yTop = cowlTop;
@@ -416,7 +416,7 @@ export function getCessnaStations(cfg: PlaneConfig) {
     // of cabinBack, where a low former (up to the tail servo tray) stands; the side walls' bay behind
     // the cabin runs on past it to the foot of the slope.
     const c = cfg.rootChord;
-    const cabinEnd = Math.max(wingStart + 40, Math.min(wingStart + c * 0.97, L * 0.62));
+    const cabinEnd = Math.max(wingStart + 40, Math.min(wingStart + c * (cfg.planeType === 'cessna172_foam' ? 1.0 : 0.97), L * 0.62));
     const rearStepEnd = Math.max(cabinEnd + 60, Math.min(cabinEnd + c * 0.53, L * 0.8));
     const cabinBack = cabinEnd + Math.max(30, c * 0.24);
     return { wingStart, cowlEnd, cabinEnd, rearStepEnd, cabinBack, cowlTop: cfg.fuseHeight * 0.16 };
@@ -445,9 +445,9 @@ export function cessnaV2PostCentreX(cfg: PlaneConfig): number {
   return (w.post + w.front0) / 2;
 }
 
-/** Cessna 172 v2 kit (experimental copy): the reshaped side view (chin, deeper belly, long rear slope). */
+/** Cessna 172 v2 / Foam kit: the reshaped side view (chin, deeper belly, long rear slope). */
 export function isCessnaV2(cfg: PlaneConfig): boolean {
-  return cfg.planeType === 'cessna172_v2' && isCessnaKit(cfg);
+  return (cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_foam') && isCessnaKit(cfg);
 }
 
 /**
@@ -492,7 +492,7 @@ function cessnaV2BottomY(cfg: PlaneConfig, x: number, xEnd: number, tailBot: num
  * ply motor box in front of the firewall for a custom cowl.
  */
 export function isCessnaKit(cfg: PlaneConfig): boolean {
-  return cfg.fuseProfile === 'cessna_cabin' && cfg.fuseShape === 'box' && getBuildStyle(cfg) === 'builtup';
+  return cfg.fuseProfile === 'cessna_cabin' && cfg.fuseShape === 'box' && (getBuildStyle(cfg) === 'builtup' || cfg.planeType === 'cessna172_foam');
 }
 
 /** Default motor box length (mm): the motor's body length, 25–60 mm. */
@@ -505,7 +505,7 @@ export function getAutoMotorBoxMm(cfg: PlaneConfig): number {
  * motor where they were); the body and its firewall start this far aft, and the box bridges the gap.
  */
 export function getMotorBoxLen(cfg: PlaneConfig): number {
-  if (cfg.planeType === 'cessna172_v2') return 0;
+  if (cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_foam') return 0;
   return motorSetback(cfg);
 }
 
@@ -521,7 +521,7 @@ function motorSetback(cfg: PlaneConfig): number {
  * bolts straight onto the laminated firewall's front face.
  */
 export function getMotorBayLen(cfg: PlaneConfig): number {
-  return cfg.planeType === 'cessna172_v2' ? motorSetback(cfg) : 0;
+  return cfg.planeType === 'cessna172_v2' || cfg.planeType === 'cessna172_foam' ? motorSetback(cfg) : 0;
 }
 
 /** X (mm from nose) where the fuselage body (side walls, skin) starts: behind the motor box, else 0. */
