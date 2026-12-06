@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { FolderOpen, Plus, Trash2, X } from 'lucide-react';
 import { selectIsDirty, usePlaneStore } from '../store/usePlaneStore';
 import { MODEL_STATUS, PLANE_PRESETS, PRESET_LIST } from '../store/presets';
-import { STYLE_STATUS, isModelSelectable, isPreviewMode, isStyleSelectable } from '../store/release';
+import { isModelSelectable, isPreviewMode } from '../store/release';
 import { BUILD_STYLE_INFO } from '../core/buildStyle';
 import type { BuildStyle, PlaneType } from '../core/types';
 
@@ -121,8 +121,7 @@ export const StartScreen: React.FC = () => {
                     title={soon ? `${p.title}: segera hadir` : undefined}
                     onClick={() => {
                       setType(p.type);
-                      if (p.type === 'cessna172_foam' && isStyleSelectable('hybrid', preview)) setStyle('hybrid');
-                      else if (p.type === 'cessna172_v2' && isStyleSelectable('builtup', preview)) setStyle('builtup');
+                      setStyle(p.config.buildStyle ?? 'builtup');
                     }}
                   >
                     {presetImage(p.type) && <img className="preset-card-img" src={presetImage(p.type)} alt="" loading="lazy" />}
@@ -136,32 +135,8 @@ export const StartScreen: React.FC = () => {
               })}
             </div>
 
-            <div className={`start-step ${type ? '' : 'disabled'}`}>
-              <span className="start-step-no">2</span> Pilih bahan
-            </div>
-            <div className="preset-grid">
-              {(['builtup', 'hybrid'] as const).map((st) => {
-                const soon = STYLE_STATUS[st] === 'soon';
-                return (
-                  <button
-                    key={st}
-                    disabled={!type || !isStyleSelectable(st, preview)}
-                    className={`preset-card ${style === st ? 'active' : ''}`}
-                    title={soon ? `${BUILD_STYLE_INFO[st].title}: segera hadir` : undefined}
-                    onClick={() => setStyle(st)}
-                  >
-                    <span className="preset-card-title">
-                      {BUILD_STYLE_INFO[st].title}
-                      {soon && <span className="preset-card-soon">Segera</span>}
-                    </span>
-                    <span className="preset-card-desc">{BUILD_STYLE_INFO[st].desc}</span>
-                  </button>
-                );
-              })}
-            </div>
-
             <div className={`start-step ${type && style ? '' : 'disabled'}`}>
-              <span className="start-step-no">3</span> Nama desain
+              <span className="start-step-no">2</span> Nama desain
             </div>
             <div className="design-name-row">
               <input
@@ -181,8 +156,8 @@ export const StartScreen: React.FC = () => {
               </button>
             </div>
             <div className="start-note">
-              Bahan dikunci setelah desain dibuat.
-              {(['builtup', 'hybrid'] as const).every((st) => isStyleSelectable(st, preview)) && ' Untuk versi bahan lain, pakai "Duplikat sebagai…" di tab Plane.'}
+              {style ? `Bahan otomatis: ${BUILD_STYLE_INFO[style].title}. ` : 'Bahan mengikuti preset yang dipilih. '}
+              Untuk versi bahan lain, pakai "Duplikat sebagai…" di tab Plane.
             </div>
           </div>
 
