@@ -166,6 +166,8 @@ export const Canopy3D: React.FC<{ ghost: boolean }> = ({ ghost }) => {
     const hasCabin = ['trainer', 'trainer_v2', 'cessna172', 'cessna172_v2', 'aerobatic', 'glider', 'jet_edf'].includes(cfg.planeType) || isCessna;
     if (!hasCabin || cfg.hasTwinBoom) return null;
     const L = cfg.fuseLength;
+    const cHScale = cfg.canopyHeightScale ?? 1;
+    const cLScale = cfg.canopyLengthScale ?? 1;
     const top = (x: number) => {
       const d = getFuseDimsAtX(cfg, x);
       return { yTop: d.zc + d.h / 2, w: d.w, h: d.h };
@@ -177,12 +179,12 @@ export const Canopy3D: React.FC<{ ghost: boolean }> = ({ ghost }) => {
       const xStart = cowlEnd - 4;
       // v2: the clear plastic wraps round to the front window post
       const xEnd = cabinBack !== null ? Math.max(wingStart + 10, getCessnaV2WindowXs(cfg).post) : wingStart + 10;
-      const len = Math.max(24, xEnd - xStart);
+      const len = Math.max(24, (xEnd - xStart) * cLScale);
       return buildCanopyGeometry((t) => {
         const x = xStart + len * t;
         const f = top(x);
         // Slightly proud of the fuselage skin so it reads as flush tinted acrylic glass
-        const bulge = Math.sin(Math.PI * t) * 4.5 + 1.8;
+        const bulge = (Math.sin(Math.PI * t) * 4.5 + 1.8) * cHScale;
         return { x, yBase: f.yTop - f.h * 0.22, halfW: f.w * 0.46, h: f.h * 0.22 + bulge };
       });
     }
@@ -190,10 +192,10 @@ export const Canopy3D: React.FC<{ ghost: boolean }> = ({ ghost }) => {
     if (cfg.wingMount === 'high') {
       // Cabin windshield: rises from the nose deck and tucks under the wing leading edge
       const xEnd = cfg.wingOffsetX + cfg.rootChord * 0.12;
-      const len = Math.min(cfg.noseLength * 0.85, L * 0.2, xEnd - 10);
-      if (len < 30) return null;
+      const len = Math.min(cfg.noseLength * 0.85, L * 0.2, xEnd - 10) * cLScale;
+      if (len < 24) return null;
       const xStart = xEnd - len;
-      const hMax = Math.max(12, cfg.rootChord * 0.1);
+      const hMax = Math.max(12, cfg.rootChord * 0.1) * cHScale;
       return buildCanopyGeometry((t) => {
         const x = xStart + len * t;
         const f = top(x);
@@ -204,8 +206,8 @@ export const Canopy3D: React.FC<{ ghost: boolean }> = ({ ghost }) => {
 
     // Bubble canopy: teardrop, steeper windscreen, long tapering tail
     const xStart = cfg.noseLength * (cfg.planeType === 'jet_edf' ? 0.55 : 0.75);
-    const len = Math.min(L * 0.3, Math.max(140, cfg.rootChord * 0.9));
-    const hMax = Math.min(cfg.fuseHeight * 0.45, 60);
+    const len = Math.min(L * 0.38, Math.max(140, cfg.rootChord * 0.9) * cLScale);
+    const hMax = Math.min(cfg.fuseHeight * 0.65, 60 * cHScale);
     return buildCanopyGeometry((t) => {
       const x = xStart + len * t;
       const f = top(x);

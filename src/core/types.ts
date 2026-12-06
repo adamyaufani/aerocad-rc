@@ -320,6 +320,10 @@ export interface PlaneConfig {
   noseBotTaper?: number;
   /** Nose profile curve from tip to cabin: 'rounded' (elliptical, default) or 'square' (straight/faceted taper). */
   noseTipStyle?: 'rounded' | 'square';
+  /** Canopy / windshield height scale multiplier (0.5..1.6, default 1). */
+  canopyHeightScale?: number;
+  /** Canopy / windshield length scale multiplier (0.6..1.5, default 1). */
+  canopyLengthScale?: number;
   /** 0…1: how much of the tail-cone height taper comes from the bottom (1 = level top line). Absent = legacy. */
   tailUpsweep?: number;
   formerCount: number;

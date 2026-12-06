@@ -146,8 +146,28 @@ function pointInPoly([x, y]: [number, number], poly: [number, number][]): boolea
   return inside;
 }
 
-/** Find a spot for the engraved code that is fully on material (inside outline, clear of holes). */
-function placeEngraving(code: string, outline: [number, number][], holes: CutHole2D[], bx: number, by: number, bw: number, bh: number) {
+const GRAIN_KINDS = new Set<PartKind>([
+  'wing_rib',
+  'fuse_side',
+  'fuse_sheet',
+  'tail_stab',
+  'tail_elevator',
+  'tail_fin',
+  'tail_rudder',
+  'wing_joiner',
+]);
+
+/** Find a spot for the engraved code (+ wood grain arrow on sheet parts) that is fully on material. */
+function placeEngraving(
+  code: string,
+  outline: [number, number][],
+  holes: CutHole2D[],
+  bx: number,
+  by: number,
+  bw: number,
+  bh: number,
+  withGrainArrow = false
+) {
   const inHole = (p: [number, number]) =>
     holes.some((h) =>
       h.points
@@ -176,7 +196,36 @@ function placeEngraving(code: string, outline: [number, number][], holes: CutHol
         }
         if (!ok) break;
       }
-      if (ok) return strokeText(code, x, y, hMm);
+      if (ok) {
+        const strokes = strokeText(code, x, y, hMm);
+        if (withGrainArrow) {
+          const arrowLen = Math.max(10, Math.min(18, w + 4));
+          const ax0 = x + w / 2 - arrowLen / 2;
+          const ax1 = ax0 + arrowLen;
+          const ay = y - hMm - 2.4;
+          const arrowPts: [number, number][] = [
+            [ax0, ay],
+            [(ax0 + ax1) / 2, ay],
+            [ax1, ay],
+            [ax1 - 2.2, ay + 1.1],
+            [ax1 - 2.2, ay - 1.1],
+          ];
+          if (arrowPts.every((p) => pointInPoly(p, outline) && !inHole(p))) {
+            strokes.push(
+              [
+                [ax0, ay],
+                [ax1, ay],
+              ],
+              [
+                [ax1 - 2.2, ay + 1.1],
+                [ax1, ay],
+                [ax1 - 2.2, ay - 1.1],
+              ]
+            );
+          }
+        }
+        return strokes;
+      }
     }
   }
   return undefined;
@@ -248,7 +297,7 @@ export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
       h,
       outline: sheetOutline,
       holes: sheetHoles,
-      engrave: placeEngraving(partCode(part), sheetOutline, sheetHoles, x, y, w, h),
+      engrave: placeEngraving(partCode(part), sheetOutline, sheetHoles, x, y, w, h, GRAIN_KINDS.has(part.kind)),
       cx: x + w / 2,
       cy: y + h / 2,
     });

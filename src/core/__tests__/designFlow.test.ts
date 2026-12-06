@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { selectIsDirty, usePlaneStore } from '../../store/usePlaneStore';
 import { PLANE_PRESETS, WING_VARIANTS } from '../../store/presets';
 import { computeModel } from '../model';
+import { applyBuildStyle } from '../buildStyle';
 import { computeWeightAndBalance } from '../aero/weightAndBalance';
 import { getFuseDimsAtX, setWingNoseReach } from '../geometry/fuselageShape';
 import { COMPONENT_TAXONOMY } from '../studio/taxonomy';
 import { formatPresetTsSnippet, formatSpecSheetMarkdown } from '../studio/releaseExport';
 import { solveAerodynamics } from '../aero/aerodynamics';
+import { build2DCuttingLayout } from '../exporters/layout2d';
 
 // New design → customise → reset to base / copy in the other material (store only; no localStorage in node)
 describe('design flow', () => {
@@ -175,5 +177,10 @@ describe('designer studio mode & component taxonomy', () => {
     const dDroop = getFuseDimsAtX(droop, 0);
     expect(dDroop.zc).toBeLessThan(0);
     expect(dDroop.h).toBeGreaterThanOrEqual(8);
+
+    // Structural sheet parts include extra engraving strokes for the wood grain direction arrow
+    const layout = build2DCuttingLayout(applyBuildStyle(PLANE_PRESETS.trainer_v2.config, 'builtup'));
+    const rib = layout.parts.find((p) => p.id === 'rib_1')!;
+    expect(rib.engrave?.length ?? 0).toBeGreaterThan(2);
   });
 });

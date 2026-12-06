@@ -2,7 +2,13 @@ import React, { useMemo, useState } from 'react';
 import { Copy, Crosshair, Download, Eye, EyeOff, RotateCcw, Search, Sliders } from 'lucide-react';
 import type { AeroSimResult } from '../../../core/aero/aerodynamics';
 import type { WeightBalanceResult } from '../../../core/aero/weightAndBalance';
-import { getAutoMotorBoxMm, getTailTaperSide, isCessnaKit } from '../../../core/geometry/fuselageShape';
+import {
+  getAutoMotorBoxMm,
+  getTailTaperSide,
+  isCessnaKit,
+  setCessnaNoseLength,
+  setWingNoseReach,
+} from '../../../core/geometry/fuselageShape';
 import { getEffectiveVStabTip, getFinSweepDeg } from '../../../core/geometry/tailPlanform';
 import { computeModel } from '../../../core/model';
 import {
@@ -240,7 +246,18 @@ export const StudioTab: React.FC<{
             ))}
           </div>
         </div>
-        <SliderControl label="Nose Length" value={cfg.noseLength} min={50} max={360} step={5} unit=" mm" onChange={(v) => updateConfig({ noseLength: v })} />
+        <SliderControl
+          label="Nose-to-Wing (Hidung Fisik)"
+          value={isCessnaKit(cfg) ? cfg.noseLength : cfg.wingOffsetX}
+          min={60}
+          max={500}
+          step={5}
+          unit=" mm"
+          onChange={(v) =>
+            updateConfig(isCessnaKit(cfg) ? setCessnaNoseLength(cfg, v) : setWingNoseReach(cfg, v))
+          }
+        />
+        <SliderControl label="Nose Curve Zone" value={cfg.noseLength} min={40} max={360} step={5} unit=" mm" onChange={(v) => updateConfig({ noseLength: v })} />
         <SliderControl
           label="Nose Taper (Plan/Top)"
           value={Number((cfg.noseTaperPlan ?? cfg.noseCowlScale ?? 0.48).toFixed(2))}
@@ -281,6 +298,26 @@ export const StudioTab: React.FC<{
         <SliderControl label="Tail Taper (Side)" value={Number(getTailTaperSide(cfg).toFixed(2))} min={0.15} max={0.9} step={0.02} onChange={(v) => updateConfig({ tailTaperSide: v })} />
         <SliderControl label="Tail Upsweep" value={Number((cfg.tailUpsweep ?? 0.5).toFixed(2))} min={0} max={1} step={0.05} onChange={(v) => updateConfig({ tailUpsweep: v })} />
         <SliderControl label="Wing Offset X" value={cfg.wingOffsetX} min={40} max={550} step={5} unit=" mm" onChange={(v) => updateConfig({ wingOffsetX: v })} />
+        {!['flying_wing', 'plank', 'delta'].includes(cfg.planeType) && !cfg.hasTwinBoom && (
+          <>
+            <SliderControl
+              label="Canopy Height Scale"
+              value={Number((cfg.canopyHeightScale ?? 1).toFixed(2))}
+              min={0.5}
+              max={1.6}
+              step={0.05}
+              onChange={(v) => updateConfig({ canopyHeightScale: v })}
+            />
+            <SliderControl
+              label="Canopy Length Scale"
+              value={Number((cfg.canopyLengthScale ?? 1).toFixed(2))}
+              min={0.6}
+              max={1.5}
+              step={0.05}
+              onChange={(v) => updateConfig({ canopyLengthScale: v })}
+            />
+          </>
+        )}
 
         <div className="select-row" style={{ marginTop: 6 }}>
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
