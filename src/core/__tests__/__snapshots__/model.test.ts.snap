@@ -212,8 +212,8 @@ exports[`preset cessna172_foam > style builtup > matches the key-numbers snapsho
 
 exports[`preset cessna172_foam > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 845,
-  "cgPctMac": 27.8,
+  "auwG": 852,
+  "cgPctMac": 30.8,
   "cutList": [
     "2x409 Wing Strut",
     "2x411 Wing Strut",
@@ -307,8 +307,8 @@ exports[`preset cessna172_v2 > style builtup > matches the key-numbers snapshot 
 
 exports[`preset cessna172_v2 > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 698,
-  "cgPctMac": 18.7,
+  "auwG": 706,
+  "cgPctMac": 22.7,
   "cutList": [
     "2x376 Wing Strut",
     "2x379 Wing Strut",

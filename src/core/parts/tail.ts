@@ -176,7 +176,7 @@ export function buildTailParts(cfg: PlaneConfig): StructuralPart[] {
   if (!hasFoamTail(cfg)) return [];
   return buildLatticeTail(cfg).map((p) => ({
     ...p,
-    holes: p.holes.filter((h) => h.layer !== 'LIGHTENING_HOLES'),
+    holes: p.holes.filter((h) => h.layer === 'FIN_TAB_SLOT'),
   }));
 }
 
