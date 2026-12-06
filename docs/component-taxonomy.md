@@ -47,3 +47,16 @@ Use these exact terms when sketching (`GAMBAR`), inspecting in **Studio Mode**, 
 | `elec.battery` | Flight Battery Pack | `battery.*` | `battery` |
 | `elec.esc` | ESC (Electronic Speed Controller) | `electronics.esc.*` | — |
 | `elec.fpv` | FPV Camera, VTX & Receiver | `electronics.vtx.*`, `electronics.fpvCam.*`, `rxWeightG` | — |
+
+## 5. Planned Modular Kit Blocks (Merged from Cloud Inventory)
+- `fuse.side_doubler`: Internal plywood doublers & corner gussets for nose/gear/wing loads.
+- `fuse.crown_ribs`: Canopy/cowl crown ribs (`battery_hatch_rib_*` on Cessna, generalizable to other pods).
+- `fuse.battery_stopper`: Front/rear battery stop tabs & velcro strap slots.
+- `fuse.rx_fc_shelf`: Dedicated RX / Flight Controller shelf clear of battery & pushrods.
+- `link.control_horns_guides`: Laser-cut control horns & pushrod fuselage exit guides.
+- `wing.kit_jigs`: Laser-cut dihedral angle gauge & engraved wood grain arrows on 2D templates.
+
+## 6. Studio Workflow: Sketch-to-Component ("CAD Generative Fill")
+1. Select a 3D region with `GAMBAR` (`SketchPicker.tsx`) so surrounding parts (`former_*`, `fuse_side`, etc.) provide exact context.
+2. Describe the desired addition using the standard IDs above (e.g. `fuse.crown_ribs` or `fuse.rx_fc_shelf`).
+3. AeroCAD renders the component deterministically with automatic tab-and-slot (`+0.2 mm` clearance) and parametric scaling — never raw triangle soup.

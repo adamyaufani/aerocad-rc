@@ -19,6 +19,8 @@ export interface ComponentTaxonomyEntry {
   partMatchers: string[];
   /** PlaneConfig parameter paths that control this component. */
   params: string[];
+  /** 'ready' = generated in 3D/2D today; 'planned' = inventoried for modular Studio blocks. */
+  status?: 'ready' | 'planned';
   description: string;
 }
 
@@ -123,6 +125,45 @@ export const COMPONENT_TAXONOMY: ComponentTaxonomyEntry[] = [
     partMatchers: ['battery_tray', 'battery_shelf'],
     params: ['battery.posX', 'materials.batteryTray'],
     description: 'Plywood tray or slide-in shelf supporting the flight pack at the target CG.',
+  },
+  {
+    id: 'fuse.side_doubler',
+    name: 'Side Wall Doubler & Corner Gussets',
+    labelId: 'Doubler Samping & Gusset',
+    category: 'fuselage',
+    partMatchers: ['fuse_side'],
+    params: ['fuseShape', 'wingMount', 'materials.firewall'],
+    status: 'planned',
+    description: 'Internal plywood doubler around nose/wing-saddle/gear loads and triangular corner gussets.',
+  },
+  {
+    id: 'fuse.crown_ribs',
+    name: 'Canopy & Cowl Crown Ribs',
+    labelId: 'Rib Lengkung Kanopi / Cowl',
+    category: 'fuselage',
+    partMatchers: ['battery_hatch_rib_'],
+    params: ['noseLength', 'noseCowlScale'],
+    description: 'Curved upper formers/crown ribs supporting balsa planking on nose cowl and canopy hatches.',
+  },
+  {
+    id: 'fuse.battery_stopper',
+    name: 'Battery Stopper & Strap Slots',
+    labelId: 'Penahan Baterai & Slot Strap',
+    category: 'fuselage',
+    partMatchers: ['battery_tray', 'battery_shelf'],
+    params: ['battery.posX', 'battery.customLengthMm'],
+    status: 'planned',
+    description: 'Front/rear plywood stop tabs and velcro strap slots locking the battery pack against G-loads.',
+  },
+  {
+    id: 'fuse.rx_fc_shelf',
+    name: 'RX / Flight Controller Shelf',
+    labelId: 'Rak RX / FC & Pendingin',
+    category: 'fuselage',
+    partMatchers: ['hp_servo_tray'],
+    params: ['rxWeightG', 'electronics.vtx.posX'],
+    status: 'planned',
+    description: 'Secondary avionics tray for RC receiver, flight controller, or GPS clear of battery & pushrods.',
   },
 
   // ---- WING & TIP ----
@@ -286,6 +327,26 @@ export const COMPONENT_TAXONOMY: ComponentTaxonomyEntry[] = [
     partMatchers: ['hp_servo_tray', 'tail_elevator', 'tail_rudder_'],
     params: ['hasTail', 'vStabRudder', 'electronics.tailServos.posX', 'electronics.tailServos.count'],
     description: 'Tail servo tray, pushrod runs, and elevator/rudder control horns.',
+  },
+  {
+    id: 'link.control_horns_guides',
+    name: 'Laser-Cut Control Horns & Pushrod Guides',
+    labelId: 'Control Horn & Pemandu Pushrod',
+    category: 'linkage',
+    partMatchers: ['aileron', 'flap', 'tail_elevator', 'tail_rudder_'],
+    params: ['controlSurface.enabled', 'hasTail', 'vStabRudder'],
+    status: 'planned',
+    description: 'Slotted plywood/fiberglass control horns and fuselage exit guides for bowden/music-wire pushrods.',
+  },
+  {
+    id: 'wing.kit_jigs',
+    name: 'Dihedral Gauge & Grain Arrows (2D Kit Aids)',
+    labelId: 'Mal Dihedral & Arah Serat Kayu',
+    category: 'wing',
+    partMatchers: ['wing_joiner'],
+    params: ['dihedralDeg', 'materials.wingRibs'],
+    status: 'planned',
+    description: 'Laser-cut dihedral angle jig and engraved wood grain-direction arrows on 2D cutting templates.',
   },
 
   // ---- AVIONICS & PAYLOAD ----
