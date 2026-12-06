@@ -298,6 +298,7 @@ export default function App() {
           wb={wb}
           stress={stress}
           aero={aero}
+          onNotify={notify}
         />
 
         <main className="main-stage" onClick={() => sidebarOpen && setSidebarOpen(false)}>

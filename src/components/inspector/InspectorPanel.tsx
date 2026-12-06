@@ -17,10 +17,11 @@ interface InspectorPanelProps {
   wb: WeightBalanceResult;
   stress: WingStressResult;
   aero: AeroSimResult;
+  onNotify?: (msg: string) => void;
 }
 
 /** Parameter sidebar: tab bar + one component per tab (see ./tabs). */
-export const InspectorPanel: React.FC<InspectorPanelProps> = ({ isOpen, wb, stress, aero }) => {
+export const InspectorPanel: React.FC<InspectorPanelProps> = ({ isOpen, wb, stress, aero, onNotify }) => {
   const inspectorTab = usePlaneStore((s) => s.inspectorTab);
   const setInspectorTab = usePlaneStore((s) => s.setInspectorTab);
   const studioMode = usePlaneStore((s) => s.studioMode);
@@ -67,7 +68,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({ isOpen, wb, stre
         {inspectorTab === 'sim' && <SimTab wb={wb} stress={stress} aero={aero} />}
 
         {/* ================= TAB 6: DESIGNER STUDIO MODE ================= */}
-        {studioMode && inspectorTab === 'studio' && <StudioTab onNotify={() => {}} />}
+        {studioMode && inspectorTab === 'studio' && <StudioTab wb={wb} aero={aero} onNotify={onNotify} />}
       </div>
     </aside>
   );

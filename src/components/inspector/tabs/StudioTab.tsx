@@ -1,23 +1,31 @@
 import React, { useMemo, useState } from 'react';
-import { Copy, Crosshair, Eye, EyeOff, RotateCcw, Search, Sliders } from 'lucide-react';
-import { computeModel } from '../../../core/model';
+import { Copy, Crosshair, Download, Eye, EyeOff, RotateCcw, Search, Sliders } from 'lucide-react';
+import type { AeroSimResult } from '../../../core/aero/aerodynamics';
+import type { WeightBalanceResult } from '../../../core/aero/weightAndBalance';
 import { getAutoMotorBoxMm, getTailTaperSide, isCessnaKit } from '../../../core/geometry/fuselageShape';
 import { getEffectiveVStabTip, getFinSweepDeg } from '../../../core/geometry/tailPlanform';
+import { computeModel } from '../../../core/model';
 import {
   CATEGORY_LABELS,
   COMPONENT_TAXONOMY,
   type ComponentCategory,
   type ComponentTaxonomyEntry,
 } from '../../../core/studio/taxonomy';
+import { isTaillessWing } from '../../../store/presets';
 import { usePlaneStore } from '../../../store/usePlaneStore';
 import { SliderControl } from '../controls';
 
 const CATEGORIES: ComponentCategory[] = ['fuselage', 'wing', 'empennage', 'propulsion', 'gear', 'linkage', 'avionics'];
 
-export const StudioTab: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNotify }) => {
+export const StudioTab: React.FC<{
+  wb: WeightBalanceResult;
+  aero: AeroSimResult;
+  onNotify?: (msg: string) => void;
+}> = ({ wb, aero, onNotify }) => {
   const {
     config: cfg,
     updateConfig,
+    updateControlSurface,
     controlInput,
     setControlInput,
     resetControlInput,
@@ -80,10 +88,26 @@ export const StudioTab: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNo
     }
   };
 
+  const handleDownloadConfig = () => {
+    const slug = cfg.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'rc-plane';
+    const blob = new Blob([JSON.stringify(cfg, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${slug}.studio.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    onNotify?.(`Exported ${slug}.studio.json`);
+  };
+
   const td = cfg.turtleDeck;
+  const tailless = isTaillessWing(cfg.planeType);
 
   return (
     <>
+      {/* LIVE TELEMETRY SUMMARY */}
       <div className="panel-section">
         <div className="section-header">
           <span className="section-title">
@@ -96,10 +120,28 @@ export const StudioTab: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNo
             </button>
           )}
         </div>
-        <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.45, marginBottom: 8 }}>
-          Kamus komponen standar (English) &amp; kontrol mikro khusus perancang. User biasa tidak melihat tab ini.
+        <div className="metric-grid" style={{ marginBottom: 8 }}>
+          <div className="metric-cell">
+            <span className="metric-k">AUW</span>
+            <span className="metric-v">{Math.round(wb.totalMassG)} g</span>
+          </div>
+          <div className="metric-cell">
+            <span className="metric-k">CG (% MAC)</span>
+            <span className="metric-v" style={{ color: wb.cgStatus === 'SAFE' ? 'var(--safe)' : 'var(--warn)' }}>
+              {wb.actualCgPercentMac.toFixed(1)}% ({wb.cgStatus})
+            </span>
+          </div>
+          <div className="metric-cell">
+            <span className="metric-k">Wing Loading</span>
+            <span className="metric-v">{wb.wingLoadingGDm2.toFixed(1)} g/dm²</span>
+          </div>
+          <div className="metric-cell">
+            <span className="metric-k">Vstall / L:D</span>
+            <span className="metric-v">{aero.stallSpeedKmh.toFixed(0)} km/h · {aero.glideRatioLD.toFixed(1)}</span>
+          </div>
         </div>
 
+        {/* TAXONOMY OUTLINER */}
         <div style={{ position: 'relative', marginBottom: 8 }}>
           <Search size={12} style={{ position: 'absolute', left: 9, top: 9, opacity: 0.55 }} />
           <input
@@ -132,7 +174,7 @@ export const StudioTab: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNo
           ))}
         </div>
 
-        <div style={{ maxHeight: 220, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 5, paddingRight: 2 }}>
+        <div style={{ maxHeight: 205, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 5, paddingRight: 2 }}>
           {filteredEntries.map((entry) => {
             const matched = matchingPartIds(entry);
             const allHidden = matched.length > 0 && matched.every((id) => hiddenSet.has(id));
@@ -197,11 +239,12 @@ export const StudioTab: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNo
         )}
       </div>
 
-      {/* MICRO-GEOMETRY & SCULPTING */}
+      {/* MICRO-GEOMETRY: FUSELAGE & CANOPY */}
       <div className="panel-section">
         <div className="section-header">
-          <span className="section-title">Micro-Geometry (Fuselage &amp; Cowl)</span>
+          <span className="section-title">Micro-Geometry: Fuselage &amp; Canopy</span>
         </div>
+        <SliderControl label="Nose Length" value={cfg.noseLength} min={50} max={360} step={5} unit=" mm" onChange={(v) => updateConfig({ noseLength: v })} />
         <SliderControl label="Nose Cowl Scale" value={Number((cfg.noseCowlScale ?? 0.48).toFixed(2))} min={0.35} max={0.95} step={0.02} onChange={(v) => updateConfig({ noseCowlScale: v })} />
         {isCessnaKit(cfg) && (
           <SliderControl
@@ -214,7 +257,9 @@ export const StudioTab: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNo
             onChange={(v) => updateConfig({ motorBoxMm: v })}
           />
         )}
-        <SliderControl label="Tail Taper Side" value={Number(getTailTaperSide(cfg).toFixed(2))} min={0.15} max={0.9} step={0.02} onChange={(v) => updateConfig({ tailTaperSide: v })} />
+        <SliderControl label="Tail Taper (Plan)" value={Number(cfg.tailTaper.toFixed(2))} min={0.18} max={0.9} step={0.02} onChange={(v) => updateConfig({ tailTaper: v })} />
+        <SliderControl label="Tail Taper (Side)" value={Number(getTailTaperSide(cfg).toFixed(2))} min={0.15} max={0.9} step={0.02} onChange={(v) => updateConfig({ tailTaperSide: v })} />
+        <SliderControl label="Tail Upsweep" value={Number((cfg.tailUpsweep ?? 0.5).toFixed(2))} min={0} max={1} step={0.05} onChange={(v) => updateConfig({ tailUpsweep: v })} />
         <SliderControl label="Wing Offset X" value={cfg.wingOffsetX} min={40} max={550} step={5} unit=" mm" onChange={(v) => updateConfig({ wingOffsetX: v })} />
 
         <div className="select-row" style={{ marginTop: 6 }}>
@@ -240,23 +285,76 @@ export const StudioTab: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNo
           <>
             <SliderControl label="Deck Height" value={td.heightMm} min={12} max={80} step={2} unit=" mm" onChange={(v) => updateConfig({ turtleDeck: { ...td, heightMm: v } })} />
             <SliderControl label="Deck Top Width" value={td.topWidthPct} min={20} max={80} step={2} unit="%" onChange={(v) => updateConfig({ turtleDeck: { ...td, topWidthPct: v } })} />
+            <SliderControl label="Deck Stringer Size" value={td.stringerMm} min={3} max={8} step={0.5} unit=" mm" onChange={(v) => updateConfig({ turtleDeck: { ...td, stringerMm: v } })} />
           </>
         )}
       </div>
 
-      {/* EMPENNAGE & WING MICRO */}
+      {/* MICRO-GEOMETRY: WING, TIP & SURFACES */}
       <div className="panel-section">
         <div className="section-header">
-          <span className="section-title">Micro-Geometry (Fin &amp; Tip)</span>
+          <span className="section-title">Micro-Geometry: Wing, Tip &amp; Surfaces</span>
         </div>
-        {cfg.vStabHeight > 0 && (
+        <div className="select-row">
+          <label>Wingtip Style</label>
+          <div className="pill-group" style={{ width: 170 }}>
+            {(['rounded', 'square'] as const).map((t) => (
+              <button
+                key={t}
+                className={`pill-btn ${(cfg.tipStyle ?? 'rounded') === t ? 'active' : ''}`}
+                onClick={() => updateConfig({ tipStyle: t })}
+              >
+                {t.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="select-row">
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={cfg.hasWinglets}
+              onChange={(e) => updateConfig({ hasWinglets: e.target.checked })}
+              style={{ accentColor: '#e47e25' }}
+            />
+            Winglets
+          </label>
+        </div>
+        {cfg.hasWinglets && (
           <>
-            <SliderControl label="V-Stab Tip Chord" value={getEffectiveVStabTip(cfg)} min={20} max={Math.max(30, cfg.vStabRoot)} step={5} unit=" mm" onChange={(v) => updateConfig({ vStabTip: v })} />
-            <SliderControl label="V-Stab Sweep" value={getFinSweepDeg(cfg)} min={0} max={42} step={1} unit="°" onChange={(v) => updateConfig({ vStabSweepDeg: v })} />
+            <SliderControl label="Winglet Height" value={cfg.wingletHeight} min={40} max={180} step={5} unit=" mm" onChange={(v) => updateConfig({ wingletHeight: v })} />
+            <SliderControl label="Winglet Sweep" value={cfg.wingletSweepDeg ?? 0} min={0} max={38} step={1} unit="°" onChange={(v) => updateConfig({ wingletSweepDeg: v })} />
           </>
         )}
-        {cfg.hasWinglets && (
-          <SliderControl label="Winglet Sweep" value={cfg.wingletSweepDeg ?? 0} min={0} max={38} step={1} unit="°" onChange={(v) => updateConfig({ wingletSweepDeg: v })} />
+        {cfg.controlSurface.enabled && (
+          <>
+            <SliderControl label="Aileron Span Start" value={cfg.controlSurface.spanStartPct} min={10} max={70} step={2} unit="%" onChange={(v) => updateControlSurface({ spanStartPct: Math.min(v, cfg.controlSurface.spanEndPct - 10) })} />
+            <SliderControl label="Aileron Chord" value={cfg.controlSurface.chordPct} min={14} max={38} step={1} unit="% C" onChange={(v) => updateControlSurface({ chordPct: v })} />
+          </>
+        )}
+      </div>
+
+      {/* MICRO-GEOMETRY: EMPENNAGE */}
+      <div className="panel-section">
+        <div className="section-header">
+          <span className="section-title">Micro-Geometry: Empennage (Fin &amp; Tail)</span>
+        </div>
+        {cfg.hasTail && (
+          <>
+            <SliderControl label="H-Stab Span" value={cfg.hStabSpan} min={160} max={750} step={10} unit=" mm" onChange={(v) => updateConfig({ hStabSpan: v })} />
+            <SliderControl label="H-Stab Chord" value={cfg.hStabChord} min={60} max={240} step={5} unit=" mm" onChange={(v) => updateConfig({ hStabChord: v })} />
+          </>
+        )}
+        {cfg.vStabHeight > 0 && (
+          <>
+            <SliderControl label="V-Stab Height" value={cfg.vStabHeight} min={40} max={300} step={5} unit=" mm" onChange={(v) => updateConfig({ vStabHeight: v })} />
+            <SliderControl label="V-Stab Root" value={cfg.vStabRoot} min={50} max={300} step={5} unit=" mm" onChange={(v) => updateConfig({ vStabRoot: v, vStabTip: Math.min(v, getEffectiveVStabTip(cfg)) })} />
+            <SliderControl label="V-Stab Tip" value={getEffectiveVStabTip(cfg)} min={20} max={Math.max(30, cfg.vStabRoot)} step={5} unit=" mm" onChange={(v) => updateConfig({ vStabTip: Math.min(cfg.vStabRoot, v) })} />
+            <SliderControl label="V-Stab Sweep" value={getFinSweepDeg(cfg)} min={0} max={42} step={1} unit="°" onChange={(v) => updateConfig({ vStabSweepDeg: v })} />
+            {tailless && (
+              <SliderControl label="Rudder Chord" value={cfg.vStabRudderPct ?? 32} min={20} max={45} step={1} unit="% C" onChange={(v) => updateConfig({ vStabRudderPct: v })} />
+            )}
+          </>
         )}
       </div>
 
@@ -267,7 +365,10 @@ export const StudioTab: React.FC<{ onNotify?: (msg: string) => void }> = ({ onNo
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
           <button className="btn btn-primary" style={{ flex: 1, justifyContent: 'center' }} onClick={handleCopyConfig}>
-            <Copy size={12} /> {copied ? 'Tersalin!' : 'Copy PlaneConfig JSON'}
+            <Copy size={12} /> {copied ? 'Tersalin!' : 'Copy JSON'}
+          </button>
+          <button className="btn" onClick={handleDownloadConfig} title="Unduh .studio.json">
+            <Download size={12} /> JSON
           </button>
           <button className="btn" onClick={resetToBase} title="Reset ke nilai base model">
             <RotateCcw size={12} />

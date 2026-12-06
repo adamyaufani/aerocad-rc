@@ -107,6 +107,15 @@ export const COMPONENT_TAXONOMY: ComponentTaxonomyEntry[] = [
     description: 'Cross-sectional bulkheads, spine/belly keels, and corner longeron strips.',
   },
   {
+    id: 'fuse.sheeting',
+    name: 'Top & Belly Fuselage Sheeting',
+    labelId: 'Kulit Atas & Bawah Body',
+    category: 'fuselage',
+    partMatchers: ['pod_top', 'pod_bottom', 'tail_top', 'tail_bottom', 'cabin_bottom', 'nose_bottom', 'skin:fuse'],
+    params: ['fuseShape', 'tailUpsweep', 'materials.fuselage'],
+    description: 'Balsa/ply top and belly fuselage sheeting panels and outer covering skin.',
+  },
+  {
     id: 'fuse.battery_tray',
     name: 'Battery Tray / Slide-in Shelf',
     labelId: 'Tray / Rak Baterai',
