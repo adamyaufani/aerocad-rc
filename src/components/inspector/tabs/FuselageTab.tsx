@@ -1,9 +1,10 @@
 import React from 'react';
-import { getMotorSize } from '../../../core/hardware/componentSizes';
+import { getMotorPresetSpec, getMotorSize, MOTOR_PRESETS } from '../../../core/hardware/componentSizes';
 import { getEffectiveVStabTip, getFinSweepDeg, getTailType, getVTailAngleDeg } from '../../../core/geometry/tailPlanform';
 import { getAutoMotorBoxMm, getCessnaStations, getTailTaperSide, isCessnaKit, setCessnaNoseLength, setWingNoseReach } from '../../../core/geometry/fuselageShape';
 import { isTaillessWing } from '../../../store/presets';
 import type {
+  MotorPresetId,
   Nacelle3DConfig,
   NacelleFirewallStyle,
   NacelleMountPattern,
@@ -303,6 +304,7 @@ export const FuselageTab: React.FC = () => {
                       onChange={(e) => updateN3d({ mountPattern: e.target.value as NacelleMountPattern })}
                     >
                       <option value="universal">Universal Slot (Auto sesuai pesawat)</option>
+                      <option value="universal_slim">Universal Ramping 16–19 mm M3 (2207 / 2306 / 2212)</option>
                       <option value="12x12">12×12 mm M2 (1404–1804)</option>
                       <option value="16x16">16×16 mm M3 (2207 / 2306 / 2205)</option>
                       <option value="16x19">16×19 mm M3 (2212 / 2216)</option>
@@ -334,6 +336,9 @@ export const FuselageTab: React.FC = () => {
                   <SliderControl label="Out-thrust Motor" value={built3d.spec.cfg.outthrustDeg} min={0} max={5} step={0.5} unit="°" onChange={(v) => updateN3d({ outthrustDeg: v })} />
                   <div className="mono" style={{ fontSize: 10.5, color: 'var(--text-secondary)', margin: '4px 0 8px', lineHeight: 1.4 }}>
                     Mount: {built3d.spec.mount.label}
+                    <br />
+                    Motor <strong>{built3d.spec.motor.className}</strong>: Ø{built3d.spec.motor.diaMm}×{built3d.spec.motor.lengthMm} mm vs Nose{' '}
+                    <strong>Ø{Math.round(built3d.spec.noseDiaMm)} mm</strong> ({built3d.spec.noseDiaMm >= built3d.spec.motor.diaMm ? '+' : ''}{((built3d.spec.noseDiaMm - built3d.spec.motor.diaMm) / 2).toFixed(1)} mm/sisi)
                     <br />
                     {built3d.firewallMount ? (
                       <>
@@ -393,6 +398,25 @@ export const FuselageTab: React.FC = () => {
                           </button>
                         </div>
                       </div>
+                      <div className="select-row" style={{ marginTop: 4 }}>
+                        <label>Motor/Prop di 3D</label>
+                        <div className="pill-group" style={{ width: 175 }}>
+                          <button
+                            type="button"
+                            className={`pill-btn ${!n3dUser.hideMotorPreview ? 'active' : ''}`}
+                            onClick={() => updateN3d({ hideMotorPreview: false })}
+                          >
+                            Tampil
+                          </button>
+                          <button
+                            type="button"
+                            className={`pill-btn ${n3dUser.hideMotorPreview ? 'active' : ''}`}
+                            onClick={() => updateN3d({ hideMotorPreview: true })}
+                          >
+                            Sembunyi
+                          </button>
+                        </div>
+                      </div>
                       <button
                         type="button"
                         className="pill-btn active"
@@ -415,12 +439,41 @@ export const FuselageTab: React.FC = () => {
           );
         })()}
 
-        <SliderControl label="Berat Motor / EDF (per unit)" value={cfg.propulsion.motorWeightG} min={20} max={260} step={2} unit=" g" onChange={(v) => updatePropulsion({ motorWeightG: v })} />
+        {cfg.propulsion.mode !== 'edf' && (
+          <div className="select-row">
+            <label>Seri Motor (Real-Scale)</label>
+            <select
+              className="cad-select"
+              value={cfg.propulsion.motorPreset ?? 'auto'}
+              onChange={(e) => {
+                const id = e.target.value as MotorPresetId;
+                const spec = getMotorPresetSpec(id);
+                if (spec) {
+                  updatePropulsion({
+                    motorPreset: id,
+                    motorWeightG: spec.weightG,
+                    motorThrustG: spec.thrustG,
+                  });
+                } else {
+                  updatePropulsion({ motorPreset: 'auto' });
+                }
+              }}
+            >
+              <option value="auto">Auto (dari berat motor)</option>
+              {MOTOR_PRESETS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        <SliderControl label="Berat Motor / EDF (per unit)" value={cfg.propulsion.motorWeightG} min={10} max={260} step={2} unit=" g" onChange={(v) => updatePropulsion({ motorWeightG: v })} />
         {cfg.propulsion.mode !== 'edf' && (() => {
-          const m = getMotorSize(cfg.propulsion.motorWeightG);
+          const m = getMotorSize(cfg.propulsion.motorWeightG, cfg.propulsion.motorPreset);
           return (
             <div className="mono" style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '-2px 0 8px' }}>
-              Kelas motor: {m.className} • Ø{m.diaMm}×{m.lengthMm} mm • mount {m.mount.spacingA}/{m.mount.spacingB} mm {m.mount.screw} (cek motormu)
+              Motor aktif: <strong>{m.className}</strong> • Ø{m.diaMm}×{m.lengthMm} mm • mount {m.mount.spacingA}×{m.mount.spacingB} mm {m.mount.screw}
             </div>
           );
         })()}

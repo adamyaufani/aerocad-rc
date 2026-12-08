@@ -281,7 +281,7 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   const totalMotorMassG = motorCount * cfg.propulsion.motorWeightG + propMassG;
 
   // Motor mass centre sits half a motor length ahead of (tractor) or behind (pusher) its mount face
-  const motorHalfLen = getMotorSize(cfg.propulsion.motorWeightG).lengthMm / 2;
+  const motorHalfLen = getMotorSize(cfg.propulsion.motorWeightG, cfg.propulsion.motorPreset).lengthMm / 2;
   // (Cessna 172 v2: the mount face is the firewall's front, the motor inside the walls' nose)
   let motorX = getMotorMountX(cfg) - motorHalfLen;
   if (cfg.propulsion.mode === 'single_pusher') {

@@ -257,7 +257,7 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
   }, [displayMode, cfg]);
 
   const bat = wb.batteryMetrics;
-  const motorSize = getMotorSize(cfg.propulsion.motorWeightG);
+  const motorSize = getMotorSize(cfg.propulsion.motorWeightG, cfg.propulsion.motorPreset);
   const ailServo = servoBay?.size ?? getServoSize(cfg.electronics.aileronServos.weightG);
   const tailServo = getServoSize(cfg.electronics.tailServos.weightG);
   const steerServo = useMemo(() => getSteeringServoPlan(cfg), [cfg]);
@@ -688,36 +688,56 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
       })()}
 
       {cfg.propulsion.mode === 'twin_wing' &&
-        print3dNacelles.map((nac, idx) => (
-          <group key={`nac3d_${idx}`}>
-            <mesh geometry={nac.worldGeometry}>
-              <meshStandardMaterial
-                color={nac.spec.cfg.filament === 'petg' ? '#475569' : '#334155'}
-                roughness={nac.spec.cfg.filament === 'petg' ? 0.32 : 0.48}
-                metalness={0.08}
-              />
-              <Edges threshold={28} color={isLight ? '#0f172a' : '#94a3b8'} />
-            </mesh>
-            {nac.firewallMount && (
-              <mesh
-                geometry={nac.firewallMount.worldGeometry}
-                position={cfg.propulsion.nacelle3d?.previewExploded ? [-26, 0, 0] : [0, 0, 0]}
-              >
+        print3dNacelles.map((nac, idx) => {
+          const exploded = !!cfg.propulsion.nacelle3d?.previewExploded && !!nac.firewallMount;
+          const [fx, fy, fz] = nac.mountTransform.forwardDir;
+          const shift = exploded ? 26 : 0;
+          const [mx, my, mz] = nac.mountTransform.position;
+          return (
+            <group key={`nac3d_${idx}`}>
+              <mesh geometry={nac.worldGeometry}>
                 <meshStandardMaterial
-                  color="#d97706"
-                  roughness={0.36}
-                  metalness={0.12}
+                  color={nac.spec.cfg.filament === 'petg' ? '#475569' : '#334155'}
+                  roughness={nac.spec.cfg.filament === 'petg' ? 0.32 : 0.48}
+                  metalness={0.08}
                 />
-                <Edges threshold={28} color={isLight ? '#451a03' : '#fde68a'} />
+                <Edges threshold={28} color={isLight ? '#0f172a' : '#94a3b8'} />
               </mesh>
-            )}
-          </group>
-        ))}
+              {nac.firewallMount && (
+                <mesh
+                  geometry={nac.firewallMount.worldGeometry}
+                  position={[fx * shift, fy * shift, fz * shift]}
+                >
+                  <meshStandardMaterial
+                    color="#d97706"
+                    roughness={0.36}
+                    metalness={0.12}
+                  />
+                  <Edges threshold={28} color={isLight ? '#451a03' : '#fde68a'} />
+                </mesh>
+              )}
+              {!cfg.propulsion.nacelle3d?.hideMotorPreview && (
+                <group
+                  position={[mx + fx * shift, my + fy * shift, mz + fz * shift]}
+                  quaternion={nac.mountTransform.quaternion}
+                >
+                  <Propeller3D
+                    position={[0, 0, 0]}
+                    diaMm={cfg.propulsion.propDiaMm}
+                    motor={motorSize}
+                    direction={nac.side}
+                  />
+                </group>
+              )}
+            </group>
+          );
+        })}
 
       {cfg.propulsion.mode === 'twin_wing' &&
+        !isPrint3DNacelle(cfg) &&
         twinNacelles.map((nac) => (
           <group key={nac.side} position={[nac.x, nac.y, nac.z]}>
-            {getBuildStyle(cfg) !== 'builtup' && !isPrint3DNacelle(cfg) && (
+            {getBuildStyle(cfg) !== 'builtup' && (
               <mesh rotation={[0, 0, Math.PI / 2]} position={[38, 0, 0]}>
                 <cylinderGeometry args={[16, 14, 76, 16]} />
                 <meshStandardMaterial color={fuseMatSpec.colorHex} roughness={0.5} />

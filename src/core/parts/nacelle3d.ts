@@ -49,6 +49,9 @@ export interface ResolvedMountSpec {
 
 /** Resolve motor mount bolt holes / universal radial slots based on pattern and motor size. */
 export function resolveNacelleMount(pattern: NacelleMountPattern, motorWeightG: number, motor: ReturnType<typeof getMotorSize>): ResolvedMountSpec {
+  if (pattern === 'universal_slim') {
+    return { pattern: 'universal_slim', isUniversal: true, spacingMinMm: 16, spacingMaxMm: 19, spacingA: 16, spacingB: 19, holeDiaMm: 3.3, shaftClearMm: 8, label: 'Universal Ramping 16–19 mm M3 (2207 / 2306 / 2212 / 2216)' };
+  }
   if (pattern === '12x12') {
     return { pattern, isUniversal: false, spacingMinMm: 12, spacingMaxMm: 12, spacingA: 12, spacingB: 12, holeDiaMm: 2.4, shaftClearMm: 6, label: '12×12 mm M2 (1404–1804)' };
   }
@@ -138,7 +141,7 @@ export function isPrint3DNacelle(cfg: PlaneConfig): boolean {
 export function resolveNacelle3D(cfg: PlaneConfig): ResolvedNacelle3D | null {
   if (!isPrint3DNacelle(cfg)) return null;
   const base = getTwinNacelle(cfg);
-  const motor = getMotorSize(cfg.propulsion.motorWeightG);
+  const motor = getMotorSize(cfg.propulsion.motorWeightG, cfg.propulsion.motorPreset);
   const esc = getEscSize(cfg.electronics.esc.weightG);
   const halfSpan = Math.max(1, cfg.wingspan / 2);
   const zRoot = getWingRootU(cfg) * halfSpan;
@@ -298,12 +301,21 @@ export function computeTrianglesVolumeMm3(tris: Float32Array): number {
 }
 
 export interface Nacelle3DMeshResult {
+  /** Which wing side (+1 right / -1 left). */
+  side: 1 | -1;
   /** Resolved geometry specifications. */
   spec: ResolvedNacelle3D;
   /** Watertight triangles of the nacelle shell (or complete 1-piece nacelle when integrated). */
   localTriangles: Float32Array;
   /** Ready-to-render Three.js BufferGeometry of the nacelle shell in aircraft world coordinates. */
   worldGeometry: THREE.BufferGeometry;
+  /** Exact world position & quaternion of the firewall front face center (0,0,0 local) following downthrust/outthrust. */
+  mountTransform: {
+    position: [number, number, number];
+    quaternion: [number, number, number, number];
+    /** Forward thrust-axis unit vector (-X in local frame, rotated into world space). */
+    forwardDir: [number, number, number];
+  };
   /** Exact nacelle shell volume (mm³). */
   volumeMm3: number;
   /** Estimated total printed mass per nacelle assembly (shell + separate firewall mount, grams). */
@@ -993,6 +1005,15 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
 
   const worldGeometry = buildWorldGeometry(localTriangles, mat);
 
+  // Compute exact world-space motor mount front face position & thrust quaternion
+  const mountOrigin = new THREE.Vector3(0, 0, 0).applyMatrix4(mat);
+  const forwardVec = new THREE.Vector3(-1, 0, 0).applyQuaternion(q).normalize();
+  const mountTransform = {
+    position: [mountOrigin.x, mountOrigin.y, mountOrigin.z] as [number, number, number],
+    quaternion: [q.x, q.y, q.z, q.w] as [number, number, number, number],
+    forwardDir: [forwardVec.x, forwardVec.y, forwardVec.z] as [number, number, number],
+  };
+
   let firewallMount: Nacelle3DMeshResult['firewallMount'] = null;
   if (firewallMountTris) {
     const fwLocal = new Float32Array(firewallMountTris);
@@ -1007,7 +1028,7 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
   }
 
   const massG = shellMassG + (firewallMount ? firewallMount.massG : 0);
-  return { spec, localTriangles, worldGeometry, volumeMm3, massG, firewallMount };
+  return { side, spec, localTriangles, worldGeometry, mountTransform, volumeMm3, massG, firewallMount };
 }
 
 /** Encode local nacelle/firewall triangles into a Z-up Binary STL (front rim/face flat on Z=0). */

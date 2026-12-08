@@ -203,20 +203,22 @@ describe('3D-print ready twin nacelle (PLA/PETG, LE-wrapping)', () => {
     }
   });
 
-  it('supports universal radial slots across micro, 2207, 2212, and 3536 motors plus explicit 16x16/12x12 mounts (all watertight)', () => {
-    const cases: [string, number, 'universal' | '12x12' | '16x16' | '16x19' | '19x25' | '25x30'][] = [
-      ['micro 18g universal (12-19mm)', 18, 'universal'],
-      ['2207 32g universal (16-25mm)', 32, 'universal'],
-      ['2207 explicit 16x16', 32, '16x16'],
-      ['micro explicit 12x12', 18, '12x12'],
-      ['large 3536 150g universal (16-30mm)', 150, 'universal'],
-      ['giant 4250 250g universal (25-40mm)', 250, 'universal'],
+  it('supports universal radial slots across micro, 2207, 2306, 2212, and 3536 motors plus slim/explicit mounts (all watertight)', () => {
+    const cases: [string, number, 'universal' | 'universal_slim' | '12x12' | '16x16' | '16x19' | '19x25' | '25x30', '2306' | undefined][] = [
+      ['micro 18g universal (12-19mm)', 18, 'universal', undefined],
+      ['2207 32g universal (16-25mm)', 32, 'universal', undefined],
+      ['2306 universal_slim (16-19mm)', 33, 'universal_slim', '2306'],
+      ['2306 explicit 16x16', 33, '16x16', '2306'],
+      ['micro explicit 12x12', 18, '12x12', undefined],
+      ['large 3536 150g universal (16-30mm)', 150, 'universal', undefined],
+      ['giant 4250 250g universal (25-40mm)', 250, 'universal', undefined],
     ];
-    for (const [_label, motorWeightG, mountPattern] of cases) {
+    for (const [_label, motorWeightG, mountPattern, motorPreset] of cases) {
       const cfg: PlaneConfig = {
         ...baseTwin,
         propulsion: {
           ...baseTwin.propulsion,
+          motorPreset,
           motorWeightG,
           nacelle3d: { ...baseTwin.propulsion.nacelle3d, mountPattern },
         },
@@ -227,6 +229,12 @@ describe('3D-print ready twin nacelle (PLA/PETG, LE-wrapping)', () => {
       expect(built.firewallMount).not.toBeNull();
       expect(countNonManifoldEdges(built.firewallMount!.localTriangles)).toBe(0);
       expect(built.massG).toBeGreaterThan(5);
+      if (motorPreset === '2306') {
+        expect(built.spec.motor.diaMm).toBe(28.5);
+        expect(built.spec.motor.lengthMm).toBe(18.5);
+        if (mountPattern === '16x16') expect(built.spec.noseDiaMm).toBe(35);
+        if (mountPattern === 'universal_slim') expect(built.spec.noseDiaMm).toBe(38);
+      }
     }
   });
 

@@ -255,7 +255,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
       // Cessna 172 v2: the motor bolts straight onto the firewall, on the thrust line; its leads pass
       // through a hole under it to the ESC
       const dy = getThrustLineY(cfg) - dims.zc;
-      const motor = getMotorSize(cfg.propulsion.motorWeightG);
+      const motor = getMotorSize(cfg.propulsion.motorWeightG, cfg.propulsion.motorPreset);
       holes.push(...motorMountHoles(cfg).map((h) => ({ ...h, cy: h.cy + dy })));
       const lead: PartHole = { shape: 'round', cx: 0, cy: dy - motor.diaMm / 2 - 7, w: 12, h: 12, layer: 'MOTOR_LEADS' };
       if (holeInside(lead, outline)) holes.push(lead);
@@ -557,7 +557,7 @@ export function getBatteryTrayPlan(cfg: PlaneConfig): { t: number; L: number; W:
 }
 
 export function motorMountHoles(cfg: PlaneConfig): PartHole[] {
-  const mm = getMotorSize(cfg.propulsion.motorWeightG).mount;
+  const mm = getMotorSize(cfg.propulsion.motorWeightG, cfg.propulsion.motorPreset).mount;
   const holes: PartHole[] = [{ shape: 'round', cx: 0, cy: 0, w: mm.shaftClearMm, h: mm.shaftClearMm, layer: 'MOTOR_MOUNT' }];
   const d = Math.SQRT1_2;
   for (const [spacing, dx, dy] of [
@@ -583,7 +583,7 @@ export function getMotorBoxPlan(cfg: PlaneConfig) {
   const fwIdx = getFirewallFormerIndex(cfg) ?? 0;
   const tFw = resolvePartSpec(cfg, `former_${fwIdx}`, cfg.materials.firewall, getMaterial(cfg.materials.firewall).thicknessMm).thicknessMm;
   const t = getMaterial(cfg.materials.firewall).thicknessMm;
-  const motor = getMotorSize(cfg.propulsion.motorWeightG);
+  const motor = getMotorSize(cfg.propulsion.motorWeightG, cfg.propulsion.motorPreset);
   const yc = getFuseDimsAtX(cfg, 0).zc; // thrust line, as the prop is drawn
   const xFw = len + tFw / 2;
   const d = getFuseDimsAtX(cfg, xFw);
@@ -642,7 +642,7 @@ function buildNoseRing(cfg: PlaneConfig): { part: StructuralPart; slot: FormerSl
   ];
   outline = unionPolygons(cleanLoop(outline), [tab(fw / 2 - 0.05, hw), tab(-hw, -fw / 2 + 0.05)]);
   // Inlet round the motor bell, on the thrust line, keeping a 4 mm frame
-  const motor = getMotorSize(cfg.propulsion.motorWeightG);
+  const motor = getMotorSize(cfg.propulsion.motorWeightG, cfg.propulsion.motorPreset);
   const cy = getThrustLineY(cfg) - d.zc;
   const room = Math.min(cy - botV, topV - cy, fw / 2) - 4;
   const dia = Math.min(motor.diaMm + 8, 2 * room);

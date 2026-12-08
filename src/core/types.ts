@@ -178,8 +178,9 @@ export interface BatteryConfig {
 export type NacelleStyle = 'plywood' | 'print3d';
 export type NacelleProfile = 'round' | 'oval' | 'squircle';
 export type PrintFilament = 'pla' | 'petg';
-export type NacelleMountPattern = 'universal' | '12x12' | '16x16' | '16x19' | '19x25' | '25x30';
+export type NacelleMountPattern = 'universal' | 'universal_slim' | '12x12' | '16x16' | '16x19' | '19x25' | '25x30';
 export type NacelleFirewallStyle = 'detachable' | 'integrated';
+export type MotorPresetId = 'auto' | '1404' | '1806' | '2205' | '2207' | '2306' | '2212' | '2216' | '2814' | '3542' | '4250';
 
 /** Parametric 3D-print-ready twin-motor nacelle (PLA/PETG thin-wall shell wrapping the wing LE). */
 export interface Nacelle3DConfig {
@@ -211,10 +212,14 @@ export interface Nacelle3DConfig {
   outthrustDeg: number;
   /** Visual-only 3D viewport preview: pull detachable motor mount forward to inspect tongues & slots. */
   previewExploded?: boolean;
+  /** Visual-only 3D viewport toggle: hide twin motors/props to inspect firewall & bolt slots clearly. */
+  hideMotorPreview?: boolean;
 }
 
 export interface PropulsionConfig {
   mode: PropulsionMode;
+  /** Optional real-scale brushless motor preset (e.g. '2306', '2207', '2212'); 'auto'/undefined sizes from weightG. */
+  motorPreset?: MotorPresetId;
   motorWeightG: number;
   motorThrustG: number;
   propDiaMm: number;

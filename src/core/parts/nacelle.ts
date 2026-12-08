@@ -32,7 +32,7 @@ const KEEPER_DEPTH_MM = 11;
 export function getTwinNacelle(cfg: PlaneConfig) {
   if (cfg.propulsion.mode !== 'twin_wing') return null;
   const halfSpan = cfg.wingspan / 2;
-  const motor = getMotorSize(cfg.propulsion.motorWeightG);
+  const motor = getMotorSize(cfg.propulsion.motorWeightG, cfg.propulsion.motorPreset);
   const esc = getEscSize(cfg.electronics.esc.weightG);
   const zRoot = getWingRootU(cfg) * halfSpan;
   const propR = cfg.propulsion.propDiaMm / 2;

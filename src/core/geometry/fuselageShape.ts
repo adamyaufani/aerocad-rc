@@ -518,7 +518,7 @@ export function isCessnaKit(cfg: PlaneConfig): boolean {
 
 /** Default motor box length (mm): the motor's body length, 25–60 mm. */
 export function getAutoMotorBoxMm(cfg: PlaneConfig): number {
-  return Math.round(Math.min(60, Math.max(25, getMotorSize(cfg.propulsion.motorWeightG).lengthMm)));
+  return Math.round(Math.min(60, Math.max(25, getMotorSize(cfg.propulsion.motorWeightG, cfg.propulsion.motorPreset).lengthMm)));
 }
 
 /**

@@ -111,7 +111,7 @@ function getTaillessFinRootTeX(cfg: PlaneConfig, podLen: number, hZ: number): nu
   if (cfg.propulsion.mode === 'single_pusher' && cfg.vStabHeight > 20) {
     const rearDims = getFuseDimsAtX(cfg, podLen);
     const rearX = Math.max(podLen, cfg.wingOffsetX + cfg.rootChord + 4);
-    const motor = getMotorSize(cfg.propulsion.motorWeightG);
+    const motor = getMotorSize(cfg.propulsion.motorWeightG, cfg.propulsion.motorPreset);
     const propDiscX = rearX + motor.lengthMm + 6;
     const propTopY = rearDims.zc + cfg.propulsion.propDiaMm / 2 + 8;
     const vInArc = Math.min(cfg.vStabHeight, Math.max(0, propTopY - hZ));
