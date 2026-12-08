@@ -181,19 +181,20 @@ export function resolveNacelle3D(cfg: PlaneConfig): ResolvedNacelle3D | null {
 
   const retainingScrewDiaMm = 3.0;
   const retainingScrewLabel = '3× M3 (kiri/kanan bulat, atas oval 3×5 mm)';
-  const collarWall = Math.max(wallMm + 0.8, 2.2);
-  const skirtWall = Math.max(2.6, retainingScrewDiaMm * 0.85);
-  const slotClear = Math.min(0.6, Math.max(0.15, fitClearanceMm));
+  const collarWall = Math.max(wallMm + 0.4, 1.8);
+  const skirtWall = 2.0;
+  const slotClear = Math.min(0.45, Math.max(0.15, fitClearanceMm));
   const effectiveInset = firewallStyle === 'detachable' ? collarWall + slotClear + skirtWall : wallMm;
 
   const ovalFactor = profile === 'oval' ? 0.88 : 1;
-  const minBoltSpan = Math.ceil((mount.spacingMaxMm + mount.holeDiaMm + 3.6) / ovalFactor + 2 * effectiveInset + 1.5);
-  const autoNoseDia = Math.round(Math.max(motor.diaMm + 6, minBoltSpan, esc.heightMm + 2 * wallMm + 3));
+  const minBoltSpan = Math.ceil(((mount.spacingMaxMm + mount.holeDiaMm + 2.2) / ovalFactor + 2 * effectiveInset) * 2) / 2;
+  const autoNoseDia = Math.round(Math.max(motor.diaMm + 3, minBoltSpan) * 2) / 2;
   const noseDiaMm = user.noseDiaMm && user.noseDiaMm > 0 ? Math.max(minBoltSpan, user.noseDiaMm) : autoNoseDia;
 
-  // Body diameter at wing LE must wrap cleanly above & below the airfoil with full wall thickness
+  // Body diameter at wing LE must wrap cleanly above & below the airfoil and clear the ESC inside
   const minBodyForWing = Math.ceil(wingThickMm + 2 * (wallMm + fitClearanceMm + 3.5));
-  const autoBodyDia = Math.round(Math.max(noseDiaMm + 4, minBodyForWing));
+  const minBodyForEsc = Math.ceil(esc.heightMm + 2 * wallMm + 3);
+  const autoBodyDia = Math.round(Math.max(noseDiaMm + 4, minBodyForWing, minBodyForEsc));
   const bodyDiaMm = user.bodyDiaMm && user.bodyDiaMm > 0 ? Math.max(minBodyForWing, user.bodyDiaMm) : autoBodyDia;
 
   const leadMm = base ? base.lead : Math.max(motor.lengthMm * 0.5 + 14, cfg.propulsion.twinLeadMm ?? Math.max(40, esc.lengthMm + firewallMm + 6));
@@ -553,7 +554,7 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     }
 
     const holes2D: [number, number][][] = [];
-    const maxHoleR = Math.min(rPlateI1 * (profile === 'oval' ? 0.88 : 1), rPlateI1) - 1.6;
+    const maxHoleR = Math.min(rPlateI1 * (profile === 'oval' ? 0.88 : 1), rPlateI1) - 1.0;
     const addCircleHole = (cz: number, cy: number, rad: number, segs: number) => {
       if (Math.hypot(cz, cy) + rad >= maxHoleR) return;
       const pts: [number, number][] = [];
@@ -611,15 +612,15 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     }
 
     // Dedicated bottom (-Y) rounded stadium pass-through slot for the 3 motor phase wires
-    const wireHalfH = Math.min(2.4, Math.max(1.8, (maxHoleR - shaftR - 2.2) * 0.35));
+    const wireHalfH = Math.min(2.3, Math.max(1.6, (maxHoleR - shaftR - 1.8) * 0.36));
     const wireY = Math.max(
-      shaftR + wireHalfH + 1.3,
-      Math.min(maxHoleR - wireHalfH - 0.5, (mount.spacingMaxMm / 2) * 0.85),
+      shaftR + wireHalfH + 1.0,
+      Math.min(maxHoleR - wireHalfH - 0.5, (shaftR + maxHoleR) * 0.52),
     );
-    if (wireY + wireHalfH < maxHoleR - 0.15 && wireY - wireHalfH > shaftR + 0.9) {
+    if (wireY + wireHalfH < maxHoleR - 0.15 && wireY - wireHalfH > shaftR + 0.8) {
       // Keep strict clearance from both the 45° diagonal bolt slots and the circular inner wall
-      const maxSpanFromDiag = wireY - (wireHalfH + boltR + 1.0) * Math.SQRT2;
-      const maxSpanFromOuter = Math.sqrt(Math.max(0, Math.pow(maxHoleR - wireHalfH - 0.3, 2) - wireY * wireY));
+      const maxSpanFromDiag = wireY - (wireHalfH + boltR + 0.9) * Math.SQRT2;
+      const maxSpanFromOuter = Math.sqrt(Math.max(0, Math.pow(maxHoleR - wireHalfH - 0.25, 2) - wireY * wireY));
       const wireHalfSpan = Math.max(0, Math.min(3.5, maxSpanFromDiag, maxSpanFromOuter));
       if (wireHalfSpan >= 0.4) {
         const arcSegs = 6;
@@ -643,9 +644,9 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     // Cooling vents (skip bottom 270° because the dedicated wire pass-through slot is there!)
     const ventCount = coolingVents === 2 ? 2 : coolingVents >= 4 ? 4 : 0;
     if (ventCount > 0) {
-      const ventDist = Math.max(shaftR + 4.5, Math.min(maxHoleR * 0.68, (mount.spacingMaxMm / 2) * 0.95));
-      const ventRad = Math.min(3.6, Math.max(1.8, (maxHoleR - ventDist - 1.2) * 0.7));
-      if (ventRad >= 1.8) {
+      const ventDist = Math.max(shaftR + 3.2, Math.min(maxHoleR * 0.72, (mount.spacingMaxMm / 2) * 0.95));
+      const ventRad = Math.min(3.4, Math.max(1.5, (maxHoleR - ventDist - 0.9) * 0.7));
+      if (ventRad >= 1.5 && ventDist - ventRad > shaftR + 0.8) {
         const angles = ventCount === 2 ? [0, Math.PI] : [0, Math.PI / 2, Math.PI];
         for (const a of angles) {
           addCircleHole(ventDist * Math.cos(a), ventDist * Math.sin(a), ventRad, 12);
@@ -720,9 +721,9 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     const rBottomWire = 2.6;  // ~5.2 mm wide × 7.6 mm long rounded cable port
     const bottomWireExtra = 1.2;
 
-    const collarWall = Math.max(wallMm + 0.8, 2.2);
-    const tongueWall = Math.max(2.6, spec.retainingScrewDiaMm * 0.85);
-    const slotClear = Math.min(0.6, Math.max(0.15, fitClearanceMm));
+    const collarWall = Math.max(wallMm + 0.4, 1.8);
+    const tongueWall = 2.0;
+    const slotClear = Math.min(0.45, Math.max(0.15, fitClearanceMm));
 
     const rShellIn = Math.max(8, rNose - collarWall);
     const rTongueO = Math.max(7, rShellIn - slotClear);

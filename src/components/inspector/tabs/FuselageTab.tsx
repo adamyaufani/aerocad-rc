@@ -338,11 +338,11 @@ export const FuselageTab: React.FC = () => {
                     Mount: {built3d.spec.mount.label}
                     <br />
                     Motor <strong>{built3d.spec.motor.className}</strong>: Ø{built3d.spec.motor.diaMm}×{built3d.spec.motor.lengthMm} mm vs Nose{' '}
-                    <strong>Ø{Math.round(built3d.spec.noseDiaMm)} mm</strong> ({built3d.spec.noseDiaMm >= built3d.spec.motor.diaMm ? '+' : ''}{((built3d.spec.noseDiaMm - built3d.spec.motor.diaMm) / 2).toFixed(1)} mm/sisi)
+                    <strong>Ø{Number(built3d.spec.noseDiaMm.toFixed(1))} mm</strong> ({built3d.spec.noseDiaMm >= built3d.spec.motor.diaMm ? '+' : ''}{((built3d.spec.noseDiaMm - built3d.spec.motor.diaMm) / 2).toFixed(1)} mm/sisi)
                     <br />
                     {built3d.firewallMount ? (
                       <>
-                        Flange rata Ø{Math.round(built3d.spec.noseDiaMm)} mm + 3 lidah masuk {built3d.spec.tongueLenMm.toFixed(1)} mm (kiri/kanan/atas)
+                        Flange rata Ø{Number(built3d.spec.noseDiaMm.toFixed(1))} mm + 3 lidah masuk {built3d.spec.tongueLenMm.toFixed(1)} mm (kiri/kanan/atas)
                         <br />
                         Sekrup <strong>M3</strong>: kiri &amp; kanan bulat (Ø3.3/3.2 mm), atas slot oval <strong>3.2×5.2 mm</strong> (angle up/down), bawah <strong>lubang jalur kabel motor</strong>
                         <br />
@@ -355,7 +355,7 @@ export const FuselageTab: React.FC = () => {
                       </>
                     )}
                     <br />
-                    Nose Ø{Math.round(built3d.spec.noseDiaMm)} → Body Ø{Math.round(built3d.spec.bodyDiaMm)} mm · Panjang {Math.round(built3d.spec.totalLenMm)} mm
+                    Nose Ø{Number(built3d.spec.noseDiaMm.toFixed(1))} → Body Ø{Math.round(built3d.spec.bodyDiaMm)} mm · Panjang {Math.round(built3d.spec.totalLenMm)} mm
                     <br />
                     Orientasi STL: datar di Z=0 (siap cetak tanpa support)
                   </div>

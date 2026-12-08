@@ -232,8 +232,8 @@ describe('3D-print ready twin nacelle (PLA/PETG, LE-wrapping)', () => {
       if (motorPreset === '2306') {
         expect(built.spec.motor.diaMm).toBe(28.5);
         expect(built.spec.motor.lengthMm).toBe(18.5);
-        if (mountPattern === '16x16') expect(built.spec.noseDiaMm).toBe(35);
-        if (mountPattern === 'universal_slim') expect(built.spec.noseDiaMm).toBe(38);
+        if (mountPattern === '16x16') expect(built.spec.noseDiaMm).toBe(31.5);
+        if (mountPattern === 'universal_slim') expect(built.spec.noseDiaMm).toBe(33);
       }
     }
   });
