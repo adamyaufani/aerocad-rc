@@ -403,26 +403,26 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
   };
 
   /**
-   * Smooth U-shaped radial trench indent at bottom (270° / -Y, index 36) for routing the
-   * 3 motor phase wires from the front motor mount along a sloping channel into the bottom
-   * cable entry hole in the nacelle wall. Zero outside ±22.5° (never touches 45° bolt slots!).
+   * Smooth U-shaped radial notch at bottom (270° / -Y, index 36) on the front motor mount
+   * flange (~6 mm wide × 4 mm deep) so the 3 motor phase wires exit directly from under the
+   * motor base into the 6 × 20 mm bottom cable slot of the nacelle shell.
    */
-  const trenchIndentAt = (th: number, depth: number): number => {
+  const trenchIndentAt = (th: number, depth: number, halfCols = 2): number => {
     if (depth <= 0) return 0;
     let dTh = th - Math.PI * 1.5;
     while (dTh > Math.PI) dTh -= Math.PI * 2;
     while (dTh < -Math.PI) dTh += Math.PI * 2;
-    const halfW = (3 * Math.PI * 2) / N; // ±3 segments (±22.5°)
+    const halfW = (halfCols * Math.PI * 2) / N;
     const a = Math.abs(dTh);
     if (a >= halfW) return 0;
     return depth * 0.5 * (1 + Math.cos((Math.PI * a) / halfW));
   };
 
-  const makeRing = (x: number, r: number, trenchDepth = 0): P3[] => {
+  const makeRing = (x: number, r: number, trenchDepth = 0, halfCols = 2): P3[] => {
     const ring: P3[] = [];
     for (let i = 0; i < N; i++) {
       const th = (i / N) * Math.PI * 2;
-      const rEff = Math.max(4, r - trenchIndentAt(th, trenchDepth));
+      const rEff = Math.max(4, r - trenchIndentAt(th, trenchDepth, halfCols));
       const [z, y] = profileZY(th, rEff, rEff, profile);
       ring.push([x, y, z]);
     }
@@ -512,56 +512,94 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
   };
 
   /**
-   * Emit a watertight 2-ring full-perimeter tube band (rAO->rMO->rBO / rAI->rMI->rBI) with
-   * selected cardinal holes (any subset of [0, 12, 24, 36]).
+   * Emit a watertight 18-vertex rounded stadium slot (6.0 mm wide × up to 20.0 mm long) on
+   * the bottom wall (270° / -Y, 6 columns [33..39]) spanning 3 axial intervals (r0->r1->r2->r3).
+   * Matches neighboring tube edges 1-to-1 (zero T-junctions, 100% closed 2-manifold).
    */
-  const emitCustomHoleBand = (
+  const emitLongBottomSlotPatch = (
     buf: number[],
-    rAO: P3[], rMO: P3[], rBO: P3[],
-    rAI: P3[], rMI: P3[], rBI: P3[],
-    rOMid: number, rIMid: number,
-    xA: number, xM: number, xB: number,
-    holes: { k: number; rad: number; ovalExtraX: number; trenchO?: number; trenchI?: number }[],
-  ): { endO: P3[]; endI: P3[] } => {
-    const skipped = new Set<number>();
-    for (const h of holes) {
-      for (let d = -2; d <= 1; d++) skipped.add(idx(h.k + d));
+    r0O: P3[], r1O: P3[], r2O: P3[], r3O: P3[],
+    r0I: P3[], r1I: P3[], r2I: P3[], r3I: P3[],
+    x0: number, x3: number,
+    r0OVal: number, r3OVal: number,
+    r0IVal: number, r3IVal: number,
+    slotHalfW: number,
+  ) => {
+    const k = (3 * N) / 4; // 36 (-Y)
+    const c = (d: number) => idx(k + d);
+    const PO: P3[] = [
+      r0O[c(-3)], r1O[c(-3)], r2O[c(-3)], r3O[c(-3)],
+      r3O[c(-2)], r3O[c(-1)], r3O[c(0)], r3O[c(1)], r3O[c(2)], r3O[c(3)],
+      r2O[c(3)], r1O[c(3)], r0O[c(3)],
+      r0O[c(2)], r0O[c(1)], r0O[c(0)], r0O[c(-1)], r0O[c(-2)],
+    ];
+    const PI: P3[] = [
+      r0I[c(-3)], r1I[c(-3)], r2I[c(-3)], r3I[c(-3)],
+      r3I[c(-2)], r3I[c(-1)], r3I[c(0)], r3I[c(1)], r3I[c(2)], r3I[c(3)],
+      r2I[c(3)], r1I[c(3)], r0I[c(3)],
+      r0I[c(2)], r0I[c(1)], r0I[c(0)], r0I[c(-1)], r0I[c(-2)],
+    ];
+
+    const halfArcI = 0.5 * Math.hypot(r1I[c(3)][1] - r1I[c(-3)][1], r1I[c(3)][2] - r1I[c(-3)][2]);
+    const pad = 0.6;
+    const spanX = Math.max(2.0, x3 - x0 - 2 * pad);
+    const r = Math.min(slotHalfW, halfArcI * 0.72, spanX * 0.44);
+    const xFrontC = x0 + pad + r;
+    const xRearC = Math.max(xFrontC, x3 - pad - r);
+    const xRail1 = xFrontC + (xRearC - xFrontC) * 0.33;
+    const xRail2 = xFrontC + (xRearC - xFrontC) * 0.67;
+
+    const coords: [number, number][] = [
+      [xFrontC, -r],
+      [xRail1, -r],
+      [xRail2, -r],
+      [xRearC, -r],
+      ...[(-60 * Math.PI) / 180, (-30 * Math.PI) / 180, 0, (30 * Math.PI) / 180, (60 * Math.PI) / 180].map(
+        (a): [number, number] => [xRearC + r * Math.cos(a), r * Math.sin(a)],
+      ),
+      [xRearC, r],
+      [xRail2, r],
+      [xRail1, r],
+      [xFrontC, r],
+      ...[(120 * Math.PI) / 180, (150 * Math.PI) / 180, Math.PI, (210 * Math.PI) / 180, (240 * Math.PI) / 180].map(
+        (a): [number, number] => [xFrontC + r * Math.cos(a), r * Math.sin(a)],
+      ),
+    ];
+
+    const HO: P3[] = [];
+    const HI: P3[] = [];
+    const thBot = Math.PI * 1.5;
+    for (const [hx, ht] of coords) {
+      const f = Math.min(1, Math.max(0, (hx - x0) / Math.max(1e-4, x3 - x0)));
+      const rOAt = r0OVal + (r3OVal - r0OVal) * f;
+      const rIAt = r0IVal + (r3IVal - r0IVal) * f;
+      const thO = thBot + ht / Math.max(1, rOAt);
+      const thI = thBot + ht / Math.max(1, rIAt);
+      const [zO, yO] = profileZY(thO, rOAt, rOAt, profile);
+      const [zI, yI] = profileZY(thI, rIAt, rIAt, profile);
+      HO.push([hx, yO, zO]);
+      HI.push([hx, yI, zI]);
     }
-    for (let i = 0; i < N; i++) {
-      if (skipped.has(i)) continue;
-      const j = (i + 1) % N;
-      pushQuad(buf, rAO[i], rMO[i], rMO[j], rAO[j]);
-      pushQuad(buf, rMO[i], rBO[i], rBO[j], rMO[j]);
-      pushQuad(buf, rAI[i], rAI[j], rMI[j], rMI[i]);
-      pushQuad(buf, rMI[i], rMI[j], rBI[j], rBI[i]);
+
+    for (let m = 0; m < 18; m++) {
+      const mn = (m + 1) % 18;
+      pushQuad(buf, PO[m], PO[mn], HO[mn], HO[m]); // Outer wall (outward)
+      pushQuad(buf, PI[m], HI[m], HI[mn], PI[mn]); // Inner wall (inward)
+      pushQuad(buf, HO[m], HO[mn], HI[mn], HI[m]); // Bottom cable slot barrel
     }
-    const patchHalfX = (xB - xA) / 2;
-    for (const h of holes) {
-      emitHolePatch(
-        buf, rAO, rMO, rBO, rAI, rMI, rBI,
-        rOMid, rIMid, h.k, xM, patchHalfX,
-        h.rad, h.ovalExtraX, h.trenchO ?? 0, h.trenchI ?? 0,
-      );
-    }
-    return { endO: rBO, endI: rBI };
   };
 
-  /**
-   * Emit the solid perforated motor-mount firewall plate (x = 0 .. fwT) into `buf`,
-   * with center shaft clearance hole, universal radial slots (or explicit bolt pattern),
-   * cooling intake vents, and optional bottom cable trench indent on the outer rim.
-   */
   const emitFirewallPlate = (
     buf: number[],
     rPlateO0: number,
     rPlateO1: number,
     rPlateI1: number,
-    trenchDepth0 = 0,
-    trenchDepth1 = 0,
+    notchOuterDepth = 0,
+    notchInnerDepth = 0,
   ) => {
-    const ringO0 = makeRing(0, rPlateO0, trenchDepth0);
-    const ringO1 = makeRing(fwT, rPlateO1, trenchDepth1);
-    const ringI1 = makeRing(fwT, rPlateI1, trenchDepth1);
+    const ringO0 = makeRing(0, rPlateO0, notchOuterDepth, 2);
+    const ringO1 = makeRing(fwT, rPlateO1, notchOuterDepth, 2);
+    const ringI1 = makeRing(fwT, rPlateI1, notchInnerDepth, 2);
 
     for (let i = 0; i < N; i++) {
       const j = (i + 1) % N;
@@ -684,36 +722,26 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
   let prevO: P3[];
   let prevI: P3[];
   let bayStartX: number;
-  let bayStartTrenchO = 0;
-  let bayStartTrenchI = 0;
-  let cableHoleDone = false;
   let pivotScrewX = fwT;
-
-  const dFlange0 = 1.2;
-  const dCollar = 1.5;
-  const dSockOut = 2.0;
-  const dCable = 3.2;
-  const rBottomWire = 2.6;
-  const bottomWireExtra = 1.1;
 
   if (firewallStyle === 'detachable') {
     // -----------------------------------------------------------------------
     // 1A. DETACHABLE MODE:
     //   - Separate Firewall Mount (x = 0 .. socketDepth):
-    //       Full-diameter outer flange (r = rNose, flush with nacelle!) with bottom
-    //       cable trench notch + stepped centering lip (3 mm) + locking tongues
-    //       ("lidah", Ø2.0 mm holes).
+    //       Full-diameter outer flange (r = rNose, flush with nacelle!) with a 6×4 mm
+    //       bottom wire exit notch + stepped centering lip (3 mm) + 3 sculpted locking
+    //       tongues ("lidah") at Right (0°), Top (90°), Left (180°) with Ø2.0 mm holes.
     //   - Nacelle Shell (x = fwT .. totalLenMm):
     //       Starts flush behind the firewall flange (r = rNose), with:
     //         - Left & Right: Ø2.0 mm round pivot screw holes
     //         - Top: exact 3.0 × 6.0 mm rounded oval slot for up/down motor pitch angle
-    //         - Bottom: sloping external cable trench ("parit memanjang miring") from
-    //           motor wall (x=0) seamlessly into the bottom-wall cable entry hole!
+    //         - Bottom: long 6.0 × 20.0 mm rounded open cable slot (no external trench needed!)
     // -----------------------------------------------------------------------
     const rScrewShell = 1.0;  // Ø2.0 mm Left/Right shell screw holes
     const rScrewMount = 1.0;  // Ø2.0 mm motor mount screw holes
     const rTopOval = 1.5;     // 3.0 mm wide × 6.0 mm long rounded oval pitch slot
     const topOvalExtra = spec.pitchSlotExtraMm; // 1.5 mm -> 2*(1.5) + 2*(1.5) = 6.0 mm
+    const botSlotHalfW = 3.0; // 6.0 mm wide bottom cable slot
 
     const collarWall = Math.max(wallMm + 0.4, 1.8);
     const tongueWall = 2.0;
@@ -728,114 +756,117 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     const tongueClearLen = Math.max(6.0, socketDepth - xLip);
     const xScrew = xLip + tongueClearLen * 0.5;
     pivotScrewX = xScrew;
-    const xTaper = Math.min(lead - 0.8, socketDepth + Math.max(1.2, collarWall - wallMm + 1.2));
-    // Place cable hole behind the collar whenever there is >= 10.5 mm before the wing LE
-    const hasAftCableBand = lead - xTaper >= 10.5;
 
-    const patchHalfX = Math.min(
-      tongueClearLen * 0.46,
-      hasAftCableBand ? rTopOval + topOvalExtra + 0.9 : Math.max(rTopOval + topOvalExtra + 0.9, rBottomWire + bottomWireExtra + 0.45),
-    );
+    const patchHalfX = Math.min(tongueClearLen * 0.46, rTopOval + topOvalExtra + 0.9);
     const xA = xScrew - patchHalfX;
     const xB = xScrew + patchHalfX;
+    // Target 20.0 mm long bottom cable slot (xA .. xSlotEnd, pad 0.6 mm each end -> xA + 21.2 mm)
+    const xSlotEnd = Math.min(lead - 1.2, Math.max(socketDepth + 1.2, xA + 21.2));
 
-    // Linearly sloped outer trench depth along the collar (fwT -> socketDepth)
-    const collarTrenchO = (x: number) => {
-      const f = Math.min(1, Math.max(0, (x - fwT) / Math.max(1, socketDepth - fwT)));
-      return dCollar + (dSockOut - dCollar) * f;
-    };
-
-    // --- PART A: Nacelle Shell (starts at x = fwT, flush behind firewall flange!) ---
-    const ringO0 = makeRing(fwT, rNose, dCollar);
-    const ringI0 = makeRing(fwT, rShellIn, dCollar);
-    // Flat front mating rim at x = fwT (normal = -X, sits flat on Z = 0 when exported!)
+    // --- PART A: Nacelle Shell (starts at x = fwT, smooth exterior + 6×20 mm bottom cable slot) ---
+    const ringO0 = makeRing(fwT, rNose);
+    const ringI0 = makeRing(fwT, rShellIn);
     for (let i = 0; i < N; i++) {
       const j = (i + 1) % N;
       pushQuad(tris, ringO0[i], ringO0[j], ringI0[j], ringI0[i]);
     }
-    const ringOA = makeRing(xA, rNose, collarTrenchO(xA));
-    const ringIA = makeRing(xA, rShellIn, dCollar);
+    const ringOA = makeRing(xA, rNose);
+    const ringIA = makeRing(xA, rShellIn);
     emitTubeSegment(tris, ringO0, ringOA, ringI0, ringIA);
 
-    const ringOM = makeRing(xScrew, rNose, collarTrenchO(xScrew));
-    const ringIM = makeRing(xScrew, rShellIn, dCollar);
-    const ringOB = makeRing(xB, rNose, collarTrenchO(xB));
-    const ringIB = makeRing(xB, rShellIn, dCollar);
+    const ringOM = makeRing(xScrew, rNose);
+    const ringIM = makeRing(xScrew, rShellIn);
+    const ringOB = makeRing(xB, rNose);
+    const ringIB = makeRing(xB, rShellIn);
+    const rOSlotEnd = outerRadiusAt(xSlotEnd);
+    const rISlotEnd = Math.max(6, rOSlotEnd - wallMm);
+    const ringOSlotEnd = makeRing(xSlotEnd, rOSlotEnd);
+    const ringISlotEnd = makeRing(xSlotEnd, rISlotEnd);
 
-    const collarHoles: { k: number; rad: number; ovalExtraX: number; trenchO?: number; trenchI?: number }[] = [
+    // Bottom 6 columns [33..38] are reserved for the 6 × 20 mm long cable slot (xA .. xSlotEnd)
+    const botCols = new Set<number>();
+    for (let d = -3; d <= 2; d++) botCols.add(idx((3 * N) / 4 + d));
+
+    // Screw hole columns at Right (0), Top (12), Left (24) in band xA..xB
+    const screwHoles = [
       { k: 0, rad: rScrewShell, ovalExtraX: 0 },
       { k: N / 4, rad: rTopOval, ovalExtraX: topOvalExtra },
       { k: N / 2, rad: rScrewShell, ovalExtraX: 0 },
     ];
-    if (!hasAftCableBand) {
-      collarHoles.push({
-        k: (3 * N) / 4,
-        rad: rBottomWire,
-        ovalExtraX: bottomWireExtra,
-        trenchO: collarTrenchO(xScrew),
-        trenchI: dCollar,
-      });
-      cableHoleDone = true;
+    const screwCols = new Set<number>();
+    for (const h of screwHoles) {
+      for (let d = -2; d <= 1; d++) screwCols.add(idx(h.k + d));
     }
 
-    const { endO: bandEndO, endI: bandEndI } = emitCustomHoleBand(
-      tris, ringOA, ringOM, ringOB, ringIA, ringIM, ringIB,
-      rNose, rShellIn, xA, xScrew, xB, collarHoles,
+    // 1) Non-slot, non-screw columns across xA -> xScrew -> xB
+    for (let i = 0; i < N; i++) {
+      if (botCols.has(i) || screwCols.has(i)) continue;
+      const j = (i + 1) % N;
+      pushQuad(tris, ringOA[i], ringOM[i], ringOM[j], ringOA[j]);
+      pushQuad(tris, ringOM[i], ringOB[i], ringOB[j], ringOM[j]);
+      pushQuad(tris, ringIA[i], ringIA[j], ringIM[j], ringIM[i]);
+      pushQuad(tris, ringIM[i], ringIM[j], ringIB[j], ringIB[i]);
+    }
+    // 2) Screw hole patches at Right (Ø2 mm), Top (3×6 mm oval), Left (Ø2 mm)
+    for (const h of screwHoles) {
+      emitHolePatch(
+        tris, ringOA, ringOM, ringOB, ringIA, ringIM, ringIB,
+        rNose, rShellIn, h.k, xScrew, patchHalfX, h.rad, h.ovalExtraX,
+      );
+    }
+    // 3) All non-bottom columns across xB -> xSlotEnd (smooth flare from collar to bay wall)
+    for (let i = 0; i < N; i++) {
+      if (botCols.has(i)) continue;
+      const j = (i + 1) % N;
+      pushQuad(tris, ringOB[i], ringOSlotEnd[i], ringOSlotEnd[j], ringOB[j]);
+      pushQuad(tris, ringIB[i], ringIB[j], ringISlotEnd[j], ringISlotEnd[i]);
+    }
+    // 4) Bottom 6 × 20 mm rounded cable slot spanning xA -> xScrew -> xB -> xSlotEnd!
+    emitLongBottomSlotPatch(
+      tris,
+      ringOA, ringOM, ringOB, ringOSlotEnd,
+      ringIA, ringIM, ringIB, ringISlotEnd,
+      xA, xSlotEnd, rNose, rOSlotEnd, rShellIn, rISlotEnd, botSlotHalfW,
     );
 
-    const ringOSock = makeRing(socketDepth, rNose, dSockOut);
-    const ringISock = makeRing(socketDepth, rShellIn, dCollar);
-    emitTubeSegment(tris, bandEndO, ringOSock, bandEndI, ringISock);
+    prevO = ringOSlotEnd;
+    prevI = ringISlotEnd;
+    bayStartX = xSlotEnd;
 
-    // Smooth support-free internal taper from collar wall thickness down to normal shell wall
-    const rOTaper = outerRadiusAt(xTaper);
-    const rITaper = Math.max(6, rOTaper - wallMm);
-    const dTaperOut = hasAftCableBand ? 2.3 : dSockOut * 0.7;
-    const dTaperIn = hasAftCableBand ? 2.3 : dCollar * 0.7;
-    const ringOTaper = makeRing(xTaper, rOTaper, dTaperOut);
-    const ringITaper = makeRing(xTaper, rITaper, dTaperIn);
-    emitTubeSegment(tris, ringOSock, ringOTaper, ringISock, ringITaper);
-
-    prevO = ringOTaper;
-    prevI = ringITaper;
-    bayStartX = xTaper;
-    bayStartTrenchO = dTaperOut;
-    bayStartTrenchI = dTaperIn;
-
-    // --- PART B: Separate Flanged Motor Mount Firewall with Locking Tongues ("lidah", Ø2 mm) ---
+    // --- PART B: Separate Flanged Motor Mount Firewall (6×4 mm bottom cable notch + 3 tongues) ---
     const fwBuf: number[] = [];
-    // Front flange has EXACT same outer diameter as nacelle (rNose) + matching bottom cable trench
+    // Bottom 6×4 mm wire exit notch on outer flange rim (keeps >= 1.5 mm inner wall solid)
+    const notchOuter = Math.min(4.0, Math.max(2.0, rNose - (rTongueI - 1.5)));
+    const notchInner = Math.max(0, notchOuter - (rNose - rTongueI) + 1.5);
     const { ringO1: flangeO1, ringI1: flangeI1 } = emitFirewallPlate(
-      fwBuf, rNose, rNose, rTongueI, dFlange0, dCollar,
+      fwBuf, rNose, rNose, rTongueI, notchOuter, notchInner,
     );
-    const tongueO1 = makeRing(fwT, rTongueO, dCollar);
-    // Flat step-in shoulder at x = fwT from rNose inward to rTongueO (normal = +X, zero overhangs!)
+    const tongueO1 = makeRing(fwT, rTongueO, notchInner, 2);
     for (let i = 0; i < N; i++) {
       const j = (i + 1) % N;
       pushQuad(fwBuf, flangeO1[i], tongueO1[i], tongueO1[j], flangeO1[j]);
     }
 
-    // 3 mm full-perimeter stepped centering lip (x = fwT .. xLip) with constant dCollar keyway
-    const lipO = makeRing(xLip, rTongueO, dCollar);
-    const lipI = makeRing(xLip, rTongueI, dCollar);
+    // 3 mm stepped centering lip (x = fwT .. xLip)
+    const lipO = makeRing(xLip, rTongueO, notchInner, 2);
+    const lipI = makeRing(xLip, rTongueI, notchInner, 2);
     emitTubeSegment(fwBuf, tongueO1, lipO, flangeI1, lipI);
 
-    // 4 sculpted locking tongues (L/R/T/B, all Ø2 mm) when cable hole is aft; 3 tongues on ultra-short leads
-    const tongueCenters = hasAftCableBand ? [0, N / 4, N / 2, (3 * N) / 4] : [0, N / 4, N / 2];
+    // 3 sculpted locking tongues at Right (0°), Top (90°), Left (180°) with Ø2.0 mm holes;
+    // bottom (270°) is wide open so cables pass freely through the 6×20 mm bottom slot!
+    const tongueCenters = [0, N / 4, N / 2];
     const tongueCols = new Set<number>();
     for (const k of tongueCenters) {
       for (let d = -3; d <= 2; d++) tongueCols.add(idx(k + d));
     }
-    // Cap the open gap arcs at x = xLip (normal = +X)
     for (let i = 0; i < N; i++) {
       if (tongueCols.has(i)) continue;
       const j = (i + 1) % N;
       pushQuad(fwBuf, lipO[i], lipI[i], lipI[j], lipO[j]);
     }
 
-    // Rings along the tongue zone (xLip -> xA -> xScrew -> xB -> socketDepth)
-    const tAO = makeRing(xA, rTongueO, dCollar), tMO = makeRing(xScrew, rTongueO, dCollar), tBO = makeRing(xB, rTongueO, dCollar), tEndO = makeRing(socketDepth, rTongueO, dCollar);
-    const tAI = makeRing(xA, rTongueI, dCollar), tMI = makeRing(xScrew, rTongueI, dCollar), tBI = makeRing(xB, rTongueI, dCollar), tEndI = makeRing(socketDepth, rTongueI, dCollar);
+    const tAO = makeRing(xA, rTongueO), tMO = makeRing(xScrew, rTongueO), tBO = makeRing(xB, rTongueO), tEndO = makeRing(socketDepth, rTongueO);
+    const tAI = makeRing(xA, rTongueI), tMI = makeRing(xScrew, rTongueI), tBI = makeRing(xB, rTongueI), tEndI = makeRing(socketDepth, rTongueI);
 
     const emitTongueSubSpan = (
       pO: P3[], cO: P3[], pI: P3[], cI: P3[],
@@ -855,14 +886,12 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     };
 
     for (const k of tongueCenters) {
-      const isBot = k === (3 * N) / 4;
       emitTongueSubSpan(lipO, tAO, lipI, tAI, k, false);
       emitTongueSubSpan(tAO, tMO, tAI, tMI, k, true);
       emitTongueSubSpan(tMO, tBO, tMI, tBI, k, true);
       emitHolePatch(
         fwBuf, tAO, tMO, tBO, tAI, tMI, tBI,
         rTongueO, rTongueI, k, xScrew, patchHalfX, rScrewMount, 0,
-        isBot ? dCollar : 0, isBot ? dCollar : 0,
       );
       emitTongueSubSpan(tBO, tEndO, tBI, tEndI, k, false);
       for (let d = -3; d <= 2; d++) {
@@ -875,77 +904,60 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     firewallMountTris = fwBuf;
   } else {
     // -----------------------------------------------------------------------
-    // 1B. INTEGRATED MODE: Monolithic 1-piece firewall (x = 0 .. fwT)
+    // 1B. INTEGRATED MODE: Monolithic 1-piece firewall + 6×20 mm bottom cable slot
     // -----------------------------------------------------------------------
     const rIn1 = Math.max(6, outerRadiusAt(fwT) - wallMm);
-    const hasIntCable = lead - fwT >= 13;
-    const { ringO1, ringI1 } = emitFirewallPlate(
-      tris, outerRadiusAt(0), outerRadiusAt(fwT), rIn1,
-      hasIntCable ? dFlange0 : 0, hasIntCable ? dCollar : 0,
-    );
+    const { ringO1, ringI1 } = emitFirewallPlate(tris, outerRadiusAt(0), outerRadiusAt(fwT), rIn1);
     prevO = ringO1;
     prevI = ringI1;
     bayStartX = fwT;
-    bayStartTrenchO = hasIntCable ? dCollar : 0;
-    bayStartTrenchI = hasIntCable ? dCollar : 0;
-    cableHoleDone = !hasIntCable;
+
+    if (lead - fwT >= 10) {
+      const xS0 = fwT + 1.5;
+      const xS3 = Math.min(lead - 1.5, xS0 + 21.2);
+      const xS1 = xS0 + (xS3 - xS0) * 0.33;
+      const xS2 = xS0 + (xS3 - xS0) * 0.67;
+      const r0OVal = outerRadiusAt(xS0), r0IVal = Math.max(6, r0OVal - wallMm);
+      const r1OVal = outerRadiusAt(xS1), r1IVal = Math.max(6, r1OVal - wallMm);
+      const r2OVal = outerRadiusAt(xS2), r2IVal = Math.max(6, r2OVal - wallMm);
+      const r3OVal = outerRadiusAt(xS3), r3IVal = Math.max(6, r3OVal - wallMm);
+      const r0O = makeRing(xS0, r0OVal), r0I = makeRing(xS0, r0IVal);
+      const r1O = makeRing(xS1, r1OVal), r1I = makeRing(xS1, r1IVal);
+      const r2O = makeRing(xS2, r2OVal), r2I = makeRing(xS2, r2IVal);
+      const r3O = makeRing(xS3, r3OVal), r3I = makeRing(xS3, r3IVal);
+      emitTubeSegment(tris, prevO, r0O, prevI, r0I);
+      const botCols = new Set<number>();
+      for (let d = -3; d <= 2; d++) botCols.add(idx((3 * N) / 4 + d));
+      for (let i = 0; i < N; i++) {
+        if (botCols.has(i)) continue;
+        const j = (i + 1) % N;
+        pushQuad(tris, r0O[i], r1O[i], r1O[j], r0O[j]);
+        pushQuad(tris, r1O[i], r2O[i], r2O[j], r1O[j]);
+        pushQuad(tris, r2O[i], r3O[i], r3O[j], r2O[j]);
+        pushQuad(tris, r0I[i], r0I[j], r1I[j], r1I[i]);
+        pushQuad(tris, r1I[i], r1I[j], r2I[j], r2I[i]);
+        pushQuad(tris, r2I[i], r2I[j], r3I[j], r3I[i]);
+      }
+      emitLongBottomSlotPatch(
+        tris, r0O, r1O, r2O, r3O, r0I, r1I, r2I, r3I,
+        xS0, xS3, r0OVal, r3OVal, r0IVal, r3IVal, 3.0,
+      );
+      prevO = r3O;
+      prevI = r3I;
+      bayStartX = xS3;
+    }
   }
 
   // -------------------------------------------------------------------------
   // 2. HOLLOW FORWARD ESC BAY (x = bayStartX .. lead)
-  //    Includes sloping bottom cable trench -> bottom-wall cable entry hole -> smooth fade!
   // -------------------------------------------------------------------------
-  let curX = bayStartX;
-  if (!cableHoleDone && lead - curX >= 10.5) {
-    const cableHalfX = Math.min(3.8, (lead - curX - 2.5) * 0.42);
-    const xCabA = curX + Math.min(3.5, Math.max(1.4, (lead - curX - 2 * cableHalfX) * 0.3));
-    const xCabM = xCabA + cableHalfX;
-    const xCabB = xCabM + cableHalfX;
-
-    // Ramp sloping trench smoothly from bayStartTrench up to full dCable at xCabA
-    const rampSteps = 3;
-    for (let s = 1; s <= rampSteps; s++) {
-      const f = s / rampSteps;
-      const x = curX + (xCabA - curX) * f;
-      const rO = outerRadiusAt(x);
-      const rI = Math.max(6, rO - wallMm);
-      const dO = bayStartTrenchO + (dCable - bayStartTrenchO) * f;
-      const dI = bayStartTrenchI + (dCable - bayStartTrenchI) * f;
-      const cO = makeRing(x, rO, dO);
-      const cI = makeRing(x, rI, dI);
-      emitTubeSegment(tris, prevO, cO, prevI, cI);
-      prevO = cO;
-      prevI = cI;
-    }
-
-    // Bottom-wall rounded cable entry hole right at the deepest point of the sloping trench!
-    const rOM = outerRadiusAt(xCabM), rIM = Math.max(6, rOM - wallMm);
-    const rOB = outerRadiusAt(xCabB), rIB = Math.max(6, rOB - wallMm);
-    const cabMO = makeRing(xCabM, rOM, dCable), cabMI = makeRing(xCabM, rIM, dCable);
-    const cabBO = makeRing(xCabB, rOB, dCable), cabBI = makeRing(xCabB, rIB, dCable);
-    const { endO: cabEndO, endI: cabEndI } = emitCustomHoleBand(
-      tris, prevO, cabMO, cabBO, prevI, cabMI, cabBI,
-      rOM, rIM, xCabA, xCabM, xCabB,
-      [{ k: (3 * N) / 4, rad: rBottomWire, ovalExtraX: bottomWireExtra, trenchO: dCable, trenchI: dCable }],
-    );
-    prevO = cabEndO;
-    prevI = cabEndI;
-    curX = xCabB;
-    bayStartTrenchO = dCable;
-    bayStartTrenchI = dCable;
-  }
-
-  // Remaining bay to Wing LE: smoothly fade bottom trench back to 0 so LE airfoil saddle is untouched!
   const M_FWD = 6;
-  const fadeSpan = Math.min(lead - curX, 10);
   for (let s = 1; s <= M_FWD; s++) {
-    const x = curX + ((lead - curX) * s) / M_FWD;
+    const x = bayStartX + ((lead - bayStartX) * s) / M_FWD;
     const rO = outerRadiusAt(x);
     const rI = Math.max(6, rO - wallMm);
-    const fadeT = fadeSpan > 0.1 ? Math.min(1, (x - curX) / fadeSpan) : 1;
-    const kRem = 1 - smoothstep(fadeT);
-    const curO = makeRing(x, rO, bayStartTrenchO * kRem);
-    const curI = makeRing(x, rI, bayStartTrenchI * kRem);
+    const curO = makeRing(x, rO);
+    const curI = makeRing(x, rI);
     emitTubeSegment(tris, prevO, curO, prevI, curI);
     prevO = curO;
     prevI = curI;
