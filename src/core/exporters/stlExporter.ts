@@ -1,4 +1,5 @@
 import type { AircraftMeshes } from '../geometry/aircraftGeometry';
+import { buildNacelle3D, isPrint3DNacelle } from '../parts/nacelle3d';
 import type { PlaneConfig } from '../types';
 
 /**
@@ -10,9 +11,24 @@ export function generateBinarySTL(
   meshes: AircraftMeshes,
   mode: 'full' | 'skeleton' = 'full'
 ): ArrayBuffer {
+  const extraTris: Float32Array[] = [];
+  if (isPrint3DNacelle(cfg)) {
+    for (const side of [-1, 1] as const) {
+      const nac = buildNacelle3D(cfg, side);
+      if (!nac) continue;
+      const shellArr = nac.worldGeometry.getAttribute('position')?.array as Float32Array | undefined;
+      if (shellArr && shellArr.length > 0) extraTris.push(new Float32Array(shellArr));
+      const fwArr = nac.firewallMount?.worldGeometry.getAttribute('position')?.array as Float32Array | undefined;
+      if (fwArr && fwArr.length > 0) extraTris.push(new Float32Array(fwArr));
+      nac.worldGeometry.dispose();
+      nac.firewallMount?.worldGeometry.dispose();
+    }
+  }
+
   const srcA = meshes.skeletonTriangles;
   const srcB = mode === 'full' ? meshes.skinTriangles : new Float32Array(0);
-  const totalFloats = srcA.length + srcB.length;
+  const extraFloats = extraTris.reduce((s, a) => s + a.length, 0);
+  const totalFloats = srcA.length + srcB.length + extraFloats;
   const triCount = Math.floor(totalFloats / 9);
 
   const buf = new ArrayBuffer(84 + triCount * 50);
@@ -62,5 +78,6 @@ export function generateBinarySTL(
 
   writeBuffer(srcA);
   if (srcB.length > 0) writeBuffer(srcB);
+  for (const arr of extraTris) writeBuffer(arr);
   return buf;
 }

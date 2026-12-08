@@ -7,7 +7,9 @@ import { getEscSize } from '../hardware/componentSizes';
 import { computeWeightAndBalance } from '../aero/weightAndBalance';
 import { computeModel } from '../model';
 import { getTwinEscBay, getTwinMotorMount, getTwinNacelle } from '../parts/nacelle';
-import { buildNacelle3D, generateNacelle3DSTL, generateNacelleFirewallSTL } from '../parts/nacelle3d';
+import { buildAircraftMeshes } from '../geometry/aircraftGeometry';
+import { generateBinarySTL } from '../exporters/stlExporter';
+import { buildNacelle3D, generateNacelle3DSTL, generateNacelleFirewallSTL, generateNacellePlateSTL } from '../parts/nacelle3d';
 import { SLOT_CLEARANCE_MM } from '../parts/types';
 import type { NacelleProfile, PlaneConfig } from '../types';
 
@@ -327,5 +329,19 @@ describe('3D-print ready twin nacelle (PLA/PETG, LE-wrapping)', () => {
       expect(countNonManifoldEdges(builtLead.localTriangles)).toBe(0);
       expect(countNonManifoldEdges(builtLead.firewallMount!.localTriangles)).toBe(0);
     }
+
+    // Combined plate STL ('all' & 'left'/'right') bundles shell(s) + detachable wall motor(s) flat on Z=0
+    const shellTris = Math.floor(builtDet.localTriangles.length / 9);
+    const mountTris = Math.floor(builtDet.firewallMount!.localTriangles.length / 9);
+    const leftPlate = generateNacellePlateSTL(baseTwin, 'left')!;
+    expect(new DataView(leftPlate).getUint32(80, true)).toBe(shellTris + mountTris);
+    const allPlate = generateNacellePlateSTL(baseTwin, 'all')!;
+    expect(new DataView(allPlate).getUint32(80, true)).toBe(2 * (shellTris + mountTris));
+
+    // Top-bar full-aircraft STL also includes 3D-printed nacelle shells + detachable wall motor mounts
+    const meshes = buildAircraftMeshes(baseTwin, null, false);
+    const airframeOnlyTris = Math.floor((meshes.skeletonTriangles.length + meshes.skinTriangles.length) / 9);
+    const fullStl = generateBinarySTL(baseTwin, meshes, 'full');
+    expect(new DataView(fullStl).getUint32(80, true)).toBe(airframeOnlyTris + 2 * (shellTris + mountTris));
   });
 });

@@ -1149,61 +1149,66 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
   return { side, spec, localTriangles, worldGeometry, mountTransform, volumeMm3, massG, firewallMount };
 }
 
-/** Encode local nacelle/firewall triangles into a Z-up Binary STL (front rim/face flat on Z=0). */
-function encodeLocalTrianglesToSTL(
-  src: Float32Array,
-  header: string,
-  mirror: boolean,
-  xZeroShift = 0,
-): ArrayBuffer {
-  const triCount = Math.floor(src.length / 9);
-  const buf = new ArrayBuffer(84 + triCount * 50);
+interface StlPlateItem {
+  src: Float32Array;
+  mirror: boolean;
+  xZeroShift: number;
+  plateX?: number;
+  plateY?: number;
+}
+
+/** Encode one or more local nacelle/firewall meshes onto a Z-up Binary STL build plate (flat on Z=0). */
+function encodeMultiLocalToSTL(items: StlPlateItem[], header: string): ArrayBuffer {
+  const totalTris = items.reduce((sum, it) => sum + Math.floor(it.src.length / 9), 0);
+  const buf = new ArrayBuffer(84 + totalTris * 50);
   const view = new DataView(buf);
 
   for (let i = 0; i < 80; i++) {
     view.setUint8(i, i < header.length ? header.charCodeAt(i) : 32);
   }
-  view.setUint32(80, triCount, true);
+  view.setUint32(80, totalTris, true);
 
   let offset = 84;
-  // Map local (x=aft, y=up, z=span) -> Slicer Z-up build plate (X = -z, Y = y, Z = x - xZeroShift):
-  // det = +1 (preserves outward normals!), front mating face lies dead flat on Z = 0!
-  for (let i = 0; i + 8 < src.length; i += 9) {
+  for (const { src, mirror, xZeroShift, plateX = 0, plateY = 0 } of items) {
     const sx = mirror ? 1 : -1;
-    let ax = sx * src[i + 2], ay = src[i + 1], az = src[i] - xZeroShift;
-    let bx = sx * src[i + 5], by = src[i + 4], bz = src[i + 3] - xZeroShift;
-    let cx = sx * src[i + 8], cy = src[i + 7], cz = src[i + 6] - xZeroShift;
-    if (mirror) {
-      const tx = bx, ty = by, tz = bz;
-      bx = cx; by = cy; bz = cz;
-      cx = tx; cy = ty; cz = tz;
+    // Map local (x=aft, y=up, z=span) -> Slicer Z-up build plate (X = -z, Y = y, Z = x - xZeroShift):
+    // det = +1 (preserves outward normals!), front mating face lies dead flat on Z = 0!
+    for (let i = 0; i + 8 < src.length; i += 9) {
+      let ax = sx * src[i + 2] + plateX, ay = src[i + 1] + plateY, az = src[i] - xZeroShift;
+      let bx = sx * src[i + 5] + plateX, by = src[i + 4] + plateY, bz = src[i + 3] - xZeroShift;
+      let cx = sx * src[i + 8] + plateX, cy = src[i + 7] + plateY, cz = src[i + 6] - xZeroShift;
+      if (mirror) {
+        const tx = bx, ty = by, tz = bz;
+        bx = cx; by = cy; bz = cz;
+        cx = tx; cy = ty; cz = tz;
+      }
+
+      const ux = bx - ax, uy = by - ay, uz = bz - az;
+      const vx = cx - ax, vy = cy - ay, vz = cz - az;
+      let nx = uy * vz - uz * vy;
+      let ny = uz * vx - ux * vz;
+      let nz = ux * vy - uy * vx;
+      const len = Math.hypot(nx, ny, nz) || 1;
+      nx /= len; ny /= len; nz /= len;
+
+      view.setFloat32(offset, nx, true); offset += 4;
+      view.setFloat32(offset, ny, true); offset += 4;
+      view.setFloat32(offset, nz, true); offset += 4;
+
+      view.setFloat32(offset, ax, true); offset += 4;
+      view.setFloat32(offset, ay, true); offset += 4;
+      view.setFloat32(offset, az, true); offset += 4;
+
+      view.setFloat32(offset, bx, true); offset += 4;
+      view.setFloat32(offset, by, true); offset += 4;
+      view.setFloat32(offset, bz, true); offset += 4;
+
+      view.setFloat32(offset, cx, true); offset += 4;
+      view.setFloat32(offset, cy, true); offset += 4;
+      view.setFloat32(offset, cz, true); offset += 4;
+
+      view.setUint16(offset, 0, true); offset += 2;
     }
-
-    const ux = bx - ax, uy = by - ay, uz = bz - az;
-    const vx = cx - ax, vy = cy - ay, vz = cz - az;
-    let nx = uy * vz - uz * vy;
-    let ny = uz * vx - ux * vz;
-    let nz = ux * vy - uy * vx;
-    const len = Math.hypot(nx, ny, nz) || 1;
-    nx /= len; ny /= len; nz /= len;
-
-    view.setFloat32(offset, nx, true); offset += 4;
-    view.setFloat32(offset, ny, true); offset += 4;
-    view.setFloat32(offset, nz, true); offset += 4;
-
-    view.setFloat32(offset, ax, true); offset += 4;
-    view.setFloat32(offset, ay, true); offset += 4;
-    view.setFloat32(offset, az, true); offset += 4;
-
-    view.setFloat32(offset, bx, true); offset += 4;
-    view.setFloat32(offset, by, true); offset += 4;
-    view.setFloat32(offset, bz, true); offset += 4;
-
-    view.setFloat32(offset, cx, true); offset += 4;
-    view.setFloat32(offset, cy, true); offset += 4;
-    view.setFloat32(offset, cz, true); offset += 4;
-
-    view.setUint16(offset, 0, true); offset += 2;
   }
 
   return buf;
@@ -1221,17 +1226,62 @@ export function generateNacelle3DSTL(cfg: PlaneConfig, side: 1 | -1): ArrayBuffe
   const kind = built.spec.cfg.firewallStyle === 'detachable' ? 'Shell' : '1pc';
   const header = `AeroCAD 3D-Print Nacelle ${kind} ${sideLabel} (${built.spec.cfg.filament.toUpperCase()} ${built.spec.cfg.wallMm}mm) ${cfg.name}`;
   const xZeroShift = built.spec.cfg.firewallStyle === 'detachable' ? built.spec.fwThickMm : 0;
-  return encodeLocalTrianglesToSTL(built.localTriangles, header, side === -1, xZeroShift);
+  return encodeMultiLocalToSTL([{ src: built.localTriangles, mirror: side === -1, xZeroShift }], header);
 }
 
 /**
- * Generates a print-ready Binary STL for the separate flanged motor-mount firewall with 4 locking tongues
+ * Generates a print-ready Binary STL for the separate flanged motor-mount firewall with 3 locking tongues
  * (only when firewallStyle === 'detachable'). Lies flat face-down on Z = 0 with the stepped centering
- * lip and 4 tongues pointing up (+Z) for 100% support-free PLA/PETG printing (print 2× for L & R).
+ * lip and 3 tongues pointing up (+Z) for 100% support-free PLA/PETG printing (print 2× for L & R).
  */
 export function generateNacelleFirewallSTL(cfg: PlaneConfig): ArrayBuffer | null {
   const built = buildNacelle3D(cfg, 1);
   if (!built || !built.firewallMount) return null;
-  const header = `AeroCAD Flanged Motor Mount (${built.spec.cfg.filament.toUpperCase()} ${built.spec.retainingScrewLabel}) ${cfg.name}`;
-  return encodeLocalTrianglesToSTL(built.firewallMount.localTriangles, header, false, 0);
+  const header = `AeroCAD Flanged Motor Mount (${built.spec.cfg.filament.toUpperCase()}) ${cfg.name}`;
+  return encodeMultiLocalToSTL([{ src: built.firewallMount.localTriangles, mirror: false, xZeroShift: 0 }], header);
+}
+
+/**
+ * Generates a single ready-to-print Z=0 Binary STL build plate bundling both the Nacelle Shell(s)
+ * AND matching detachable Wall Motor Mount(s) laid out side-by-side without overlapping.
+ * Slicers (Cura / PrusaSlicer / Orca / Bambu) can print directly or "Split to Objects" in 1 click.
+ */
+export function generateNacellePlateSTL(
+  cfg: PlaneConfig,
+  mode: 'left' | 'right' | 'all' = 'all',
+): ArrayBuffer | null {
+  const builtL = mode === 'left' || mode === 'all' ? buildNacelle3D(cfg, -1) : null;
+  const builtR = mode === 'right' || mode === 'all' ? buildNacelle3D(cfg, 1) : null;
+  const ref = builtR ?? builtL;
+  if (!ref) return null;
+
+  const pitch = Math.max(ref.spec.noseDiaMm, ref.spec.bodyDiaMm) + 12;
+  const xZeroShift = ref.spec.cfg.firewallStyle === 'detachable' ? ref.spec.fwThickMm : 0;
+  const items: StlPlateItem[] = [];
+
+  if (mode === 'all' && builtL && builtR) {
+    items.push({ src: builtL.localTriangles, mirror: true, xZeroShift, plateX: -pitch * 0.5, plateY: pitch * 0.5 });
+    items.push({ src: builtR.localTriangles, mirror: false, xZeroShift, plateX: pitch * 0.5, plateY: pitch * 0.5 });
+    if (builtL.firewallMount) {
+      items.push({ src: builtL.firewallMount.localTriangles, mirror: true, xZeroShift: 0, plateX: -pitch * 0.5, plateY: -pitch * 0.5 });
+    }
+    if (builtR.firewallMount) {
+      items.push({ src: builtR.firewallMount.localTriangles, mirror: false, xZeroShift: 0, plateX: pitch * 0.5, plateY: -pitch * 0.5 });
+    }
+  } else if (builtL) {
+    const fwOffset = builtL.firewallMount ? pitch * 0.5 : 0;
+    items.push({ src: builtL.localTriangles, mirror: true, xZeroShift, plateX: -fwOffset, plateY: 0 });
+    if (builtL.firewallMount) {
+      items.push({ src: builtL.firewallMount.localTriangles, mirror: true, xZeroShift: 0, plateX: fwOffset, plateY: 0 });
+    }
+  } else if (builtR) {
+    const fwOffset = builtR.firewallMount ? pitch * 0.5 : 0;
+    items.push({ src: builtR.localTriangles, mirror: false, xZeroShift, plateX: -fwOffset, plateY: 0 });
+    if (builtR.firewallMount) {
+      items.push({ src: builtR.firewallMount.localTriangles, mirror: false, xZeroShift: 0, plateX: fwOffset, plateY: 0 });
+    }
+  }
+
+  const header = `AeroCAD Nacelle+WallMount Plate (${mode.toUpperCase()} ${ref.spec.cfg.filament.toUpperCase()}) ${cfg.name}`;
+  return encodeMultiLocalToSTL(items, header);
 }

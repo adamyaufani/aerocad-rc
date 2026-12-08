@@ -22,6 +22,7 @@ import {
   DEFAULT_NACELLE_3D,
   generateNacelle3DSTL,
   generateNacelleFirewallSTL,
+  generateNacellePlateSTL,
 } from '../../../core/parts/nacelle3d';
 import { usePlaneStore } from '../../../store/usePlaneStore';
 
@@ -192,20 +193,27 @@ export const FuselageTab: React.FC = () => {
             const a = document.createElement('a');
             a.href = url;
             a.download = filename;
+            document.body.appendChild(a);
             a.click();
-            URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
           };
           const slug = cfg.name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
           const filTag = (n3dUser.filament ?? DEFAULT_NACELLE_3D.filament).toLowerCase();
           const downloadNacelleStl = (side: 1 | -1) =>
             triggerDownload(
               generateNacelle3DSTL(cfg, side),
-              `${slug}_nacelle_${side === -1 ? 'kiri' : 'kanan'}_${filTag}.stl`,
+              `${slug}_nacelle_shell_${side === -1 ? 'kiri' : 'kanan'}_${filTag}.stl`,
+            );
+          const downloadPlateStl = (mode: 'left' | 'right' | 'all') =>
+            triggerDownload(
+              generateNacellePlateSTL(cfg, mode),
+              `${slug}_nacelle_${mode === 'all' ? 'lengkap_2shell_2mount' : `${mode === 'left' ? 'kiri' : 'kanan'}_shell_mount`}_${filTag}.stl`,
             );
           const downloadFirewallStl = () =>
             triggerDownload(
               generateNacelleFirewallSTL(cfg),
-              `${slug}_motor_mount_firewall_${filTag}.stl`,
+              `${slug}_wall_motor_mount_${filTag}.stl`,
             );
           return (
             <>
@@ -362,27 +370,61 @@ export const FuselageTab: React.FC = () => {
                     <br />
                     Orientasi STL: datar di Z=0 (siap cetak tanpa support)
                   </div>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <button
-                      type="button"
-                      className="pill-btn active"
-                      style={{ flex: 1, padding: '6px 8px', fontSize: 11 }}
-                      onClick={() => downloadNacelleStl(-1)}
-                    >
-                      ⬇ STL {built3d.firewallMount ? 'Shell' : 'Nacelle'} Kiri
-                    </button>
-                    <button
-                      type="button"
-                      className="pill-btn active"
-                      style={{ flex: 1, padding: '6px 8px', fontSize: 11 }}
-                      onClick={() => downloadNacelleStl(1)}
-                    >
-                      ⬇ STL {built3d.firewallMount ? 'Shell' : 'Nacelle'} Kanan
-                    </button>
-                  </div>
-                  {built3d.firewallMount && (
+                  {built3d.firewallMount ? (
                     <>
-                      <div className="select-row" style={{ marginTop: 6 }}>
+                      <button
+                        type="button"
+                        className="pill-btn active"
+                        style={{ width: '100%', padding: '7px 8px', fontSize: 11, fontWeight: 600 }}
+                        onClick={() => downloadPlateStl('all')}
+                      >
+                        ⬇ STL Lengkap: 2 Shell + 2 Wall Motor (1 File)
+                      </button>
+                      <div style={{ display: 'flex', gap: 6, marginTop: 5 }}>
+                        <button
+                          type="button"
+                          className="pill-btn active"
+                          style={{ flex: 1, padding: '6px 8px', fontSize: 11 }}
+                          onClick={() => downloadPlateStl('left')}
+                        >
+                          ⬇ STL Kiri (Shell+Wall)
+                        </button>
+                        <button
+                          type="button"
+                          className="pill-btn active"
+                          style={{ flex: 1, padding: '6px 8px', fontSize: 11 }}
+                          onClick={() => downloadPlateStl('right')}
+                        >
+                          ⬇ STL Kanan (Shell+Wall)
+                        </button>
+                      </div>
+                      <div style={{ display: 'flex', gap: 4, marginTop: 5 }}>
+                        <button
+                          type="button"
+                          className="pill-btn"
+                          style={{ flex: 1, padding: '4px 6px', fontSize: 10 }}
+                          onClick={() => downloadNacelleStl(-1)}
+                        >
+                          Shell Kiri saja
+                        </button>
+                        <button
+                          type="button"
+                          className="pill-btn"
+                          style={{ flex: 1, padding: '4px 6px', fontSize: 10 }}
+                          onClick={() => downloadNacelleStl(1)}
+                        >
+                          Shell Kanan saja
+                        </button>
+                        <button
+                          type="button"
+                          className="pill-btn"
+                          style={{ flex: 1, padding: '4px 6px', fontSize: 10, borderColor: '#d97706', color: '#f59e0b' }}
+                          onClick={downloadFirewallStl}
+                        >
+                          Wall Motor saja (×1)
+                        </button>
+                      </div>
+                      <div className="select-row" style={{ marginTop: 7 }}>
                         <label>Preview 3D Mount</label>
                         <div className="pill-group" style={{ width: 175 }}>
                           <button
@@ -420,15 +462,26 @@ export const FuselageTab: React.FC = () => {
                           </button>
                         </div>
                       </div>
+                    </>
+                  ) : (
+                    <div style={{ display: 'flex', gap: 6 }}>
                       <button
                         type="button"
                         className="pill-btn active"
-                        style={{ width: '100%', marginTop: 6, padding: '6px 8px', fontSize: 11, background: 'rgba(217, 119, 6, 0.2)', borderColor: '#d97706' }}
-                        onClick={downloadFirewallStl}
+                        style={{ flex: 1, padding: '6px 8px', fontSize: 11 }}
+                        onClick={() => downloadNacelleStl(-1)}
                       >
-                        ⬇ STL Motor Mount Terpisah (cetak ×2, lubang sekrup Ø2 mm)
+                        ⬇ STL Nacelle Kiri
                       </button>
-                    </>
+                      <button
+                        type="button"
+                        className="pill-btn active"
+                        style={{ flex: 1, padding: '6px 8px', fontSize: 11 }}
+                        onClick={() => downloadNacelleStl(1)}
+                      >
+                        ⬇ STL Nacelle Kanan
+                      </button>
+                    </div>
                   )}
                 </div>
               ) : (
