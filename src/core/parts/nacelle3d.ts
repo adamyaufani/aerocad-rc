@@ -148,7 +148,7 @@ export function resolveNacelle3D(cfg: PlaneConfig): ResolvedNacelle3D | null {
   const zc = base ? base.zc : Math.min(halfSpan * 0.85, Math.max(zRoot + cfg.propulsion.propDiaMm / 2 + 12, cfg.propulsion.twinSpanRatio * halfSpan));
   const u = Math.min(0.95, zc / halfSpan);
   const st = getWingStation3D(cfg, u, 1, null, false);
-  const foil = generateWingAirfoil(cfg, 32);
+  const foil = generateWingAirfoil(cfg, 64);
 
   // Measure actual airfoil max thickness at nacelle station
   let maxThickFrac = 0.12;
@@ -179,8 +179,8 @@ export function resolveNacelle3D(cfg: PlaneConfig): ResolvedNacelle3D | null {
   const downthrustDeg = Math.min(6, Math.max(-2, user.downthrustDeg ?? DEFAULT_NACELLE_3D.downthrustDeg));
   const outthrustDeg = Math.min(6, Math.max(0, user.outthrustDeg ?? DEFAULT_NACELLE_3D.outthrustDeg));
 
-  const retainingScrewDiaMm = 3.0;
-  const retainingScrewLabel = '3× M3 (kiri/kanan bulat, atas oval 3×5 mm)';
+  const retainingScrewDiaMm = 2.0;
+  const retainingScrewLabel = 'Mount Ø2 mm (4 sisi) · Shell kiri/kanan Ø2 mm, atas oval 3×6 mm';
   const collarWall = Math.max(wallMm + 0.4, 1.8);
   const skirtWall = 2.0;
   const slotClear = Math.min(0.45, Math.max(0.15, fitClearanceMm));
@@ -199,19 +199,20 @@ export function resolveNacelle3D(cfg: PlaneConfig): ResolvedNacelle3D | null {
 
   const leadMm = base ? base.lead : Math.max(motor.lengthMm * 0.5 + 14, cfg.propulsion.twinLeadMm ?? Math.max(40, esc.lengthMm + firewallMm + 6));
   const fwThickMm = Math.min(firewallMm, Math.max(2.5, leadMm * 0.25));
-  const maxTongue = Math.max(10.5, leadMm - fwThickMm - 4.5);
-  // Top pitch-adjust M3 oval slot: ~3.2 mm wide × 5.2 mm long (extraHalfX = 1.0 mm)
-  const pitchSlotExtraMm = firewallStyle === 'detachable' ? 1.0 : 0;
-  // Tongue length accommodates 3 mm centering lip + 8.4 mm screw/wire patch + rear margin
-  const desiredTongue = 3.0 + 1.2 + 8.4 + 1.8;
-  const tongueLenMm = firewallStyle === 'detachable' ? Math.min(maxTongue, Math.max(10.5, desiredTongue)) : 0;
+  const maxTongue = Math.max(11.0, leadMm - fwThickMm - 4.5);
+  // Top pitch-adjust oval slot: exact 3.0 mm wide × 6.0 mm long (r = 1.5 mm, extraHalfX = 1.5 mm)
+  const pitchSlotExtraMm = firewallStyle === 'detachable' ? 1.5 : 0;
+  // Tongue length accommodates 3 mm centering lip + 8.6 mm screw/slot patch + rear margin
+  const desiredTongue = 3.0 + 1.2 + 8.6 + 1.8;
+  const tongueLenMm = firewallStyle === 'detachable' ? Math.min(maxTongue, Math.max(11.0, desiredTongue)) : 0;
   const socketDepthMm = firewallStyle === 'detachable' ? fwThickMm + tongueLenMm : fwThickMm;
   const maxAft = Math.max(40, Math.round(st.chord * 1.15));
   const aftFairingMm = Math.min(maxAft, Math.max(20, user.aftFairingMm ?? Math.min(maxAft, Math.round(st.chord * 0.45))));
 
-  const xFw = st.xLE - leadMm;
-  const yc = getAirfoilMidAndHeightAt(foil, 0.1).midZ * st.chord;
-  const yMid = new THREE.Vector3(0, yc, 0).applyMatrix4(ribMatrix(st)).y;
+  // Align nacelle centerline EXACTLY to the wing's world Leading Edge (including washout twist!)
+  const leWorld = new THREE.Vector3(0, 0, 0).applyMatrix4(ribMatrix(st));
+  const xFw = leWorld.x - leadMm;
+  const yMid = leWorld.y;
 
   return {
     cfg: {
@@ -374,7 +375,7 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     fitClearanceMm,
     coolingVents,
   } = spec.cfg;
-  const foil = generateWingAirfoil(cfg, 32);
+  const foil = generateWingAirfoil(cfg, 64);
 
   // N must be divisible by 4 so indices 0 (+Z), 12 (+Y), 24 (-Z), 36 (-Y) sit on cardinal axes!
   const N = 48;
@@ -699,25 +700,26 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
   let prevO: P3[];
   let prevI: P3[];
   let bayStartX: number;
+  let pivotScrewX = fwT;
 
   if (firewallStyle === 'detachable') {
     // -----------------------------------------------------------------------
     // 1A. DETACHABLE MODE:
     //   - Separate Firewall Mount (x = 0 .. socketDepth):
     //       Full-diameter outer flange (r = rNose, flush with nacelle!) + stepped
-    //       centering lip (3 mm) + 3 sculpted locking tongues ("lidah") at Right (0°),
-    //       Top (90°), Left (180°) with M3 screw holes (Ø3.2 mm). Bottom (270°) is
-    //       completely open + has a wide wire pass-through slot in the firewall face!
+    //       centering lip (3 mm) + 4 sculpted locking tongues ("lidah") at Right (0°),
+    //       Top (90°), Left (180°), Bottom (270°), all with Ø2.0 mm screw pilot holes,
+    //       plus dedicated bottom wire pass-through slot in the firewall front face.
     //   - Nacelle Shell (x = fwT .. totalLenMm):
     //       Starts flush behind the firewall flange (r = rNose), with:
-    //         - Left & Right: round M3 pivot screw holes (Ø3.3 mm)
-    //         - Top: rounded M3 oval slot (~3.2 × 5.2 mm) for up/down motor pitch angle
-    //         - Bottom: rounded wire-routing port (~5.2 × 7.6 mm) for motor cables
+    //         - Left & Right: Ø2.0 mm round pivot screw holes
+    //         - Top: exact 3.0 × 6.0 mm rounded oval slot for up/down motor pitch angle
+    //         - Bottom: rounded wire-routing port for motor cables
     // -----------------------------------------------------------------------
-    const rScrewShell = 1.65; // Ø3.3 mm clean M3 clearance
-    const rScrewMount = 1.60; // Ø3.2 mm M3 screw fit (prints ~3.0 mm on FDM)
-    const rTopOval = 1.60;    // 3.2 mm wide × 5.2 mm long rounded M3 slot
-    const topOvalExtra = spec.pitchSlotExtraMm; // 1.0 mm -> 2*(1.6) + 2*(1.0) = 5.2 mm
+    const rScrewShell = 1.0;  // Ø2.0 mm Left/Right shell screw holes
+    const rScrewMount = 1.0;  // Ø2.0 mm 4-side motor mount screw holes
+    const rTopOval = 1.5;     // 3.0 mm wide × 6.0 mm long rounded oval pitch slot
+    const topOvalExtra = spec.pitchSlotExtraMm; // 1.5 mm -> 2*(1.5) + 2*(1.5) = 6.0 mm
     const rBottomWire = 2.6;  // ~5.2 mm wide × 7.6 mm long rounded cable port
     const bottomWireExtra = 1.2;
 
@@ -731,9 +733,10 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
 
     const lipLen = Math.min(3.0, Math.max(1.8, (socketDepth - fwT) * 0.25));
     const xLip = fwT + lipLen;
-    const tongueClearLen = Math.max(5.5, socketDepth - xLip);
+    const tongueClearLen = Math.max(6.0, socketDepth - xLip);
     const xScrew = xLip + tongueClearLen * 0.5;
-    const patchHalfX = Math.min(tongueClearLen * 0.45, Math.max(rTopOval + topOvalExtra + 1.0, rBottomWire + bottomWireExtra + 0.45));
+    pivotScrewX = xScrew;
+    const patchHalfX = Math.min(tongueClearLen * 0.46, Math.max(rTopOval + topOvalExtra + 0.9, rBottomWire + bottomWireExtra + 0.45));
     const xA = xScrew - patchHalfX;
     const xB = xScrew + patchHalfX;
 
@@ -749,7 +752,7 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     const ringIA = makeRing(xA, rShellIn);
     emitTubeSegment(tris, ringO0, ringOA, ringI0, ringIA);
 
-    // L/R round M3 pivot holes + Top 3.2×5.2 mm M3 oval pitch slot + Bottom motor wire port
+    // L/R Ø2 mm pivot holes + Top 3×6 mm oval pitch slot + Bottom motor wire port
     const { endO: bandEndO, endI: bandEndI } = emitPerforatedTubeBand(
       tris, xA, xScrew, xB, rNose, rShellIn,
       rScrewShell, rTopOval, topOvalExtra, rBottomWire, bottomWireExtra,
@@ -770,7 +773,7 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     prevI = ringITaper;
     bayStartX = xTaper;
 
-    // --- PART B: Separate Flanged Motor Mount Firewall with 3 Locking Tongues ("lidah") ---
+    // --- PART B: Separate Flanged Motor Mount Firewall with 4 Locking Tongues ("lidah", Ø2 mm holes) ---
     const fwBuf: number[] = [];
     // Front flange has EXACT same outer diameter as nacelle (rNose), inner bore = rTongueI
     const { ringO1: flangeO1, ringI1: flangeI1 } = emitFirewallPlate(fwBuf, rNose, rNose, rTongueI);
@@ -786,13 +789,13 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     const lipI = makeRing(xLip, rTongueI);
     emitTubeSegment(fwBuf, tongueO1, lipO, flangeI1, lipI);
 
-    // 3 sculpted locking tongues at Right (0°), Top (90°), Left (180°) — bottom (270°) wide open for wires!
-    const tongueCenters = [0, N / 4, N / 2];
+    // 4 sculpted locking tongues at Right (0°), Top (90°), Left (180°), Bottom (270°), all Ø2.0 mm holes
+    const tongueCenters = [0, N / 4, N / 2, (3 * N) / 4];
     const tongueCols = new Set<number>();
     for (const k of tongueCenters) {
       for (let d = -3; d <= 2; d++) tongueCols.add(idx(k + d));
     }
-    // Cap the open gap arcs (including the wide bottom wire channel!) at x = xLip (normal = +X)
+    // Cap the 4 open gap arcs at x = xLip (normal = +X)
     for (let i = 0; i < N; i++) {
       if (tongueCols.has(i)) continue;
       const j = (i + 1) % N;
@@ -824,7 +827,7 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     for (const k of tongueCenters) {
       // Base of tongue: xLip -> xA
       emitTongueSubSpan(lipO, tAO, lipI, tAI, k, false);
-      // Screw-hole zone: xA -> xScrew -> xB (outer tongue flanks + round M3 hole patch)
+      // Screw-hole zone: xA -> xScrew -> xB (outer tongue flanks + round Ø2.0 mm hole patch)
       emitTongueSubSpan(tAO, tMO, tAI, tMI, k, true);
       emitTongueSubSpan(tMO, tBO, tMI, tBI, k, true);
       emitHolePatch(
@@ -874,26 +877,46 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
 
   // -------------------------------------------------------------------------
   // 3. WING-WRAPPING LE FAIRING (x = lead .. lead + aftFairingMm)
-  //    Splits cleanly at equator indices 0 (+Z) and HALF (-Z) into Upper Hood + Lower Belly!
+  //    Uses cosine-clustered axial sampling (M_AFT = 28) + exact linearly interpolated
+  //    airfoil surfaces transformed via ribMatrix(st) so the cutout wraps the rounded
+  //    leading edge smoothly with zero V-notch or gap!
   // -------------------------------------------------------------------------
-  const M_AFT = 12;
+  const M_AFT = 28;
   const chord = spec.wingChordMm;
-  const midOffY = spec.wingMidZFrac * chord;
+  const rMat = ribMatrix(spec.wingStation);
+  const leWorldY = spec.yMid;
 
-  // Sample exact NACA airfoil upper & lower Y relative to nacelle centerline (y=0 at LE)
+  // Exact linear interpolation along ordered airfoil surface points (x: 0 -> 1)
+  const sampleAirfoilY = (pts: [number, number][], fx: number): number => {
+    if (fx <= 0) return pts[0][1];
+    const last = pts.length - 1;
+    if (fx >= pts[last][0]) return pts[last][1];
+    for (let i = 0; i < last; i++) {
+      const x0 = pts[i][0], x1 = pts[i + 1][0];
+      if (fx >= x0 && fx <= x1) {
+        const alpha = (fx - x0) / Math.max(1e-7, x1 - x0);
+        return pts[i][1] + (pts[i + 1][1] - pts[i][1]) * alpha;
+      }
+    }
+    return 0;
+  };
+
+  const tmpVec = new THREE.Vector3();
   const foilUpperY = (dxFromLe: number): number => {
-    const fx = Math.min(0.95, Math.max(0, dxFromLe / Math.max(1, chord)));
-    if (fx <= 1e-4) return 0;
-    const m = getAirfoilMidAndHeightAt(foil, fx);
-    const ramp = Math.min(1, dxFromLe / 2.5);
-    return (m.midZ + m.thickness / 2) * chord - midOffY * ramp + fitClearanceMm * ramp;
+    const fx = Math.min(0.98, Math.max(0, dxFromLe / Math.max(1, chord)));
+    if (fx <= 1e-6) return 0;
+    const zu = sampleAirfoilY(foil.upper, fx) * chord;
+    tmpVec.set(fx * chord, zu, 0).applyMatrix4(rMat);
+    const ramp = Math.sqrt(Math.min(1, dxFromLe / 2.0));
+    return tmpVec.y - leWorldY + fitClearanceMm * ramp;
   };
   const foilLowerY = (dxFromLe: number): number => {
-    const fx = Math.min(0.95, Math.max(0, dxFromLe / Math.max(1, chord)));
-    if (fx <= 1e-4) return 0;
-    const m = getAirfoilMidAndHeightAt(foil, fx);
-    const ramp = Math.min(1, dxFromLe / 2.5);
-    return (m.midZ - m.thickness / 2) * chord - midOffY * ramp - fitClearanceMm * ramp;
+    const fx = Math.min(0.98, Math.max(0, dxFromLe / Math.max(1, chord)));
+    if (fx <= 1e-6) return 0;
+    const zl = sampleAirfoilY(foil.lower, fx) * chord;
+    tmpVec.set(fx * chord, zl, 0).applyMatrix4(rMat);
+    const ramp = Math.sqrt(Math.min(1, dxFromLe / 2.0));
+    return tmpVec.y - leWorldY - fitClearanceMm * ramp;
   };
 
   // Build Upper Hood (arch indices 0..HALF, i.e. 25 vertices along top half)
@@ -901,7 +924,8 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
   let prevUpI: P3[] = leI.slice(0, HALF + 1);
 
   for (let s = 1; s <= M_AFT; s++) {
-    const t = s / M_AFT;
+    // Cosine clustering packs fine curved segments right around the rounded airfoil LE!
+    const t = 1 - Math.cos((s / M_AFT) * Math.PI * 0.5);
     const dx = aftFairingMm * t;
     const x = lead + dx;
     const yBase = foilUpperY(dx);
@@ -929,11 +953,7 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
       pushQuad(tris, prevUpI[k], prevUpI[k + 1], curI[k + 1], curI[k]);
     }
     // Bottom flange lips (gluing face onto upper wing surface, normal = -Y)
-    // Right edge (k = 0, +Z): outer strip has (prevO[0] -> curO[0]), inner has (curI[0] -> prevI[0])
-    // So flange quad matching both twins is (prevUpO[0], prevUpI[0], curI[0], curO[0])!
     pushQuad(tris, prevUpO[0], prevUpI[0], curI[0], curO[0]);
-    // Left edge (k = HALF, -Z): outer strip has (curO[HALF] -> prevO[HALF]), inner has (prevI[HALF] -> curI[HALF])
-    // So flange quad is (prevUpO[HALF], curO[HALF], curI[HALF], prevUpI[HALF])!
     pushQuad(tris, prevUpO[HALF], curO[HALF], curI[HALF], prevUpI[HALF]);
 
     prevUpO = curO;
@@ -949,7 +969,7 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
   let prevLoI: P3[] = [...leI.slice(HALF, N), leI[0]];
 
   for (let s = 1; s <= M_AFT; s++) {
-    const t = s / M_AFT;
+    const t = 1 - Math.cos((s / M_AFT) * Math.PI * 0.5);
     const dx = aftFairingMm * t;
     const x = lead + dx;
     const yBase = foilLowerY(dx);
@@ -974,10 +994,7 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
       pushQuad(tris, prevLoO[k], curO[k], curO[k + 1], prevLoO[k + 1]);
       pushQuad(tris, prevLoI[k], prevLoI[k + 1], curI[k + 1], curI[k]);
     }
-    // Top flange lips (gluing face onto lower wing surface, normal = +Y)
-    // k = 0 is index HALF (-Z): (prevLoO[0], prevLoI[0], curI[0], curO[0])
     pushQuad(tris, prevLoO[0], prevLoI[0], curI[0], curO[0]);
-    // k = HALF is index 0 (+Z): (prevLoO[HALF], curO[HALF], curI[HALF], prevLoI[HALF])
     pushQuad(tris, prevLoO[HALF], curO[HALF], curI[HALF], prevLoI[HALF]);
 
     prevLoO = curO;
@@ -992,26 +1009,28 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
   const volumeMm3 = computeTrianglesVolumeMm3(localTriangles);
   const shellMassG = volumeMm3 * FILAMENT_DENSITY_G_MM3[filament];
 
-  // Build Three.js BufferGeometry placed in aircraft world coordinates
-  // Apply subtle motor downthrust (pitch nose down around Z) & outthrust (yaw nose outward around Y)
-  const mat = new THREE.Matrix4();
+  // Keep the Nacelle Shell locked 0° flush onto the wing LE so the airfoil saddle has zero angular gap!
+  // Apply downthrust & outthrust to the detachable Firewall Mount (pivoting about its L/R screw axis!)
+  // and to the 3D motor/propeller transform.
+  const matShell = new THREE.Matrix4().makeTranslation(spec.xFw, spec.yMid, side * spec.zc);
   const qDown = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -(spec.cfg.downthrustDeg * Math.PI) / 180);
   const qOut = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (side * spec.cfg.outthrustDeg * Math.PI) / 180);
   const q = qOut.multiply(qDown);
-  // Pivot thrust rotation around the wing LE (x = lead) so the airfoil saddle stays dead-on the wing!
-  const mPivot = new THREE.Matrix4().makeTranslation(spec.xFw + lead, spec.yMid, side * spec.zc);
+  const mPivot = new THREE.Matrix4().makeTranslation(spec.xFw + pivotScrewX, spec.yMid, side * spec.zc);
   const mRot = new THREE.Matrix4().makeRotationFromQuaternion(q);
-  const mUnpivot = new THREE.Matrix4().makeTranslation(-lead, 0, 0);
-  mat.multiplyMatrices(mPivot, mRot).multiply(mUnpivot);
+  const mUnpivot = new THREE.Matrix4().makeTranslation(-pivotScrewX, 0, 0);
+  const matMount = new THREE.Matrix4().multiplyMatrices(mPivot, mRot).multiply(mUnpivot);
 
-  const worldGeometry = buildWorldGeometry(localTriangles, mat);
+  const worldGeometry = buildWorldGeometry(localTriangles, matShell);
 
   // Compute exact world-space motor mount front face position & thrust quaternion
-  const mountOrigin = new THREE.Vector3(0, 0, 0).applyMatrix4(mat);
-  const forwardVec = new THREE.Vector3(-1, 0, 0).applyQuaternion(q).normalize();
+  const activeMountMat = firewallStyle === 'detachable' ? matMount : matShell;
+  const activeQ = firewallStyle === 'detachable' ? q : new THREE.Quaternion();
+  const mountOrigin = new THREE.Vector3(0, 0, 0).applyMatrix4(activeMountMat);
+  const forwardVec = new THREE.Vector3(-1, 0, 0).applyQuaternion(activeQ).normalize();
   const mountTransform = {
     position: [mountOrigin.x, mountOrigin.y, mountOrigin.z] as [number, number, number],
-    quaternion: [q.x, q.y, q.z, q.w] as [number, number, number, number],
+    quaternion: [activeQ.x, activeQ.y, activeQ.z, activeQ.w] as [number, number, number, number],
     forwardDir: [forwardVec.x, forwardVec.y, forwardVec.z] as [number, number, number],
   };
 
@@ -1022,7 +1041,7 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     const fwMass = fwVol * FILAMENT_DENSITY_G_MM3[filament];
     firewallMount = {
       localTriangles: fwLocal,
-      worldGeometry: buildWorldGeometry(fwLocal, mat),
+      worldGeometry: buildWorldGeometry(fwLocal, matMount),
       volumeMm3: fwVol,
       massG: fwMass,
     };

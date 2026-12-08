@@ -342,9 +342,9 @@ export const FuselageTab: React.FC = () => {
                     <br />
                     {built3d.firewallMount ? (
                       <>
-                        Flange rata Ø{Number(built3d.spec.noseDiaMm.toFixed(1))} mm + 3 lidah masuk {built3d.spec.tongueLenMm.toFixed(1)} mm (kiri/kanan/atas)
+                        Flange rata Ø{Number(built3d.spec.noseDiaMm.toFixed(1))} mm + 4 lidah masuk {built3d.spec.tongueLenMm.toFixed(1)} mm (lubang Ø2 mm)
                         <br />
-                        Sekrup <strong>M3</strong>: kiri &amp; kanan bulat (Ø3.3/3.2 mm), atas slot oval <strong>3.2×5.2 mm</strong> (angle up/down), bawah <strong>lubang jalur kabel motor</strong>
+                        Shell: kiri/kanan <strong>Ø2 mm</strong>, atas oval <strong>3×6 mm</strong> (angle up/down), bawah <strong>jalur kabel motor</strong>
                         <br />
                         Berat: Shell {(built3d.massG - built3d.firewallMount.massG).toFixed(1)} g + Mount{' '}
                         {built3d.firewallMount.massG.toFixed(1)} g = <strong>~{built3d.massG.toFixed(1)} g</strong> / sisi ({(built3d.massG * 2).toFixed(1)} g ×2 {built3d.spec.cfg.filament.toUpperCase()})
@@ -423,7 +423,7 @@ export const FuselageTab: React.FC = () => {
                         style={{ width: '100%', marginTop: 6, padding: '6px 8px', fontSize: 11, background: 'rgba(217, 119, 6, 0.2)', borderColor: '#d97706' }}
                         onClick={downloadFirewallStl}
                       >
-                        ⬇ STL Motor Mount Terpisah (cetak ×2, sekrup M3)
+                        ⬇ STL Motor Mount Terpisah (cetak ×2, lubang sekrup Ø2 mm)
                       </button>
                     </>
                   )}
