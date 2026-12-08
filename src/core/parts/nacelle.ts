@@ -57,7 +57,8 @@ export function getTwinNacelle(cfg: PlaneConfig) {
     }
   }
   const defaultLead = Math.max(Math.round(cfg.rootChord * 0.25), esc.lengthMm + tFw + 8);
-  const lead = Math.max(motor.lengthMm * 0.5 + 10, cfg.propulsion.twinLeadMm ?? defaultLead);
+  const minLead = cfg.propulsion.nacelleStyle === 'print3d' ? 18 : Math.ceil(motor.lengthMm * 0.5 + 10);
+  const lead = Math.max(minLead, cfg.propulsion.twinLeadMm ?? defaultLead);
   const stock = getWingStock(cfg);
   const boxH = Math.round(Math.max(gap, motor.diaMm * 0.85, esc.thickMm + 12, (stock?.leHeightMm ?? 0) + 12));
   return { zc, plateZs: [zc - half, zc + half], gap, boxH, tS, tFw, lead, motor, bodyGap: zc - zRoot };

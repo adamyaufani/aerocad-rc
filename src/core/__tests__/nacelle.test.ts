@@ -299,5 +299,17 @@ describe('3D-print ready twin nacelle (PLA/PETG, LE-wrapping)', () => {
     expect(builtTaper.spec.bodyDiaMm).toBeLessThan(builtTaper.spec.noseDiaMm);
     expect(countNonManifoldEdges(builtTaper.localTriangles)).toBe(0);
     expect(countNonManifoldEdges(builtTaper.firewallMount!.localTriangles)).toBe(0);
+
+    // Front length from LE to front wall (twinLeadMm) works cleanly from ultra-short 18mm to long 140mm
+    for (const twinLeadMm of [18, 140]) {
+      const leadCfg: PlaneConfig = {
+        ...taperCfg,
+        propulsion: { ...taperCfg.propulsion, twinLeadMm },
+      };
+      const builtLead = buildNacelle3D(leadCfg, 1)!;
+      expect(builtLead.spec.leadMm).toBe(twinLeadMm);
+      expect(countNonManifoldEdges(builtLead.localTriangles)).toBe(0);
+      expect(countNonManifoldEdges(builtLead.firewallMount!.localTriangles)).toBe(0);
+    }
   });
 });

@@ -198,14 +198,17 @@ export function resolveNacelle3D(cfg: PlaneConfig): ResolvedNacelle3D | null {
   const minSafeBody = Math.max(16, Math.ceil(2 * wallMm + 10));
   const bodyDiaMm = user.bodyDiaMm && user.bodyDiaMm > 0 ? Math.max(minSafeBody, user.bodyDiaMm) : autoBodyDia;
 
-  const leadMm = base ? base.lead : Math.max(motor.lengthMm * 0.5 + 14, cfg.propulsion.twinLeadMm ?? Math.max(40, esc.lengthMm + firewallMm + 6));
+  const leadMm = Math.max(
+    18,
+    base ? base.lead : cfg.propulsion.twinLeadMm ?? Math.max(40, esc.lengthMm + firewallMm + 6),
+  );
   const fwThickMm = Math.min(firewallMm, Math.max(2.5, leadMm * 0.25));
-  const maxTongue = Math.max(11.0, leadMm - fwThickMm - 4.5);
+  const maxTongue = Math.max(9.5, leadMm - fwThickMm - 2.5);
   // Top pitch-adjust oval slot: exact 3.0 mm wide × 6.0 mm long (r = 1.5 mm, extraHalfX = 1.5 mm)
   const pitchSlotExtraMm = firewallStyle === 'detachable' ? 1.5 : 0;
   // Tongue length accommodates 3 mm centering lip + 8.6 mm screw/slot patch + rear margin
   const desiredTongue = 3.0 + 1.2 + 8.6 + 1.8;
-  const tongueLenMm = firewallStyle === 'detachable' ? Math.min(maxTongue, Math.max(11.0, desiredTongue)) : 0;
+  const tongueLenMm = firewallStyle === 'detachable' ? Math.min(maxTongue, Math.max(9.5, desiredTongue)) : 0;
   const socketDepthMm = firewallStyle === 'detachable' ? fwThickMm + tongueLenMm : fwThickMm;
   const maxAft = Math.max(40, Math.round(st.chord * 1.15));
   const aftFairingMm = Math.min(maxAft, Math.max(20, user.aftFairingMm ?? Math.min(maxAft, Math.round(st.chord * 0.45))));
@@ -763,7 +766,7 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     emitTubeSegment(tris, bandEndO, ringOSock, bandEndI, ringISock);
 
     // Smooth support-free 45° internal taper from collar wall thickness down to normal shell wall
-    const xTaper = Math.min(lead - 1.5, socketDepth + Math.max(2.0, collarWall - wallMm + 1.5));
+    const xTaper = Math.min(lead - 0.8, socketDepth + Math.max(1.2, collarWall - wallMm + 1.2));
     const rOTaper = outerRadiusAt(xTaper);
     const rITaper = Math.max(6, rOTaper - wallMm);
     const ringOTaper = makeRing(xTaper, rOTaper);
