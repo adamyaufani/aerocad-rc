@@ -3,7 +3,7 @@ import { getMotorSize } from '../../../core/hardware/componentSizes';
 import { getEffectiveVStabTip, getFinSweepDeg, getTailType, getVTailAngleDeg } from '../../../core/geometry/tailPlanform';
 import { getAutoMotorBoxMm, getCessnaStations, getTailTaperSide, isCessnaKit, setCessnaNoseLength, setWingNoseReach } from '../../../core/geometry/fuselageShape';
 import { isTaillessWing } from '../../../store/presets';
-import type { Nacelle3DConfig, NacelleProfile, NacelleStyle, PrintFilament, PropulsionMode } from '../../../core/types';
+import type { Nacelle3DConfig, NacelleMountPattern, NacelleProfile, NacelleStyle, PrintFilament, PropulsionMode } from '../../../core/types';
 import { SliderControl } from '../controls';
 import { getBuildStyle } from '../../../core/buildStyle';
 import { getLandingGear } from '../../../core/parts/structuralParts';
@@ -253,6 +253,21 @@ export const FuselageTab: React.FC = () => {
                       ))}
                     </div>
                   </div>
+                  <div className="select-row">
+                    <label>Pola Baut Motor</label>
+                    <select
+                      className="cad-select"
+                      value={built3d.spec.cfg.mountPattern}
+                      onChange={(e) => updateN3d({ mountPattern: e.target.value as NacelleMountPattern })}
+                    >
+                      <option value="universal">Universal Slot (Auto sesuai pesawat)</option>
+                      <option value="12x12">12×12 mm M2 (1404–1804)</option>
+                      <option value="16x16">16×16 mm M3 (2207 / 2306 / 2205)</option>
+                      <option value="16x19">16×19 mm M3 (2212 / 2216)</option>
+                      <option value="19x25">19×25 mm M3 (2814 / 2826)</option>
+                      <option value="25x30">25×30 mm M3 (3536 / 3542)</option>
+                    </select>
+                  </div>
                   <SliderControl label="Tebal Dinding (Wall)" value={built3d.spec.cfg.wallMm} min={0.8} max={2.4} step={0.2} unit=" mm" onChange={(v) => updateN3d({ wallMm: v })} />
                   <SliderControl label="Tebal Firewall Depan" value={built3d.spec.cfg.firewallMm} min={2.5} max={6.0} step={0.5} unit=" mm" onChange={(v) => updateN3d({ firewallMm: v })} />
                   <SliderControl label="Diameter Nose (0 = Auto)" value={n3dUser.noseDiaMm ?? 0} min={0} max={90} step={2} unit=" mm" onChange={(v) => updateN3d({ noseDiaMm: v })} />
@@ -276,6 +291,8 @@ export const FuselageTab: React.FC = () => {
                   <SliderControl label="Downthrust Motor" value={built3d.spec.cfg.downthrustDeg} min={-2} max={6} step={0.5} unit="°" onChange={(v) => updateN3d({ downthrustDeg: v })} />
                   <SliderControl label="Out-thrust Motor" value={built3d.spec.cfg.outthrustDeg} min={0} max={5} step={0.5} unit="°" onChange={(v) => updateN3d({ outthrustDeg: v })} />
                   <div className="mono" style={{ fontSize: 10.5, color: 'var(--text-secondary)', margin: '4px 0 8px', lineHeight: 1.4 }}>
+                    Mount: {built3d.spec.mount.label}
+                    <br />
                     Nose Ø{Math.round(built3d.spec.noseDiaMm)} → Body Ø{Math.round(built3d.spec.bodyDiaMm)} mm · Panjang {Math.round(built3d.spec.totalLenMm)} mm
                     <br />
                     Estimasi berat: ~{built3d.massG.toFixed(1)} g / sisi ({(built3d.massG * 2).toFixed(1)} g ×2 {built3d.spec.cfg.filament.toUpperCase()})

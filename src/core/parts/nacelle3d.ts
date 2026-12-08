@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Nacelle3DConfig, NacelleProfile, PlaneConfig, PrintFilament } from '../types';
+import type { Nacelle3DConfig, NacelleMountPattern, NacelleProfile, PlaneConfig, PrintFilament } from '../types';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getEscSize, getMotorSize } from '../hardware/componentSizes';
 import { getWingRootU, getWingStation3D } from '../geometry/stations';
@@ -15,6 +15,7 @@ const FILAMENT_DENSITY_G_MM3: Record<PrintFilament, number> = {
 export const DEFAULT_NACELLE_3D: Nacelle3DConfig = {
   profile: 'round',
   filament: 'pla',
+  mountPattern: 'universal',
   wallMm: 1.4,
   firewallMm: 4.0,
   noseDiaMm: 0,
@@ -25,6 +26,58 @@ export const DEFAULT_NACELLE_3D: Nacelle3DConfig = {
   downthrustDeg: 2.0,
   outthrustDeg: 1.5,
 };
+
+export interface ResolvedMountSpec {
+  pattern: NacelleMountPattern;
+  isUniversal: boolean;
+  spacingMinMm: number;
+  spacingMaxMm: number;
+  spacingA: number;
+  spacingB: number;
+  holeDiaMm: number;
+  shaftClearMm: number;
+  label: string;
+}
+
+/** Resolve motor mount bolt holes / universal radial slots based on pattern and motor size. */
+export function resolveNacelleMount(pattern: NacelleMountPattern, motorWeightG: number, motor: ReturnType<typeof getMotorSize>): ResolvedMountSpec {
+  if (pattern === '12x12') {
+    return { pattern, isUniversal: false, spacingMinMm: 12, spacingMaxMm: 12, spacingA: 12, spacingB: 12, holeDiaMm: 2.4, shaftClearMm: 6, label: '12×12 mm M2 (1404–1804)' };
+  }
+  if (pattern === '16x16') {
+    return { pattern, isUniversal: false, spacingMinMm: 16, spacingMaxMm: 16, spacingA: 16, spacingB: 16, holeDiaMm: 3.3, shaftClearMm: 8, label: '16×16 mm M3 (2207 / 2306 / 2205)' };
+  }
+  if (pattern === '16x19') {
+    return { pattern, isUniversal: false, spacingMinMm: 16, spacingMaxMm: 19, spacingA: 16, spacingB: 19, holeDiaMm: 3.3, shaftClearMm: 8, label: '16×19 mm M3 (2212 / 2216)' };
+  }
+  if (pattern === '19x25') {
+    return { pattern, isUniversal: false, spacingMinMm: 19, spacingMaxMm: 25, spacingA: 19, spacingB: 25, holeDiaMm: 3.3, shaftClearMm: 10, label: '19×25 mm M3 (2814 / 2826)' };
+  }
+  if (pattern === '25x30') {
+    return { pattern, isUniversal: false, spacingMinMm: 25, spacingMaxMm: 30, spacingA: 25, spacingB: 30, holeDiaMm: 3.4, shaftClearMm: 12, label: '25×30 mm M3 (3536 / 3542)' };
+  }
+  // Universal radial slots auto-scaled to the aircraft's motor weight class
+  if (motorWeightG <= 25) {
+    return { pattern: 'universal', isUniversal: true, spacingMinMm: 12, spacingMaxMm: 19, spacingA: 12, spacingB: 19, holeDiaMm: 2.6, shaftClearMm: 6, label: 'Universal Slot 12–19 mm (1404 / 1806 / 2207)' };
+  }
+  if (motorWeightG <= 115) {
+    return { pattern: 'universal', isUniversal: true, spacingMinMm: 16, spacingMaxMm: 25, spacingA: 16, spacingB: 25, holeDiaMm: 3.3, shaftClearMm: 8, label: 'Universal Slot 16–25 mm M3 (2207 / 2212 / 2814)' };
+  }
+  if (motorWeightG <= 220) {
+    return { pattern: 'universal', isUniversal: true, spacingMinMm: 16, spacingMaxMm: 30, spacingA: 16, spacingB: 30, holeDiaMm: 3.4, shaftClearMm: 10, label: 'Universal Slot 16–30 mm M3 (2207–3542)' };
+  }
+  return {
+    pattern: 'universal',
+    isUniversal: true,
+    spacingMinMm: Math.min(25, motor.mount.spacingA),
+    spacingMaxMm: Math.max(35, motor.mount.spacingB),
+    spacingA: Math.min(25, motor.mount.spacingA),
+    spacingB: Math.max(35, motor.mount.spacingB),
+    holeDiaMm: 4.3,
+    shaftClearMm: Math.max(12, motor.mount.shaftClearMm),
+    label: `Universal Slot ${Math.min(25, motor.mount.spacingA)}–${Math.max(35, motor.mount.spacingB)} mm M4 (42xx+)`,
+  };
+}
 
 export interface ResolvedNacelle3D {
   cfg: Nacelle3DConfig;
@@ -52,6 +105,8 @@ export interface ResolvedNacelle3D {
   wingStation: ReturnType<typeof getWingStation3D>;
   /** Motor size spec (for bolt pattern & shaft hole). */
   motor: ReturnType<typeof getMotorSize>;
+  /** Resolved motor mount bolt/slot spec. */
+  mount: ResolvedMountSpec;
 }
 
 /** True when this aircraft uses 3D-printed twin-wing nacelles instead of plywood boxes. */
@@ -93,12 +148,15 @@ export function resolveNacelle3D(cfg: PlaneConfig): ResolvedNacelle3D | null {
   const firewallMm = Math.min(6.0, Math.max(2.5, user.firewallMm ?? DEFAULT_NACELLE_3D.firewallMm));
   const profile: NacelleProfile = user.profile ?? DEFAULT_NACELLE_3D.profile;
   const filament: PrintFilament = user.filament ?? DEFAULT_NACELLE_3D.filament;
+  const mountPattern: NacelleMountPattern = user.mountPattern ?? DEFAULT_NACELLE_3D.mountPattern;
+  const mount = resolveNacelleMount(mountPattern, cfg.propulsion.motorWeightG, motor);
   const fitClearanceMm = Math.min(1.5, Math.max(0.1, user.fitClearanceMm ?? DEFAULT_NACELLE_3D.fitClearanceMm));
   const coolingVents = user.coolingVents ?? DEFAULT_NACELLE_3D.coolingVents;
   const downthrustDeg = Math.min(6, Math.max(-2, user.downthrustDeg ?? DEFAULT_NACELLE_3D.downthrustDeg));
   const outthrustDeg = Math.min(6, Math.max(0, user.outthrustDeg ?? DEFAULT_NACELLE_3D.outthrustDeg));
 
-  const minBoltSpan = Math.hypot(motor.mount.spacingA, motor.mount.spacingB) + motor.mount.holeMm + 2 * wallMm + 5;
+  const ovalFactor = profile === 'oval' ? 0.88 : 1;
+  const minBoltSpan = Math.ceil((mount.spacingMaxMm + mount.holeDiaMm + 3.6) / ovalFactor + 2 * wallMm + 1.5);
   const autoNoseDia = Math.round(Math.max(motor.diaMm + 6, minBoltSpan, esc.heightMm + 2 * wallMm + 3));
   const noseDiaMm = user.noseDiaMm && user.noseDiaMm > 0 ? Math.max(minBoltSpan, user.noseDiaMm) : autoNoseDia;
 
@@ -119,6 +177,7 @@ export function resolveNacelle3D(cfg: PlaneConfig): ResolvedNacelle3D | null {
     cfg: {
       profile,
       filament,
+      mountPattern,
       wallMm,
       firewallMm,
       noseDiaMm,
@@ -141,6 +200,7 @@ export function resolveNacelle3D(cfg: PlaneConfig): ResolvedNacelle3D | null {
     wingMidZFrac,
     wingStation: st,
     motor,
+    mount,
   };
 }
 
@@ -270,10 +330,9 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
 
   // Build planar 2D loops in (u = z, v = y) for firewall holes (kept strictly inside ringI1)
   const holes2D: [number, number][][] = [];
+  const maxHoleR = Math.min(rIn1 * (profile === 'oval' ? 0.88 : 1), rIn1) - 1.6;
   const addCircleHole = (cz: number, cy: number, rad: number, segs: number) => {
-    // Check safe containment inside inner cavity radius (with 1.6 mm margin)
-    const maxR = Math.min(rIn1 * (profile === 'oval' ? 0.88 : 1), rIn1) - 1.6;
-    if (Math.hypot(cz, cy) + rad >= maxR) return;
+    if (Math.hypot(cz, cy) + rad >= maxHoleR) return;
     const pts: [number, number][] = [];
     for (let k = 0; k < segs; k++) {
       const a = (k / segs) * Math.PI * 2;
@@ -282,25 +341,62 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     holes2D.push(pts);
   };
 
+  /** Add a radial stadium/capsule slot along `angleRad` from `r0` to `r1` with half-width `rad`. */
+  const addRadialSlotHole = (angleRad: number, r0: number, r1: number, rad: number) => {
+    const safeR1 = Math.min(r1, maxHoleR - rad - 0.1);
+    if (safeR1 <= r0 + 0.4) {
+      addCircleHole(((r0 + safeR1) / 2) * Math.cos(angleRad), ((r0 + safeR1) / 2) * Math.sin(angleRad), rad, 12);
+      return;
+    }
+    const ca = Math.cos(angleRad), sa = Math.sin(angleRad);
+    const nz = -sa, ny = ca;
+    const arcSegs = 6;
+    const pts: [number, number][] = [];
+    // Outer semicircle centered at r1 (from -π/2 to +π/2 in local slot frame)
+    for (let k = 0; k <= arcSegs; k++) {
+      const phi = -Math.PI / 2 + (k / arcSegs) * Math.PI;
+      const lr = safeR1 + rad * Math.cos(phi);
+      const lt = rad * Math.sin(phi);
+      pts.push([lr * ca + lt * nz, lr * sa + lt * ny]);
+    }
+    // Inner semicircle centered at r0 (from +π/2 to 3π/2 in local slot frame)
+    for (let k = 0; k <= arcSegs; k++) {
+      const phi = Math.PI / 2 + (k / arcSegs) * Math.PI;
+      const lr = r0 + rad * Math.cos(phi);
+      const lt = rad * Math.sin(phi);
+      pts.push([lr * ca + lt * nz, lr * sa + lt * ny]);
+    }
+    holes2D.push(pts);
+  };
+
   // Center shaft relief hole
-  const shaftR = Math.max(3.5, spec.motor.mount.shaftClearMm / 2 + 0.3);
+  const mount = spec.mount;
+  const shaftR = Math.max(3.0, mount.shaftClearMm / 2 + 0.25);
   addCircleHole(0, 0, shaftR, 16);
 
-  // 4 cross-mount motor bolt holes (rotated 45° so bolts sit cleanly on diagonals)
-  const boltR = spec.motor.mount.holeMm / 2 + 0.25;
-  const rA = spec.motor.mount.spacingA / 2;
-  const rB = spec.motor.mount.spacingB / 2;
+  // Motor mount holes on 45° diagonals (universal radial stadium slots OR exact fixed cross-mount)
+  const boltR = mount.holeDiaMm / 2;
   const diag = Math.SQRT1_2;
-  addCircleHole(rA * diag, rA * diag, boltR, 12);
-  addCircleHole(-rA * diag, -rA * diag, boltR, 12);
-  addCircleHole(-rB * diag, rB * diag, boltR, 12);
-  addCircleHole(rB * diag, -rB * diag, boltR, 12);
+  if (mount.isUniversal) {
+    const rStart = Math.max(shaftR + boltR + 1.1, mount.spacingMinMm / 2);
+    const rEnd = Math.max(rStart, mount.spacingMaxMm / 2);
+    for (const a of [Math.PI / 4, (3 * Math.PI) / 4, (5 * Math.PI) / 4, (7 * Math.PI) / 4]) {
+      addRadialSlotHole(a, rStart, rEnd, boltR);
+    }
+  } else {
+    const rA = mount.spacingA / 2;
+    const rB = mount.spacingB / 2;
+    addCircleHole(rA * diag, rA * diag, boltR, 12);
+    addCircleHole(-rA * diag, -rA * diag, boltR, 12);
+    addCircleHole(-rB * diag, rB * diag, boltR, 12);
+    addCircleHole(rB * diag, -rB * diag, boltR, 12);
+  }
 
-  // Cooling intake vents at cardinal axes (0°, 90°, 180°, 270° — clear of 45° bolts!)
+  // Cooling intake vents at cardinal axes (0°, 90°, 180°, 270° — clear of 45° bolts/slots!)
   const ventCount = coolingVents === 2 ? 2 : coolingVents >= 4 ? 4 : 0;
   if (ventCount > 0) {
-    const ventDist = Math.max(shaftR + 4.5, Math.min(rIn1 * 0.62, Math.max(rA, rB) * 0.95));
-    const ventRad = Math.min(3.8, Math.max(2.0, (rIn1 - ventDist - 2.2) * 0.72));
+    const ventDist = Math.max(shaftR + 4.5, Math.min(maxHoleR * 0.68, (mount.spacingMaxMm / 2) * 0.95));
+    const ventRad = Math.min(3.6, Math.max(1.8, (maxHoleR - ventDist - 1.2) * 0.7));
     if (ventRad >= 1.8) {
       const angles = ventCount === 2 ? [0, Math.PI] : [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2];
       for (const a of angles) {

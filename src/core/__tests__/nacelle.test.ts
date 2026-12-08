@@ -198,4 +198,29 @@ describe('3D-print ready twin nacelle (PLA/PETG, LE-wrapping)', () => {
       expect(maxZ).toBeCloseTo(buildNacelle3D(baseTwin, side)!.spec.totalLenMm, 1);
     }
   });
+
+  it('supports universal radial slots across micro, 2207, 2212, and 3536 motors plus explicit 16x16/12x12 mounts (all watertight)', () => {
+    const cases: [string, number, 'universal' | '12x12' | '16x16' | '16x19' | '19x25' | '25x30'][] = [
+      ['micro 18g universal (12-19mm)', 18, 'universal'],
+      ['2207 32g universal (16-25mm)', 32, 'universal'],
+      ['2207 explicit 16x16', 32, '16x16'],
+      ['micro explicit 12x12', 18, '12x12'],
+      ['large 3536 150g universal (16-30mm)', 150, 'universal'],
+      ['giant 4250 250g universal (25-40mm)', 250, 'universal'],
+    ];
+    for (const [_label, motorWeightG, mountPattern] of cases) {
+      const cfg: PlaneConfig = {
+        ...baseTwin,
+        propulsion: {
+          ...baseTwin.propulsion,
+          motorWeightG,
+          nacelle3d: { ...baseTwin.propulsion.nacelle3d, mountPattern },
+        },
+      };
+      const built = buildNacelle3D(cfg, 1)!;
+      expect(built).not.toBeNull();
+      expect(countNonManifoldEdges(built.localTriangles)).toBe(0);
+      expect(built.massG).toBeGreaterThan(5);
+    }
+  });
 });
