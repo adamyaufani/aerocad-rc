@@ -125,7 +125,13 @@ export function partCode(part: StructuralPart): string {
     case 'wing_aileron':
       return part.label.toUpperCase().startsWith('ELEVON') ? 'ELVN' : 'AIL';
     case 'wing_skin':
-      return part.id === 'wing_dbox_skin' ? 'DBOX' : 'WSK';
+      return part.id === 'wing_dbox_skin'
+        ? 'DBOX'
+        : part.id === 'wing_root_sheet_top'
+          ? 'RSH-T'
+          : part.id === 'wing_root_sheet_bot'
+            ? 'RSH-B'
+            : 'WSK';
     case 'wing_flap':
       return 'FLAP';
     case 'winglet':

@@ -18,8 +18,9 @@ function makeDboxConfig(preset: keyof typeof PLANE_PRESETS, patch: Partial<typeo
 }
 
 describe('Built-up D-box LE sheeting + slotted plywood LE former', () => {
-  it('generates warped D-box balsa skin, slotted 3x5mm ply LE former, and removes bought LE stock across built-up models', () => {
-    for (const preset of ['cessna172_v2', 'trainer_v2', 'piper_j3', 'flying_wing'] as const) {
+  it.each(['cessna172_v2', 'trainer_v2', 'piper_j3', 'flying_wing'] as const)(
+    'generates warped D-box balsa skin, R0–R1 root sheeting, slotted 3x5mm ply LE former, and removes bought LE stock (%s)',
+    (preset) => {
       const cfg = makeDboxConfig(preset);
       const { parts, sticks } = computeModel(cfg);
 
@@ -40,11 +41,20 @@ describe('Built-up D-box LE sheeting + slotted plywood LE former', () => {
       // Slotted outline has many more vertices than a plain 4-corner rectangle
       expect(leFormer!.outline.length).toBeGreaterThan(12);
 
+      const rootTop = parts.find((p) => p.id === 'wing_root_sheet_top');
+      const rootBot = parts.find((p) => p.id === 'wing_root_sheet_bot');
+      expect(rootTop, `${preset}: wing_root_sheet_top`).toBeDefined();
+      expect(rootBot, `${preset}: wing_root_sheet_bot`).toBeDefined();
+      expect(partCode(rootTop!)).toBe('RSH-T');
+      expect(partCode(rootBot!)).toBe('RSH-B');
+      expect(rootTop!.instances.length).toBe(2);
+      expect(rootBot!.instances.length).toBe(2);
+
       // Bought LE sanding strip is replaced by the slotted plywood LE former
       expect(sticks.find((s) => s.id === 'le_stock')).toBeUndefined();
 
       // 3D geometry builds cleanly with finite vertices (no NaN)
-      const geo = buildPartsGeometry([dboxSkin!, leFormer!]);
+      const geo = buildPartsGeometry([dboxSkin!, rootTop!, rootBot!, leFormer!]);
       const pos = geo.getAttribute('position');
       expect(pos.count).toBeGreaterThan(100);
       for (let i = 0; i < pos.count; i++) {
@@ -63,26 +73,33 @@ describe('Built-up D-box LE sheeting + slotted plywood LE former', () => {
         }
       }
 
-      // W&B weighs the D-box sheeting
+      // W&B weighs the D-box and root sheeting
       const wb = computeWeightAndBalance(cfg);
       const dboxItem = wb.items.find((it) => it.id === 'wing_dbox_skin');
       expect(dboxItem).toBeDefined();
       expect(dboxItem!.massG).toBeGreaterThan(1);
+      const rootItem = wb.items.find((it) => it.id === 'wing_root_sheet');
+      expect(rootItem).toBeDefined();
+      expect(rootItem!.massG).toBeGreaterThan(0.5);
 
-      // 2D laser layout includes both DBOX and LEF parts
+      // 2D laser layout includes DBOX, RSH-T, RSH-B, and LEF parts
       const sheet = build2DCuttingLayout(cfg);
       expect(sheet.parts.some((p) => p.id === 'wing_dbox_skin')).toBe(true);
+      expect(sheet.parts.some((p) => p.id === 'wing_root_sheet_top')).toBe(true);
+      expect(sheet.parts.some((p) => p.id === 'wing_root_sheet_bot')).toBe(true);
       expect(sheet.parts.some((p) => p.id === 'wing_le_former')).toBe(true);
     }
-  });
+  );
 
   it('steps down the rib nose by sheetThickMm inside the D-box region while keeping aft airfoil thickness unchanged', () => {
     const rawBase = structuredClone(PLANE_PRESETS.trainer_v2.config);
     const baseCfg: PlaneConfig = applyBuildStyle(rawBase, 'builtup');
-    const dboxCfg = makeDboxConfig('trainer_v2', { chordPct: 22, sheetThickMm: 1.5, plyLeFormer: false });
+    const dboxCfg = makeDboxConfig('trainer_v2', { chordPct: 22, sheetThickMm: 1.5, plyLeFormer: false, rootSheeting: true });
 
-    const ribBase = computeModel(baseCfg).parts.find((p) => p.id === 'rib_1')!;
-    const ribDbox = computeModel(dboxCfg).parts.find((p) => p.id === 'rib_1')!;
+    const ribBaseR1 = computeModel(baseCfg).parts.find((p) => p.id === 'rib_1')!;
+    const ribDboxR1 = computeModel(dboxCfg).parts.find((p) => p.id === 'rib_1')!;
+    const ribBaseR2 = computeModel(baseCfg).parts.find((p) => p.id === 'rib_2')!;
+    const ribDboxR2 = computeModel(dboxCfg).parts.find((p) => p.id === 'rib_2')!;
 
     const uIn = baseCfg.rootChord * 0.12; // inside 22% D-box
     const uOut = baseCfg.rootChord * 0.5; // aft of D-box
@@ -92,20 +109,24 @@ describe('Built-up D-box LE sheeting + slotted plywood LE former', () => {
       return vAt(upper, u) - vAt(lower, u);
     };
 
-    const deltaIn = hAt(ribBase.outline, uIn) - hAt(ribDbox.outline, uIn);
-    const deltaOut = Math.abs(hAt(ribBase.outline, uOut) - hAt(ribDbox.outline, uOut));
+    // On R2 (outside root bay): stepped down inside D-box, unchanged aft of D-box
+    const deltaInR2 = hAt(ribBaseR2.outline, uIn) - hAt(ribDboxR2.outline, uIn);
+    const deltaOutR2 = Math.abs(hAt(ribBaseR2.outline, uOut) - hAt(ribDboxR2.outline, uOut));
+    expect(deltaInR2).toBeGreaterThan(2.5);
+    expect(deltaInR2).toBeLessThan(3.8);
+    expect(deltaOutR2).toBeLessThan(0.05);
 
-    // Inside D-box: top & bottom each inset by ~1.5 mm → ~3 mm total height reduction
-    expect(deltaIn).toBeGreaterThan(2.5);
-    expect(deltaIn).toBeLessThan(3.8);
-    // Aft of D-box: unchanged airfoil height
-    expect(deltaOut).toBeLessThan(0.05);
+    // On R1 (root bay): stepped down both inside D-box AND at 50% chord for full root sheeting
+    const deltaOutR1 = hAt(ribBaseR1.outline, uOut) - hAt(ribDboxR1.outline, uOut);
+    expect(deltaOutR1).toBeGreaterThan(2.5);
+    expect(deltaOutR1).toBeLessThan(3.6);
   });
 
   it('keeps le_stock when plyLeFormer is disabled, and omits all D-box parts when disabled', () => {
-    const noFormer = makeDboxConfig('trainer_v2', { plyLeFormer: false });
+    const noFormer = makeDboxConfig('trainer_v2', { plyLeFormer: false, rootSheeting: false });
     const m1 = computeModel(noFormer);
     expect(m1.parts.find((p) => p.id === 'wing_dbox_skin')).toBeDefined();
+    expect(m1.parts.find((p) => p.id === 'wing_root_sheet_top')).toBeUndefined();
     expect(m1.parts.find((p) => p.id === 'wing_le_former')).toBeUndefined();
     expect(m1.sticks.find((s) => s.id === 'le_stock')).toBeDefined();
 

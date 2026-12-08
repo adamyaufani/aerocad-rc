@@ -340,10 +340,25 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
                           </div>
                         </div>
                       )}
+                      <div className="select-row" style={{ marginTop: 4 }}>
+                        <label
+                          style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
+                          title="Cover balsa atas & bawah penuh di 1 bay pangkal sayap (R0–R1) untuk penguat joiner & pegangan tangan saat pasang sayap"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={dbox.rootSheeting ?? true}
+                            onChange={(e) => patchDbox({ rootSheeting: e.target.checked })}
+                            style={{ accentColor: '#e47e25' }}
+                          />
+                          Cover Root Balsa (Bay R0–R1)
+                        </label>
+                      </div>
                       <div className="info-note" style={{ marginTop: 5, fontSize: 10.5 }}>
                         Hidung rib otomatis turun <strong>{dbox.sheetThickMm.toFixed(1)} mm</strong> ({dbox.chordPct}% chord)
+                        {dbox.rootSheeting ? ' + R0/R1 turun penuh untuk cover root' : ''}
                         {dbox.plyLeFormer
-                          ? ` + slot hidung ${(dbox.leFormerThickMm + 0.2).toFixed(1)}×${dbox.leFormerWidthMm} mm · 1 lembar melingkar per sayap · tanpa amplas balok LE.`
+                          ? ` + slot hidung ${(dbox.leFormerThickMm + 0.2).toFixed(1)}×${dbox.leFormerWidthMm} mm · tanpa amplas balok LE.`
                           : ' · 1 lembar melingkar per sayap.'}
                       </div>
                     </div>

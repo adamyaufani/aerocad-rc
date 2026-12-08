@@ -34,6 +34,7 @@ export function buildStructuralParts(cfg: PlaneConfig, opts: PartBuildOptions = 
     ...(wing.flap ? [wing.flap] : []),
     ...(wing.wingSkin ? [wing.wingSkin] : []),
     ...(wing.dboxSkin ? [wing.dboxSkin] : []),
+    ...wing.rootSheets,
     ...(wing.leFormer ? [wing.leFormer] : []),
     ...buildTailParts(cfg),
     ...wl.winglets,

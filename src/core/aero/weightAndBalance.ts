@@ -130,6 +130,7 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   const flapX = flapMassG > 0 ? (flapStock.massG * flapStock.xMm + flapSheet.massG * flapSheet.xMm) / flapMassG : 0;
   const hatch = partsMass(ofKind('wing_servo'));
   const dboxSkin = partsMass(ofKind('wing_skin').filter((p) => p.id === 'wing_dbox_skin'));
+  const rootSheet = partsMass(ofKind('wing_skin').filter((p) => p.id.startsWith('wing_root_sheet_')));
   const nac3d = isPrint3DNacelle(cfg) ? buildNacelle3D(cfg, 1) : null;
   const gear = getLandingGear(cfg);
   let gearMassG = 0;
@@ -148,6 +149,9 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
       : []),
     ...(dboxSkin.massG > 0
       ? [{ id: 'wing_dbox_skin', name: `Kulit D-Box Balsa ×2 (${cfg.wingDbox?.chordPct ?? 20}% LE)`, massG: dboxSkin.massG, xMm: dboxSkin.xMm, category: 'structure' as const }]
+      : []),
+    ...(rootSheet.massG > 0
+      ? [{ id: 'wing_root_sheet', name: 'Kulit Root Balsa R0–R1 (Atas+Bawah ×2)', massG: rootSheet.massG, xMm: rootSheet.xMm, category: 'structure' as const }]
       : []),
     ...(hardpoints.massG > 0
       ? [{ id: 'hardpoints', name: `Hardpoint Ply (servo tray / gear plate${ofKind('hardpoint').some((p) => p.id.startsWith('nacelle')) ? ' / nacelle motor' : ''})`, massG: hardpoints.massG, xMm: hardpoints.xMm, category: 'structure' as const }]

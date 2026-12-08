@@ -135,6 +135,8 @@ export interface WingDboxConfig {
   leFormerWidthMm: number;
   /** Thickness of the plywood LE former (mm, default 3). */
   leFormerThickMm: number;
+  /** Full-chord thin balsa sheeting (top + bottom) over the innermost root bay R0–R1. Default true. */
+  rootSheeting?: boolean;
 }
 
 export interface TurtleDeckConfig {

@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import type { PlaneConfig, WingDboxConfig } from '../types';
 import { getBuildStyle } from '../buildStyle';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
-import { getWingRibU, getWingRootU, getWingStation3D } from '../geometry/stations';
+import { getWingRibU, getWingRootU, getWingStation3D, getWingSurfaceZones } from '../geometry/stations';
 import type { WingStressResult } from '../structure/wingStress';
+import { getWingStock } from './builtupStock';
 import { offsetPolygonRobust, subtractPolygon } from './clipper';
 import { frame, ribMatrix } from './frames';
 import { cleanLoop, splitAtLE, vAt } from './polygon';
@@ -18,6 +19,7 @@ export const DEFAULT_WING_DBOX: WingDboxConfig = {
   plyLeFormer: true,
   leFormerWidthMm: 5,
   leFormerThickMm: 3,
+  rootSheeting: true,
 };
 
 /** Active normalized D-box config for built-up wings, or null when disabled. */
@@ -31,7 +33,29 @@ export function getWingDbox(cfg: PlaneConfig): WingDboxConfig | null {
     plyLeFormer: d.plyLeFormer ?? DEFAULT_WING_DBOX.plyLeFormer,
     leFormerWidthMm: Math.min(12, Math.max(3, d.leFormerWidthMm ?? DEFAULT_WING_DBOX.leFormerWidthMm)),
     leFormerThickMm: Math.min(4, Math.max(1.5, d.leFormerThickMm ?? DEFAULT_WING_DBOX.leFormerThickMm)),
+    rootSheeting: d.rootSheeting ?? DEFAULT_WING_DBOX.rootSheeting,
   };
+}
+
+/**
+ * Chordwise end fraction for the R0–R1 full-chord root balsa sheeting: stops ahead of any flap/aileron
+ * hinge line in the root bay, or butts flush against the front of the triangular TE stock.
+ */
+export function getRootSheetEndFx(cfg: PlaneConfig, chord: number): number {
+  const halfRibs = Math.max(1, Math.floor((cfg.ribCount - 1) / 2));
+  const uR0 = getWingRibU(cfg, 0, halfRibs);
+  const zones = getWingSurfaceZones(cfg);
+  let fxEnd = 0.96;
+  const stock = getWingStock(cfg);
+  if (stock) {
+    fxEnd = Math.min(fxEnd, 1 - Math.min(stock.teWidthMm, chord * 0.3) / Math.max(chord, 1));
+  }
+  for (const z of zones) {
+    if (z.u0 <= uR0 + 1e-6) {
+      fxEnd = Math.min(fxEnd, 1 - z.chordPct / 100);
+    }
+  }
+  return Math.max(0.45, fxEnd);
 }
 
 /** Rotate a CCW airfoil loop so vertex 0 is the TE-upper vertex (max u, highest v). */
@@ -51,12 +75,12 @@ function rotateToTeUpper(poly: Vec2[]): Vec2[] {
 }
 
 /**
- * Step down the rib contour inside the D-box region (0 ≤ u ≤ chordPct * chord) inward by
- * `sheetThickMm` so the wrapped thin balsa sheet sits flush with the airfoil surface aft of it.
- * Preserves the exact TE-upper → LE → TE-lower loop order required by notchSurface & addJigTabs.
+ * Step down the rib contour inside the sheeted region (0 ≤ u ≤ endFx * chord) inward by
+ * `sheetThickMm` so the wrapped thin balsa sheet (and optional R0–R1 root sheeting) sits flush
+ * with the airfoil surface aft of it. Preserves the exact TE-upper → LE → TE-lower loop order.
  */
-export function stepDownRibForDbox(outline: Vec2[], chord: number, dbox: WingDboxConfig): Vec2[] {
-  const uEnd = (dbox.chordPct / 100) * chord;
+export function stepDownRibForDbox(outline: Vec2[], chord: number, dbox: WingDboxConfig, endFx?: number): Vec2[] {
+  const uEnd = (endFx ?? dbox.chordPct / 100) * chord;
   const t = dbox.sheetThickMm;
   const inset = offsetPolygonRobust(outline, -t);
   if (inset.length < 4) return outline;
@@ -203,18 +227,49 @@ function evalDboxContour(samples: ArcSample[], s: number): { x: number; y: numbe
   };
 }
 
+/** Sample a single surface (upper or lower) from fxStart → fxEnd with arc length s ≥ 0 and outward normals. */
+function sampleSurfaceContour(
+  foil: ReturnType<typeof generateAirfoil>,
+  surface: 'upper' | 'lower',
+  fxStart: number,
+  fxEnd: number
+): { samples: ArcSample[]; totalArc: number } {
+  const line = (surface === 'upper' ? foil.upper.slice().reverse() : foil.lower) as Vec2[];
+  const pts: Vec2[] = [
+    [fxStart, vAt(line, fxStart)],
+    ...line.filter(([x]) => x > fxStart + 1e-5 && x < fxEnd - 1e-5),
+    [fxEnd, vAt(line, fxEnd)],
+  ];
+  const rawS: number[] = [0];
+  for (let i = 1; i < pts.length; i++) {
+    rawS.push(rawS[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  }
+  const samples: ArcSample[] = pts.map(([x, y], i) => {
+    const prev = pts[Math.max(0, i - 1)];
+    const next = pts[Math.min(pts.length - 1, i + 1)];
+    const tx = next[0] - prev[0];
+    const ty = next[1] - prev[1];
+    const len = Math.hypot(tx, ty) || 1;
+    // Moving aft (+x): upper outward normal is (-ty, +tx) ≈ +y; lower outward normal is (+ty, -tx) ≈ -y
+    const nx = surface === 'upper' ? -ty / len : ty / len;
+    const ny = surface === 'upper' ? tx / len : -tx / len;
+    return { s: rawS[i], x, y, nx, ny };
+  });
+  return { samples, totalArc: rawS[rawS.length - 1] };
+}
+
 /**
- * Build the D-box thin balsa LE sheeting (1-piece wrapped sheet per wing half) and, when enabled,
- * the laser-cut horizontal slotted plywood LE former (3×5 mm).
+ * Build the D-box thin balsa LE sheeting (1-piece wrapped sheet per wing half), optional R0–R1
+ * root bay balsa sheeting (top + bottom), and the laser-cut horizontal slotted plywood LE former.
  */
 export function buildWingDboxParts(
   cfg: PlaneConfig,
   foil: ReturnType<typeof generateAirfoil>,
   stress: WingStressResult | null,
   applyFlex: boolean
-): { dboxSkin: StructuralPart | null; leFormer: StructuralPart | null } {
+): { dboxSkin: StructuralPart | null; rootSheets: StructuralPart[]; leFormer: StructuralPart | null } {
   const dbox = getWingDbox(cfg);
-  if (!dbox) return { dboxSkin: null, leFormer: null };
+  if (!dbox) return { dboxSkin: null, rootSheets: [], leFormer: null };
 
   const halfRibs = Math.max(1, Math.floor((cfg.ribCount - 1) / 2));
   const ribUs = Array.from({ length: halfRibs + 1 }, (_, i) => getWingRibU(cfg, i, halfRibs));
@@ -371,5 +426,62 @@ export function buildWingDboxParts(
     };
   }
 
-  return { dboxSkin, leFormer };
+  // ---- 3. Optional R0–R1 Root Bay Full-Chord Balsa Sheeting (Top & Bottom, qty ×2 each) ----
+  const rootSheets: StructuralPart[] = [];
+  if (dbox.rootSheeting && ribUs.length >= 2) {
+    const uRootEnd = Math.min(1, ribUs[1] + (ribThick(1) / 2) / halfSpan);
+    const stR0 = getWingStation3D(cfg, uSpanStart, 1, null, false);
+    const stR1 = getWingStation3D(cfg, uRootEnd, 1, null, false);
+    const rootSpanLen = Math.max(
+      10,
+      Math.hypot(stR1.z - stR0.z, stR1.yBase - stR0.yBase, stR1.xLE - stR0.xLE)
+    );
+    const fxRootEnd = getRootSheetEndFx(cfg, (stR0.chord + stR1.chord) / 2);
+
+    if (fxRootEnd > fxEnd + 0.08) {
+      for (const surface of ['upper', 'lower'] as const) {
+        const isTop = surface === 'upper';
+        const id = isTop ? 'wing_root_sheet_top' : 'wing_root_sheet_bot';
+        const rSpec = resolvePartSpec(cfg, id, 'balsa_3mm', dbox.sheetThickMm);
+        const tR = rSpec.thicknessMm;
+        const { samples: sPts, totalArc } = sampleSurfaceContour(foil, surface, fxEnd, fxRootEnd);
+
+        const rOutline: Vec2[] = [
+          [0, 0],
+          [stR0.chord * totalArc, 0],
+          [stR1.chord * totalArc, rootSpanLen],
+          [0, rootSpanLen],
+        ];
+
+        const rWarp = (local: THREE.Vector3, instance: number): THREE.Vector3 => {
+          const side: -1 | 1 = instance === 0 ? -1 : 1;
+          const vFrac = Math.min(1, Math.max(0, local.y / rootSpanLen));
+          const uSpan = uSpanStart + vFrac * (uRootEnd - uSpanStart);
+          const st = getWingStation3D(cfg, uSpan, side, stress, applyFlex);
+          const sNorm = local.x / Math.max(st.chord, 1);
+          const pt = evalDboxContour(sPts, sNorm);
+          // Keep det(J) > 0 (outward normals) on both left & right halves for both top & bottom sheets
+          const wOut = (isTop ? side === -1 : side === 1) ? local.z : -local.z;
+          const off = wOut - tR / 2;
+          const ribU = pt.x * st.chord + pt.nx * off;
+          const ribV = pt.y * st.chord + pt.ny * off;
+          return new THREE.Vector3(ribU, ribV, 0).applyMatrix4(ribMatrix(st));
+        };
+
+        rootSheets.push({
+          id,
+          label: `Kulit Root ${isTop ? 'Atas' : 'Bawah'} Balsa ${tR}mm (R0–R1)`,
+          kind: 'wing_skin',
+          ...rSpec,
+          outline: rOutline,
+          holes: [],
+          instances: [new THREE.Matrix4(), new THREE.Matrix4()],
+          warp: rWarp,
+          warpStepMm: 4,
+        });
+      }
+    }
+  }
+
+  return { dboxSkin, rootSheets, leFormer };
 }
