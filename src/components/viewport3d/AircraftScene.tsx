@@ -699,7 +699,10 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
               <Edges threshold={28} color={isLight ? '#0f172a' : '#94a3b8'} />
             </mesh>
             {nac.firewallMount && (
-              <mesh geometry={nac.firewallMount.worldGeometry}>
+              <mesh
+                geometry={nac.firewallMount.worldGeometry}
+                position={cfg.propulsion.nacelle3d?.previewExploded ? [-26, 0, 0] : [0, 0, 0]}
+              >
                 <meshStandardMaterial
                   color="#d97706"
                   roughness={0.36}

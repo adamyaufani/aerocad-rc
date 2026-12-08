@@ -209,6 +209,8 @@ export interface Nacelle3DConfig {
   downthrustDeg: number;
   /** Motor outward sidethrust angle (degrees, 0..5). */
   outthrustDeg: number;
+  /** Visual-only 3D viewport preview: pull detachable motor mount forward to inspect tongues & slots. */
+  previewExploded?: boolean;
 }
 
 export interface PropulsionConfig {

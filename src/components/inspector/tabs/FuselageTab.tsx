@@ -337,8 +337,9 @@ export const FuselageTab: React.FC = () => {
                     <br />
                     {built3d.firewallMount ? (
                       <>
-                        Flange rata Ø{Math.round(built3d.spec.noseDiaMm)} mm + 4 lidah masuk {built3d.spec.tongueLenMm.toFixed(1)} mm · Sekrup{' '}
-                        <strong>{built3d.spec.retainingScrewLabel}</strong> (kiri/kanan pivot bulat, atas/bawah slot oval ±{built3d.spec.pitchSlotExtraMm.toFixed(1)} mm untuk angle up/down)
+                        Flange rata Ø{Math.round(built3d.spec.noseDiaMm)} mm + 3 lidah masuk {built3d.spec.tongueLenMm.toFixed(1)} mm (kiri/kanan/atas)
+                        <br />
+                        Sekrup <strong>M3</strong>: kiri &amp; kanan bulat (Ø3.3/3.2 mm), atas slot oval <strong>3.2×5.2 mm</strong> (angle up/down), bawah <strong>lubang jalur kabel motor</strong>
                         <br />
                         Berat: Shell {(built3d.massG - built3d.firewallMount.massG).toFixed(1)} g + Mount{' '}
                         {built3d.firewallMount.massG.toFixed(1)} g = <strong>~{built3d.massG.toFixed(1)} g</strong> / sisi ({(built3d.massG * 2).toFixed(1)} g ×2 {built3d.spec.cfg.filament.toUpperCase()})
@@ -372,14 +373,35 @@ export const FuselageTab: React.FC = () => {
                     </button>
                   </div>
                   {built3d.firewallMount && (
-                    <button
-                      type="button"
-                      className="pill-btn active"
-                      style={{ width: '100%', marginTop: 6, padding: '6px 8px', fontSize: 11, background: 'rgba(217, 119, 6, 0.2)', borderColor: '#d97706' }}
-                      onClick={downloadFirewallStl}
-                    >
-                      ⬇ STL Motor Mount Terpisah (cetak ×2, sekrup {built3d.spec.retainingScrewLabel})
-                    </button>
+                    <>
+                      <div className="select-row" style={{ marginTop: 6 }}>
+                        <label>Preview 3D Mount</label>
+                        <div className="pill-group" style={{ width: 175 }}>
+                          <button
+                            type="button"
+                            className={`pill-btn ${!n3dUser.previewExploded ? 'active' : ''}`}
+                            onClick={() => updateN3d({ previewExploded: false })}
+                          >
+                            Terpasang
+                          </button>
+                          <button
+                            type="button"
+                            className={`pill-btn ${n3dUser.previewExploded ? 'active' : ''}`}
+                            onClick={() => updateN3d({ previewExploded: true })}
+                          >
+                            Tarik Keluar
+                          </button>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="pill-btn active"
+                        style={{ width: '100%', marginTop: 6, padding: '6px 8px', fontSize: 11, background: 'rgba(217, 119, 6, 0.2)', borderColor: '#d97706' }}
+                        onClick={downloadFirewallStl}
+                      >
+                        ⬇ STL Motor Mount Terpisah (cetak ×2, sekrup M3)
+                      </button>
+                    </>
                   )}
                 </div>
               ) : (

@@ -176,10 +176,8 @@ export function resolveNacelle3D(cfg: PlaneConfig): ResolvedNacelle3D | null {
   const downthrustDeg = Math.min(6, Math.max(-2, user.downthrustDeg ?? DEFAULT_NACELLE_3D.downthrustDeg));
   const outthrustDeg = Math.min(6, Math.max(0, user.outthrustDeg ?? DEFAULT_NACELLE_3D.outthrustDeg));
 
-  const retainingScrewDiaMm =
-    cfg.propulsion.motorWeightG <= 25 ? 2.5 : cfg.propulsion.motorWeightG <= 220 ? 3.0 : 4.0;
-  const retainingScrewLabel =
-    retainingScrewDiaMm === 2.5 ? '4× M2.5×6' : retainingScrewDiaMm === 3.0 ? '4× M3×8' : '4× M4×10';
+  const retainingScrewDiaMm = 3.0;
+  const retainingScrewLabel = '3× M3 (kiri/kanan bulat, atas oval 3×5 mm)';
   const collarWall = Math.max(wallMm + 0.8, 2.2);
   const skirtWall = Math.max(2.6, retainingScrewDiaMm * 0.85);
   const slotClear = Math.min(0.6, Math.max(0.15, fitClearanceMm));
@@ -197,15 +195,12 @@ export function resolveNacelle3D(cfg: PlaneConfig): ResolvedNacelle3D | null {
 
   const leadMm = base ? base.lead : Math.max(motor.lengthMm * 0.5 + 14, cfg.propulsion.twinLeadMm ?? Math.max(40, esc.lengthMm + firewallMm + 6));
   const fwThickMm = Math.min(firewallMm, Math.max(2.5, leadMm * 0.25));
-  const rScrewShell = (retainingScrewDiaMm + 0.3) / 2;
-  const maxTongue = Math.max(8.5, leadMm - fwThickMm - 5);
-  const desiredPitchExtra = Math.min(2.2, Math.max(1.4, (noseDiaMm / 2) * 0.095));
-  const desiredTongue = 3.0 + 1.2 + 2 * (rScrewShell + desiredPitchExtra + 0.85) + 1.6;
-  const tongueLenMm = firewallStyle === 'detachable' ? Math.min(maxTongue, Math.max(8.5, desiredTongue)) : 0;
-  const pitchSlotExtraMm =
-    firewallStyle === 'detachable'
-      ? Math.max(0.7, Math.min(desiredPitchExtra, (tongueLenMm - 3.0 - 2.4) / 2 - rScrewShell - 0.75))
-      : 0;
+  const maxTongue = Math.max(10.5, leadMm - fwThickMm - 4.5);
+  // Top pitch-adjust M3 oval slot: ~3.2 mm wide × 5.2 mm long (extraHalfX = 1.0 mm)
+  const pitchSlotExtraMm = firewallStyle === 'detachable' ? 1.0 : 0;
+  // Tongue length accommodates 3 mm centering lip + 8.4 mm screw/wire patch + rear margin
+  const desiredTongue = 3.0 + 1.2 + 8.4 + 1.8;
+  const tongueLenMm = firewallStyle === 'detachable' ? Math.min(maxTongue, Math.max(10.5, desiredTongue)) : 0;
   const socketDepthMm = firewallStyle === 'detachable' ? fwThickMm + tongueLenMm : fwThickMm;
   const maxAft = Math.max(40, Math.round(st.chord * 1.15));
   const aftFairingMm = Math.min(maxAft, Math.max(20, user.aftFairingMm ?? Math.min(maxAft, Math.round(st.chord * 0.45))));
@@ -479,9 +474,10 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
   };
 
   /**
-   * Emit a watertight 2-ring full-perimeter tube band (xA -> xM -> xB) with 4 radial holes
-   * at cardinal indices [0 (+Z), 12 (+Y), 24 (-Z), 36 (-Y)]. Top & bottom holes can be
-   * elongated into axial oval slots via `topBottomOvalExtraX` for up/down pitch adjustment.
+   * Emit a watertight 2-ring full-perimeter tube band (xA -> xM -> xB) with per-cardinal holes:
+   *  - Right (0°) & Left (180°): round M3 pivot screw holes
+   *  - Top (90°, +Y): rounded M3 oval pitch-adjust slot (~3.2 mm × 5.2 mm, front-to-back)
+   *  - Bottom (270°, -Y): rounded wire-routing port for the 3 motor phase wires
    */
   const emitPerforatedTubeBand = (
     buf: number[],
@@ -490,8 +486,11 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     xB: number,
     rO: number,
     rI: number,
-    holeRad: number,
-    topBottomOvalExtraX = 0,
+    sideHoleRad: number,
+    topHoleRad: number,
+    topOvalExtraX: number,
+    bottomWireRad: number,
+    bottomWireExtraX: number,
   ): { endO: P3[]; endI: P3[] } => {
     const rAO = makeRing(xA, rO), rMO = makeRing(xM, rO), rBO = makeRing(xB, rO);
     const rAI = makeRing(xA, rI), rMI = makeRing(xM, rI), rBI = makeRing(xB, rI);
@@ -512,11 +511,16 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
 
     const patchHalfX = (xB - xA) / 2;
     for (const k of centers) {
-      const isTopOrBottom = k === N / 4 || k === (3 * N) / 4;
-      emitHolePatch(
-        buf, rAO, rMO, rBO, rAI, rMI, rBI, rO, rI, k, xM, patchHalfX,
-        holeRad, isTopOrBottom ? topBottomOvalExtraX : 0,
-      );
+      if (k === N / 4) {
+        // Top (+Y): M3 rounded oval slot (~3.2 × 5.2 mm) for up/down motor pitch adjustment
+        emitHolePatch(buf, rAO, rMO, rBO, rAI, rMI, rBI, rO, rI, k, xM, patchHalfX, topHoleRad, topOvalExtraX);
+      } else if (k === (3 * N) / 4) {
+        // Bottom (-Y): larger rounded wire-routing port for motor cables
+        emitHolePatch(buf, rAO, rMO, rBO, rAI, rMI, rBI, rO, rI, k, xM, patchHalfX, bottomWireRad, bottomWireExtraX);
+      } else {
+        // Right (+Z) & Left (-Z): round M3 pivot screw holes
+        emitHolePatch(buf, rAO, rMO, rBO, rAI, rMI, rBI, rO, rI, k, xM, patchHalfX, sideHoleRad, 0);
+      }
     }
     return { endO: rBO, endI: rBI };
   };
@@ -594,12 +598,43 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
       addCircleHole(rB * diag, -rB * diag, boltR, 12);
     }
 
+    // Dedicated bottom (-Y) rounded stadium pass-through slot for the 3 motor phase wires
+    const wireHalfH = Math.min(2.4, Math.max(1.8, (maxHoleR - shaftR - 2.2) * 0.35));
+    const wireY = Math.max(
+      shaftR + wireHalfH + 1.3,
+      Math.min(maxHoleR - wireHalfH - 0.5, (mount.spacingMaxMm / 2) * 0.85),
+    );
+    if (wireY + wireHalfH < maxHoleR - 0.15 && wireY - wireHalfH > shaftR + 0.9) {
+      // Keep strict clearance from both the 45° diagonal bolt slots and the circular inner wall
+      const maxSpanFromDiag = wireY - (wireHalfH + boltR + 1.0) * Math.SQRT2;
+      const maxSpanFromOuter = Math.sqrt(Math.max(0, Math.pow(maxHoleR - wireHalfH - 0.3, 2) - wireY * wireY));
+      const wireHalfSpan = Math.max(0, Math.min(3.5, maxSpanFromDiag, maxSpanFromOuter));
+      if (wireHalfSpan >= 0.4) {
+        const arcSegs = 6;
+        const pts: [number, number][] = [];
+        // Right semicircle centered at (+wireHalfSpan, -wireY)
+        for (let k = 0; k <= arcSegs; k++) {
+          const phi = -Math.PI / 2 + (k / arcSegs) * Math.PI;
+          pts.push([wireHalfSpan + wireHalfH * Math.cos(phi), -wireY + wireHalfH * Math.sin(phi)]);
+        }
+        // Left semicircle centered at (-wireHalfSpan, -wireY)
+        for (let k = 0; k <= arcSegs; k++) {
+          const phi = Math.PI / 2 + (k / arcSegs) * Math.PI;
+          pts.push([-wireHalfSpan + wireHalfH * Math.cos(phi), -wireY + wireHalfH * Math.sin(phi)]);
+        }
+        holes2D.push(pts);
+      } else {
+        addCircleHole(0, -wireY, wireHalfH, 12);
+      }
+    }
+
+    // Cooling vents (skip bottom 270° because the dedicated wire pass-through slot is there!)
     const ventCount = coolingVents === 2 ? 2 : coolingVents >= 4 ? 4 : 0;
     if (ventCount > 0) {
       const ventDist = Math.max(shaftR + 4.5, Math.min(maxHoleR * 0.68, (mount.spacingMaxMm / 2) * 0.95));
       const ventRad = Math.min(3.6, Math.max(1.8, (maxHoleR - ventDist - 1.2) * 0.7));
       if (ventRad >= 1.8) {
-        const angles = ventCount === 2 ? [0, Math.PI] : [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2];
+        const angles = ventCount === 2 ? [0, Math.PI] : [0, Math.PI / 2, Math.PI];
         for (const a of angles) {
           addCircleHole(ventDist * Math.cos(a), ventDist * Math.sin(a), ventRad, 12);
         }
@@ -657,17 +692,24 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     // 1A. DETACHABLE MODE:
     //   - Separate Firewall Mount (x = 0 .. socketDepth):
     //       Full-diameter outer flange (r = rNose, flush with nacelle!) + stepped
-    //       centering lip (3 mm) + 4 sculpted locking tongues ("lidah") inserted inside
-    //       the nacelle wall with 4 radial screw pilot holes.
+    //       centering lip (3 mm) + 3 sculpted locking tongues ("lidah") at Right (0°),
+    //       Top (90°), Left (180°) with M3 screw holes (Ø3.2 mm). Bottom (270°) is
+    //       completely open + has a wide wire pass-through slot in the firewall face!
     //   - Nacelle Shell (x = fwT .. totalLenMm):
-    //       Starts flush behind the firewall flange (r = rNose), with 2 round Left/Right
-    //       pivot screw holes and 2 axially-oval Top/Bottom pitch-adjust screw slots!
+    //       Starts flush behind the firewall flange (r = rNose), with:
+    //         - Left & Right: round M3 pivot screw holes (Ø3.3 mm)
+    //         - Top: rounded M3 oval slot (~3.2 × 5.2 mm) for up/down motor pitch angle
+    //         - Bottom: rounded wire-routing port (~5.2 × 7.6 mm) for motor cables
     // -----------------------------------------------------------------------
-    const screwNom = spec.retainingScrewDiaMm;
-    const rScrewShell = (screwNom + 0.3) / 2;
-    const rScrewMount = (screwNom - 0.35) / 2;
+    const rScrewShell = 1.65; // Ø3.3 mm clean M3 clearance
+    const rScrewMount = 1.60; // Ø3.2 mm M3 screw fit (prints ~3.0 mm on FDM)
+    const rTopOval = 1.60;    // 3.2 mm wide × 5.2 mm long rounded M3 slot
+    const topOvalExtra = spec.pitchSlotExtraMm; // 1.0 mm -> 2*(1.6) + 2*(1.0) = 5.2 mm
+    const rBottomWire = 2.6;  // ~5.2 mm wide × 7.6 mm long rounded cable port
+    const bottomWireExtra = 1.2;
+
     const collarWall = Math.max(wallMm + 0.8, 2.2);
-    const tongueWall = Math.max(2.6, screwNom * 0.85);
+    const tongueWall = Math.max(2.6, spec.retainingScrewDiaMm * 0.85);
     const slotClear = Math.min(0.6, Math.max(0.15, fitClearanceMm));
 
     const rShellIn = Math.max(8, rNose - collarWall);
@@ -676,10 +718,9 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
 
     const lipLen = Math.min(3.0, Math.max(1.8, (socketDepth - fwT) * 0.25));
     const xLip = fwT + lipLen;
-    const tongueClearLen = Math.max(4.5, socketDepth - xLip);
+    const tongueClearLen = Math.max(5.5, socketDepth - xLip);
     const xScrew = xLip + tongueClearLen * 0.5;
-    const pitchExtra = spec.pitchSlotExtraMm;
-    const patchHalfX = Math.min(tongueClearLen * 0.44, rScrewShell + pitchExtra + 0.75);
+    const patchHalfX = Math.min(tongueClearLen * 0.45, Math.max(rTopOval + topOvalExtra + 1.0, rBottomWire + bottomWireExtra + 0.45));
     const xA = xScrew - patchHalfX;
     const xB = xScrew + patchHalfX;
 
@@ -695,9 +736,10 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     const ringIA = makeRing(xA, rShellIn);
     emitTubeSegment(tris, ringO0, ringOA, ringI0, ringIA);
 
-    // 4 radial screw holes: Left/Right round pivot + Top/Bottom axial OVAL pitch slots!
+    // L/R round M3 pivot holes + Top 3.2×5.2 mm M3 oval pitch slot + Bottom motor wire port
     const { endO: bandEndO, endI: bandEndI } = emitPerforatedTubeBand(
-      tris, xA, xScrew, xB, rNose, rShellIn, rScrewShell, pitchExtra,
+      tris, xA, xScrew, xB, rNose, rShellIn,
+      rScrewShell, rTopOval, topOvalExtra, rBottomWire, bottomWireExtra,
     );
     const ringOSock = makeRing(socketDepth, rNose);
     const ringISock = makeRing(socketDepth, rShellIn);
@@ -715,7 +757,7 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     prevI = ringITaper;
     bayStartX = xTaper;
 
-    // --- PART B: Separate Flanged Motor Mount Firewall with 4 Locking Tongues ("lidah") ---
+    // --- PART B: Separate Flanged Motor Mount Firewall with 3 Locking Tongues ("lidah") ---
     const fwBuf: number[] = [];
     // Front flange has EXACT same outer diameter as nacelle (rNose), inner bore = rTongueI
     const { ringO1: flangeO1, ringI1: flangeI1 } = emitFirewallPlate(fwBuf, rNose, rNose, rTongueI);
@@ -731,13 +773,13 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     const lipI = makeRing(xLip, rTongueI);
     emitTubeSegment(fwBuf, tongueO1, lipO, flangeI1, lipI);
 
-    // 4 sculpted locking tongues at cardinal axes (0°, 90°, 180°, 270°), each spanning [k-3 .. k+3]
-    const centers = [0, N / 4, N / 2, (3 * N) / 4];
+    // 3 sculpted locking tongues at Right (0°), Top (90°), Left (180°) — bottom (270°) wide open for wires!
+    const tongueCenters = [0, N / 4, N / 2];
     const tongueCols = new Set<number>();
-    for (const k of centers) {
+    for (const k of tongueCenters) {
       for (let d = -3; d <= 2; d++) tongueCols.add(idx(k + d));
     }
-    // Cap the 4 open gap arcs at x = xLip (normal = +X)
+    // Cap the open gap arcs (including the wide bottom wire channel!) at x = xLip (normal = +X)
     for (let i = 0; i < N; i++) {
       if (tongueCols.has(i)) continue;
       const j = (i + 1) % N;
@@ -766,10 +808,10 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
       pushQuad(fwBuf, pO[vR], cO[vR], cI[vR], pI[vR]);
     };
 
-    for (const k of centers) {
+    for (const k of tongueCenters) {
       // Base of tongue: xLip -> xA
       emitTongueSubSpan(lipO, tAO, lipI, tAI, k, false);
-      // Screw-hole zone: xA -> xScrew -> xB (outer tongue flanks + round pilot hole patch)
+      // Screw-hole zone: xA -> xScrew -> xB (outer tongue flanks + round M3 hole patch)
       emitTongueSubSpan(tAO, tMO, tAI, tMI, k, true);
       emitTongueSubSpan(tMO, tBO, tMI, tBI, k, true);
       emitHolePatch(
