@@ -108,8 +108,8 @@ export function resolveNacelle3D(cfg: PlaneConfig): ResolvedNacelle3D | null {
   const bodyDiaMm = user.bodyDiaMm && user.bodyDiaMm > 0 ? Math.max(minBodyForWing, user.bodyDiaMm) : autoBodyDia;
 
   const leadMm = base ? base.lead : Math.max(motor.lengthMm * 0.5 + 14, cfg.propulsion.twinLeadMm ?? Math.max(40, esc.lengthMm + firewallMm + 6));
-  const maxAft = Math.max(30, Math.round(st.chord * 0.72));
-  const aftFairingMm = Math.min(maxAft, Math.max(25, user.aftFairingMm ?? Math.min(maxAft, Math.round(st.chord * 0.42))));
+  const maxAft = Math.max(40, Math.round(st.chord * 1.15));
+  const aftFairingMm = Math.min(maxAft, Math.max(20, user.aftFairingMm ?? Math.min(maxAft, Math.round(st.chord * 0.45))));
 
   const xFw = st.xLE - leadMm;
   const yc = getAirfoilMidAndHeightAt(foil, 0.1).midZ * st.chord;

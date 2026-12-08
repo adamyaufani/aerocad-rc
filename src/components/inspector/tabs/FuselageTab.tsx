@@ -205,7 +205,7 @@ export const FuselageTab: React.FC = () => {
                 </div>
               </div>
               <SliderControl label="Nacelle: Jarak dari Body (tengah motor)" value={Math.round(n.bodyGap)} min={Math.ceil(cfg.propulsion.propDiaMm / 2 + 12)} max={Math.round(cfg.wingspan * 0.35)} step={5} unit=" mm" onChange={(v) => updatePropulsion({ twinBodyGapMm: v })} />
-              <SliderControl label="Nacelle: Firewall di depan LE" value={Math.round(n.lead)} min={Math.ceil(n.motor.lengthMm * 0.5 + 10)} max={Math.round(cfg.rootChord * 0.8)} step={5} unit=" mm" onChange={(v) => updatePropulsion({ twinLeadMm: v })} />
+              <SliderControl label="Panjang Depan Nacelle (LE → Firewall)" value={Math.round(n.lead)} min={Math.ceil(n.motor.lengthMm * 0.5 + 10)} max={Math.round(cfg.rootChord * 1.1)} step={5} unit=" mm" onChange={(v) => updatePropulsion({ twinLeadMm: v })} />
               {nacStyle === 'print3d' && built3d ? (
                 <div
                   style={{
@@ -257,7 +257,7 @@ export const FuselageTab: React.FC = () => {
                   <SliderControl label="Tebal Firewall Depan" value={built3d.spec.cfg.firewallMm} min={2.5} max={6.0} step={0.5} unit=" mm" onChange={(v) => updateN3d({ firewallMm: v })} />
                   <SliderControl label="Diameter Nose (0 = Auto)" value={n3dUser.noseDiaMm ?? 0} min={0} max={90} step={2} unit=" mm" onChange={(v) => updateN3d({ noseDiaMm: v })} />
                   <SliderControl label="Diameter Body LE (0 = Auto)" value={n3dUser.bodyDiaMm ?? 0} min={0} max={110} step={2} unit=" mm" onChange={(v) => updateN3d({ bodyDiaMm: v })} />
-                  <SliderControl label="Panjang Fairing Bungkus LE" value={built3d.spec.cfg.aftFairingMm} min={25} max={Math.max(40, Math.round(built3d.spec.wingChordMm * 0.72))} step={5} unit=" mm" onChange={(v) => updateN3d({ aftFairingMm: v })} />
+                  <SliderControl label="Panjang Belakang Nacelle (LE → Ekor)" value={built3d.spec.cfg.aftFairingMm} min={20} max={Math.max(40, Math.round(built3d.spec.wingChordMm * 1.15))} step={5} unit=" mm" onChange={(v) => updateN3d({ aftFairingMm: v })} />
                   <SliderControl label="Clearance Dudukan Airfoil" value={built3d.spec.cfg.fitClearanceMm} min={0.1} max={1.2} step={0.1} unit=" mm" onChange={(v) => updateN3d({ fitClearanceMm: v })} />
                   <div className="select-row">
                     <label>Ventilasi Pendingin</label>
