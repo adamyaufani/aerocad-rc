@@ -158,6 +158,22 @@ describe('3D-print ready twin nacelle (PLA/PETG, LE-wrapping)', () => {
       expect(built.volumeMm3).toBeGreaterThan(5000);
       expect(built.massG).toBeGreaterThan(6);
       expect(built.massG).toBeLessThan(120);
+      // Verify side (+Z) retaining screw hole has exact ~Ø2.0 mm physical height on round, oval, AND squircle!
+      const tris = built.localTriangles;
+      const rNose = built.spec.noseDiaMm / 2;
+      const zMin = rNose * (profile === 'oval' ? 0.88 : 1) - 0.6;
+      const xMin = built.spec.fwThickMm + 1.5;
+      const xMax = built.spec.socketDepthMm - 1.0;
+      const holeYs: number[] = [];
+      for (let i = 0; i + 2 < tris.length; i += 3) {
+        const x = tris[i], y = tris[i + 1], z = tris[i + 2];
+        if (z > zMin && x > xMin && x < xMax && Math.abs(y) > 0.1 && Math.abs(y) < 1.3) {
+          holeYs.push(y);
+        }
+      }
+      expect(holeYs.length).toBeGreaterThan(4);
+      const measuredDia = Math.max(...holeYs) - Math.min(...holeYs);
+      expect(measuredDia).toBeCloseTo(2.0, 1);
     });
   }
 

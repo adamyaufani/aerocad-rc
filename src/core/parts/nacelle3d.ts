@@ -440,6 +440,31 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
   };
 
   /**
+   * Exact surface point (z, y) on `profile` at cardinal axis `k` (0=+Z, N/4=+Y, N/2=-Z, 3N/4=-Y)
+   * displaced by exact physical tangential distance `ht` (mm, positive along +theta).
+   * Eliminates superellipse angular stretching on `squircle` (and ellipse scaling on `oval`)
+   * so Ø2 mm screw holes, 3×6 mm top oval, and 6×20 mm bottom slot have exact real-mm dimensions!
+   */
+  const profileAtCardinalOffset = (k: number, ht: number, r: number): [number, number] => {
+    const rx = profile === 'oval' ? r * 0.88 : r;
+    const ry = profile === 'oval' ? r * 1.12 : r;
+    const n = profile === 'squircle' ? 3.6 : 2.0;
+    const isSide = k === 0 || k === N / 2;
+    if (isSide) {
+      const signZ = k === 0 ? 1 : -1;
+      const y = Math.max(-ry * 0.96, Math.min(ry * 0.96, signZ * ht));
+      const u = Math.min(0.999, Math.pow(Math.abs(y) / Math.max(1e-4, ry), n));
+      const z = signZ * rx * Math.pow(Math.max(0, 1 - u), 1 / n);
+      return [z, y];
+    }
+    const signY = k === N / 4 ? 1 : -1;
+    const z = Math.max(-rx * 0.96, Math.min(rx * 0.96, -signY * ht));
+    const u = Math.min(0.999, Math.pow(Math.abs(z) / Math.max(1e-4, rx), n));
+    const y = signY * ry * Math.pow(Math.max(0, 1 - u), 1 / n);
+    return [z, y];
+  };
+
+  /**
    * Emit a single 12-vertex radial hole patch (4 cols [k-2..k+2] × 2 rows [xA..xM..xB]).
    * When `ovalExtraHalfX > 0`, elongates the hole axially along X into a stadium/oval slot
    * so the motor mount can pivot up/down for thrust-angle tuning.
@@ -451,9 +476,7 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     rO: number, rI: number,
     k: number, xM: number, patchHalfX: number,
     holeRad: number, ovalExtraHalfX: number,
-    trenchDepthO = 0, trenchDepthI = 0,
   ) => {
-    const dTh = (Math.PI * 2) / N;
     const km2 = idx(k - 2), km1 = idx(k - 1), kp1 = idx(k + 1), kp2 = idx(k + 2);
     const PO: P3[] = [
       rAO[km2], rMO[km2], rBO[km2],
@@ -467,11 +490,9 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
       rMI[kp2], rAI[kp2],
       rAI[kp1], rAI[k], rAI[km1],
     ];
-    const halfArcO = 0.5 * Math.hypot(rMO[kp2][1] - rMO[km2][1], rMO[kp2][2] - rMO[km2][2]);
     const halfArcI = 0.5 * Math.hypot(rMI[kp2][1] - rMI[km2][1], rMI[kp2][2] - rMI[km2][2]);
     const safeR = Math.min(holeRad, halfArcI * 0.72, patchHalfX * 0.78);
     const safeExtraX = Math.max(0, Math.min(ovalExtraHalfX, patchHalfX - safeR - 0.35));
-    const thK = k * dTh;
     const refCoords: [number, number][] = [
       [-patchHalfX, -halfArcI],
       [0, -halfArcI],
@@ -494,12 +515,8 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
       const shiftX = Math.abs(cPhi) < 1e-6 ? 0 : Math.sign(cPhi) * safeExtraX;
       const hx = xM + shiftX + safeR * cPhi;
       const ht = safeR * Math.sin(phi);
-      const thO = thK + (ht / Math.max(1, halfArcO)) * (2 * dTh);
-      const thI = thK + (ht / Math.max(1, halfArcI)) * (2 * dTh);
-      const rEffO = Math.max(4, rO - trenchIndentAt(thO, trenchDepthO));
-      const rEffI = Math.max(3, rI - trenchIndentAt(thI, trenchDepthI));
-      const [zO, yO] = profileZY(thO, rEffO, rEffO, profile);
-      const [zI, yI] = profileZY(thI, rEffI, rEffI, profile);
+      const [zO, yO] = profileAtCardinalOffset(k, ht, rO);
+      const [zI, yI] = profileAtCardinalOffset(k, ht, rI);
       HO.push([hx, yO, zO]);
       HI.push([hx, yI, zI]);
     }
@@ -568,15 +585,12 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
 
     const HO: P3[] = [];
     const HI: P3[] = [];
-    const thBot = Math.PI * 1.5;
     for (const [hx, ht] of coords) {
       const f = Math.min(1, Math.max(0, (hx - x0) / Math.max(1e-4, x3 - x0)));
       const rOAt = r0OVal + (r3OVal - r0OVal) * f;
       const rIAt = r0IVal + (r3IVal - r0IVal) * f;
-      const thO = thBot + ht / Math.max(1, rOAt);
-      const thI = thBot + ht / Math.max(1, rIAt);
-      const [zO, yO] = profileZY(thO, rOAt, rOAt, profile);
-      const [zI, yI] = profileZY(thI, rIAt, rIAt, profile);
+      const [zO, yO] = profileAtCardinalOffset(k, ht, rOAt);
+      const [zI, yI] = profileAtCardinalOffset(k, ht, rIAt);
       HO.push([hx, yO, zO]);
       HI.push([hx, yI, zI]);
     }
@@ -597,9 +611,10 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     notchOuterDepth = 0,
     notchInnerDepth = 0,
   ) => {
-    const ringO0 = makeRing(0, rPlateO0, notchOuterDepth, 2);
-    const ringO1 = makeRing(fwT, rPlateO1, notchOuterDepth, 2);
-    const ringI1 = makeRing(fwT, rPlateI1, notchInnerDepth, 2);
+    const notchCols = profile === 'squircle' ? 1 : 2;
+    const ringO0 = makeRing(0, rPlateO0, notchOuterDepth, notchCols);
+    const ringO1 = makeRing(fwT, rPlateO1, notchOuterDepth, notchCols);
+    const ringI1 = makeRing(fwT, rPlateI1, notchInnerDepth, notchCols);
 
     for (let i = 0; i < N; i++) {
       const j = (i + 1) % N;
@@ -838,18 +853,19 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     // Bottom 6×4 mm wire exit notch on outer flange rim (keeps >= 1.5 mm inner wall solid)
     const notchOuter = Math.min(4.0, Math.max(2.0, rNose - (rTongueI - 1.5)));
     const notchInner = Math.max(0, notchOuter - (rNose - rTongueI) + 1.5);
+    const notchHalfCols = profile === 'squircle' ? 1 : 2;
     const { ringO1: flangeO1, ringI1: flangeI1 } = emitFirewallPlate(
       fwBuf, rNose, rNose, rTongueI, notchOuter, notchInner,
     );
-    const tongueO1 = makeRing(fwT, rTongueO, notchInner, 2);
+    const tongueO1 = makeRing(fwT, rTongueO, notchInner, notchHalfCols);
     for (let i = 0; i < N; i++) {
       const j = (i + 1) % N;
       pushQuad(fwBuf, flangeO1[i], tongueO1[i], tongueO1[j], flangeO1[j]);
     }
 
     // 3 mm stepped centering lip (x = fwT .. xLip)
-    const lipO = makeRing(xLip, rTongueO, notchInner, 2);
-    const lipI = makeRing(xLip, rTongueI, notchInner, 2);
+    const lipO = makeRing(xLip, rTongueO, notchInner, notchHalfCols);
+    const lipI = makeRing(xLip, rTongueI, notchInner, notchHalfCols);
     emitTubeSegment(fwBuf, tongueO1, lipO, flangeI1, lipI);
 
     // 3 sculpted locking tongues at Right (0°), Top (90°), Left (180°) with Ø2.0 mm holes;
