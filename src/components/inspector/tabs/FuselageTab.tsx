@@ -3,12 +3,25 @@ import { getMotorSize } from '../../../core/hardware/componentSizes';
 import { getEffectiveVStabTip, getFinSweepDeg, getTailType, getVTailAngleDeg } from '../../../core/geometry/tailPlanform';
 import { getAutoMotorBoxMm, getCessnaStations, getTailTaperSide, isCessnaKit, setCessnaNoseLength, setWingNoseReach } from '../../../core/geometry/fuselageShape';
 import { isTaillessWing } from '../../../store/presets';
-import type { Nacelle3DConfig, NacelleMountPattern, NacelleProfile, NacelleStyle, PrintFilament, PropulsionMode } from '../../../core/types';
+import type {
+  Nacelle3DConfig,
+  NacelleFirewallStyle,
+  NacelleMountPattern,
+  NacelleProfile,
+  NacelleStyle,
+  PrintFilament,
+  PropulsionMode,
+} from '../../../core/types';
 import { SliderControl } from '../controls';
 import { getBuildStyle } from '../../../core/buildStyle';
 import { getLandingGear } from '../../../core/parts/structuralParts';
 import { getTwinNacelle } from '../../../core/parts/nacelle';
-import { buildNacelle3D, DEFAULT_NACELLE_3D, generateNacelle3DSTL } from '../../../core/parts/nacelle3d';
+import {
+  buildNacelle3D,
+  DEFAULT_NACELLE_3D,
+  generateNacelle3DSTL,
+  generateNacelleFirewallSTL,
+} from '../../../core/parts/nacelle3d';
 import { usePlaneStore } from '../../../store/usePlaneStore';
 
 export const FuselageTab: React.FC = () => {
@@ -171,18 +184,28 @@ export const FuselageTab: React.FC = () => {
           const updateN3d = (patch: Partial<Nacelle3DConfig>) =>
             updatePropulsion({ nacelle3d: { ...n3dUser, ...patch } });
           const built3d = nacStyle === 'print3d' ? buildNacelle3D(cfg, 1) : null;
-          const downloadNacelleStl = (side: 1 | -1) => {
-            const buf = generateNacelle3DSTL(cfg, side);
+          const triggerDownload = (buf: ArrayBuffer | null, filename: string) => {
             if (!buf) return;
             const blob = new Blob([buf], { type: 'application/octet-stream' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
-            const slug = cfg.name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
             a.href = url;
-            a.download = `${slug}_nacelle_${side === -1 ? 'kiri' : 'kanan'}_${(n3dUser.filament ?? DEFAULT_NACELLE_3D.filament).toLowerCase()}.stl`;
+            a.download = filename;
             a.click();
             URL.revokeObjectURL(url);
           };
+          const slug = cfg.name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+          const filTag = (n3dUser.filament ?? DEFAULT_NACELLE_3D.filament).toLowerCase();
+          const downloadNacelleStl = (side: 1 | -1) =>
+            triggerDownload(
+              generateNacelle3DSTL(cfg, side),
+              `${slug}_nacelle_${side === -1 ? 'kiri' : 'kanan'}_${filTag}.stl`,
+            );
+          const downloadFirewallStl = () =>
+            triggerDownload(
+              generateNacelleFirewallSTL(cfg),
+              `${slug}_motor_mount_firewall_${filTag}.stl`,
+            );
           return (
             <>
               <div className="select-row">
@@ -254,6 +277,25 @@ export const FuselageTab: React.FC = () => {
                     </div>
                   </div>
                   <div className="select-row">
+                    <label>Firewall Motor</label>
+                    <div className="pill-group" style={{ width: 195 }}>
+                      {(
+                        [
+                          ['detachable', 'Terpisah (Slot+Sekrup)'],
+                          ['integrated', 'Menyatu (1 Pc)'],
+                        ] as [NacelleFirewallStyle, string][]
+                      ).map(([st, lbl]) => (
+                        <button
+                          key={st}
+                          className={`pill-btn ${built3d.spec.cfg.firewallStyle === st ? 'active' : ''}`}
+                          onClick={() => updateN3d({ firewallStyle: st })}
+                        >
+                          {lbl}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="select-row">
                     <label>Pola Baut Motor</label>
                     <select
                       className="cad-select"
@@ -293,11 +335,23 @@ export const FuselageTab: React.FC = () => {
                   <div className="mono" style={{ fontSize: 10.5, color: 'var(--text-secondary)', margin: '4px 0 8px', lineHeight: 1.4 }}>
                     Mount: {built3d.spec.mount.label}
                     <br />
+                    {built3d.firewallMount ? (
+                      <>
+                        Slot dudukan {built3d.spec.socketDepthMm.toFixed(1)} mm · Kunci sekrup{' '}
+                        <strong>{built3d.spec.retainingScrewLabel}</strong> (4 sisi radial)
+                        <br />
+                        Berat: Shell {(built3d.massG - built3d.firewallMount.massG).toFixed(1)} g + Mount{' '}
+                        {built3d.firewallMount.massG.toFixed(1)} g = <strong>~{built3d.massG.toFixed(1)} g</strong> / sisi ({(built3d.massG * 2).toFixed(1)} g ×2 {built3d.spec.cfg.filament.toUpperCase()})
+                      </>
+                    ) : (
+                      <>
+                        Estimasi berat: ~{built3d.massG.toFixed(1)} g / sisi ({(built3d.massG * 2).toFixed(1)} g ×2 {built3d.spec.cfg.filament.toUpperCase()})
+                      </>
+                    )}
+                    <br />
                     Nose Ø{Math.round(built3d.spec.noseDiaMm)} → Body Ø{Math.round(built3d.spec.bodyDiaMm)} mm · Panjang {Math.round(built3d.spec.totalLenMm)} mm
                     <br />
-                    Estimasi berat: ~{built3d.massG.toFixed(1)} g / sisi ({(built3d.massG * 2).toFixed(1)} g ×2 {built3d.spec.cfg.filament.toUpperCase()})
-                    <br />
-                    Orientasi STL: firewall datar di Z=0 (siap cetak tanpa support)
+                    Orientasi STL: datar di Z=0 (siap cetak tanpa support)
                   </div>
                   <div style={{ display: 'flex', gap: 6 }}>
                     <button
@@ -306,7 +360,7 @@ export const FuselageTab: React.FC = () => {
                       style={{ flex: 1, padding: '6px 8px', fontSize: 11 }}
                       onClick={() => downloadNacelleStl(-1)}
                     >
-                      ⬇ STL Nacelle Kiri
+                      ⬇ STL {built3d.firewallMount ? 'Shell' : 'Nacelle'} Kiri
                     </button>
                     <button
                       type="button"
@@ -314,9 +368,19 @@ export const FuselageTab: React.FC = () => {
                       style={{ flex: 1, padding: '6px 8px', fontSize: 11 }}
                       onClick={() => downloadNacelleStl(1)}
                     >
-                      ⬇ STL Nacelle Kanan
+                      ⬇ STL {built3d.firewallMount ? 'Shell' : 'Nacelle'} Kanan
                     </button>
                   </div>
+                  {built3d.firewallMount && (
+                    <button
+                      type="button"
+                      className="pill-btn active"
+                      style={{ width: '100%', marginTop: 6, padding: '6px 8px', fontSize: 11, background: 'rgba(217, 119, 6, 0.2)', borderColor: '#d97706' }}
+                      onClick={downloadFirewallStl}
+                    >
+                      ⬇ STL Motor Mount Terpisah (cetak ×2, sekrup {built3d.spec.retainingScrewLabel})
+                    </button>
+                  )}
                 </div>
               ) : (
                 getBuildStyle(cfg) === 'builtup' && (

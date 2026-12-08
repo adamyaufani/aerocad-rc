@@ -302,7 +302,10 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
   }, [cfg]);
   useEffect(() => {
     return () => {
-      for (const n of print3dNacelles) n.worldGeometry.dispose();
+      for (const n of print3dNacelles) {
+        n.worldGeometry.dispose();
+        n.firewallMount?.worldGeometry.dispose();
+      }
     };
   }, [print3dNacelles]);
 
@@ -686,14 +689,26 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
 
       {cfg.propulsion.mode === 'twin_wing' &&
         print3dNacelles.map((nac, idx) => (
-          <mesh key={`nac3d_${idx}`} geometry={nac.worldGeometry}>
-            <meshStandardMaterial
-              color={nac.spec.cfg.filament === 'petg' ? '#475569' : '#334155'}
-              roughness={nac.spec.cfg.filament === 'petg' ? 0.32 : 0.48}
-              metalness={0.08}
-            />
-            <Edges threshold={28} color={isLight ? '#0f172a' : '#94a3b8'} />
-          </mesh>
+          <group key={`nac3d_${idx}`}>
+            <mesh geometry={nac.worldGeometry}>
+              <meshStandardMaterial
+                color={nac.spec.cfg.filament === 'petg' ? '#475569' : '#334155'}
+                roughness={nac.spec.cfg.filament === 'petg' ? 0.32 : 0.48}
+                metalness={0.08}
+              />
+              <Edges threshold={28} color={isLight ? '#0f172a' : '#94a3b8'} />
+            </mesh>
+            {nac.firewallMount && (
+              <mesh geometry={nac.firewallMount.worldGeometry}>
+                <meshStandardMaterial
+                  color="#d97706"
+                  roughness={0.36}
+                  metalness={0.12}
+                />
+                <Edges threshold={28} color={isLight ? '#451a03' : '#fde68a'} />
+              </mesh>
+            )}
+          </group>
         ))}
 
       {cfg.propulsion.mode === 'twin_wing' &&

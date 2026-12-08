@@ -179,6 +179,7 @@ export type NacelleStyle = 'plywood' | 'print3d';
 export type NacelleProfile = 'round' | 'oval' | 'squircle';
 export type PrintFilament = 'pla' | 'petg';
 export type NacelleMountPattern = 'universal' | '12x12' | '16x16' | '16x19' | '19x25' | '25x30';
+export type NacelleFirewallStyle = 'detachable' | 'integrated';
 
 /** Parametric 3D-print-ready twin-motor nacelle (PLA/PETG thin-wall shell wrapping the wing LE). */
 export interface Nacelle3DConfig {
@@ -186,7 +187,9 @@ export interface Nacelle3DConfig {
   profile: NacelleProfile;
   /** Print filament (PLA 1.24 g/cm³ or PETG 1.27 g/cm³). */
   filament: PrintFilament;
-  /** Motor mount bolt pattern on the integrated firewall. Default 'universal' (radial slots). */
+  /** Separate removable motor mount plug with slot + 4 radial screws ('detachable') or 1-piece ('integrated'). */
+  firewallStyle: NacelleFirewallStyle;
+  /** Motor mount bolt pattern on the firewall. Default 'universal' (radial slots). */
   mountPattern: NacelleMountPattern;
   /** Shell wall thickness (mm, 0.8..2.4, default 1.4 for PLA/PETG). */
   wallMm: number;

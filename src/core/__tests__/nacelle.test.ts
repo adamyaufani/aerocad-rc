@@ -7,7 +7,7 @@ import { getEscSize } from '../hardware/componentSizes';
 import { computeWeightAndBalance } from '../aero/weightAndBalance';
 import { computeModel } from '../model';
 import { getTwinEscBay, getTwinMotorMount, getTwinNacelle } from '../parts/nacelle';
-import { buildNacelle3D, generateNacelle3DSTL } from '../parts/nacelle3d';
+import { buildNacelle3D, generateNacelle3DSTL, generateNacelleFirewallSTL } from '../parts/nacelle3d';
 import { SLOT_CLEARANCE_MM } from '../parts/types';
 import type { NacelleProfile, PlaneConfig } from '../types';
 
@@ -153,6 +153,8 @@ describe('3D-print ready twin nacelle (PLA/PETG, LE-wrapping)', () => {
       expect(built).not.toBeNull();
       expect(built.localTriangles.length).toBeGreaterThan(900);
       expect(countNonManifoldEdges(built.localTriangles)).toBe(0);
+      expect(built.firewallMount).not.toBeNull();
+      expect(countNonManifoldEdges(built.firewallMount!.localTriangles)).toBe(0);
       expect(built.volumeMm3).toBeGreaterThan(5000);
       expect(built.massG).toBeGreaterThan(6);
       expect(built.massG).toBeLessThan(120);
@@ -220,7 +222,41 @@ describe('3D-print ready twin nacelle (PLA/PETG, LE-wrapping)', () => {
       const built = buildNacelle3D(cfg, 1)!;
       expect(built).not.toBeNull();
       expect(countNonManifoldEdges(built.localTriangles)).toBe(0);
+      expect(built.firewallMount).not.toBeNull();
+      expect(countNonManifoldEdges(built.firewallMount!.localTriangles)).toBe(0);
       expect(built.massG).toBeGreaterThan(5);
     }
+  });
+
+  it('exports separate Z=0 Binary STL for detachable motor mount and supports integrated 1-piece mode', () => {
+    const fwStl = generateNacelleFirewallSTL(baseTwin)!;
+    expect(fwStl).not.toBeNull();
+    const view = new DataView(fwStl);
+    const triCount = view.getUint32(80, true);
+    expect(fwStl.byteLength).toBe(84 + triCount * 50);
+    expect(triCount).toBeGreaterThan(200);
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (let t = 0; t < triCount; t++) {
+      const baseOff = 84 + t * 50 + 12;
+      for (let v = 0; v < 3; v++) {
+        const z = view.getFloat32(baseOff + v * 12 + 8, true);
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+    const builtDet = buildNacelle3D(baseTwin, 1)!;
+    expect(minZ).toBeCloseTo(0, 3);
+    expect(maxZ).toBeCloseTo(builtDet.spec.socketDepthMm, 2);
+
+    // Integrated 1-piece mode has firewallMount === null and still builds watertight mesh
+    const intCfg: PlaneConfig = {
+      ...baseTwin,
+      propulsion: { ...baseTwin.propulsion, nacelle3d: { ...baseTwin.propulsion.nacelle3d, firewallStyle: 'integrated' } },
+    };
+    const builtInt = buildNacelle3D(intCfg, 1)!;
+    expect(builtInt.firewallMount).toBeNull();
+    expect(countNonManifoldEdges(builtInt.localTriangles)).toBe(0);
+    expect(generateNacelleFirewallSTL(intCfg)).toBeNull();
   });
 });

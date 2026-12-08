@@ -1,5 +1,12 @@
 import * as THREE from 'three';
-import type { Nacelle3DConfig, NacelleMountPattern, NacelleProfile, PlaneConfig, PrintFilament } from '../types';
+import type {
+  Nacelle3DConfig,
+  NacelleFirewallStyle,
+  NacelleMountPattern,
+  NacelleProfile,
+  PlaneConfig,
+  PrintFilament,
+} from '../types';
 import { generateWingAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getEscSize, getMotorSize } from '../hardware/componentSizes';
 import { getWingRootU, getWingStation3D } from '../geometry/stations';
@@ -15,6 +22,7 @@ const FILAMENT_DENSITY_G_MM3: Record<PrintFilament, number> = {
 export const DEFAULT_NACELLE_3D: Nacelle3DConfig = {
   profile: 'round',
   filament: 'pla',
+  firewallStyle: 'detachable',
   mountPattern: 'universal',
   wallMm: 1.4,
   firewallMm: 4.0,
@@ -107,6 +115,12 @@ export interface ResolvedNacelle3D {
   motor: ReturnType<typeof getMotorSize>;
   /** Resolved motor mount bolt/slot spec. */
   mount: ResolvedMountSpec;
+  /** Nominal retaining screw diameter (mm) for detachable firewall collar. */
+  retainingScrewDiaMm: number;
+  /** Human-readable retaining screw hardware note (e.g. '4× M3×8'). */
+  retainingScrewLabel: string;
+  /** Depth of the front socket pocket when firewallStyle === 'detachable' (mm). */
+  socketDepthMm: number;
 }
 
 /** True when this aircraft uses 3D-printed twin-wing nacelles instead of plywood boxes. */
@@ -148,6 +162,7 @@ export function resolveNacelle3D(cfg: PlaneConfig): ResolvedNacelle3D | null {
   const firewallMm = Math.min(6.0, Math.max(2.5, user.firewallMm ?? DEFAULT_NACELLE_3D.firewallMm));
   const profile: NacelleProfile = user.profile ?? DEFAULT_NACELLE_3D.profile;
   const filament: PrintFilament = user.filament ?? DEFAULT_NACELLE_3D.filament;
+  const firewallStyle: NacelleFirewallStyle = user.firewallStyle ?? DEFAULT_NACELLE_3D.firewallStyle;
   const mountPattern: NacelleMountPattern = user.mountPattern ?? DEFAULT_NACELLE_3D.mountPattern;
   const mount = resolveNacelleMount(mountPattern, cfg.propulsion.motorWeightG, motor);
   const fitClearanceMm = Math.min(1.5, Math.max(0.1, user.fitClearanceMm ?? DEFAULT_NACELLE_3D.fitClearanceMm));
@@ -155,8 +170,17 @@ export function resolveNacelle3D(cfg: PlaneConfig): ResolvedNacelle3D | null {
   const downthrustDeg = Math.min(6, Math.max(-2, user.downthrustDeg ?? DEFAULT_NACELLE_3D.downthrustDeg));
   const outthrustDeg = Math.min(6, Math.max(0, user.outthrustDeg ?? DEFAULT_NACELLE_3D.outthrustDeg));
 
+  const retainingScrewDiaMm =
+    cfg.propulsion.motorWeightG <= 25 ? 2.5 : cfg.propulsion.motorWeightG <= 220 ? 3.0 : 4.0;
+  const retainingScrewLabel =
+    retainingScrewDiaMm === 2.5 ? '4× M2.5×6' : retainingScrewDiaMm === 3.0 ? '4× M3×8' : '4× M4×10';
+  const collarWall = Math.max(wallMm + 0.8, 2.2);
+  const skirtWall = Math.max(2.6, retainingScrewDiaMm * 0.85);
+  const slotClear = Math.min(0.6, Math.max(0.15, fitClearanceMm));
+  const effectiveInset = firewallStyle === 'detachable' ? collarWall + slotClear + skirtWall : wallMm;
+
   const ovalFactor = profile === 'oval' ? 0.88 : 1;
-  const minBoltSpan = Math.ceil((mount.spacingMaxMm + mount.holeDiaMm + 3.6) / ovalFactor + 2 * wallMm + 1.5);
+  const minBoltSpan = Math.ceil((mount.spacingMaxMm + mount.holeDiaMm + 3.6) / ovalFactor + 2 * effectiveInset + 1.5);
   const autoNoseDia = Math.round(Math.max(motor.diaMm + 6, minBoltSpan, esc.heightMm + 2 * wallMm + 3));
   const noseDiaMm = user.noseDiaMm && user.noseDiaMm > 0 ? Math.max(minBoltSpan, user.noseDiaMm) : autoNoseDia;
 
@@ -166,6 +190,9 @@ export function resolveNacelle3D(cfg: PlaneConfig): ResolvedNacelle3D | null {
   const bodyDiaMm = user.bodyDiaMm && user.bodyDiaMm > 0 ? Math.max(minBodyForWing, user.bodyDiaMm) : autoBodyDia;
 
   const leadMm = base ? base.lead : Math.max(motor.lengthMm * 0.5 + 14, cfg.propulsion.twinLeadMm ?? Math.max(40, esc.lengthMm + firewallMm + 6));
+  const fwTActual = Math.min(firewallMm, Math.max(2.5, leadMm * 0.25));
+  const skirtLen = Math.min(Math.max(8, retainingScrewDiaMm * 2.8), Math.max(6.5, leadMm - fwTActual - 9));
+  const socketDepthMm = firewallStyle === 'detachable' ? fwTActual + skirtLen : fwTActual;
   const maxAft = Math.max(40, Math.round(st.chord * 1.15));
   const aftFairingMm = Math.min(maxAft, Math.max(20, user.aftFairingMm ?? Math.min(maxAft, Math.round(st.chord * 0.45))));
 
@@ -177,6 +204,7 @@ export function resolveNacelle3D(cfg: PlaneConfig): ResolvedNacelle3D | null {
     cfg: {
       profile,
       filament,
+      firewallStyle,
       mountPattern,
       wallMm,
       firewallMm,
@@ -201,6 +229,9 @@ export function resolveNacelle3D(cfg: PlaneConfig): ResolvedNacelle3D | null {
     wingStation: st,
     motor,
     mount,
+    retainingScrewDiaMm,
+    retainingScrewLabel,
+    socketDepthMm,
   };
 }
 
@@ -257,42 +288,87 @@ export function computeTrianglesVolumeMm3(tris: Float32Array): number {
 export interface Nacelle3DMeshResult {
   /** Resolved geometry specifications. */
   spec: ResolvedNacelle3D;
-  /** Watertight triangles in nacelle-local coordinates (x=0 firewall front -> +X aft, +Y up, +Z span). */
+  /** Watertight triangles of the nacelle shell (or complete 1-piece nacelle when integrated). */
   localTriangles: Float32Array;
-  /** Ready-to-render Three.js BufferGeometry placed in aircraft world coordinates. */
+  /** Ready-to-render Three.js BufferGeometry of the nacelle shell in aircraft world coordinates. */
   worldGeometry: THREE.BufferGeometry;
-  /** Exact mesh volume (mm³). */
+  /** Exact nacelle shell volume (mm³). */
   volumeMm3: number;
-  /** Estimated printed mass per nacelle (grams) at 100% solid shell (thin-wall PLA/PETG). */
+  /** Estimated total printed mass per nacelle assembly (shell + separate firewall mount, grams). */
   massG: number;
+  /** Separate removable motor mount plug when firewallStyle === 'detachable'; null when integrated. */
+  firewallMount: {
+    localTriangles: Float32Array;
+    worldGeometry: THREE.BufferGeometry;
+    volumeMm3: number;
+    massG: number;
+  } | null;
+}
+
+/** Transform local nacelle triangles into aircraft world space BufferGeometry. */
+function buildWorldGeometry(localTriangles: Float32Array, mat: THREE.Matrix4): THREE.BufferGeometry {
+  const worldPos = new Float32Array(localTriangles.length);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < localTriangles.length; i += 3) {
+    v.set(localTriangles[i], localTriangles[i + 1], localTriangles[i + 2]).applyMatrix4(mat);
+    worldPos[i] = v.x;
+    worldPos[i + 1] = v.y;
+    worldPos[i + 2] = v.z;
+  }
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.BufferAttribute(worldPos, 3));
+  geom.computeVertexNormals();
+  return geom;
 }
 
 /**
  * Build a watertight, closed-manifold 3D-printed twin-motor nacelle mesh wrapping the wing LE.
  *
  * Topology (guaranteed degree-2 manifold edges):
- *  - x = 0 .. fwT: Solid perforated firewall (motor bolt pattern + shaft hole + cooling vents)
- *  - x = fwT .. leadMm: Hollow aerodynamic ESC bay shell (outer ring + inner ring)
- *  - x = leadMm .. totalLenMm: Split seamlessly at the wing LE equator into Upper Hood + Lower Belly
- *    fairings whose open inner mouth tracks the exact local NACA airfoil upper & lower surfaces!
+ *  - firewallStyle === 'detachable' (default):
+ *    1) Nacelle Shell: open front prismatic socket (x = 0 .. socketDepth) with 4 radial retaining
+ *       screw holes at cardinal axes (0°, 90°, 180°, 270°), an internal 45° support-free stop
+ *       shoulder, hollow ESC bay, and LE-wrapping upper/lower airfoil fairings.
+ *    2) Separate Firewall Mount Plug: perforated front motor-mount plate (universal radial slots
+ *       or explicit bolt pattern + shaft hole + cooling vents) + rear locking skirt with 4
+ *       matching radial screw pilot holes.
+ *  - firewallStyle === 'integrated': monolithic 1-piece nacelle with integrated front firewall.
  */
 export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshResult | null {
   const spec = resolveNacelle3D(cfg);
   if (!spec) return null;
 
-  const { profile, filament, wallMm, firewallMm, noseDiaMm, bodyDiaMm, aftFairingMm, fitClearanceMm, coolingVents } = spec.cfg;
+  const {
+    profile,
+    filament,
+    firewallStyle,
+    wallMm,
+    firewallMm,
+    noseDiaMm,
+    bodyDiaMm,
+    aftFairingMm,
+    fitClearanceMm,
+    coolingVents,
+  } = spec.cfg;
   const foil = generateWingAirfoil(cfg, 32);
 
-  // N must be divisible by 4 so indices 0 (+Z) and N/2 (-Z) sit exactly on the horizontal equator!
+  // N must be divisible by 4 so indices 0 (+Z), 12 (+Y), 24 (-Z), 36 (-Y) sit on cardinal axes!
   const N = 48;
   const HALF = N / 2; // 24
+  const idx = (i: number) => ((i % N) + N) % N;
 
   const rNose = noseDiaMm / 2;
   const rBody = bodyDiaMm / 2;
   const lead = spec.leadMm;
-  const fwT = Math.min(firewallMm, lead * 0.4);
+  const fwT = Math.min(firewallMm, Math.max(2.5, lead * (firewallStyle === 'detachable' ? 0.25 : 0.4)));
+  const socketDepth = spec.socketDepthMm;
 
   const outerRadiusAt = (x: number) => {
+    if (firewallStyle === 'detachable') {
+      if (x <= socketDepth) return rNose;
+      const t = Math.min(1, Math.max(0, (x - socketDepth) / Math.max(1, lead - socketDepth)));
+      return rNose + (rBody - rNose) * easeOut(t);
+    }
     const t = Math.min(1, Math.max(0, x / Math.max(1, lead)));
     return rNose + (rBody - rNose) * easeOut(t);
   };
@@ -307,169 +383,340 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     return ring;
   };
 
+  const emitTubeSegment = (buf: number[], prevO: P3[], curO: P3[], prevI: P3[], curI: P3[]) => {
+    for (let i = 0; i < N; i++) {
+      const j = (i + 1) % N;
+      // Outer surface (outward): (prevO[i], curO[i], curO[j], prevO[j])
+      pushQuad(buf, prevO[i], curO[i], curO[j], prevO[j]);
+      // Inner surface (inward): (prevI[i], prevI[j], curI[j], curI[i])
+      pushQuad(buf, prevI[i], prevI[j], curI[j], curI[i]);
+    }
+  };
+
+  /**
+   * Emit a watertight 2-ring tube band (xA -> xM -> xB) with 4 circular radial through-holes
+   * centered at cardinal indices [0, 12, 24, 36]. Every patch boundary edge matches neighboring
+   * tube quads 1-to-1 (zero T-junctions, guaranteed closed 2-manifold).
+   */
+  const emitPerforatedTubeBand = (
+    buf: number[],
+    xA: number,
+    xM: number,
+    xB: number,
+    rO: number,
+    rI: number,
+    holeRad: number,
+  ): { endO: P3[]; endI: P3[] } => {
+    const rAO = makeRing(xA, rO), rMO = makeRing(xM, rO), rBO = makeRing(xB, rO);
+    const rAI = makeRing(xA, rI), rMI = makeRing(xM, rI), rBI = makeRing(xB, rI);
+    const centers = [0, N / 4, N / 2, (3 * N) / 4];
+    const skipped = new Set<number>();
+    for (const k of centers) {
+      for (let d = -2; d <= 1; d++) skipped.add(idx(k + d));
+    }
+
+    for (let i = 0; i < N; i++) {
+      if (skipped.has(i)) continue;
+      const j = (i + 1) % N;
+      pushQuad(buf, rAO[i], rMO[i], rMO[j], rAO[j]);
+      pushQuad(buf, rMO[i], rBO[i], rBO[j], rMO[j]);
+      pushQuad(buf, rAI[i], rAI[j], rMI[j], rMI[i]);
+      pushQuad(buf, rMI[i], rMI[j], rBI[j], rBI[i]);
+    }
+
+    const patchHalfX = (xB - xA) / 2;
+    const dTh = (Math.PI * 2) / N;
+    for (const k of centers) {
+      const km2 = idx(k - 2), km1 = idx(k - 1), kp1 = idx(k + 1), kp2 = idx(k + 2);
+      const PO: P3[] = [
+        rAO[km2], rMO[km2], rBO[km2],
+        rBO[km1], rBO[k], rBO[kp1], rBO[kp2],
+        rMO[kp2], rAO[kp2],
+        rAO[kp1], rAO[k], rAO[km1],
+      ];
+      const PI: P3[] = [
+        rAI[km2], rMI[km2], rBI[km2],
+        rBI[km1], rBI[k], rBI[kp1], rBI[kp2],
+        rMI[kp2], rAI[kp2],
+        rAI[kp1], rAI[k], rAI[km1],
+      ];
+      const halfArcO = 0.5 * Math.hypot(rMO[kp2][1] - rMO[km2][1], rMO[kp2][2] - rMO[km2][2]);
+      const halfArcI = 0.5 * Math.hypot(rMI[kp2][1] - rMI[km2][1], rMI[kp2][2] - rMI[km2][2]);
+      const safeR = Math.min(holeRad, halfArcI * 0.72, patchHalfX * 0.78);
+      const thK = k * dTh;
+      const refCoords: [number, number][] = [
+        [-patchHalfX, -halfArcI],
+        [0, -halfArcI],
+        [patchHalfX, -halfArcI],
+        [patchHalfX, -halfArcI * 0.5],
+        [patchHalfX, 0],
+        [patchHalfX, halfArcI * 0.5],
+        [patchHalfX, halfArcI],
+        [0, halfArcI],
+        [-patchHalfX, halfArcI],
+        [-patchHalfX, halfArcI * 0.5],
+        [-patchHalfX, 0],
+        [-patchHalfX, -halfArcI * 0.5],
+      ];
+      const HO: P3[] = [];
+      const HI: P3[] = [];
+      for (let m = 0; m < 12; m++) {
+        const phi = Math.atan2(refCoords[m][1], refCoords[m][0]);
+        const hx = xM + safeR * Math.cos(phi);
+        const ht = safeR * Math.sin(phi);
+        const thO = thK + (ht / Math.max(1, halfArcO)) * (2 * dTh);
+        const thI = thK + (ht / Math.max(1, halfArcI)) * (2 * dTh);
+        const [zO, yO] = profileZY(thO, rO, rO, profile);
+        const [zI, yI] = profileZY(thI, rI, rI, profile);
+        HO.push([hx, yO, zO]);
+        HI.push([hx, yI, zI]);
+      }
+      for (let m = 0; m < 12; m++) {
+        const mn = (m + 1) % 12;
+        pushQuad(buf, PO[m], PO[mn], HO[mn], HO[m]); // Outer wall (outward)
+        pushQuad(buf, PI[m], HI[m], HI[mn], PI[mn]); // Inner wall (inward)
+        pushQuad(buf, HO[m], HO[mn], HI[mn], HI[m]); // Radial screw hole barrel
+      }
+    }
+    return { endO: rBO, endI: rBI };
+  };
+
+  /**
+   * Emit the solid perforated motor-mount firewall plate (x = 0 .. fwT) into `buf`,
+   * with center shaft clearance hole, universal radial slots (or explicit bolt pattern),
+   * and optional cooling intake vents. Returns the rear boundary rings at x = fwT.
+   */
+  const emitFirewallPlate = (buf: number[], rPlateO0: number, rPlateO1: number, rPlateI1: number) => {
+    const ringO0 = makeRing(0, rPlateO0);
+    const ringO1 = makeRing(fwT, rPlateO1);
+    const ringI1 = makeRing(fwT, rPlateI1);
+
+    for (let i = 0; i < N; i++) {
+      const j = (i + 1) % N;
+      pushQuad(buf, ringO0[i], ringO1[i], ringO1[j], ringO0[j]);
+    }
+
+    const holes2D: [number, number][][] = [];
+    const maxHoleR = Math.min(rPlateI1 * (profile === 'oval' ? 0.88 : 1), rPlateI1) - 1.6;
+    const addCircleHole = (cz: number, cy: number, rad: number, segs: number) => {
+      if (Math.hypot(cz, cy) + rad >= maxHoleR) return;
+      const pts: [number, number][] = [];
+      for (let k = 0; k < segs; k++) {
+        const a = (k / segs) * Math.PI * 2;
+        pts.push([cz + rad * Math.cos(a), cy + rad * Math.sin(a)]);
+      }
+      holes2D.push(pts);
+    };
+
+    const addRadialSlotHole = (angleRad: number, r0: number, r1: number, rad: number) => {
+      const safeR1 = Math.min(r1, maxHoleR - rad - 0.1);
+      if (safeR1 <= r0 + 0.4) {
+        addCircleHole(((r0 + safeR1) / 2) * Math.cos(angleRad), ((r0 + safeR1) / 2) * Math.sin(angleRad), rad, 12);
+        return;
+      }
+      const ca = Math.cos(angleRad), sa = Math.sin(angleRad);
+      const nz = -sa, ny = ca;
+      const arcSegs = 6;
+      const pts: [number, number][] = [];
+      for (let k = 0; k <= arcSegs; k++) {
+        const phi = -Math.PI / 2 + (k / arcSegs) * Math.PI;
+        const lr = safeR1 + rad * Math.cos(phi);
+        const lt = rad * Math.sin(phi);
+        pts.push([lr * ca + lt * nz, lr * sa + lt * ny]);
+      }
+      for (let k = 0; k <= arcSegs; k++) {
+        const phi = Math.PI / 2 + (k / arcSegs) * Math.PI;
+        const lr = r0 + rad * Math.cos(phi);
+        const lt = rad * Math.sin(phi);
+        pts.push([lr * ca + lt * nz, lr * sa + lt * ny]);
+      }
+      holes2D.push(pts);
+    };
+
+    const mount = spec.mount;
+    const shaftR = Math.max(3.0, mount.shaftClearMm / 2 + 0.25);
+    addCircleHole(0, 0, shaftR, 16);
+
+    const boltR = mount.holeDiaMm / 2;
+    const diag = Math.SQRT1_2;
+    if (mount.isUniversal) {
+      const rStart = Math.max(shaftR + boltR + 1.1, mount.spacingMinMm / 2);
+      const rEnd = Math.max(rStart, mount.spacingMaxMm / 2);
+      for (const a of [Math.PI / 4, (3 * Math.PI) / 4, (5 * Math.PI) / 4, (7 * Math.PI) / 4]) {
+        addRadialSlotHole(a, rStart, rEnd, boltR);
+      }
+    } else {
+      const rA = mount.spacingA / 2;
+      const rB = mount.spacingB / 2;
+      addCircleHole(rA * diag, rA * diag, boltR, 12);
+      addCircleHole(-rA * diag, -rA * diag, boltR, 12);
+      addCircleHole(-rB * diag, rB * diag, boltR, 12);
+      addCircleHole(rB * diag, -rB * diag, boltR, 12);
+    }
+
+    const ventCount = coolingVents === 2 ? 2 : coolingVents >= 4 ? 4 : 0;
+    if (ventCount > 0) {
+      const ventDist = Math.max(shaftR + 4.5, Math.min(maxHoleR * 0.68, (mount.spacingMaxMm / 2) * 0.95));
+      const ventRad = Math.min(3.6, Math.max(1.8, (maxHoleR - ventDist - 1.2) * 0.7));
+      if (ventRad >= 1.8) {
+        const angles = ventCount === 2 ? [0, Math.PI] : [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2];
+        for (const a of angles) {
+          addCircleHole(ventDist * Math.cos(a), ventDist * Math.sin(a), ventRad, 12);
+        }
+      }
+    }
+
+    const triangulateCap = (outerRing: P3[], xCoord: number, flipNormal: boolean) => {
+      const contour = outerRing.map((p) => new THREE.Vector2(p[2], p[1]));
+      const holeVecs = holes2D.map((h) => h.map(([z, y]) => new THREE.Vector2(z, y)));
+      const allPts: P3[] = [
+        ...outerRing,
+        ...holes2D.flatMap((h) => h.map(([z, y]): P3 => [xCoord, y, z])),
+      ];
+      const faces = THREE.ShapeUtils.triangulateShape(contour, holeVecs);
+      for (const [ia, ib, ic] of faces) {
+        const a = allPts[ia], b = allPts[ib], c = allPts[ic];
+        const ux = b[1] - a[1], uz = b[2] - a[2];
+        const vx = c[1] - a[1], vz = c[2] - a[2];
+        const nx = ux * vz - uz * vx;
+        const wantNegX = !flipNormal;
+        if ((wantNegX && nx < 0) || (!wantNegX && nx > 0)) {
+          pushTri(buf, a, b, c);
+        } else {
+          pushTri(buf, a, c, b);
+        }
+      }
+    };
+
+    triangulateCap(ringO0, 0, false); // Front face at x = 0, normal = -X
+    triangulateCap(ringI1, fwT, true); // Inner back face at x = fwT, normal = +X
+
+    for (const h of holes2D) {
+      const m = h.length;
+      for (let k = 0; k < m; k++) {
+        const kn = (k + 1) % m;
+        const a0: P3 = [0, h[k][1], h[k][0]];
+        const b0: P3 = [0, h[kn][1], h[kn][0]];
+        const a1: P3 = [fwT, h[k][1], h[k][0]];
+        const b1: P3 = [fwT, h[kn][1], h[kn][0]];
+        pushQuad(buf, a0, b0, b1, a1);
+      }
+    }
+
+    return { ringO1, ringI1 };
+  };
+
   const tris: number[] = [];
+  let firewallMountTris: number[] | null = null;
+  let prevO: P3[];
+  let prevI: P3[];
+  let bayStartX: number;
 
-  // -------------------------------------------------------------------------
-  // 1. FRONT FIREWALL (x = 0 .. fwT) with motor bolt holes, shaft hole & cooling vents
-  // -------------------------------------------------------------------------
-  const ringO0 = makeRing(0, outerRadiusAt(0));
-  const ringO1 = makeRing(fwT, outerRadiusAt(fwT));
-  const rIn1 = Math.max(6, outerRadiusAt(fwT) - wallMm);
-  const ringI1 = makeRing(fwT, rIn1);
+  if (firewallStyle === 'detachable') {
+    // -----------------------------------------------------------------------
+    // 1A. DETACHABLE MODE: Open Socket Shell + Separate Removable Firewall Plug
+    // -----------------------------------------------------------------------
+    const screwNom = spec.retainingScrewDiaMm;
+    const rScrewShell = (screwNom + 0.3) / 2;
+    const rScrewMount = (screwNom - 0.35) / 2;
+    const collarWall = Math.max(wallMm + 0.8, 2.2);
+    const skirtWall = Math.max(2.6, screwNom * 0.85);
+    const slotClear = Math.min(0.6, Math.max(0.15, fitClearanceMm));
 
-  // Outer wall of firewall plate (x = 0 -> fwT)
-  // Note: as i increases (theta: 0 -> π/2), (+Z -> +Y). Cross(dTheta, +X) points OUTWARD!
-  // Let's verify: at theta=0, pos=(0,0,r), dTheta=(0,+1,0), +X=(1,0,0).
-  // (b-a) = (0,1,0), (c-a) = (1,0,0) -> (0,1,0)×(1,0,0) = (0,0,-1) INWARD!
-  // So outward winding for outer tube from x0 to x1 is: (O0[i], O1[i], O1[j], O0[j])!
-  // Check: (O1[i]-O0[i]) = (+1,0,0), (O0[j]-O0[i]) = (0,+1,0) -> (+1,0,0)×(0,+1,0) = (0,0,+1) OUTWARD!
-  for (let i = 0; i < N; i++) {
-    const j = (i + 1) % N;
-    pushQuad(tris, ringO0[i], ringO1[i], ringO1[j], ringO0[j]);
-  }
+    const rSocket = Math.max(8, rNose - collarWall);
+    const rMountO = Math.max(7, rSocket - slotClear);
+    const rMountI = Math.max(5, rMountO - skirtWall);
 
-  // Build planar 2D loops in (u = z, v = y) for firewall holes (kept strictly inside ringI1)
-  const holes2D: [number, number][][] = [];
-  const maxHoleR = Math.min(rIn1 * (profile === 'oval' ? 0.88 : 1), rIn1) - 1.6;
-  const addCircleHole = (cz: number, cy: number, rad: number, segs: number) => {
-    if (Math.hypot(cz, cy) + rad >= maxHoleR) return;
-    const pts: [number, number][] = [];
-    for (let k = 0; k < segs; k++) {
-      const a = (k / segs) * Math.PI * 2;
-      pts.push([cz + rad * Math.cos(a), cy + rad * Math.sin(a)]);
+    const skirtLen = Math.max(5, socketDepth - fwT);
+    const xScrew = fwT + skirtLen * 0.5;
+    const patchHalfX = Math.min(skirtLen * 0.42, rScrewShell + 0.85);
+    const xA = xScrew - patchHalfX;
+    const xB = xScrew + patchHalfX;
+
+    // --- PART A: Nacelle Shell front socket (x = 0 .. socketDepth) ---
+    const ringO0 = makeRing(0, rNose);
+    const ringI0 = makeRing(0, rSocket);
+    // Open front rim annulus at x = 0 (normal = -X, sits flat on Z = 0 build plate)
+    for (let i = 0; i < N; i++) {
+      const j = (i + 1) % N;
+      pushQuad(tris, ringO0[i], ringO0[j], ringI0[j], ringI0[i]);
     }
-    holes2D.push(pts);
-  };
+    const ringOA = makeRing(xA, rNose);
+    const ringIA = makeRing(xA, rSocket);
+    emitTubeSegment(tris, ringO0, ringOA, ringI0, ringIA);
 
-  /** Add a radial stadium/capsule slot along `angleRad` from `r0` to `r1` with half-width `rad`. */
-  const addRadialSlotHole = (angleRad: number, r0: number, r1: number, rad: number) => {
-    const safeR1 = Math.min(r1, maxHoleR - rad - 0.1);
-    if (safeR1 <= r0 + 0.4) {
-      addCircleHole(((r0 + safeR1) / 2) * Math.cos(angleRad), ((r0 + safeR1) / 2) * Math.sin(angleRad), rad, 12);
-      return;
-    }
-    const ca = Math.cos(angleRad), sa = Math.sin(angleRad);
-    const nz = -sa, ny = ca;
-    const arcSegs = 6;
-    const pts: [number, number][] = [];
-    // Outer semicircle centered at r1 (from -π/2 to +π/2 in local slot frame)
-    for (let k = 0; k <= arcSegs; k++) {
-      const phi = -Math.PI / 2 + (k / arcSegs) * Math.PI;
-      const lr = safeR1 + rad * Math.cos(phi);
-      const lt = rad * Math.sin(phi);
-      pts.push([lr * ca + lt * nz, lr * sa + lt * ny]);
-    }
-    // Inner semicircle centered at r0 (from +π/2 to 3π/2 in local slot frame)
-    for (let k = 0; k <= arcSegs; k++) {
-      const phi = Math.PI / 2 + (k / arcSegs) * Math.PI;
-      const lr = r0 + rad * Math.cos(phi);
-      const lt = rad * Math.sin(phi);
-      pts.push([lr * ca + lt * nz, lr * sa + lt * ny]);
-    }
-    holes2D.push(pts);
-  };
+    // 4 radial retaining screw clearance holes at x = xScrew
+    const { endO: bandEndO, endI: bandEndI } = emitPerforatedTubeBand(
+      tris, xA, xScrew, xB, rNose, rSocket, rScrewShell,
+    );
+    const ringOSock = makeRing(socketDepth, rNose);
+    const ringISock = makeRing(socketDepth, rSocket);
+    emitTubeSegment(tris, bandEndO, ringOSock, bandEndI, ringISock);
 
-  // Center shaft relief hole
-  const mount = spec.mount;
-  const shaftR = Math.max(3.0, mount.shaftClearMm / 2 + 0.25);
-  addCircleHole(0, 0, shaftR, 16);
+    // Internal 45° stop shoulder (support-free nose-down) so firewall seats firmly
+    const lipRamp = Math.min(2.0, Math.max(1.0, (lead - socketDepth) * 0.3));
+    const xStopPeak = socketDepth + lipRamp;
+    const xAfterStop = Math.min(lead - 1.5, xStopPeak + lipRamp);
+    const rStopI = Math.max(6, rSocket - 2.0);
+    const rOStopPeak = outerRadiusAt(xStopPeak);
+    const rOAfter = outerRadiusAt(xAfterStop);
+    const rIAfter = Math.max(6, rOAfter - wallMm);
 
-  // Motor mount holes on 45° diagonals (universal radial stadium slots OR exact fixed cross-mount)
-  const boltR = mount.holeDiaMm / 2;
-  const diag = Math.SQRT1_2;
-  if (mount.isUniversal) {
-    const rStart = Math.max(shaftR + boltR + 1.1, mount.spacingMinMm / 2);
-    const rEnd = Math.max(rStart, mount.spacingMaxMm / 2);
-    for (const a of [Math.PI / 4, (3 * Math.PI) / 4, (5 * Math.PI) / 4, (7 * Math.PI) / 4]) {
-      addRadialSlotHole(a, rStart, rEnd, boltR);
+    const ringOStop = makeRing(xStopPeak, rOStopPeak);
+    const ringIStop = makeRing(xStopPeak, rStopI);
+    emitTubeSegment(tris, ringOSock, ringOStop, ringISock, ringIStop);
+
+    const ringOAfter = makeRing(xAfterStop, rOAfter);
+    const ringIAfter = makeRing(xAfterStop, rIAfter);
+    emitTubeSegment(tris, ringOStop, ringOAfter, ringIStop, ringIAfter);
+
+    prevO = ringOAfter;
+    prevI = ringIAfter;
+    bayStartX = xAfterStop;
+
+    // --- PART B: Separate Removable Motor Mount Firewall Plug (x = 0 .. socketDepth) ---
+    const fwBuf: number[] = [];
+    const { ringO1: mO1, ringI1: mI1 } = emitFirewallPlate(fwBuf, rMountO, rMountO, rMountI);
+    const mOA = makeRing(xA, rMountO);
+    const mIA = makeRing(xA, rMountI);
+    emitTubeSegment(fwBuf, mO1, mOA, mI1, mIA);
+
+    // 4 matching radial screw pilot holes aligned with the nacelle collar holes
+    const { endO: mBandEndO, endI: mBandEndI } = emitPerforatedTubeBand(
+      fwBuf, xA, xScrew, xB, rMountO, rMountI, rScrewMount,
+    );
+    const mOSock = makeRing(socketDepth, rMountO);
+    const mISock = makeRing(socketDepth, rMountI);
+    emitTubeSegment(fwBuf, mBandEndO, mOSock, mBandEndI, mISock);
+
+    // Rear skirt rim annulus at x = socketDepth (normal = +X)
+    for (let i = 0; i < N; i++) {
+      const j = (i + 1) % N;
+      pushQuad(fwBuf, mOSock[i], mISock[i], mISock[j], mOSock[j]);
     }
+    firewallMountTris = fwBuf;
   } else {
-    const rA = mount.spacingA / 2;
-    const rB = mount.spacingB / 2;
-    addCircleHole(rA * diag, rA * diag, boltR, 12);
-    addCircleHole(-rA * diag, -rA * diag, boltR, 12);
-    addCircleHole(-rB * diag, rB * diag, boltR, 12);
-    addCircleHole(rB * diag, -rB * diag, boltR, 12);
-  }
-
-  // Cooling intake vents at cardinal axes (0°, 90°, 180°, 270° — clear of 45° bolts/slots!)
-  const ventCount = coolingVents === 2 ? 2 : coolingVents >= 4 ? 4 : 0;
-  if (ventCount > 0) {
-    const ventDist = Math.max(shaftR + 4.5, Math.min(maxHoleR * 0.68, (mount.spacingMaxMm / 2) * 0.95));
-    const ventRad = Math.min(3.6, Math.max(1.8, (maxHoleR - ventDist - 1.2) * 0.7));
-    if (ventRad >= 1.8) {
-      const angles = ventCount === 2 ? [0, Math.PI] : [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2];
-      for (const a of angles) {
-        addCircleHole(ventDist * Math.cos(a), ventDist * Math.sin(a), ventRad, 12);
-      }
-    }
-  }
-
-  // Triangulate Front Cap at x = 0 (normal = -X)
-  // In 2D (u=z, v=y): CCW ring is theta increasing (0 -> π/2 -> π -> 3π/2).
-  // For normal -X: cross((0, v1-v0, u1-u0), (0, v2-v0, u2-u0)) has x-component = (v1-v0)(u2-u0) - (u1-u0)(v2-v0) = -(2D cross)!
-  // So CCW triangle (a, b, c) in (u=z, v=y) gives normal (-X) directly in (x, y, z)!
-  const triangulateCap = (outerRing: P3[], xCoord: number, flipNormal: boolean) => {
-    const contour = outerRing.map((p) => new THREE.Vector2(p[2], p[1]));
-    const holeVecs = holes2D.map((h) => h.map(([z, y]) => new THREE.Vector2(z, y)));
-    const allPts: P3[] = [
-      ...outerRing,
-      ...holes2D.flatMap((h) => h.map(([z, y]): P3 => [xCoord, y, z])),
-    ];
-    const faces = THREE.ShapeUtils.triangulateShape(contour, holeVecs);
-    for (const [ia, ib, ic] of faces) {
-      const a = allPts[ia], b = allPts[ib], c = allPts[ic];
-      // Verify normal x-direction explicitly so winding is 100% deterministic
-      const ux = b[1] - a[1], uz = b[2] - a[2];
-      const vx = c[1] - a[1], vz = c[2] - a[2];
-      // cross(b-a, c-a).x = (by-ay)(cz-az) - (bz-az)(cy-ay)
-      const nx = ux * vz - uz * vx;
-      const wantNegX = !flipNormal;
-      if ((wantNegX && nx < 0) || (!wantNegX && nx > 0)) {
-        pushTri(tris, a, b, c);
-      } else {
-        pushTri(tris, a, c, b);
-      }
-    }
-  };
-
-  triangulateCap(ringO0, 0, false); // Front face at x = 0, normal = -X
-  triangulateCap(ringI1, fwT, true); // Inner back face at x = fwT, normal = +X
-
-  // Extrude hole barrels from x = 0 to x = fwT (inward-facing normals into each circular hole!)
-  for (const h of holes2D) {
-    const m = h.length;
-    for (let k = 0; k < m; k++) {
-      const kn = (k + 1) % m;
-      const a0: P3 = [0, h[k][1], h[k][0]];
-      const b0: P3 = [0, h[kn][1], h[kn][0]];
-      const a1: P3 = [fwT, h[k][1], h[k][0]];
-      const b1: P3 = [fwT, h[kn][1], h[kn][0]];
-      // h is CCW in (u=z, v=y). On front cap (normal -X), hole boundary runs CW -> edge (b0 -> a0).
-      // So barrel twin edge must run (a0 -> b0): quad (a0, b0, b1, a1)!
-      pushQuad(tris, a0, b0, b1, a1);
-    }
+    // -----------------------------------------------------------------------
+    // 1B. INTEGRATED MODE: Monolithic 1-piece firewall (x = 0 .. fwT)
+    // -----------------------------------------------------------------------
+    const rIn1 = Math.max(6, outerRadiusAt(fwT) - wallMm);
+    const { ringO1, ringI1 } = emitFirewallPlate(tris, outerRadiusAt(0), outerRadiusAt(fwT), rIn1);
+    prevO = ringO1;
+    prevI = ringI1;
+    bayStartX = fwT;
   }
 
   // -------------------------------------------------------------------------
-  // 2. HOLLOW FORWARD ESC BAY (x = fwT .. lead)
+  // 2. HOLLOW FORWARD ESC BAY (x = bayStartX .. lead)
   // -------------------------------------------------------------------------
   const M_FWD = 8;
-  let prevO = ringO1;
-  let prevI = ringI1;
   for (let s = 1; s <= M_FWD; s++) {
-    const x = fwT + ((lead - fwT) * s) / M_FWD;
+    const x = bayStartX + ((lead - bayStartX) * s) / M_FWD;
     const rO = outerRadiusAt(x);
     const rI = Math.max(6, rO - wallMm);
     const curO = makeRing(x, rO);
     const curI = makeRing(x, rI);
-    for (let i = 0; i < N; i++) {
-      const j = (i + 1) % N;
-      // Outer surface (outward): (prevO[i], curO[i], curO[j], prevO[j])
-      pushQuad(tris, prevO[i], curO[i], curO[j], prevO[j]);
-      // Inner surface (inward): (prevI[i], prevI[j], curI[j], curI[i])
-      pushQuad(tris, prevI[i], prevI[j], curI[j], curI[i]);
-    }
+    emitTubeSegment(tris, prevO, curO, prevI, curI);
     prevO = curO;
     prevI = curI;
   }
@@ -596,11 +843,10 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
 
   const localTriangles = new Float32Array(tris);
   const volumeMm3 = computeTrianglesVolumeMm3(localTriangles);
-  const massG = volumeMm3 * FILAMENT_DENSITY_G_MM3[filament];
+  const shellMassG = volumeMm3 * FILAMENT_DENSITY_G_MM3[filament];
 
   // Build Three.js BufferGeometry placed in aircraft world coordinates
   // Apply subtle motor downthrust (pitch nose down around Z) & outthrust (yaw nose outward around Y)
-  const worldPos = new Float32Array(localTriangles.length);
   const mat = new THREE.Matrix4();
   const qDown = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -(spec.cfg.downthrustDeg * Math.PI) / 180);
   const qOut = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (side * spec.cfg.outthrustDeg * Math.PI) / 180);
@@ -611,37 +857,31 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
   const mUnpivot = new THREE.Matrix4().makeTranslation(-lead, 0, 0);
   mat.multiplyMatrices(mPivot, mRot).multiply(mUnpivot);
 
-  const v = new THREE.Vector3();
-  for (let i = 0; i < localTriangles.length; i += 3) {
-    v.set(localTriangles[i], localTriangles[i + 1], localTriangles[i + 2]).applyMatrix4(mat);
-    worldPos[i] = v.x;
-    worldPos[i + 1] = v.y;
-    worldPos[i + 2] = v.z;
+  const worldGeometry = buildWorldGeometry(localTriangles, mat);
+
+  let firewallMount: Nacelle3DMeshResult['firewallMount'] = null;
+  if (firewallMountTris) {
+    const fwLocal = new Float32Array(firewallMountTris);
+    const fwVol = computeTrianglesVolumeMm3(fwLocal);
+    const fwMass = fwVol * FILAMENT_DENSITY_G_MM3[filament];
+    firewallMount = {
+      localTriangles: fwLocal,
+      worldGeometry: buildWorldGeometry(fwLocal, mat),
+      volumeMm3: fwVol,
+      massG: fwMass,
+    };
   }
 
-  const worldGeometry = new THREE.BufferGeometry();
-  worldGeometry.setAttribute('position', new THREE.BufferAttribute(worldPos, 3));
-  worldGeometry.computeVertexNormals();
-
-  return { spec, localTriangles, worldGeometry, volumeMm3, massG };
+  const massG = shellMassG + (firewallMount ? firewallMount.massG : 0);
+  return { spec, localTriangles, worldGeometry, volumeMm3, massG, firewallMount };
 }
 
-/**
- * Generates a print-ready Binary STL for a single 3D-printed nacelle (left or right).
- * Oriented upright on the build plate: firewall flat on Z = 0, fairing growing up along +Z
- * for support-free PLA / PETG printing.
- */
-export function generateNacelle3DSTL(cfg: PlaneConfig, side: 1 | -1): ArrayBuffer | null {
-  const built = buildNacelle3D(cfg, side);
-  if (!built) return null;
-
-  const src = built.localTriangles;
+/** Encode local nacelle/firewall triangles into a Z-up Binary STL (x=0 front face flat on Z=0). */
+function encodeLocalTrianglesToSTL(src: Float32Array, header: string, mirror: boolean): ArrayBuffer {
   const triCount = Math.floor(src.length / 9);
   const buf = new ArrayBuffer(84 + triCount * 50);
   const view = new DataView(buf);
 
-  const sideLabel = side === 1 ? 'R' : 'L';
-  const header = `AeroCAD 3D-Print Nacelle ${sideLabel} (${built.spec.cfg.filament.toUpperCase()} ${built.spec.cfg.wallMm}mm) ${cfg.name}`;
   for (let i = 0; i < 80; i++) {
     view.setUint8(i, i < header.length ? header.charCodeAt(i) : 32);
   }
@@ -649,16 +889,13 @@ export function generateNacelle3DSTL(cfg: PlaneConfig, side: 1 | -1): ArrayBuffe
 
   let offset = 84;
   // Map local (x=aft, y=up, z=span) -> Slicer Z-up build plate (X = -z, Y = y, Z = x):
-  // det = +1 (preserves outward normals!), firewall front face lies flat on Z = 0!
-  // For left nacelle (side = -1), mirror X and swap winding so left/right match symmetrically.
-  const mirror = side === -1;
+  // det = +1 (preserves outward normals!), front face lies flat on Z = 0!
   for (let i = 0; i + 8 < src.length; i += 9) {
     const sx = mirror ? 1 : -1;
     let ax = sx * src[i + 2], ay = src[i + 1], az = src[i];
     let bx = sx * src[i + 5], by = src[i + 4], bz = src[i + 3];
     let cx = sx * src[i + 8], cy = src[i + 7], cz = src[i + 6];
     if (mirror) {
-      // Swap b and c to keep outward normals when mirroring
       const tx = bx, ty = by, tz = bz;
       bx = cx; by = cy; bz = cz;
       cx = tx; cy = ty; cz = tz;
@@ -692,4 +929,30 @@ export function generateNacelle3DSTL(cfg: PlaneConfig, side: 1 | -1): ArrayBuffe
   }
 
   return buf;
+}
+
+/**
+ * Generates a print-ready Binary STL for a single 3D-printed nacelle shell (left or right).
+ * Oriented upright on the build plate: front rim/firewall flat on Z = 0, fairing growing up along +Z
+ * for support-free PLA / PETG printing.
+ */
+export function generateNacelle3DSTL(cfg: PlaneConfig, side: 1 | -1): ArrayBuffer | null {
+  const built = buildNacelle3D(cfg, side);
+  if (!built) return null;
+  const sideLabel = side === 1 ? 'R' : 'L';
+  const kind = built.spec.cfg.firewallStyle === 'detachable' ? 'Shell' : '1pc';
+  const header = `AeroCAD 3D-Print Nacelle ${kind} ${sideLabel} (${built.spec.cfg.filament.toUpperCase()} ${built.spec.cfg.wallMm}mm) ${cfg.name}`;
+  return encodeLocalTrianglesToSTL(built.localTriangles, header, side === -1);
+}
+
+/**
+ * Generates a print-ready Binary STL for the separate removable motor-mount firewall plug
+ * (only when firewallStyle === 'detachable'). Lies flat face-down on Z = 0 with the hollow
+ * locking skirt pointing up (+Z) for 100% support-free PLA/PETG printing (print 2× for L & R).
+ */
+export function generateNacelleFirewallSTL(cfg: PlaneConfig): ArrayBuffer | null {
+  const built = buildNacelle3D(cfg, 1);
+  if (!built || !built.firewallMount) return null;
+  const header = `AeroCAD Motor Mount Firewall (${built.spec.cfg.filament.toUpperCase()} ${built.spec.retainingScrewLabel}) ${cfg.name}`;
+  return encodeLocalTrianglesToSTL(built.firewallMount.localTriangles, header, false);
 }
