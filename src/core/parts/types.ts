@@ -66,6 +66,8 @@ export interface StructuralPart {
    * and W&B. The outline is then the developed (flat, as-cut) shape; `instances` still gives qty.
    */
   warp?: (local: THREE.Vector3, instance: number) => THREE.Vector3;
+  /** Optional custom u-slicing step (mm) for tight bends like D-box LE sheeting (defaults to 8 mm). */
+  warpStepMm?: number;
 }
 
 export interface PartBuildOptions {

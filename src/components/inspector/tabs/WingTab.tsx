@@ -3,6 +3,7 @@ import { Plus, Scissors, Trash2 } from 'lucide-react';
 import { SPAR_MATERIALS } from '../../../core/materials/materials';
 import { getBuildStyle } from '../../../core/buildStyle';
 import { getWingStock } from '../../../core/parts/builtupStock';
+import { DEFAULT_WING_DBOX, getWingDbox } from '../../../core/parts/wingDbox';
 import { AIRFOIL_META, getEffectiveAirfoilMeta } from '../../../core/airfoil/naca';
 import { getWingletStation } from '../../../core/geometry/stations';
 import type { MaterialId } from '../../../core/types';
@@ -213,7 +214,7 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
                 LE &amp; TE Strip (Slotted Rib)
               </label>
             </div>
-            {(cfg.wingEdgeStock ?? true) && (
+            {(cfg.wingEdgeStock ?? true) && !getWingDbox(cfg)?.plyLeFormer && (
               <div className="select-row">
                 <label>Stok Leading Edge</label>
                 <div className="pill-group" style={{ width: 190 }}>
@@ -236,6 +237,7 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
               </div>
             )}
             {(cfg.wingEdgeStock ?? true) &&
+              !getWingDbox(cfg)?.plyLeFormer &&
               (() => {
                 const le = getWingStock(cfg);
                 return le ? (
@@ -245,6 +247,110 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
                   </div>
                 ) : null;
               })()}
+            {(() => {
+              const dbox = getWingDbox(cfg);
+              const patchDbox = (patch: Partial<typeof DEFAULT_WING_DBOX>) =>
+                updateConfig({
+                  wingDbox: {
+                    ...DEFAULT_WING_DBOX,
+                    ...cfg.wingDbox,
+                    ...patch,
+                  },
+                });
+              return (
+                <>
+                  <div className="select-row" style={{ marginTop: 4 }}>
+                    <label
+                      style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
+                      title="Bungkus hidung sayap dengan kulit balsa tipis (~20% chord) + former LE plywood berslot tanpa perlu amplas balok LE"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={!!dbox}
+                        onChange={(e) => patchDbox({ enabled: e.target.checked })}
+                        style={{ accentColor: '#e47e25' }}
+                      />
+                      D-Box Sheeting LE (Balsa Tipis)
+                    </label>
+                  </div>
+                  {dbox && (
+                    <div
+                      style={{
+                        borderLeft: '2px solid var(--accent)',
+                        paddingLeft: 8,
+                        margin: '4px 0 8px 4px',
+                      }}
+                    >
+                      <SliderControl
+                        label="Cakupan D-Box (% Chord)"
+                        value={dbox.chordPct}
+                        min={10}
+                        max={40}
+                        step={1}
+                        unit="%"
+                        onChange={(v) => patchDbox({ chordPct: v })}
+                      />
+                      <div className="select-row">
+                        <label>Tebal Kulit Balsa</label>
+                        <div className="pill-group" style={{ width: 175 }}>
+                          {[1.0, 1.5, 2.0].map((t) => (
+                            <button
+                              key={t}
+                              className={`pill-btn ${Math.abs(dbox.sheetThickMm - t) < 0.05 ? 'active' : ''}`}
+                              onClick={() => patchDbox({ sheetThickMm: t })}
+                            >
+                              {t.toFixed(1)} mm
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="select-row" style={{ marginTop: 4 }}>
+                        <label
+                          style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
+                          title="Plat plywood 3mm × 5mm datar berslot tiap rib di hidung — mengunci jarak rib dan tidak perlu amplas LE"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={dbox.plyLeFormer}
+                            onChange={(e) => patchDbox({ plyLeFormer: e.target.checked })}
+                            style={{ accentColor: '#e47e25' }}
+                          />
+                          Former LE Ply Berslot (tanpa amplas)
+                        </label>
+                      </div>
+                      {dbox.plyLeFormer && (
+                        <div className="select-row">
+                          <label>Ukuran Former Ply</label>
+                          <div className="pill-group" style={{ width: 175 }}>
+                            {(
+                              [
+                                [3, 5, '3×5 mm'],
+                                [3, 6, '3×6 mm'],
+                                [2, 5, '2×5 mm'],
+                              ] as const
+                            ).map(([th, w, lbl]) => (
+                              <button
+                                key={lbl}
+                                className={`pill-btn ${dbox.leFormerThickMm === th && dbox.leFormerWidthMm === w ? 'active' : ''}`}
+                                onClick={() => patchDbox({ leFormerThickMm: th, leFormerWidthMm: w })}
+                              >
+                                {lbl}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      <div className="info-note" style={{ marginTop: 5, fontSize: 10.5 }}>
+                        Hidung rib otomatis turun <strong>{dbox.sheetThickMm.toFixed(1)} mm</strong> ({dbox.chordPct}% chord)
+                        {dbox.plyLeFormer
+                          ? ` + slot hidung ${(dbox.leFormerThickMm + 0.2).toFixed(1)}×${dbox.leFormerWidthMm} mm · 1 lembar melingkar per sayap · tanpa amplas balok LE.`
+                          : ' · 1 lembar melingkar per sayap.'}
+                      </div>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </>
         )}
         {cfg.wingMount === 'high' && (

@@ -5,6 +5,7 @@ import { getMaterial } from '../materials/materials';
 import { getCessnaStations, getFormerStationsX, getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
 import { getFormerPoly2D, getWingRibU, getWingRootU, getWingStation3D, getWingSurfaceZones } from '../geometry/stations';
 import { getLongeronCentres, getLongeronSize, getWingStock } from './builtupStock';
+import { getWingDbox } from './wingDbox';
 import { getFuseInnerWidth } from './fuseSides';
 import { getWingPin } from './wing';
 import { getTailMountPlan } from './tail';
@@ -108,16 +109,19 @@ export function buildStickParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): 
       }
     }
 
-    sticks.push({
-      id: 'le_stock',
-      label: 'Leading Edge',
-      kind: 'le',
-      material: stock.leMaterial,
-      // Bought size in the cut list; mass from the sanded nose at the mean chord
-      sectionLabel: `${leW}×${leH} (amplas ikut profil)`,
-      sectionArea: polyArea(noseSection((cfg.rootChord + cfg.tipChord) / 2)),
-      pieces: [half(-1, leRing), half(1, leRing)],
-    });
+    const dbox = getWingDbox(cfg);
+    if (!dbox?.plyLeFormer) {
+      sticks.push({
+        id: 'le_stock',
+        label: 'Leading Edge',
+        kind: 'le',
+        material: stock.leMaterial,
+        // Bought size in the cut list; mass from the sanded nose at the mean chord
+        sectionLabel: `${leW}×${leH} (amplas ikut profil)`,
+        sectionArea: polyArea(noseSection((cfg.rootChord + cfg.tipChord) / 2)),
+        pieces: [half(-1, leRing), half(1, leRing)],
+      });
+    }
     // Full-span ailerons leave no plain trailing edge to stock
     if (teSegments.length) sticks.push({
       id: 'te_stock',

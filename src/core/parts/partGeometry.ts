@@ -157,7 +157,8 @@ export function buildPartsGeometry(parts: StructuralPart[]): THREE.BufferGeometr
     part.instances.forEach((inst, k) => {
       if (part.warp) {
         const warp = part.warp;
-        flatGeo.split ??= indexPositions(splitAlongU(flatGeo.base, WARP_STEP_MM));
+        const stepMm = part.warpStepMm ?? WARP_STEP_MM;
+        flatGeo.split ??= indexPositions(splitAlongU(flatGeo.base, stepMm));
         const { verts, index } = flatGeo.split;
         const bent = new Float64Array(verts.length);
         const p = new THREE.Vector3();
@@ -215,7 +216,7 @@ export function buildPartEdgesGeometry(part: StructuralPart, threshold = 25): TH
         continue;
       }
       // Subdivide along u so the line follows the bend
-      const n = Math.max(1, Math.ceil(Math.abs(b.x - a.x) / WARP_STEP_MM));
+      const n = Math.max(1, Math.ceil(Math.abs(b.x - a.x) / (part.warpStepMm ?? WARP_STEP_MM)));
       let prev = part.warp(a.clone(), k);
       for (let j = 1; j <= n; j++) {
         const next = part.warp(p.lerpVectors(a, b, j / n).clone(), k);

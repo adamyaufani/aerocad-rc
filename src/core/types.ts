@@ -122,6 +122,21 @@ export interface FlapConfig {
   chordPct: number;     // % of local chord from TE
 }
 
+/** Built-up D-box leading-edge thin balsa sheeting + laser-cut slotted plywood LE former. */
+export interface WingDboxConfig {
+  enabled: boolean;
+  /** Chordwise coverage from the leading edge (% of local chord, 10..40, default 20). */
+  chordPct: number;
+  /** Thin balsa sheeting thickness (mm, 0.8..2.5, default 1.5). */
+  sheetThickMm: number;
+  /** Include horizontal laser-cut slotted plywood LE former (replaces bought LE stock, no sanding). Default true. */
+  plyLeFormer: boolean;
+  /** Chordwise width of the plywood LE former (mm, default 5). */
+  leFormerWidthMm: number;
+  /** Thickness of the plywood LE former (mm, default 3). */
+  leFormerThickMm: number;
+}
+
 export interface TurtleDeckConfig {
   enabled: boolean;
   /** Deck height at its front end (mm); further back it scales with the body height, and runs out at the fin. */
@@ -355,6 +370,8 @@ export interface PlaneConfig {
   wingEdgeStock?: boolean;
   /** Leading-edge strip stock size/material slotted into the full-airfoil rib nose. Default 'auto'. */
   wingLePreset?: LeStockPreset;
+  /** Built-up D-box leading-edge thin balsa sheeting + slotted plywood LE former. */
+  wingDbox?: WingDboxConfig;
   controlSurface: ControlSurfaceConfig;
   /** Trailing-edge flaps (optional; absent = none). */
   flaps?: FlapConfig;

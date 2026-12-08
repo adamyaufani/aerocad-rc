@@ -24,8 +24,8 @@ const GROUP_META: { key: string; title: string; kinds?: PartKind[] }[] = [
   { key: 'mounts', title: 'Tray, Servo, Baterai & Hardpoint', kinds: ['battery_tray', 'wing_servo', 'hardpoint'] },
   {
     key: 'wing',
-    title: 'Sayap (Rib, Joiner, Spar, Strip)',
-    kinds: ['wing_rib', 'wing_joiner', 'wing_tip', 'wing_aileron', 'wing_flap'],
+    title: 'Sayap (Rib, Joiner, D-Box, Spar, Strip)',
+    kinds: ['wing_rib', 'wing_joiner', 'wing_skin', 'wing_tip', 'wing_aileron', 'wing_flap'],
   },
   {
     key: 'tail',

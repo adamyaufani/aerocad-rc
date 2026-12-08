@@ -15,6 +15,7 @@ import { getSparJoin } from './sparJoin';
 import { getTwinNacelle } from './nacelle';
 import { roundCorners, unionPolygons } from './clipper';
 import { HATCH_BEARER_W, buildWingServoParts, getHatchNotches, getServoLeadHole, getWingServoBays } from './wingServo';
+import { buildWingDboxParts, getWingDbox, notchRibForPlyLeFormer, stepDownRibForDbox } from './wingDbox';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
 /** Wing ribs (joiner slot, spar holes/notches, LE/TE stock cut-back, jig tabs) and the dihedral joiner. */
@@ -135,6 +136,7 @@ export function getWingLockTab(cfg: PlaneConfig, foil: ReturnType<typeof generat
   const joiner = planJoiner(cfg, foil, ribZs);
   const pin = getWingPin(cfg, foil);
   const stock = getWingStock(cfg);
+  const dbox = getWingDbox(cfg);
   // World X of everything else crossing R0 / the wall, with the half-width it occupies
   const xAt = (fx: number) => airfoilPointToWorld(fx, 0, st0)[0];
   const spars = cfg.spars.filter((sp) => sp.enabled).sort((a, b) => a.posPercent - b.posPercent);
@@ -156,12 +158,14 @@ export function getWingLockTab(cfg: PlaneConfig, foil: ReturnType<typeof generat
       const yMid = st.yBase + midZ * st.chord;
       if (k === 0) yc = yMid;
       const yTab = yc + (Math.abs(st.z) - Math.abs(st0.z)) * tanD;
-      hMax = Math.min(hMax, 2 * (thickness * st.chord / 2 - ribWall - Math.abs(yTab - yMid)));
+      const dboxInset = dbox && fx <= dbox.chordPct / 100 ? dbox.sheetThickMm : 0;
+      hMax = Math.min(hMax, 2 * (thickness * st.chord / 2 - dboxInset - ribWall - Math.abs(yTab - yMid)));
     }
     const h = Math.min(14, hMax - SLOT_CLEARANCE_MM);
     return h >= 8 ? { yc, h } : null;
   };
-  const x0 = st0.xLE + (stock?.leMm ?? 0) + t / 2 + 3;
+  const leClear = dbox?.plyLeFormer ? dbox.sheetThickMm + dbox.leFormerWidthMm : (stock?.leMm ?? 0);
+  const x0 = st0.xLE + leClear + t / 2 + 3;
   const x1 = st0.xLE + st0.chord * 0.85;
   const front = spars.length ? xAt(spars[0].posPercent / 100) : x1;
   let best: { x: number; yc: number; h: number; front: boolean } | null = null;
@@ -249,7 +253,7 @@ export function buildWingParts(
   foil: ReturnType<typeof generateAirfoil>,
   stress: WingStressResult | null,
   applyFlex: boolean
-): { ribs: StructuralPart[]; joiner: StructuralPart | null; lockTab: StructuralPart | null; dihedralGauge: StructuralPart | null; aileron: StructuralPart | null; flap: StructuralPart | null; wingSkin: StructuralPart | null; servo: StructuralPart[] } {
+): { ribs: StructuralPart[]; joiner: StructuralPart | null; lockTab: StructuralPart | null; dihedralGauge: StructuralPart | null; aileron: StructuralPart | null; flap: StructuralPart | null; wingSkin: StructuralPart | null; dboxSkin: StructuralPart | null; leFormer: StructuralPart | null; servo: StructuralPart[] } {
   const parts: StructuralPart[] = [];
   // ---- WING RIBS (+ joiner slot, spar notches, jig tabs) ----
   const halfRibs = Math.max(1, Math.floor((cfg.ribCount - 1) / 2));
@@ -265,6 +269,7 @@ export function buildWingParts(
   const tubeLock = getTubeLock(cfg);
   const enabledSpars = cfg.spars.filter((sp) => sp.enabled);
   const stock = getWingStock(cfg);
+  const dbox = getWingDbox(cfg);
   const jigBoardY = jigBoardLevel(cfg, foil, ribUs, throughFuse);
   const servoBays = getWingServoBays(cfg);
   const pin = getWingPin(cfg, foil);
@@ -280,17 +285,23 @@ export function buildWingParts(
     const st0 = ribStation(u);
     const chord = st0.chord;
     let outline = cleanLoop(foil.loop.map(([fx, fy]) => [fx * chord, fy * chord] as Vec2));
+    // Built-up D-box sheeting: step down the rib contour inside the D-box region by the sheet thickness
+    // so the wrapped thin balsa sheet sits flush with the airfoil surface behind it.
+    if (dbox) {
+      outline = stepDownRibForDbox(outline, chord, dbox);
+    }
     // Built-up: the rib nose is cut flat behind the full-height LE stock (glued on, sanded to the
-    // airfoil); ribs inside an aileron/elevon or flap span stop at its hinge spar.
+    // airfoil) unless replaced by the slotted plywood LE former; ribs inside an aileron/elevon or
+    // flap span stop at its hinge spar.
     // Each zone runs rib to rib (same bounding ribs as the hinge spar / surface stock in sticks.ts)
     const zone = zones.find((z) => u > z.u0 + 1e-6 && u < z.u1 - 1e-6);
-    const ribU0 = stock ? stock.leMm : 0;
+    const ribU0 = stock && !dbox?.plyLeFormer ? stock.leMm : 0;
     // The root rib and the tip rib in front of a rounded tip run to a sharp TE, as the references the
     // TE is lined up / sanded to (the TE stock, flaps and ailerons butt against their faces)
     const fullTE = i === 0 || (i === halfRibs && getTipExtMm(cfg) > 0);
     const defaultU1 = stock && !fullTE ? chord - Math.min(stock.teWidthMm, chord * 0.3) : chord;
     const ribU1 = zone ? Math.min(defaultU1, chord * (1 - zone.chordPct / 100) - 3) : defaultU1;
-    if (stock || zone) {
+    if (ribU0 > 0 || ribU1 < chord - 1e-4) {
       outline = cleanLoop(clipU(outline, ribU0, ribU1));
     }
     const holes: PartHole[] = [];
@@ -537,7 +548,13 @@ export function buildWingParts(
     }
 
     // Jig tabs reach a common flat building board, so washout is built in automatically.
-    const cutOutline = isCentre ? undefined : addJigTabs(outline, chord, st0.twistRad, jigBoardY, lowerNotches, ribU0 + 2, ribU1 - 2);
+    const jigUMin = dbox?.plyLeFormer ? dbox.sheetThickMm + dbox.leFormerWidthMm + 2 : ribU0 + 2;
+    let cutOutline = isCentre ? undefined : addJigTabs(outline, chord, st0.twistRad, jigBoardY, lowerNotches, jigUMin, ribU1 - 2);
+    // Horizontal half-lap slot notch at the rib nose for the 3×5 mm slotted plywood LE former
+    if (dbox?.plyLeFormer) {
+      outline = notchRibForPlyLeFormer(outline, foil, chord, dbox);
+      if (cutOutline) cutOutline = notchRibForPlyLeFormer(cutOutline, foil, chord, dbox);
+    }
 
     const instances = sides.map((side) => ribMatrix(getWingStation3D(cfg, u, side, stress, applyFlex)));
     parts.push({
@@ -749,6 +766,8 @@ export function buildWingParts(
     };
   }
 
+  const { dboxSkin, leFormer } = buildWingDboxParts(cfg, foil, stress, applyFlex);
+
   return {
     ribs,
     joiner: sparJoin || tube ? null : parts[0],
@@ -757,6 +776,8 @@ export function buildWingParts(
     aileron,
     flap,
     wingSkin,
+    dboxSkin,
+    leFormer,
     servo: servoBays.flatMap((b) => buildWingServoParts(cfg, b)),
   };
 }

@@ -107,7 +107,17 @@ export function partCode(part: StructuralPart): string {
     case 'battery_tray':
       return 'TRAY';
     case 'wing_joiner':
-      return part.id === 'wing_lock_tab' ? 'LOCK' : part.id === 'wing_dihedral_gauge' ? 'DIH' : part.id === 'spar_box_plate' ? 'SBOX' : part.id === 'spar_box_cap' ? 'SCAP' : 'JOIN';
+      return part.id === 'wing_lock_tab'
+        ? 'LOCK'
+        : part.id === 'wing_dihedral_gauge'
+          ? 'DIH'
+          : part.id === 'wing_le_former'
+            ? 'LEF'
+            : part.id === 'spar_box_plate'
+              ? 'SBOX'
+              : part.id === 'spar_box_cap'
+                ? 'SCAP'
+                : 'JOIN';
     case 'tail_stab':
       return 'STAB';
     case 'fuse_keel':
@@ -115,7 +125,7 @@ export function partCode(part: StructuralPart): string {
     case 'wing_aileron':
       return part.label.toUpperCase().startsWith('ELEVON') ? 'ELVN' : 'AIL';
     case 'wing_skin':
-      return 'WSK';
+      return part.id === 'wing_dbox_skin' ? 'DBOX' : 'WSK';
     case 'wing_flap':
       return 'FLAP';
     case 'winglet':
