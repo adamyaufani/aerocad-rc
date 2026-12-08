@@ -402,11 +402,28 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     return rNose + (rBody - rNose) * easeOut(t);
   };
 
-  const makeRing = (x: number, r: number): P3[] => {
+  /**
+   * Smooth U-shaped radial trench indent at bottom (270° / -Y, index 36) for routing the
+   * 3 motor phase wires from the front motor mount along a sloping channel into the bottom
+   * cable entry hole in the nacelle wall. Zero outside ±22.5° (never touches 45° bolt slots!).
+   */
+  const trenchIndentAt = (th: number, depth: number): number => {
+    if (depth <= 0) return 0;
+    let dTh = th - Math.PI * 1.5;
+    while (dTh > Math.PI) dTh -= Math.PI * 2;
+    while (dTh < -Math.PI) dTh += Math.PI * 2;
+    const halfW = (3 * Math.PI * 2) / N; // ±3 segments (±22.5°)
+    const a = Math.abs(dTh);
+    if (a >= halfW) return 0;
+    return depth * 0.5 * (1 + Math.cos((Math.PI * a) / halfW));
+  };
+
+  const makeRing = (x: number, r: number, trenchDepth = 0): P3[] => {
     const ring: P3[] = [];
     for (let i = 0; i < N; i++) {
       const th = (i / N) * Math.PI * 2;
-      const [z, y] = profileZY(th, r, r, profile);
+      const rEff = Math.max(4, r - trenchIndentAt(th, trenchDepth));
+      const [z, y] = profileZY(th, rEff, rEff, profile);
       ring.push([x, y, z]);
     }
     return ring;
@@ -434,6 +451,7 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     rO: number, rI: number,
     k: number, xM: number, patchHalfX: number,
     holeRad: number, ovalExtraHalfX: number,
+    trenchDepthO = 0, trenchDepthI = 0,
   ) => {
     const dTh = (Math.PI * 2) / N;
     const km2 = idx(k - 2), km1 = idx(k - 1), kp1 = idx(k + 1), kp2 = idx(k + 2);
@@ -478,8 +496,10 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
       const ht = safeR * Math.sin(phi);
       const thO = thK + (ht / Math.max(1, halfArcO)) * (2 * dTh);
       const thI = thK + (ht / Math.max(1, halfArcI)) * (2 * dTh);
-      const [zO, yO] = profileZY(thO, rO, rO, profile);
-      const [zI, yI] = profileZY(thI, rI, rI, profile);
+      const rEffO = Math.max(4, rO - trenchIndentAt(thO, trenchDepthO));
+      const rEffI = Math.max(3, rI - trenchIndentAt(thI, trenchDepthI));
+      const [zO, yO] = profileZY(thO, rEffO, rEffO, profile);
+      const [zI, yI] = profileZY(thI, rEffI, rEffI, profile);
       HO.push([hx, yO, zO]);
       HI.push([hx, yI, zI]);
     }
@@ -487,37 +507,26 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
       const mn = (m + 1) % 12;
       pushQuad(buf, PO[m], PO[mn], HO[mn], HO[m]); // Outer wall (outward)
       pushQuad(buf, PI[m], HI[m], HI[mn], PI[mn]); // Inner wall (inward)
-      pushQuad(buf, HO[m], HO[mn], HI[mn], HI[m]); // Radial screw hole barrel
+      pushQuad(buf, HO[m], HO[mn], HI[mn], HI[m]); // Radial screw/cable hole barrel
     }
   };
 
   /**
-   * Emit a watertight 2-ring full-perimeter tube band (xA -> xM -> xB) with per-cardinal holes:
-   *  - Right (0°) & Left (180°): round M3 pivot screw holes
-   *  - Top (90°, +Y): rounded M3 oval pitch-adjust slot (~3.2 mm × 5.2 mm, front-to-back)
-   *  - Bottom (270°, -Y): rounded wire-routing port for the 3 motor phase wires
+   * Emit a watertight 2-ring full-perimeter tube band (rAO->rMO->rBO / rAI->rMI->rBI) with
+   * selected cardinal holes (any subset of [0, 12, 24, 36]).
    */
-  const emitPerforatedTubeBand = (
+  const emitCustomHoleBand = (
     buf: number[],
-    xA: number,
-    xM: number,
-    xB: number,
-    rO: number,
-    rI: number,
-    sideHoleRad: number,
-    topHoleRad: number,
-    topOvalExtraX: number,
-    bottomWireRad: number,
-    bottomWireExtraX: number,
+    rAO: P3[], rMO: P3[], rBO: P3[],
+    rAI: P3[], rMI: P3[], rBI: P3[],
+    rOMid: number, rIMid: number,
+    xA: number, xM: number, xB: number,
+    holes: { k: number; rad: number; ovalExtraX: number; trenchO?: number; trenchI?: number }[],
   ): { endO: P3[]; endI: P3[] } => {
-    const rAO = makeRing(xA, rO), rMO = makeRing(xM, rO), rBO = makeRing(xB, rO);
-    const rAI = makeRing(xA, rI), rMI = makeRing(xM, rI), rBI = makeRing(xB, rI);
-    const centers = [0, N / 4, N / 2, (3 * N) / 4];
     const skipped = new Set<number>();
-    for (const k of centers) {
-      for (let d = -2; d <= 1; d++) skipped.add(idx(k + d));
+    for (const h of holes) {
+      for (let d = -2; d <= 1; d++) skipped.add(idx(h.k + d));
     }
-
     for (let i = 0; i < N; i++) {
       if (skipped.has(i)) continue;
       const j = (i + 1) % N;
@@ -526,19 +535,13 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
       pushQuad(buf, rAI[i], rAI[j], rMI[j], rMI[i]);
       pushQuad(buf, rMI[i], rMI[j], rBI[j], rBI[i]);
     }
-
     const patchHalfX = (xB - xA) / 2;
-    for (const k of centers) {
-      if (k === N / 4) {
-        // Top (+Y): M3 rounded oval slot (~3.2 × 5.2 mm) for up/down motor pitch adjustment
-        emitHolePatch(buf, rAO, rMO, rBO, rAI, rMI, rBI, rO, rI, k, xM, patchHalfX, topHoleRad, topOvalExtraX);
-      } else if (k === (3 * N) / 4) {
-        // Bottom (-Y): larger rounded wire-routing port for motor cables
-        emitHolePatch(buf, rAO, rMO, rBO, rAI, rMI, rBI, rO, rI, k, xM, patchHalfX, bottomWireRad, bottomWireExtraX);
-      } else {
-        // Right (+Z) & Left (-Z): round M3 pivot screw holes
-        emitHolePatch(buf, rAO, rMO, rBO, rAI, rMI, rBI, rO, rI, k, xM, patchHalfX, sideHoleRad, 0);
-      }
+    for (const h of holes) {
+      emitHolePatch(
+        buf, rAO, rMO, rBO, rAI, rMI, rBI,
+        rOMid, rIMid, h.k, xM, patchHalfX,
+        h.rad, h.ovalExtraX, h.trenchO ?? 0, h.trenchI ?? 0,
+      );
     }
     return { endO: rBO, endI: rBI };
   };
@@ -546,12 +549,19 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
   /**
    * Emit the solid perforated motor-mount firewall plate (x = 0 .. fwT) into `buf`,
    * with center shaft clearance hole, universal radial slots (or explicit bolt pattern),
-   * and optional cooling intake vents. Returns the rear boundary rings at x = fwT.
+   * cooling intake vents, and optional bottom cable trench indent on the outer rim.
    */
-  const emitFirewallPlate = (buf: number[], rPlateO0: number, rPlateO1: number, rPlateI1: number) => {
-    const ringO0 = makeRing(0, rPlateO0);
-    const ringO1 = makeRing(fwT, rPlateO1);
-    const ringI1 = makeRing(fwT, rPlateI1);
+  const emitFirewallPlate = (
+    buf: number[],
+    rPlateO0: number,
+    rPlateO1: number,
+    rPlateI1: number,
+    trenchDepth0 = 0,
+    trenchDepth1 = 0,
+  ) => {
+    const ringO0 = makeRing(0, rPlateO0, trenchDepth0);
+    const ringO1 = makeRing(fwT, rPlateO1, trenchDepth1);
+    const ringI1 = makeRing(fwT, rPlateI1, trenchDepth1);
 
     for (let i = 0; i < N; i++) {
       const j = (i + 1) % N;
@@ -616,37 +626,7 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
       addCircleHole(rB * diag, -rB * diag, boltR, 12);
     }
 
-    // Dedicated bottom (-Y) rounded stadium pass-through slot for the 3 motor phase wires
-    const wireHalfH = Math.min(2.3, Math.max(1.6, (maxHoleR - shaftR - 1.8) * 0.36));
-    const wireY = Math.max(
-      shaftR + wireHalfH + 1.0,
-      Math.min(maxHoleR - wireHalfH - 0.5, (shaftR + maxHoleR) * 0.52),
-    );
-    if (wireY + wireHalfH < maxHoleR - 0.15 && wireY - wireHalfH > shaftR + 0.8) {
-      // Keep strict clearance from both the 45° diagonal bolt slots and the circular inner wall
-      const maxSpanFromDiag = wireY - (wireHalfH + boltR + 0.9) * Math.SQRT2;
-      const maxSpanFromOuter = Math.sqrt(Math.max(0, Math.pow(maxHoleR - wireHalfH - 0.25, 2) - wireY * wireY));
-      const wireHalfSpan = Math.max(0, Math.min(3.5, maxSpanFromDiag, maxSpanFromOuter));
-      if (wireHalfSpan >= 0.4) {
-        const arcSegs = 6;
-        const pts: [number, number][] = [];
-        // Right semicircle centered at (+wireHalfSpan, -wireY)
-        for (let k = 0; k <= arcSegs; k++) {
-          const phi = -Math.PI / 2 + (k / arcSegs) * Math.PI;
-          pts.push([wireHalfSpan + wireHalfH * Math.cos(phi), -wireY + wireHalfH * Math.sin(phi)]);
-        }
-        // Left semicircle centered at (-wireHalfSpan, -wireY)
-        for (let k = 0; k <= arcSegs; k++) {
-          const phi = Math.PI / 2 + (k / arcSegs) * Math.PI;
-          pts.push([-wireHalfSpan + wireHalfH * Math.cos(phi), -wireY + wireHalfH * Math.sin(phi)]);
-        }
-        holes2D.push(pts);
-      } else {
-        addCircleHole(0, -wireY, wireHalfH, 12);
-      }
-    }
-
-    // Cooling vents (skip bottom 270° because the dedicated wire pass-through slot is there!)
+    // Cooling vents (skip bottom 270° where the exterior cable trench indents the bottom rim)
     const ventCount = coolingVents === 2 ? 2 : coolingVents >= 4 ? 4 : 0;
     if (ventCount > 0) {
       const ventDist = Math.max(shaftR + 3.2, Math.min(maxHoleR * 0.72, (mount.spacingMaxMm / 2) * 0.95));
@@ -704,28 +684,36 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
   let prevO: P3[];
   let prevI: P3[];
   let bayStartX: number;
+  let bayStartTrenchO = 0;
+  let bayStartTrenchI = 0;
+  let cableHoleDone = false;
   let pivotScrewX = fwT;
+
+  const dFlange0 = 1.2;
+  const dCollar = 1.5;
+  const dSockOut = 2.0;
+  const dCable = 3.2;
+  const rBottomWire = 2.6;
+  const bottomWireExtra = 1.1;
 
   if (firewallStyle === 'detachable') {
     // -----------------------------------------------------------------------
     // 1A. DETACHABLE MODE:
     //   - Separate Firewall Mount (x = 0 .. socketDepth):
-    //       Full-diameter outer flange (r = rNose, flush with nacelle!) + stepped
-    //       centering lip (3 mm) + 4 sculpted locking tongues ("lidah") at Right (0°),
-    //       Top (90°), Left (180°), Bottom (270°), all with Ø2.0 mm screw pilot holes,
-    //       plus dedicated bottom wire pass-through slot in the firewall front face.
+    //       Full-diameter outer flange (r = rNose, flush with nacelle!) with bottom
+    //       cable trench notch + stepped centering lip (3 mm) + locking tongues
+    //       ("lidah", Ø2.0 mm holes).
     //   - Nacelle Shell (x = fwT .. totalLenMm):
     //       Starts flush behind the firewall flange (r = rNose), with:
     //         - Left & Right: Ø2.0 mm round pivot screw holes
     //         - Top: exact 3.0 × 6.0 mm rounded oval slot for up/down motor pitch angle
-    //         - Bottom: rounded wire-routing port for motor cables
+    //         - Bottom: sloping external cable trench ("parit memanjang miring") from
+    //           motor wall (x=0) seamlessly into the bottom-wall cable entry hole!
     // -----------------------------------------------------------------------
     const rScrewShell = 1.0;  // Ø2.0 mm Left/Right shell screw holes
-    const rScrewMount = 1.0;  // Ø2.0 mm 4-side motor mount screw holes
+    const rScrewMount = 1.0;  // Ø2.0 mm motor mount screw holes
     const rTopOval = 1.5;     // 3.0 mm wide × 6.0 mm long rounded oval pitch slot
     const topOvalExtra = spec.pitchSlotExtraMm; // 1.5 mm -> 2*(1.5) + 2*(1.5) = 6.0 mm
-    const rBottomWire = 2.6;  // ~5.2 mm wide × 7.6 mm long rounded cable port
-    const bottomWireExtra = 1.2;
 
     const collarWall = Math.max(wallMm + 0.4, 1.8);
     const tongueWall = 2.0;
@@ -740,66 +728,105 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     const tongueClearLen = Math.max(6.0, socketDepth - xLip);
     const xScrew = xLip + tongueClearLen * 0.5;
     pivotScrewX = xScrew;
-    const patchHalfX = Math.min(tongueClearLen * 0.46, Math.max(rTopOval + topOvalExtra + 0.9, rBottomWire + bottomWireExtra + 0.45));
+    const xTaper = Math.min(lead - 0.8, socketDepth + Math.max(1.2, collarWall - wallMm + 1.2));
+    // Place cable hole behind the collar whenever there is >= 10.5 mm before the wing LE
+    const hasAftCableBand = lead - xTaper >= 10.5;
+
+    const patchHalfX = Math.min(
+      tongueClearLen * 0.46,
+      hasAftCableBand ? rTopOval + topOvalExtra + 0.9 : Math.max(rTopOval + topOvalExtra + 0.9, rBottomWire + bottomWireExtra + 0.45),
+    );
     const xA = xScrew - patchHalfX;
     const xB = xScrew + patchHalfX;
 
+    // Linearly sloped outer trench depth along the collar (fwT -> socketDepth)
+    const collarTrenchO = (x: number) => {
+      const f = Math.min(1, Math.max(0, (x - fwT) / Math.max(1, socketDepth - fwT)));
+      return dCollar + (dSockOut - dCollar) * f;
+    };
+
     // --- PART A: Nacelle Shell (starts at x = fwT, flush behind firewall flange!) ---
-    const ringO0 = makeRing(fwT, rNose);
-    const ringI0 = makeRing(fwT, rShellIn);
+    const ringO0 = makeRing(fwT, rNose, dCollar);
+    const ringI0 = makeRing(fwT, rShellIn, dCollar);
     // Flat front mating rim at x = fwT (normal = -X, sits flat on Z = 0 when exported!)
     for (let i = 0; i < N; i++) {
       const j = (i + 1) % N;
       pushQuad(tris, ringO0[i], ringO0[j], ringI0[j], ringI0[i]);
     }
-    const ringOA = makeRing(xA, rNose);
-    const ringIA = makeRing(xA, rShellIn);
+    const ringOA = makeRing(xA, rNose, collarTrenchO(xA));
+    const ringIA = makeRing(xA, rShellIn, dCollar);
     emitTubeSegment(tris, ringO0, ringOA, ringI0, ringIA);
 
-    // L/R Ø2 mm pivot holes + Top 3×6 mm oval pitch slot + Bottom motor wire port
-    const { endO: bandEndO, endI: bandEndI } = emitPerforatedTubeBand(
-      tris, xA, xScrew, xB, rNose, rShellIn,
-      rScrewShell, rTopOval, topOvalExtra, rBottomWire, bottomWireExtra,
+    const ringOM = makeRing(xScrew, rNose, collarTrenchO(xScrew));
+    const ringIM = makeRing(xScrew, rShellIn, dCollar);
+    const ringOB = makeRing(xB, rNose, collarTrenchO(xB));
+    const ringIB = makeRing(xB, rShellIn, dCollar);
+
+    const collarHoles: { k: number; rad: number; ovalExtraX: number; trenchO?: number; trenchI?: number }[] = [
+      { k: 0, rad: rScrewShell, ovalExtraX: 0 },
+      { k: N / 4, rad: rTopOval, ovalExtraX: topOvalExtra },
+      { k: N / 2, rad: rScrewShell, ovalExtraX: 0 },
+    ];
+    if (!hasAftCableBand) {
+      collarHoles.push({
+        k: (3 * N) / 4,
+        rad: rBottomWire,
+        ovalExtraX: bottomWireExtra,
+        trenchO: collarTrenchO(xScrew),
+        trenchI: dCollar,
+      });
+      cableHoleDone = true;
+    }
+
+    const { endO: bandEndO, endI: bandEndI } = emitCustomHoleBand(
+      tris, ringOA, ringOM, ringOB, ringIA, ringIM, ringIB,
+      rNose, rShellIn, xA, xScrew, xB, collarHoles,
     );
-    const ringOSock = makeRing(socketDepth, rNose);
-    const ringISock = makeRing(socketDepth, rShellIn);
+
+    const ringOSock = makeRing(socketDepth, rNose, dSockOut);
+    const ringISock = makeRing(socketDepth, rShellIn, dCollar);
     emitTubeSegment(tris, bandEndO, ringOSock, bandEndI, ringISock);
 
-    // Smooth support-free 45° internal taper from collar wall thickness down to normal shell wall
-    const xTaper = Math.min(lead - 0.8, socketDepth + Math.max(1.2, collarWall - wallMm + 1.2));
+    // Smooth support-free internal taper from collar wall thickness down to normal shell wall
     const rOTaper = outerRadiusAt(xTaper);
     const rITaper = Math.max(6, rOTaper - wallMm);
-    const ringOTaper = makeRing(xTaper, rOTaper);
-    const ringITaper = makeRing(xTaper, rITaper);
+    const dTaperOut = hasAftCableBand ? 2.3 : dSockOut * 0.7;
+    const dTaperIn = hasAftCableBand ? 2.3 : dCollar * 0.7;
+    const ringOTaper = makeRing(xTaper, rOTaper, dTaperOut);
+    const ringITaper = makeRing(xTaper, rITaper, dTaperIn);
     emitTubeSegment(tris, ringOSock, ringOTaper, ringISock, ringITaper);
 
     prevO = ringOTaper;
     prevI = ringITaper;
     bayStartX = xTaper;
+    bayStartTrenchO = dTaperOut;
+    bayStartTrenchI = dTaperIn;
 
-    // --- PART B: Separate Flanged Motor Mount Firewall with 4 Locking Tongues ("lidah", Ø2 mm holes) ---
+    // --- PART B: Separate Flanged Motor Mount Firewall with Locking Tongues ("lidah", Ø2 mm) ---
     const fwBuf: number[] = [];
-    // Front flange has EXACT same outer diameter as nacelle (rNose), inner bore = rTongueI
-    const { ringO1: flangeO1, ringI1: flangeI1 } = emitFirewallPlate(fwBuf, rNose, rNose, rTongueI);
-    const tongueO1 = makeRing(fwT, rTongueO);
+    // Front flange has EXACT same outer diameter as nacelle (rNose) + matching bottom cable trench
+    const { ringO1: flangeO1, ringI1: flangeI1 } = emitFirewallPlate(
+      fwBuf, rNose, rNose, rTongueI, dFlange0, dCollar,
+    );
+    const tongueO1 = makeRing(fwT, rTongueO, dCollar);
     // Flat step-in shoulder at x = fwT from rNose inward to rTongueO (normal = +X, zero overhangs!)
     for (let i = 0; i < N; i++) {
       const j = (i + 1) % N;
       pushQuad(fwBuf, flangeO1[i], tongueO1[i], tongueO1[j], flangeO1[j]);
     }
 
-    // 3 mm full-perimeter stepped centering lip (x = fwT .. xLip)
-    const lipO = makeRing(xLip, rTongueO);
-    const lipI = makeRing(xLip, rTongueI);
+    // 3 mm full-perimeter stepped centering lip (x = fwT .. xLip) with constant dCollar keyway
+    const lipO = makeRing(xLip, rTongueO, dCollar);
+    const lipI = makeRing(xLip, rTongueI, dCollar);
     emitTubeSegment(fwBuf, tongueO1, lipO, flangeI1, lipI);
 
-    // 4 sculpted locking tongues at Right (0°), Top (90°), Left (180°), Bottom (270°), all Ø2.0 mm holes
-    const tongueCenters = [0, N / 4, N / 2, (3 * N) / 4];
+    // 4 sculpted locking tongues (L/R/T/B, all Ø2 mm) when cable hole is aft; 3 tongues on ultra-short leads
+    const tongueCenters = hasAftCableBand ? [0, N / 4, N / 2, (3 * N) / 4] : [0, N / 4, N / 2];
     const tongueCols = new Set<number>();
     for (const k of tongueCenters) {
       for (let d = -3; d <= 2; d++) tongueCols.add(idx(k + d));
     }
-    // Cap the 4 open gap arcs at x = xLip (normal = +X)
+    // Cap the open gap arcs at x = xLip (normal = +X)
     for (let i = 0; i < N; i++) {
       if (tongueCols.has(i)) continue;
       const j = (i + 1) % N;
@@ -807,8 +834,8 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     }
 
     // Rings along the tongue zone (xLip -> xA -> xScrew -> xB -> socketDepth)
-    const tAO = makeRing(xA, rTongueO), tMO = makeRing(xScrew, rTongueO), tBO = makeRing(xB, rTongueO), tEndO = makeRing(socketDepth, rTongueO);
-    const tAI = makeRing(xA, rTongueI), tMI = makeRing(xScrew, rTongueI), tBI = makeRing(xB, rTongueI), tEndI = makeRing(socketDepth, rTongueI);
+    const tAO = makeRing(xA, rTongueO, dCollar), tMO = makeRing(xScrew, rTongueO, dCollar), tBO = makeRing(xB, rTongueO, dCollar), tEndO = makeRing(socketDepth, rTongueO, dCollar);
+    const tAI = makeRing(xA, rTongueI, dCollar), tMI = makeRing(xScrew, rTongueI, dCollar), tBI = makeRing(xB, rTongueI, dCollar), tEndI = makeRing(socketDepth, rTongueI, dCollar);
 
     const emitTongueSubSpan = (
       pO: P3[], cO: P3[], pI: P3[], cI: P3[],
@@ -823,24 +850,21 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
         pushQuad(fwBuf, pO[ci], cO[ci], cO[cj], pO[cj]);
         pushQuad(fwBuf, pI[ci], pI[cj], cI[cj], cI[ci]);
       }
-      // Close left (vL) and right (vR) side walls of the tongue cleanly
       pushQuad(fwBuf, pO[vL], pI[vL], cI[vL], cO[vL]);
       pushQuad(fwBuf, pO[vR], cO[vR], cI[vR], pI[vR]);
     };
 
     for (const k of tongueCenters) {
-      // Base of tongue: xLip -> xA
+      const isBot = k === (3 * N) / 4;
       emitTongueSubSpan(lipO, tAO, lipI, tAI, k, false);
-      // Screw-hole zone: xA -> xScrew -> xB (outer tongue flanks + round Ø2.0 mm hole patch)
       emitTongueSubSpan(tAO, tMO, tAI, tMI, k, true);
       emitTongueSubSpan(tMO, tBO, tMI, tBI, k, true);
       emitHolePatch(
         fwBuf, tAO, tMO, tBO, tAI, tMI, tBI,
         rTongueO, rTongueI, k, xScrew, patchHalfX, rScrewMount, 0,
+        isBot ? dCollar : 0, isBot ? dCollar : 0,
       );
-      // Tip of tongue: xB -> socketDepth
       emitTongueSubSpan(tBO, tEndO, tBI, tEndI, k, false);
-      // Rear tip cap of tongue at x = socketDepth (normal = +X)
       for (let d = -3; d <= 2; d++) {
         const ci = idx(k + d);
         const cj = (ci + 1) % N;
@@ -854,22 +878,74 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     // 1B. INTEGRATED MODE: Monolithic 1-piece firewall (x = 0 .. fwT)
     // -----------------------------------------------------------------------
     const rIn1 = Math.max(6, outerRadiusAt(fwT) - wallMm);
-    const { ringO1, ringI1 } = emitFirewallPlate(tris, outerRadiusAt(0), outerRadiusAt(fwT), rIn1);
+    const hasIntCable = lead - fwT >= 13;
+    const { ringO1, ringI1 } = emitFirewallPlate(
+      tris, outerRadiusAt(0), outerRadiusAt(fwT), rIn1,
+      hasIntCable ? dFlange0 : 0, hasIntCable ? dCollar : 0,
+    );
     prevO = ringO1;
     prevI = ringI1;
     bayStartX = fwT;
+    bayStartTrenchO = hasIntCable ? dCollar : 0;
+    bayStartTrenchI = hasIntCable ? dCollar : 0;
+    cableHoleDone = !hasIntCable;
   }
 
   // -------------------------------------------------------------------------
   // 2. HOLLOW FORWARD ESC BAY (x = bayStartX .. lead)
+  //    Includes sloping bottom cable trench -> bottom-wall cable entry hole -> smooth fade!
   // -------------------------------------------------------------------------
-  const M_FWD = 8;
+  let curX = bayStartX;
+  if (!cableHoleDone && lead - curX >= 10.5) {
+    const cableHalfX = Math.min(3.8, (lead - curX - 2.5) * 0.42);
+    const xCabA = curX + Math.min(3.5, Math.max(1.4, (lead - curX - 2 * cableHalfX) * 0.3));
+    const xCabM = xCabA + cableHalfX;
+    const xCabB = xCabM + cableHalfX;
+
+    // Ramp sloping trench smoothly from bayStartTrench up to full dCable at xCabA
+    const rampSteps = 3;
+    for (let s = 1; s <= rampSteps; s++) {
+      const f = s / rampSteps;
+      const x = curX + (xCabA - curX) * f;
+      const rO = outerRadiusAt(x);
+      const rI = Math.max(6, rO - wallMm);
+      const dO = bayStartTrenchO + (dCable - bayStartTrenchO) * f;
+      const dI = bayStartTrenchI + (dCable - bayStartTrenchI) * f;
+      const cO = makeRing(x, rO, dO);
+      const cI = makeRing(x, rI, dI);
+      emitTubeSegment(tris, prevO, cO, prevI, cI);
+      prevO = cO;
+      prevI = cI;
+    }
+
+    // Bottom-wall rounded cable entry hole right at the deepest point of the sloping trench!
+    const rOM = outerRadiusAt(xCabM), rIM = Math.max(6, rOM - wallMm);
+    const rOB = outerRadiusAt(xCabB), rIB = Math.max(6, rOB - wallMm);
+    const cabMO = makeRing(xCabM, rOM, dCable), cabMI = makeRing(xCabM, rIM, dCable);
+    const cabBO = makeRing(xCabB, rOB, dCable), cabBI = makeRing(xCabB, rIB, dCable);
+    const { endO: cabEndO, endI: cabEndI } = emitCustomHoleBand(
+      tris, prevO, cabMO, cabBO, prevI, cabMI, cabBI,
+      rOM, rIM, xCabA, xCabM, xCabB,
+      [{ k: (3 * N) / 4, rad: rBottomWire, ovalExtraX: bottomWireExtra, trenchO: dCable, trenchI: dCable }],
+    );
+    prevO = cabEndO;
+    prevI = cabEndI;
+    curX = xCabB;
+    bayStartTrenchO = dCable;
+    bayStartTrenchI = dCable;
+  }
+
+  // Remaining bay to Wing LE: smoothly fade bottom trench back to 0 so LE airfoil saddle is untouched!
+  const M_FWD = 6;
+  const fadeSpan = Math.min(lead - curX, 10);
   for (let s = 1; s <= M_FWD; s++) {
-    const x = bayStartX + ((lead - bayStartX) * s) / M_FWD;
+    const x = curX + ((lead - curX) * s) / M_FWD;
     const rO = outerRadiusAt(x);
     const rI = Math.max(6, rO - wallMm);
-    const curO = makeRing(x, rO);
-    const curI = makeRing(x, rI);
+    const fadeT = fadeSpan > 0.1 ? Math.min(1, (x - curX) / fadeSpan) : 1;
+    const kRem = 1 - smoothstep(fadeT);
+    const curO = makeRing(x, rO, bayStartTrenchO * kRem);
+    const curI = makeRing(x, rI, bayStartTrenchI * kRem);
     emitTubeSegment(tris, prevO, curO, prevI, curI);
     prevO = curO;
     prevI = curI;
