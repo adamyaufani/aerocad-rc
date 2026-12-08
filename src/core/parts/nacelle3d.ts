@@ -191,11 +191,12 @@ export function resolveNacelle3D(cfg: PlaneConfig): ResolvedNacelle3D | null {
   const autoNoseDia = Math.round(Math.max(motor.diaMm + 3, minBoltSpan) * 2) / 2;
   const noseDiaMm = user.noseDiaMm && user.noseDiaMm > 0 ? Math.max(minBoltSpan, user.noseDiaMm) : autoNoseDia;
 
-  // Body diameter at wing LE must wrap cleanly above & below the airfoil and clear the ESC inside
-  const minBodyForWing = Math.ceil(wingThickMm + 2 * (wallMm + fitClearanceMm + 3.5));
-  const minBodyForEsc = Math.ceil(esc.heightMm + 2 * wallMm + 3);
-  const autoBodyDia = Math.round(Math.max(noseDiaMm + 4, minBodyForWing, minBodyForEsc));
-  const bodyDiaMm = user.bodyDiaMm && user.bodyDiaMm > 0 ? Math.max(minBodyForWing, user.bodyDiaMm) : autoBodyDia;
+  // Body diameter at wing LE: auto stays flush with nose (or wraps wing thickness cleanly);
+  // manual override can be set flush with or smaller than the nose for a sleek tapered pod!
+  const minWingWrap = Math.ceil(wingThickMm + 2 * (wallMm + fitClearanceMm + 1.0));
+  const autoBodyDia = Math.round(Math.max(noseDiaMm, minWingWrap) * 2) / 2;
+  const minSafeBody = Math.max(16, Math.ceil(2 * wallMm + 10));
+  const bodyDiaMm = user.bodyDiaMm && user.bodyDiaMm > 0 ? Math.max(minSafeBody, user.bodyDiaMm) : autoBodyDia;
 
   const leadMm = base ? base.lead : Math.max(motor.lengthMm * 0.5 + 14, cfg.propulsion.twinLeadMm ?? Math.max(40, esc.lengthMm + firewallMm + 6));
   const fwThickMm = Math.min(firewallMm, Math.max(2.5, leadMm * 0.25));
@@ -930,10 +931,10 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     const x = lead + dx;
     const yBase = foilUpperY(dx);
     // Outer hood tapers smoothly from full body radius down to a sleek teardrop crest hugging the wing
-    const rxO = rBody * (1 - 0.52 * smoothstep(t));
-    const rxI = Math.max(2.5, rxO - wallMm);
-    const maxRiseStart = Math.max(wallMm + 3, rBody * (profile === 'oval' ? 1.12 : 1) - yBase);
-    const endRise = wallMm + 1.8;
+    const rxO = Math.max(wallMm + 2.2, rBody * (1 - 0.48 * smoothstep(t)));
+    const rxI = Math.max(2.0, rxO - wallMm);
+    const maxRiseStart = Math.max(wallMm + 2.2, rBody * (profile === 'oval' ? 1.12 : 1) - yBase);
+    const endRise = wallMm + 1.4;
     const riseO = Math.max(endRise, maxRiseStart * (1 - smoothstep(t)) + endRise * smoothstep(t));
     const riseI = Math.max(0.8, riseO - wallMm);
 
@@ -973,10 +974,10 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     const dx = aftFairingMm * t;
     const x = lead + dx;
     const yBase = foilLowerY(dx);
-    const rxO = rBody * (1 - 0.52 * smoothstep(t));
-    const rxI = Math.max(2.5, rxO - wallMm);
-    const maxDropStart = Math.max(wallMm + 3, rBody * (profile === 'oval' ? 1.12 : 1) + yBase);
-    const endDrop = wallMm + 1.8;
+    const rxO = Math.max(wallMm + 2.2, rBody * (1 - 0.48 * smoothstep(t)));
+    const rxI = Math.max(2.0, rxO - wallMm);
+    const maxDropStart = Math.max(wallMm + 2.2, rBody * (profile === 'oval' ? 1.12 : 1) + yBase);
+    const endDrop = wallMm + 1.4;
     const dropO = Math.max(endDrop, maxDropStart * (1 - smoothstep(t)) + endDrop * smoothstep(t));
     const dropI = Math.max(0.8, dropO - wallMm);
 

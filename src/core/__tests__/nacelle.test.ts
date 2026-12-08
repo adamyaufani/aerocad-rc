@@ -283,5 +283,21 @@ describe('3D-print ready twin nacelle (PLA/PETG, LE-wrapping)', () => {
     expect(builtInt.firewallMount).toBeNull();
     expect(countNonManifoldEdges(builtInt.localTriangles)).toBe(0);
     expect(generateNacelleFirewallSTL(intCfg)).toBeNull();
+
+    // Sleek tapered pod: bodyDiaMm smaller than noseDiaMm stays 100% watertight
+    const taperCfg: PlaneConfig = {
+      ...baseTwin,
+      propulsion: {
+        ...baseTwin.propulsion,
+        motorPreset: '2306',
+        motorWeightG: 33,
+        nacelle3d: { ...baseTwin.propulsion.nacelle3d, mountPattern: '16x16', bodyDiaMm: 24 },
+      },
+    };
+    const builtTaper = buildNacelle3D(taperCfg, 1)!;
+    expect(builtTaper.spec.bodyDiaMm).toBe(24);
+    expect(builtTaper.spec.bodyDiaMm).toBeLessThan(builtTaper.spec.noseDiaMm);
+    expect(countNonManifoldEdges(builtTaper.localTriangles)).toBe(0);
+    expect(countNonManifoldEdges(builtTaper.firewallMount!.localTriangles)).toBe(0);
   });
 });

@@ -314,8 +314,8 @@ export const FuselageTab: React.FC = () => {
                   </div>
                   <SliderControl label="Tebal Dinding (Wall)" value={built3d.spec.cfg.wallMm} min={0.8} max={2.4} step={0.2} unit=" mm" onChange={(v) => updateN3d({ wallMm: v })} />
                   <SliderControl label="Tebal Firewall Depan" value={built3d.spec.cfg.firewallMm} min={2.5} max={6.0} step={0.5} unit=" mm" onChange={(v) => updateN3d({ firewallMm: v })} />
-                  <SliderControl label="Diameter Nose (0 = Auto)" value={n3dUser.noseDiaMm ?? 0} min={0} max={90} step={2} unit=" mm" onChange={(v) => updateN3d({ noseDiaMm: v })} />
-                  <SliderControl label="Diameter Body LE (0 = Auto)" value={n3dUser.bodyDiaMm ?? 0} min={0} max={110} step={2} unit=" mm" onChange={(v) => updateN3d({ bodyDiaMm: v })} />
+                  <SliderControl label="Diameter Nose (0 = Auto)" value={n3dUser.noseDiaMm ?? 0} min={0} max={90} step={1} unit=" mm" onChange={(v) => updateN3d({ noseDiaMm: v })} />
+                  <SliderControl label="Diameter Body LE (0 = Auto, bisa ≤ Nose)" value={n3dUser.bodyDiaMm ?? 0} min={0} max={110} step={1} unit=" mm" onChange={(v) => updateN3d({ bodyDiaMm: v })} />
                   <SliderControl label="Panjang Belakang Nacelle (LE → Ekor)" value={built3d.spec.cfg.aftFairingMm} min={20} max={Math.max(40, Math.round(built3d.spec.wingChordMm * 1.15))} step={5} unit=" mm" onChange={(v) => updateN3d({ aftFairingMm: v })} />
                   <SliderControl label="Clearance Dudukan Airfoil" value={built3d.spec.cfg.fitClearanceMm} min={0.1} max={1.2} step={0.1} unit=" mm" onChange={(v) => updateN3d({ fitClearanceMm: v })} />
                   <div className="select-row">
@@ -355,7 +355,7 @@ export const FuselageTab: React.FC = () => {
                       </>
                     )}
                     <br />
-                    Nose Ø{Number(built3d.spec.noseDiaMm.toFixed(1))} → Body Ø{Math.round(built3d.spec.bodyDiaMm)} mm · Panjang {Math.round(built3d.spec.totalLenMm)} mm
+                    Nose Ø{Number(built3d.spec.noseDiaMm.toFixed(1))} → Body Ø{Number(built3d.spec.bodyDiaMm.toFixed(1))} mm · Panjang {Math.round(built3d.spec.totalLenMm)} mm
                     <br />
                     Orientasi STL: datar di Z=0 (siap cetak tanpa support)
                   </div>
