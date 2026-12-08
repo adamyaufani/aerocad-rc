@@ -197,7 +197,9 @@ describe('3D-print ready twin nacelle (PLA/PETG, LE-wrapping)', () => {
         }
       }
       expect(minZ).toBeCloseTo(0, 3);
-      expect(maxZ).toBeCloseTo(buildNacelle3D(baseTwin, side)!.spec.totalLenMm, 1);
+      const builtSide = buildNacelle3D(baseTwin, side)!;
+      const expectedShellH = builtSide.spec.totalLenMm - builtSide.spec.fwThickMm;
+      expect(maxZ).toBeCloseTo(expectedShellH, 1);
     }
   });
 
@@ -248,6 +250,21 @@ describe('3D-print ready twin nacelle (PLA/PETG, LE-wrapping)', () => {
     const builtDet = buildNacelle3D(baseTwin, 1)!;
     expect(minZ).toBeCloseTo(0, 3);
     expect(maxZ).toBeCloseTo(builtDet.spec.socketDepthMm, 2);
+
+    // Verify flush outer diameter: firewall front flange max radius === nacelle shell front rim radius
+    const maxRadialAtX = (tris: Float32Array, targetX: number) => {
+      let rMax = 0;
+      for (let i = 0; i + 2 < tris.length; i += 3) {
+        if (Math.abs(tris[i] - targetX) < 0.05) {
+          rMax = Math.max(rMax, Math.hypot(tris[i + 1], tris[i + 2]));
+        }
+      }
+      return rMax;
+    };
+    const fwOuterR = maxRadialAtX(builtDet.firewallMount!.localTriangles, 0);
+    const shellOuterR = maxRadialAtX(builtDet.localTriangles, builtDet.spec.fwThickMm);
+    expect(fwOuterR).toBeCloseTo(shellOuterR, 2);
+    expect(builtDet.spec.pitchSlotExtraMm).toBeGreaterThan(0.6);
 
     // Integrated 1-piece mode has firewallMount === null and still builds watertight mesh
     const intCfg: PlaneConfig = {

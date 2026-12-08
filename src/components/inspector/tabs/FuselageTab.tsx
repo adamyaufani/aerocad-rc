@@ -337,8 +337,8 @@ export const FuselageTab: React.FC = () => {
                     <br />
                     {built3d.firewallMount ? (
                       <>
-                        Slot dudukan {built3d.spec.socketDepthMm.toFixed(1)} mm · Kunci sekrup{' '}
-                        <strong>{built3d.spec.retainingScrewLabel}</strong> (4 sisi radial)
+                        Flange rata Ø{Math.round(built3d.spec.noseDiaMm)} mm + 4 lidah masuk {built3d.spec.tongueLenMm.toFixed(1)} mm · Sekrup{' '}
+                        <strong>{built3d.spec.retainingScrewLabel}</strong> (kiri/kanan pivot bulat, atas/bawah slot oval ±{built3d.spec.pitchSlotExtraMm.toFixed(1)} mm untuk angle up/down)
                         <br />
                         Berat: Shell {(built3d.massG - built3d.firewallMount.massG).toFixed(1)} g + Mount{' '}
                         {built3d.firewallMount.massG.toFixed(1)} g = <strong>~{built3d.massG.toFixed(1)} g</strong> / sisi ({(built3d.massG * 2).toFixed(1)} g ×2 {built3d.spec.cfg.filament.toUpperCase()})

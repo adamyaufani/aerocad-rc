@@ -119,8 +119,14 @@ export interface ResolvedNacelle3D {
   retainingScrewDiaMm: number;
   /** Human-readable retaining screw hardware note (e.g. '4× M3×8'). */
   retainingScrewLabel: string;
-  /** Depth of the front socket pocket when firewallStyle === 'detachable' (mm). */
+  /** Actual front firewall flange thickness (mm). */
+  fwThickMm: number;
+  /** Total axial depth of firewall flange + locking tongues (mm). */
   socketDepthMm: number;
+  /** Axial length of the locking tongues inserted inside the nacelle shell (mm). */
+  tongueLenMm: number;
+  /** Half-length of axial oval slot elongation on top/bottom pitch-adjust holes (mm). */
+  pitchSlotExtraMm: number;
 }
 
 /** True when this aircraft uses 3D-printed twin-wing nacelles instead of plywood boxes. */
@@ -190,9 +196,17 @@ export function resolveNacelle3D(cfg: PlaneConfig): ResolvedNacelle3D | null {
   const bodyDiaMm = user.bodyDiaMm && user.bodyDiaMm > 0 ? Math.max(minBodyForWing, user.bodyDiaMm) : autoBodyDia;
 
   const leadMm = base ? base.lead : Math.max(motor.lengthMm * 0.5 + 14, cfg.propulsion.twinLeadMm ?? Math.max(40, esc.lengthMm + firewallMm + 6));
-  const fwTActual = Math.min(firewallMm, Math.max(2.5, leadMm * 0.25));
-  const skirtLen = Math.min(Math.max(8, retainingScrewDiaMm * 2.8), Math.max(6.5, leadMm - fwTActual - 9));
-  const socketDepthMm = firewallStyle === 'detachable' ? fwTActual + skirtLen : fwTActual;
+  const fwThickMm = Math.min(firewallMm, Math.max(2.5, leadMm * 0.25));
+  const rScrewShell = (retainingScrewDiaMm + 0.3) / 2;
+  const maxTongue = Math.max(8.5, leadMm - fwThickMm - 5);
+  const desiredPitchExtra = Math.min(2.2, Math.max(1.4, (noseDiaMm / 2) * 0.095));
+  const desiredTongue = 3.0 + 1.2 + 2 * (rScrewShell + desiredPitchExtra + 0.85) + 1.6;
+  const tongueLenMm = firewallStyle === 'detachable' ? Math.min(maxTongue, Math.max(8.5, desiredTongue)) : 0;
+  const pitchSlotExtraMm =
+    firewallStyle === 'detachable'
+      ? Math.max(0.7, Math.min(desiredPitchExtra, (tongueLenMm - 3.0 - 2.4) / 2 - rScrewShell - 0.75))
+      : 0;
+  const socketDepthMm = firewallStyle === 'detachable' ? fwThickMm + tongueLenMm : fwThickMm;
   const maxAft = Math.max(40, Math.round(st.chord * 1.15));
   const aftFairingMm = Math.min(maxAft, Math.max(20, user.aftFairingMm ?? Math.min(maxAft, Math.round(st.chord * 0.45))));
 
@@ -231,7 +245,10 @@ export function resolveNacelle3D(cfg: PlaneConfig): ResolvedNacelle3D | null {
     mount,
     retainingScrewDiaMm,
     retainingScrewLabel,
+    fwThickMm,
     socketDepthMm,
+    tongueLenMm,
+    pitchSlotExtraMm,
   };
 }
 
@@ -343,7 +360,6 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     filament,
     firewallStyle,
     wallMm,
-    firewallMm,
     noseDiaMm,
     bodyDiaMm,
     aftFairingMm,
@@ -360,7 +376,7 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
   const rNose = noseDiaMm / 2;
   const rBody = bodyDiaMm / 2;
   const lead = spec.leadMm;
-  const fwT = Math.min(firewallMm, Math.max(2.5, lead * (firewallStyle === 'detachable' ? 0.25 : 0.4)));
+  const fwT = spec.fwThickMm;
   const socketDepth = spec.socketDepthMm;
 
   const outerRadiusAt = (x: number) => {
@@ -394,9 +410,78 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
   };
 
   /**
-   * Emit a watertight 2-ring tube band (xA -> xM -> xB) with 4 circular radial through-holes
-   * centered at cardinal indices [0, 12, 24, 36]. Every patch boundary edge matches neighboring
-   * tube quads 1-to-1 (zero T-junctions, guaranteed closed 2-manifold).
+   * Emit a single 12-vertex radial hole patch (4 cols [k-2..k+2] × 2 rows [xA..xM..xB]).
+   * When `ovalExtraHalfX > 0`, elongates the hole axially along X into a stadium/oval slot
+   * so the motor mount can pivot up/down for thrust-angle tuning.
+   */
+  const emitHolePatch = (
+    buf: number[],
+    rAO: P3[], rMO: P3[], rBO: P3[],
+    rAI: P3[], rMI: P3[], rBI: P3[],
+    rO: number, rI: number,
+    k: number, xM: number, patchHalfX: number,
+    holeRad: number, ovalExtraHalfX: number,
+  ) => {
+    const dTh = (Math.PI * 2) / N;
+    const km2 = idx(k - 2), km1 = idx(k - 1), kp1 = idx(k + 1), kp2 = idx(k + 2);
+    const PO: P3[] = [
+      rAO[km2], rMO[km2], rBO[km2],
+      rBO[km1], rBO[k], rBO[kp1], rBO[kp2],
+      rMO[kp2], rAO[kp2],
+      rAO[kp1], rAO[k], rAO[km1],
+    ];
+    const PI: P3[] = [
+      rAI[km2], rMI[km2], rBI[km2],
+      rBI[km1], rBI[k], rBI[kp1], rBI[kp2],
+      rMI[kp2], rAI[kp2],
+      rAI[kp1], rAI[k], rAI[km1],
+    ];
+    const halfArcO = 0.5 * Math.hypot(rMO[kp2][1] - rMO[km2][1], rMO[kp2][2] - rMO[km2][2]);
+    const halfArcI = 0.5 * Math.hypot(rMI[kp2][1] - rMI[km2][1], rMI[kp2][2] - rMI[km2][2]);
+    const safeR = Math.min(holeRad, halfArcI * 0.72, patchHalfX * 0.78);
+    const safeExtraX = Math.max(0, Math.min(ovalExtraHalfX, patchHalfX - safeR - 0.35));
+    const thK = k * dTh;
+    const refCoords: [number, number][] = [
+      [-patchHalfX, -halfArcI],
+      [0, -halfArcI],
+      [patchHalfX, -halfArcI],
+      [patchHalfX, -halfArcI * 0.5],
+      [patchHalfX, 0],
+      [patchHalfX, halfArcI * 0.5],
+      [patchHalfX, halfArcI],
+      [0, halfArcI],
+      [-patchHalfX, halfArcI],
+      [-patchHalfX, halfArcI * 0.5],
+      [-patchHalfX, 0],
+      [-patchHalfX, -halfArcI * 0.5],
+    ];
+    const HO: P3[] = [];
+    const HI: P3[] = [];
+    for (let m = 0; m < 12; m++) {
+      const phi = Math.atan2(refCoords[m][1], refCoords[m][0]);
+      const cPhi = Math.cos(phi);
+      const shiftX = Math.abs(cPhi) < 1e-6 ? 0 : Math.sign(cPhi) * safeExtraX;
+      const hx = xM + shiftX + safeR * cPhi;
+      const ht = safeR * Math.sin(phi);
+      const thO = thK + (ht / Math.max(1, halfArcO)) * (2 * dTh);
+      const thI = thK + (ht / Math.max(1, halfArcI)) * (2 * dTh);
+      const [zO, yO] = profileZY(thO, rO, rO, profile);
+      const [zI, yI] = profileZY(thI, rI, rI, profile);
+      HO.push([hx, yO, zO]);
+      HI.push([hx, yI, zI]);
+    }
+    for (let m = 0; m < 12; m++) {
+      const mn = (m + 1) % 12;
+      pushQuad(buf, PO[m], PO[mn], HO[mn], HO[m]); // Outer wall (outward)
+      pushQuad(buf, PI[m], HI[m], HI[mn], PI[mn]); // Inner wall (inward)
+      pushQuad(buf, HO[m], HO[mn], HI[mn], HI[m]); // Radial screw hole barrel
+    }
+  };
+
+  /**
+   * Emit a watertight 2-ring full-perimeter tube band (xA -> xM -> xB) with 4 radial holes
+   * at cardinal indices [0 (+Z), 12 (+Y), 24 (-Z), 36 (-Y)]. Top & bottom holes can be
+   * elongated into axial oval slots via `topBottomOvalExtraX` for up/down pitch adjustment.
    */
   const emitPerforatedTubeBand = (
     buf: number[],
@@ -406,6 +491,7 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     rO: number,
     rI: number,
     holeRad: number,
+    topBottomOvalExtraX = 0,
   ): { endO: P3[]; endI: P3[] } => {
     const rAO = makeRing(xA, rO), rMO = makeRing(xM, rO), rBO = makeRing(xB, rO);
     const rAI = makeRing(xA, rI), rMI = makeRing(xM, rI), rBI = makeRing(xB, rI);
@@ -425,58 +511,12 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     }
 
     const patchHalfX = (xB - xA) / 2;
-    const dTh = (Math.PI * 2) / N;
     for (const k of centers) {
-      const km2 = idx(k - 2), km1 = idx(k - 1), kp1 = idx(k + 1), kp2 = idx(k + 2);
-      const PO: P3[] = [
-        rAO[km2], rMO[km2], rBO[km2],
-        rBO[km1], rBO[k], rBO[kp1], rBO[kp2],
-        rMO[kp2], rAO[kp2],
-        rAO[kp1], rAO[k], rAO[km1],
-      ];
-      const PI: P3[] = [
-        rAI[km2], rMI[km2], rBI[km2],
-        rBI[km1], rBI[k], rBI[kp1], rBI[kp2],
-        rMI[kp2], rAI[kp2],
-        rAI[kp1], rAI[k], rAI[km1],
-      ];
-      const halfArcO = 0.5 * Math.hypot(rMO[kp2][1] - rMO[km2][1], rMO[kp2][2] - rMO[km2][2]);
-      const halfArcI = 0.5 * Math.hypot(rMI[kp2][1] - rMI[km2][1], rMI[kp2][2] - rMI[km2][2]);
-      const safeR = Math.min(holeRad, halfArcI * 0.72, patchHalfX * 0.78);
-      const thK = k * dTh;
-      const refCoords: [number, number][] = [
-        [-patchHalfX, -halfArcI],
-        [0, -halfArcI],
-        [patchHalfX, -halfArcI],
-        [patchHalfX, -halfArcI * 0.5],
-        [patchHalfX, 0],
-        [patchHalfX, halfArcI * 0.5],
-        [patchHalfX, halfArcI],
-        [0, halfArcI],
-        [-patchHalfX, halfArcI],
-        [-patchHalfX, halfArcI * 0.5],
-        [-patchHalfX, 0],
-        [-patchHalfX, -halfArcI * 0.5],
-      ];
-      const HO: P3[] = [];
-      const HI: P3[] = [];
-      for (let m = 0; m < 12; m++) {
-        const phi = Math.atan2(refCoords[m][1], refCoords[m][0]);
-        const hx = xM + safeR * Math.cos(phi);
-        const ht = safeR * Math.sin(phi);
-        const thO = thK + (ht / Math.max(1, halfArcO)) * (2 * dTh);
-        const thI = thK + (ht / Math.max(1, halfArcI)) * (2 * dTh);
-        const [zO, yO] = profileZY(thO, rO, rO, profile);
-        const [zI, yI] = profileZY(thI, rI, rI, profile);
-        HO.push([hx, yO, zO]);
-        HI.push([hx, yI, zI]);
-      }
-      for (let m = 0; m < 12; m++) {
-        const mn = (m + 1) % 12;
-        pushQuad(buf, PO[m], PO[mn], HO[mn], HO[m]); // Outer wall (outward)
-        pushQuad(buf, PI[m], HI[m], HI[mn], PI[mn]); // Inner wall (inward)
-        pushQuad(buf, HO[m], HO[mn], HI[mn], HI[m]); // Radial screw hole barrel
-      }
+      const isTopOrBottom = k === N / 4 || k === (3 * N) / 4;
+      emitHolePatch(
+        buf, rAO, rMO, rBO, rAI, rMI, rBI, rO, rI, k, xM, patchHalfX,
+        holeRad, isTopOrBottom ? topBottomOvalExtraX : 0,
+      );
     }
     return { endO: rBO, endI: rBI };
   };
@@ -614,86 +654,138 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
 
   if (firewallStyle === 'detachable') {
     // -----------------------------------------------------------------------
-    // 1A. DETACHABLE MODE: Open Socket Shell + Separate Removable Firewall Plug
+    // 1A. DETACHABLE MODE:
+    //   - Separate Firewall Mount (x = 0 .. socketDepth):
+    //       Full-diameter outer flange (r = rNose, flush with nacelle!) + stepped
+    //       centering lip (3 mm) + 4 sculpted locking tongues ("lidah") inserted inside
+    //       the nacelle wall with 4 radial screw pilot holes.
+    //   - Nacelle Shell (x = fwT .. totalLenMm):
+    //       Starts flush behind the firewall flange (r = rNose), with 2 round Left/Right
+    //       pivot screw holes and 2 axially-oval Top/Bottom pitch-adjust screw slots!
     // -----------------------------------------------------------------------
     const screwNom = spec.retainingScrewDiaMm;
     const rScrewShell = (screwNom + 0.3) / 2;
     const rScrewMount = (screwNom - 0.35) / 2;
     const collarWall = Math.max(wallMm + 0.8, 2.2);
-    const skirtWall = Math.max(2.6, screwNom * 0.85);
+    const tongueWall = Math.max(2.6, screwNom * 0.85);
     const slotClear = Math.min(0.6, Math.max(0.15, fitClearanceMm));
 
-    const rSocket = Math.max(8, rNose - collarWall);
-    const rMountO = Math.max(7, rSocket - slotClear);
-    const rMountI = Math.max(5, rMountO - skirtWall);
+    const rShellIn = Math.max(8, rNose - collarWall);
+    const rTongueO = Math.max(7, rShellIn - slotClear);
+    const rTongueI = Math.max(5, rTongueO - tongueWall);
 
-    const skirtLen = Math.max(5, socketDepth - fwT);
-    const xScrew = fwT + skirtLen * 0.5;
-    const patchHalfX = Math.min(skirtLen * 0.42, rScrewShell + 0.85);
+    const lipLen = Math.min(3.0, Math.max(1.8, (socketDepth - fwT) * 0.25));
+    const xLip = fwT + lipLen;
+    const tongueClearLen = Math.max(4.5, socketDepth - xLip);
+    const xScrew = xLip + tongueClearLen * 0.5;
+    const pitchExtra = spec.pitchSlotExtraMm;
+    const patchHalfX = Math.min(tongueClearLen * 0.44, rScrewShell + pitchExtra + 0.75);
     const xA = xScrew - patchHalfX;
     const xB = xScrew + patchHalfX;
 
-    // --- PART A: Nacelle Shell front socket (x = 0 .. socketDepth) ---
-    const ringO0 = makeRing(0, rNose);
-    const ringI0 = makeRing(0, rSocket);
-    // Open front rim annulus at x = 0 (normal = -X, sits flat on Z = 0 build plate)
+    // --- PART A: Nacelle Shell (starts at x = fwT, flush behind firewall flange!) ---
+    const ringO0 = makeRing(fwT, rNose);
+    const ringI0 = makeRing(fwT, rShellIn);
+    // Flat front mating rim at x = fwT (normal = -X, sits flat on Z = 0 when exported!)
     for (let i = 0; i < N; i++) {
       const j = (i + 1) % N;
       pushQuad(tris, ringO0[i], ringO0[j], ringI0[j], ringI0[i]);
     }
     const ringOA = makeRing(xA, rNose);
-    const ringIA = makeRing(xA, rSocket);
+    const ringIA = makeRing(xA, rShellIn);
     emitTubeSegment(tris, ringO0, ringOA, ringI0, ringIA);
 
-    // 4 radial retaining screw clearance holes at x = xScrew
+    // 4 radial screw holes: Left/Right round pivot + Top/Bottom axial OVAL pitch slots!
     const { endO: bandEndO, endI: bandEndI } = emitPerforatedTubeBand(
-      tris, xA, xScrew, xB, rNose, rSocket, rScrewShell,
+      tris, xA, xScrew, xB, rNose, rShellIn, rScrewShell, pitchExtra,
     );
     const ringOSock = makeRing(socketDepth, rNose);
-    const ringISock = makeRing(socketDepth, rSocket);
+    const ringISock = makeRing(socketDepth, rShellIn);
     emitTubeSegment(tris, bandEndO, ringOSock, bandEndI, ringISock);
 
-    // Internal 45° stop shoulder (support-free nose-down) so firewall seats firmly
-    const lipRamp = Math.min(2.0, Math.max(1.0, (lead - socketDepth) * 0.3));
-    const xStopPeak = socketDepth + lipRamp;
-    const xAfterStop = Math.min(lead - 1.5, xStopPeak + lipRamp);
-    const rStopI = Math.max(6, rSocket - 2.0);
-    const rOStopPeak = outerRadiusAt(xStopPeak);
-    const rOAfter = outerRadiusAt(xAfterStop);
-    const rIAfter = Math.max(6, rOAfter - wallMm);
+    // Smooth support-free 45° internal taper from collar wall thickness down to normal shell wall
+    const xTaper = Math.min(lead - 1.5, socketDepth + Math.max(2.0, collarWall - wallMm + 1.5));
+    const rOTaper = outerRadiusAt(xTaper);
+    const rITaper = Math.max(6, rOTaper - wallMm);
+    const ringOTaper = makeRing(xTaper, rOTaper);
+    const ringITaper = makeRing(xTaper, rITaper);
+    emitTubeSegment(tris, ringOSock, ringOTaper, ringISock, ringITaper);
 
-    const ringOStop = makeRing(xStopPeak, rOStopPeak);
-    const ringIStop = makeRing(xStopPeak, rStopI);
-    emitTubeSegment(tris, ringOSock, ringOStop, ringISock, ringIStop);
+    prevO = ringOTaper;
+    prevI = ringITaper;
+    bayStartX = xTaper;
 
-    const ringOAfter = makeRing(xAfterStop, rOAfter);
-    const ringIAfter = makeRing(xAfterStop, rIAfter);
-    emitTubeSegment(tris, ringOStop, ringOAfter, ringIStop, ringIAfter);
-
-    prevO = ringOAfter;
-    prevI = ringIAfter;
-    bayStartX = xAfterStop;
-
-    // --- PART B: Separate Removable Motor Mount Firewall Plug (x = 0 .. socketDepth) ---
+    // --- PART B: Separate Flanged Motor Mount Firewall with 4 Locking Tongues ("lidah") ---
     const fwBuf: number[] = [];
-    const { ringO1: mO1, ringI1: mI1 } = emitFirewallPlate(fwBuf, rMountO, rMountO, rMountI);
-    const mOA = makeRing(xA, rMountO);
-    const mIA = makeRing(xA, rMountI);
-    emitTubeSegment(fwBuf, mO1, mOA, mI1, mIA);
-
-    // 4 matching radial screw pilot holes aligned with the nacelle collar holes
-    const { endO: mBandEndO, endI: mBandEndI } = emitPerforatedTubeBand(
-      fwBuf, xA, xScrew, xB, rMountO, rMountI, rScrewMount,
-    );
-    const mOSock = makeRing(socketDepth, rMountO);
-    const mISock = makeRing(socketDepth, rMountI);
-    emitTubeSegment(fwBuf, mBandEndO, mOSock, mBandEndI, mISock);
-
-    // Rear skirt rim annulus at x = socketDepth (normal = +X)
+    // Front flange has EXACT same outer diameter as nacelle (rNose), inner bore = rTongueI
+    const { ringO1: flangeO1, ringI1: flangeI1 } = emitFirewallPlate(fwBuf, rNose, rNose, rTongueI);
+    const tongueO1 = makeRing(fwT, rTongueO);
+    // Flat step-in shoulder at x = fwT from rNose inward to rTongueO (normal = +X, zero overhangs!)
     for (let i = 0; i < N; i++) {
       const j = (i + 1) % N;
-      pushQuad(fwBuf, mOSock[i], mISock[i], mISock[j], mOSock[j]);
+      pushQuad(fwBuf, flangeO1[i], tongueO1[i], tongueO1[j], flangeO1[j]);
     }
+
+    // 3 mm full-perimeter stepped centering lip (x = fwT .. xLip)
+    const lipO = makeRing(xLip, rTongueO);
+    const lipI = makeRing(xLip, rTongueI);
+    emitTubeSegment(fwBuf, tongueO1, lipO, flangeI1, lipI);
+
+    // 4 sculpted locking tongues at cardinal axes (0°, 90°, 180°, 270°), each spanning [k-3 .. k+3]
+    const centers = [0, N / 4, N / 2, (3 * N) / 4];
+    const tongueCols = new Set<number>();
+    for (const k of centers) {
+      for (let d = -3; d <= 2; d++) tongueCols.add(idx(k + d));
+    }
+    // Cap the 4 open gap arcs at x = xLip (normal = +X)
+    for (let i = 0; i < N; i++) {
+      if (tongueCols.has(i)) continue;
+      const j = (i + 1) % N;
+      pushQuad(fwBuf, lipO[i], lipI[i], lipI[j], lipO[j]);
+    }
+
+    // Rings along the tongue zone (xLip -> xA -> xScrew -> xB -> socketDepth)
+    const tAO = makeRing(xA, rTongueO), tMO = makeRing(xScrew, rTongueO), tBO = makeRing(xB, rTongueO), tEndO = makeRing(socketDepth, rTongueO);
+    const tAI = makeRing(xA, rTongueI), tMI = makeRing(xScrew, rTongueI), tBI = makeRing(xB, rTongueI), tEndI = makeRing(socketDepth, rTongueI);
+
+    const emitTongueSubSpan = (
+      pO: P3[], cO: P3[], pI: P3[], cI: P3[],
+      k: number, skipHoleCols: boolean,
+    ) => {
+      const vL = idx(k - 3);
+      const vR = idx(k + 3);
+      for (let d = -3; d <= 2; d++) {
+        if (skipHoleCols && d >= -2 && d <= 1) continue;
+        const ci = idx(k + d);
+        const cj = (ci + 1) % N;
+        pushQuad(fwBuf, pO[ci], cO[ci], cO[cj], pO[cj]);
+        pushQuad(fwBuf, pI[ci], pI[cj], cI[cj], cI[ci]);
+      }
+      // Close left (vL) and right (vR) side walls of the tongue cleanly
+      pushQuad(fwBuf, pO[vL], pI[vL], cI[vL], cO[vL]);
+      pushQuad(fwBuf, pO[vR], cO[vR], cI[vR], pI[vR]);
+    };
+
+    for (const k of centers) {
+      // Base of tongue: xLip -> xA
+      emitTongueSubSpan(lipO, tAO, lipI, tAI, k, false);
+      // Screw-hole zone: xA -> xScrew -> xB (outer tongue flanks + round pilot hole patch)
+      emitTongueSubSpan(tAO, tMO, tAI, tMI, k, true);
+      emitTongueSubSpan(tMO, tBO, tMI, tBI, k, true);
+      emitHolePatch(
+        fwBuf, tAO, tMO, tBO, tAI, tMI, tBI,
+        rTongueO, rTongueI, k, xScrew, patchHalfX, rScrewMount, 0,
+      );
+      // Tip of tongue: xB -> socketDepth
+      emitTongueSubSpan(tBO, tEndO, tBI, tEndI, k, false);
+      // Rear tip cap of tongue at x = socketDepth (normal = +X)
+      for (let d = -3; d <= 2; d++) {
+        const ci = idx(k + d);
+        const cj = (ci + 1) % N;
+        pushQuad(fwBuf, tEndO[ci], tEndI[ci], tEndI[cj], tEndO[cj]);
+      }
+    }
+
     firewallMountTris = fwBuf;
   } else {
     // -----------------------------------------------------------------------
@@ -876,8 +968,13 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
   return { spec, localTriangles, worldGeometry, volumeMm3, massG, firewallMount };
 }
 
-/** Encode local nacelle/firewall triangles into a Z-up Binary STL (x=0 front face flat on Z=0). */
-function encodeLocalTrianglesToSTL(src: Float32Array, header: string, mirror: boolean): ArrayBuffer {
+/** Encode local nacelle/firewall triangles into a Z-up Binary STL (front rim/face flat on Z=0). */
+function encodeLocalTrianglesToSTL(
+  src: Float32Array,
+  header: string,
+  mirror: boolean,
+  xZeroShift = 0,
+): ArrayBuffer {
   const triCount = Math.floor(src.length / 9);
   const buf = new ArrayBuffer(84 + triCount * 50);
   const view = new DataView(buf);
@@ -888,13 +985,13 @@ function encodeLocalTrianglesToSTL(src: Float32Array, header: string, mirror: bo
   view.setUint32(80, triCount, true);
 
   let offset = 84;
-  // Map local (x=aft, y=up, z=span) -> Slicer Z-up build plate (X = -z, Y = y, Z = x):
-  // det = +1 (preserves outward normals!), front face lies flat on Z = 0!
+  // Map local (x=aft, y=up, z=span) -> Slicer Z-up build plate (X = -z, Y = y, Z = x - xZeroShift):
+  // det = +1 (preserves outward normals!), front mating face lies dead flat on Z = 0!
   for (let i = 0; i + 8 < src.length; i += 9) {
     const sx = mirror ? 1 : -1;
-    let ax = sx * src[i + 2], ay = src[i + 1], az = src[i];
-    let bx = sx * src[i + 5], by = src[i + 4], bz = src[i + 3];
-    let cx = sx * src[i + 8], cy = src[i + 7], cz = src[i + 6];
+    let ax = sx * src[i + 2], ay = src[i + 1], az = src[i] - xZeroShift;
+    let bx = sx * src[i + 5], by = src[i + 4], bz = src[i + 3] - xZeroShift;
+    let cx = sx * src[i + 8], cy = src[i + 7], cz = src[i + 6] - xZeroShift;
     if (mirror) {
       const tx = bx, ty = by, tz = bz;
       bx = cx; by = cy; bz = cz;
@@ -942,17 +1039,18 @@ export function generateNacelle3DSTL(cfg: PlaneConfig, side: 1 | -1): ArrayBuffe
   const sideLabel = side === 1 ? 'R' : 'L';
   const kind = built.spec.cfg.firewallStyle === 'detachable' ? 'Shell' : '1pc';
   const header = `AeroCAD 3D-Print Nacelle ${kind} ${sideLabel} (${built.spec.cfg.filament.toUpperCase()} ${built.spec.cfg.wallMm}mm) ${cfg.name}`;
-  return encodeLocalTrianglesToSTL(built.localTriangles, header, side === -1);
+  const xZeroShift = built.spec.cfg.firewallStyle === 'detachable' ? built.spec.fwThickMm : 0;
+  return encodeLocalTrianglesToSTL(built.localTriangles, header, side === -1, xZeroShift);
 }
 
 /**
- * Generates a print-ready Binary STL for the separate removable motor-mount firewall plug
- * (only when firewallStyle === 'detachable'). Lies flat face-down on Z = 0 with the hollow
- * locking skirt pointing up (+Z) for 100% support-free PLA/PETG printing (print 2× for L & R).
+ * Generates a print-ready Binary STL for the separate flanged motor-mount firewall with 4 locking tongues
+ * (only when firewallStyle === 'detachable'). Lies flat face-down on Z = 0 with the stepped centering
+ * lip and 4 tongues pointing up (+Z) for 100% support-free PLA/PETG printing (print 2× for L & R).
  */
 export function generateNacelleFirewallSTL(cfg: PlaneConfig): ArrayBuffer | null {
   const built = buildNacelle3D(cfg, 1);
   if (!built || !built.firewallMount) return null;
-  const header = `AeroCAD Motor Mount Firewall (${built.spec.cfg.filament.toUpperCase()} ${built.spec.retainingScrewLabel}) ${cfg.name}`;
-  return encodeLocalTrianglesToSTL(built.firewallMount.localTriangles, header, false);
+  const header = `AeroCAD Flanged Motor Mount (${built.spec.cfg.filament.toUpperCase()} ${built.spec.retainingScrewLabel}) ${cfg.name}`;
+  return encodeLocalTrianglesToSTL(built.firewallMount.localTriangles, header, false, 0);
 }
