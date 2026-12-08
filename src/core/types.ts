@@ -175,6 +175,36 @@ export interface BatteryConfig {
   customWeightG: number;
 }
 
+export type NacelleStyle = 'plywood' | 'print3d';
+export type NacelleProfile = 'round' | 'oval' | 'squircle';
+export type PrintFilament = 'pla' | 'petg';
+
+/** Parametric 3D-print-ready twin-motor nacelle (PLA/PETG thin-wall shell wrapping the wing LE). */
+export interface Nacelle3DConfig {
+  /** Cross-section profile: circular, vertical oval, or rounded-square squircle. */
+  profile: NacelleProfile;
+  /** Print filament (PLA 1.24 g/cm³ or PETG 1.27 g/cm³). */
+  filament: PrintFilament;
+  /** Shell wall thickness (mm, 0.8..2.4, default 1.4 for PLA/PETG). */
+  wallMm: number;
+  /** Integrated front firewall plate thickness (mm, 2.5..6, default 4). */
+  firewallMm: number;
+  /** Nose diameter/width at firewall (mm); 0 = auto from motor outer diameter. */
+  noseDiaMm: number;
+  /** Max body diameter/width at wing LE (mm); 0 = auto from airfoil thickness & nose. */
+  bodyDiaMm: number;
+  /** Length of upper/lower wing-wrapping fairing behind the LE (mm). */
+  aftFairingMm: number;
+  /** Airfoil saddle fit clearance (mm, default 0.4). */
+  fitClearanceMm: number;
+  /** Radial front cooling intake slots around motor bolts (0, 2, or 4). */
+  coolingVents: number;
+  /** Motor downthrust angle (degrees, 0..5). */
+  downthrustDeg: number;
+  /** Motor outward sidethrust angle (degrees, 0..5). */
+  outthrustDeg: number;
+}
+
 export interface PropulsionConfig {
   mode: PropulsionMode;
   motorWeightG: number;
@@ -185,6 +215,10 @@ export interface PropulsionConfig {
   twinBodyGapMm?: number;
   /** Twin wing motors: firewall (motor mount face) distance ahead of the wing LE (mm). */
   twinLeadMm?: number;
+  /** Twin wing motors: laser-cut plywood box (default) or watertight 3D-printed PLA/PETG nacelle. */
+  nacelleStyle?: NacelleStyle;
+  /** Parametric overrides for the 3D-printed twin-motor nacelle. */
+  nacelle3d?: Partial<Nacelle3DConfig>;
   edfDiaMm: number;
   escWeightG: number;
   avgCruisePowerW: number;

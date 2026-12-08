@@ -1,4 +1,5 @@
 import { getTwinMotorMount } from '../parts/nacelle';
+import { buildNacelle3D, isPrint3DNacelle } from '../parts/nacelle3d';
 import { getWingJoinTube } from '../geometry/joinTube';
 import type { PlaneConfig } from '../types';
 import { getMaterial } from '../materials/materials';
@@ -128,6 +129,7 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   const flapMassG = flapStock.massG + flapSheet.massG;
   const flapX = flapMassG > 0 ? (flapStock.massG * flapStock.xMm + flapSheet.massG * flapSheet.xMm) / flapMassG : 0;
   const hatch = partsMass(ofKind('wing_servo'));
+  const nac3d = isPrint3DNacelle(cfg) ? buildNacelle3D(cfg, 1) : null;
   const gear = getLandingGear(cfg);
   let gearMassG = 0;
   if (gear) {
@@ -145,6 +147,15 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
       : []),
     ...(hardpoints.massG > 0
       ? [{ id: 'hardpoints', name: `Hardpoint Ply (servo tray / gear plate${ofKind('hardpoint').some((p) => p.id.startsWith('nacelle')) ? ' / nacelle motor' : ''})`, massG: hardpoints.massG, xMm: hardpoints.xMm, category: 'structure' as const }]
+      : []),
+    ...(nac3d
+      ? [{
+          id: 'nacelle_3dprint',
+          name: `Nacelle 3D-Print ×2 (${nac3d.spec.cfg.filament.toUpperCase()} ${nac3d.spec.cfg.wallMm}mm)`,
+          massG: nac3d.massG * 2,
+          xMm: nac3d.spec.xFw + nac3d.spec.leadMm * 0.65,
+          category: 'structure' as const,
+        }]
       : []),
     ...(gear ? [{ id: 'landing_gear', name: `Landing Gear (kawat Ø${gear.wireDia} + roda ${gear.wheelDia}mm)`, massG: gearMassG, xMm: gear.x, category: 'structure' as const }] : []),
     ...(wingStock.massG > 0

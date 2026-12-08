@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { getWingJoinTube } from '../../core/geometry/joinTube';
 import type { ThreeEvent } from '@react-three/fiber';
@@ -25,6 +25,7 @@ import {
 import { RIB_FOIL_POINTS, getBatteryCentreY, getFuseInnerWidth, getBatteryShelfPlan, getLandingGear, getSteeringServoPlan, getTailServoX, getWingServoBays, getWingServoCentres } from '../../core/parts/structuralParts';
 import { getBuildStyle } from '../../core/buildStyle';
 import { getTwinEscBay, getTwinMotorMount } from '../../core/parts/nacelle';
+import { buildNacelle3D, isPrint3DNacelle } from '../../core/parts/nacelle3d';
 import { getLiIonCellLayout } from '../../core/aero/battery';
 import {
   getEscSize,
@@ -287,6 +288,17 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
     return ([-1, 1] as const).map((side) => ({ side, x: m.x, y: m.y, z: side * m.z }));
   }, [cfg]);
   const twinEscBay = useMemo(() => getTwinEscBay(cfg), [cfg]);
+  const print3dNacelles = useMemo(() => {
+    if (!isPrint3DNacelle(cfg)) return [];
+    const left = buildNacelle3D(cfg, -1);
+    const right = buildNacelle3D(cfg, 1);
+    return [left, right].filter((x): x is NonNullable<typeof x> => !!x);
+  }, [cfg]);
+  useEffect(() => {
+    return () => {
+      for (const n of print3dNacelles) n.worldGeometry.dispose();
+    };
+  }, [print3dNacelles]);
 
 
   const cgColor =
@@ -667,9 +679,21 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
       })()}
 
       {cfg.propulsion.mode === 'twin_wing' &&
+        print3dNacelles.map((nac, idx) => (
+          <mesh key={`nac3d_${idx}`} geometry={nac.worldGeometry}>
+            <meshStandardMaterial
+              color={nac.spec.cfg.filament === 'petg' ? '#475569' : '#334155'}
+              roughness={nac.spec.cfg.filament === 'petg' ? 0.32 : 0.48}
+              metalness={0.08}
+            />
+            <Edges threshold={28} color={isLight ? '#0f172a' : '#94a3b8'} />
+          </mesh>
+        ))}
+
+      {cfg.propulsion.mode === 'twin_wing' &&
         twinNacelles.map((nac) => (
           <group key={nac.side} position={[nac.x, nac.y, nac.z]}>
-            {getBuildStyle(cfg) !== 'builtup' && (
+            {getBuildStyle(cfg) !== 'builtup' && !isPrint3DNacelle(cfg) && (
               <mesh rotation={[0, 0, Math.PI / 2]} position={[38, 0, 0]}>
                 <cylinderGeometry args={[16, 14, 76, 16]} />
                 <meshStandardMaterial color={fuseMatSpec.colorHex} roughness={0.5} />

@@ -123,7 +123,7 @@ function holeFitsInPoly(h: PartHole, poly: Vec2[], margin = 1.5): boolean {
 }
 
 export function buildNacelleParts(cfg: PlaneConfig, foil: ReturnType<typeof generateAirfoil>): StructuralPart[] {
-  if (getBuildStyle(cfg) !== 'builtup') return [];
+  if (getBuildStyle(cfg) !== 'builtup' || cfg.propulsion.nacelleStyle === 'print3d') return [];
   const n = getTwinNacelle(cfg);
   if (!n) return [];
   const halfSpan = cfg.wingspan / 2;

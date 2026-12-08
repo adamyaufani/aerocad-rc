@@ -4,10 +4,12 @@ import { PLANE_PRESETS } from '../../store/presets';
 import { applyBuildStyle } from '../buildStyle';
 import { getWingStation3D } from '../geometry/stations';
 import { getEscSize } from '../hardware/componentSizes';
+import { computeWeightAndBalance } from '../aero/weightAndBalance';
 import { computeModel } from '../model';
 import { getTwinEscBay, getTwinMotorMount, getTwinNacelle } from '../parts/nacelle';
+import { buildNacelle3D, generateNacelle3DSTL } from '../parts/nacelle3d';
 import { SLOT_CLEARANCE_MM } from '../parts/types';
-import type { PlaneConfig } from '../types';
+import type { NacelleProfile, PlaneConfig } from '../types';
 
 /** World y of the firewall slot edges at the slot's back face, per nacelle side plate (right wing). */
 function slotEdges(cfg: PlaneConfig) {
@@ -99,4 +101,101 @@ describe('twin nacelle', () => {
       expect(bay.bayHeightMm).toBeGreaterThanOrEqual(esc.thickMm + 8);
     });
   }
+});
+
+describe('3D-print ready twin nacelle (PLA/PETG, LE-wrapping)', () => {
+  /** Quantized edge-manifold check: every directed edge (a->b) must have an exact opposite twin (b->a). */
+  function countNonManifoldEdges(tris: Float32Array): number {
+    const key = (x: number, y: number, z: number) => `${Math.round(x * 1000)},${Math.round(y * 1000)},${Math.round(z * 1000)}`;
+    const directed = new Map<string, number>();
+    const addEdge = (a: string, b: string) => {
+      if (a === b) return;
+      const k = `${a}|${b}`;
+      directed.set(k, (directed.get(k) ?? 0) + 1);
+    };
+    for (let i = 0; i + 8 < tris.length; i += 9) {
+      const a = key(tris[i], tris[i + 1], tris[i + 2]);
+      const b = key(tris[i + 3], tris[i + 4], tris[i + 5]);
+      const c = key(tris[i + 6], tris[i + 7], tris[i + 8]);
+      addEdge(a, b);
+      addEdge(b, c);
+      addEdge(c, a);
+    }
+    let bad = 0;
+    for (const [k, cnt] of directed) {
+      const [a, b] = k.split('|');
+      const rev = directed.get(`${b}|${a}`) ?? 0;
+      if (cnt !== 1 || rev !== 1) bad++;
+    }
+    return bad;
+  }
+
+  const baseTwin: PlaneConfig = applyBuildStyle(
+    {
+      ...PLANE_PRESETS.twin_motor.config,
+      propulsion: {
+        ...PLANE_PRESETS.twin_motor.config.propulsion,
+        mode: 'twin_wing',
+        nacelleStyle: 'print3d',
+        nacelle3d: { profile: 'round', filament: 'pla', wallMm: 1.4, firewallMm: 4.0, coolingVents: 4 },
+      },
+    },
+    'builtup',
+  );
+
+  for (const profile of ['round', 'oval', 'squircle'] as NacelleProfile[]) {
+    it(`builds a 100% watertight closed 2-manifold mesh for profile=${profile}`, () => {
+      const cfg: PlaneConfig = {
+        ...baseTwin,
+        propulsion: { ...baseTwin.propulsion, nacelle3d: { ...baseTwin.propulsion.nacelle3d, profile } },
+      };
+      const built = buildNacelle3D(cfg, 1)!;
+      expect(built).not.toBeNull();
+      expect(built.localTriangles.length).toBeGreaterThan(900);
+      expect(countNonManifoldEdges(built.localTriangles)).toBe(0);
+      expect(built.volumeMm3).toBeGreaterThan(5000);
+      expect(built.massG).toBeGreaterThan(6);
+      expect(built.massG).toBeLessThan(120);
+    });
+  }
+
+  it('bypasses plywood nacelle sheets, adds PLA/PETG mass to W&B, and emits upright Z=0 Binary STL', () => {
+    const model = computeModel(baseTwin);
+    expect(model.parts.some((p) => p.id.startsWith('nacelle_'))).toBe(false);
+
+    const wb = computeWeightAndBalance(baseTwin);
+    const nacItem = wb.items.find((it) => it.id === 'nacelle_3dprint');
+    expect(nacItem).toBeDefined();
+    expect(nacItem!.massG).toBeGreaterThan(12);
+
+    // PETG should be slightly heavier than PLA for identical geometry
+    const petgCfg: PlaneConfig = {
+      ...baseTwin,
+      propulsion: { ...baseTwin.propulsion, nacelle3d: { ...baseTwin.propulsion.nacelle3d, filament: 'petg' } },
+    };
+    expect(buildNacelle3D(petgCfg, 1)!.massG).toBeGreaterThan(buildNacelle3D(baseTwin, 1)!.massG);
+
+    for (const side of [-1, 1] as const) {
+      const stl = generateNacelle3DSTL(baseTwin, side)!;
+      expect(stl).not.toBeNull();
+      const view = new DataView(stl);
+      const triCount = view.getUint32(80, true);
+      expect(stl.byteLength).toBe(84 + triCount * 50);
+      expect(triCount).toBeGreaterThan(500);
+
+      // Verify firewall sits flat on build plate Z = 0 and grows upward along +Z
+      let minZ = Infinity;
+      let maxZ = -Infinity;
+      for (let t = 0; t < triCount; t++) {
+        const baseOff = 84 + t * 50 + 12; // skip normal (12 bytes)
+        for (let v = 0; v < 3; v++) {
+          const z = view.getFloat32(baseOff + v * 12 + 8, true);
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+      expect(minZ).toBeCloseTo(0, 3);
+      expect(maxZ).toBeCloseTo(buildNacelle3D(baseTwin, side)!.spec.totalLenMm, 1);
+    }
+  });
 });

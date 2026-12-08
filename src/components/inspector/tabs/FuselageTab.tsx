@@ -3,11 +3,12 @@ import { getMotorSize } from '../../../core/hardware/componentSizes';
 import { getEffectiveVStabTip, getFinSweepDeg, getTailType, getVTailAngleDeg } from '../../../core/geometry/tailPlanform';
 import { getAutoMotorBoxMm, getCessnaStations, getTailTaperSide, isCessnaKit, setCessnaNoseLength, setWingNoseReach } from '../../../core/geometry/fuselageShape';
 import { isTaillessWing } from '../../../store/presets';
-import type { PropulsionMode } from '../../../core/types';
+import type { Nacelle3DConfig, NacelleProfile, NacelleStyle, PrintFilament, PropulsionMode } from '../../../core/types';
 import { SliderControl } from '../controls';
 import { getBuildStyle } from '../../../core/buildStyle';
 import { getLandingGear } from '../../../core/parts/structuralParts';
 import { getTwinNacelle } from '../../../core/parts/nacelle';
+import { buildNacelle3D, DEFAULT_NACELLE_3D, generateNacelle3DSTL } from '../../../core/parts/nacelle3d';
 import { usePlaneStore } from '../../../store/usePlaneStore';
 
 export const FuselageTab: React.FC = () => {
@@ -165,14 +166,147 @@ export const FuselageTab: React.FC = () => {
           // Effective (clamped, nudged clear of the ribs) nacelle position, in mm from the body side / LE
           const n = getTwinNacelle(cfg);
           if (!n) return null;
+          const nacStyle: NacelleStyle = cfg.propulsion.nacelleStyle ?? 'plywood';
+          const n3dUser = cfg.propulsion.nacelle3d ?? {};
+          const updateN3d = (patch: Partial<Nacelle3DConfig>) =>
+            updatePropulsion({ nacelle3d: { ...n3dUser, ...patch } });
+          const built3d = nacStyle === 'print3d' ? buildNacelle3D(cfg, 1) : null;
+          const downloadNacelleStl = (side: 1 | -1) => {
+            const buf = generateNacelle3DSTL(cfg, side);
+            if (!buf) return;
+            const blob = new Blob([buf], { type: 'application/octet-stream' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const slug = cfg.name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+            a.href = url;
+            a.download = `${slug}_nacelle_${side === -1 ? 'kiri' : 'kanan'}_${(n3dUser.filament ?? DEFAULT_NACELLE_3D.filament).toLowerCase()}.stl`;
+            a.click();
+            URL.revokeObjectURL(url);
+          };
           return (
             <>
+              <div className="select-row">
+                <label>Konstruksi Nacelle</label>
+                <div className="pill-group" style={{ width: 185 }}>
+                  {(
+                    [
+                      ['plywood', 'Plywood Box'],
+                      ['print3d', '3D Print (STL)'],
+                    ] as const
+                  ).map(([val, lbl]) => (
+                    <button
+                      key={val}
+                      className={`pill-btn ${nacStyle === val ? 'active' : ''}`}
+                      onClick={() => updatePropulsion({ nacelleStyle: val })}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <SliderControl label="Nacelle: Jarak dari Body (tengah motor)" value={Math.round(n.bodyGap)} min={Math.ceil(cfg.propulsion.propDiaMm / 2 + 12)} max={Math.round(cfg.wingspan * 0.35)} step={5} unit=" mm" onChange={(v) => updatePropulsion({ twinBodyGapMm: v })} />
               <SliderControl label="Nacelle: Firewall di depan LE" value={Math.round(n.lead)} min={Math.ceil(n.motor.lengthMm * 0.5 + 10)} max={Math.round(cfg.rootChord * 0.8)} step={5} unit=" mm" onChange={(v) => updatePropulsion({ twinLeadMm: v })} />
-              {getBuildStyle(cfg) === 'builtup' && (
-                <div style={{ fontSize: 10.5, opacity: 0.7, margin: '-2px 0 8px' }}>
-                  Box ply {n.gap} mm (lebar dalam) mengikuti motor {n.motor.className}: 2 plat crutch samping mengunci ke LE stock &amp; main spar, firewall ber-tab, lantai ventilasi ESC &amp; hatch atas ESC bermagnet di depan LE.
+              {nacStyle === 'print3d' && built3d ? (
+                <div
+                  style={{
+                    border: '1px solid var(--border-subtle)',
+                    borderRadius: 6,
+                    padding: '8px 9px',
+                    margin: '4px 0 10px',
+                    background: 'rgba(148, 163, 184, 0.06)',
+                  }}
+                >
+                  <div style={{ fontSize: 11, fontWeight: 600, marginBottom: 6, color: 'var(--text-primary)' }}>
+                    Nacelle 3D-Print Parametrik (Bungkus LE)
+                  </div>
+                  <div className="select-row">
+                    <label>Filamen</label>
+                    <div className="pill-group" style={{ width: 150 }}>
+                      {(['pla', 'petg'] as PrintFilament[]).map((f) => (
+                        <button
+                          key={f}
+                          className={`pill-btn ${built3d.spec.cfg.filament === f ? 'active' : ''}`}
+                          onClick={() => updateN3d({ filament: f })}
+                        >
+                          {f.toUpperCase()}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="select-row">
+                    <label>Profil Penampang</label>
+                    <div className="pill-group" style={{ width: 185 }}>
+                      {(
+                        [
+                          ['round', 'Bulat'],
+                          ['oval', 'Oval'],
+                          ['squircle', 'Squircle'],
+                        ] as [NacelleProfile, string][]
+                      ).map(([p, lbl]) => (
+                        <button
+                          key={p}
+                          className={`pill-btn ${built3d.spec.cfg.profile === p ? 'active' : ''}`}
+                          onClick={() => updateN3d({ profile: p })}
+                        >
+                          {lbl}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <SliderControl label="Tebal Dinding (Wall)" value={built3d.spec.cfg.wallMm} min={0.8} max={2.4} step={0.2} unit=" mm" onChange={(v) => updateN3d({ wallMm: v })} />
+                  <SliderControl label="Tebal Firewall Depan" value={built3d.spec.cfg.firewallMm} min={2.5} max={6.0} step={0.5} unit=" mm" onChange={(v) => updateN3d({ firewallMm: v })} />
+                  <SliderControl label="Diameter Nose (0 = Auto)" value={n3dUser.noseDiaMm ?? 0} min={0} max={90} step={2} unit=" mm" onChange={(v) => updateN3d({ noseDiaMm: v })} />
+                  <SliderControl label="Diameter Body LE (0 = Auto)" value={n3dUser.bodyDiaMm ?? 0} min={0} max={110} step={2} unit=" mm" onChange={(v) => updateN3d({ bodyDiaMm: v })} />
+                  <SliderControl label="Panjang Fairing Bungkus LE" value={built3d.spec.cfg.aftFairingMm} min={25} max={Math.max(40, Math.round(built3d.spec.wingChordMm * 0.72))} step={5} unit=" mm" onChange={(v) => updateN3d({ aftFairingMm: v })} />
+                  <SliderControl label="Clearance Dudukan Airfoil" value={built3d.spec.cfg.fitClearanceMm} min={0.1} max={1.2} step={0.1} unit=" mm" onChange={(v) => updateN3d({ fitClearanceMm: v })} />
+                  <div className="select-row">
+                    <label>Ventilasi Pendingin</label>
+                    <div className="pill-group" style={{ width: 140 }}>
+                      {[0, 2, 4].map((vc) => (
+                        <button
+                          key={vc}
+                          className={`pill-btn ${built3d.spec.cfg.coolingVents === vc ? 'active' : ''}`}
+                          onClick={() => updateN3d({ coolingVents: vc })}
+                        >
+                          {vc === 0 ? 'Off' : `${vc}×`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <SliderControl label="Downthrust Motor" value={built3d.spec.cfg.downthrustDeg} min={-2} max={6} step={0.5} unit="°" onChange={(v) => updateN3d({ downthrustDeg: v })} />
+                  <SliderControl label="Out-thrust Motor" value={built3d.spec.cfg.outthrustDeg} min={0} max={5} step={0.5} unit="°" onChange={(v) => updateN3d({ outthrustDeg: v })} />
+                  <div className="mono" style={{ fontSize: 10.5, color: 'var(--text-secondary)', margin: '4px 0 8px', lineHeight: 1.4 }}>
+                    Nose Ø{Math.round(built3d.spec.noseDiaMm)} → Body Ø{Math.round(built3d.spec.bodyDiaMm)} mm · Panjang {Math.round(built3d.spec.totalLenMm)} mm
+                    <br />
+                    Estimasi berat: ~{built3d.massG.toFixed(1)} g / sisi ({(built3d.massG * 2).toFixed(1)} g ×2 {built3d.spec.cfg.filament.toUpperCase()})
+                    <br />
+                    Orientasi STL: firewall datar di Z=0 (siap cetak tanpa support)
+                  </div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button
+                      type="button"
+                      className="pill-btn active"
+                      style={{ flex: 1, padding: '6px 8px', fontSize: 11 }}
+                      onClick={() => downloadNacelleStl(-1)}
+                    >
+                      ⬇ STL Nacelle Kiri
+                    </button>
+                    <button
+                      type="button"
+                      className="pill-btn active"
+                      style={{ flex: 1, padding: '6px 8px', fontSize: 11 }}
+                      onClick={() => downloadNacelleStl(1)}
+                    >
+                      ⬇ STL Nacelle Kanan
+                    </button>
+                  </div>
                 </div>
+              ) : (
+                getBuildStyle(cfg) === 'builtup' && (
+                  <div style={{ fontSize: 10.5, opacity: 0.7, margin: '-2px 0 8px' }}>
+                    Box ply {n.gap} mm (lebar dalam) mengikuti motor {n.motor.className}: 2 plat crutch samping mengunci ke LE stock &amp; main spar, firewall ber-tab, lantai ventilasi ESC &amp; hatch atas ESC bermagnet di depan LE.
+                  </div>
+                )
               )}
             </>
           );
