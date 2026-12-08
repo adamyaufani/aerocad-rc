@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { getMaterial } from '../materials/materials';
-import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
+import { generateWingAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getWingStation3D, getWingletStation, wingletCorners, wingletProfile } from '../geometry/stations';
 import { X, Y, Z, frame } from './frames';
 import { clipToBox, offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll, unionPolygons } from './clipper';
@@ -68,7 +68,7 @@ export function buildWinglets(cfg: PlaneConfig, ribs: StructuralPart[]): { wingl
     }
 
     // Two dowel pins along the airfoil mean line inside the tab, clear of the rib's other holes
-    const foil = generateAirfoil(cfg.airfoil, RIB_FOIL_POINTS);
+    const foil = generateWingAirfoil(cfg, RIB_FOIL_POINTS);
     const d = WINGLET_PIN_DIA + SLOT_CLEARANCE_MM;
     const ok: PartHole[] = [];
     for (let k = 0; k <= 24; k++) {
@@ -112,7 +112,7 @@ export function buildWinglets(cfg: PlaneConfig, ribs: StructuralPart[]): { wingl
   // Lightening openings above the wing's top surface: the outline inset by the frame, split by bars
   // raked like the winglet's leading and trailing edges
   if (getMaterial(material).process === 'laser') {
-    const foil = generateAirfoil(cfg.airfoil, RIB_FOIL_POINTS);
+    const foil = generateWingAirfoil(cfg, RIB_FOIL_POINTS);
     const yTop = st.yBase + Math.max(...foil.upper.map(([, y]) => y)) * st.chord + LIGHT_FRAME_MM;
     const yMax = Math.max(...profile.map(([, y]) => y));
     let pieces: Vec2[][] = [clipToBox(offsetPolygonRobust(profile, -LIGHT_FRAME_MM), -1e4, 1e4, yTop, 1e4)].filter((p) => p.length >= 3);

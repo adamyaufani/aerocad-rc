@@ -1,5 +1,5 @@
 import type { PlaneConfig } from '../types';
-import { generateAirfoil } from '../airfoil/naca';
+import { generateWingAirfoil } from '../airfoil/naca';
 import { getBuildStyle } from '../buildStyle';
 import { getMotorSize } from '../hardware/componentSizes';
 import { getFinRootLeX } from './tailPlanform';
@@ -141,7 +141,7 @@ function wingRootEnvelope(cfg: PlaneConfig): RootEnvelope | null {
     const xLE = cfg.wingOffsetX + cfg.sweepMm * u;
     const yBase = yWing + z * Math.tan((cfg.dihedralDeg * Math.PI) / 180);
     const tw = (cfg.washoutDeg * u * Math.PI) / 180;
-    const foil = generateAirfoil(cfg.airfoil, 40);
+    const foil = generateWingAirfoil(cfg, 40);
     const side = cfg.wingMount === 'high' ? 'top' : 'bottom';
     const pts = (side === 'top' ? foil.upper : foil.lower)
       .map(([fx, fy]): [number, number] => {

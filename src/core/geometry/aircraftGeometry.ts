@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { getMaterial } from '../materials/materials';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PlaneConfig } from '../types';
-import { generateAirfoil, getAirfoilMidAndHeightAt, type AirfoilProfile } from '../airfoil/naca';
+import { generateAirfoil, generateWingAirfoil, getAirfoilMidAndHeightAt, type AirfoilProfile } from '../airfoil/naca';
 import { getFormerStationsX, getFuseDimsAtX, getFuselagePodLength, getWingFairingXs } from './fuselageShape';
 import {
   TWIN_BOOM_RADIUS,
@@ -190,7 +190,7 @@ export function buildAircraftMeshes(
   stress: WingStressResult | null,
   applyFlex: boolean
 ): AircraftMeshes {
-  const foil = generateAirfoil(cfg.airfoil, 40);
+  const foil = generateWingAirfoil(cfg, 40);
   const foilSym = generateAirfoil('0012', 24);
 
   const wingSkinPos: number[] = [];

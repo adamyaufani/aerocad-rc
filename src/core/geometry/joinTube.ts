@@ -1,5 +1,5 @@
 import type { PlaneConfig } from '../types';
-import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
+import { generateWingAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getBuildStyle } from '../buildStyle';
 import { getMaterial } from '../materials/materials';
 import { resolvePartSpec } from '../parts/overrides';
@@ -47,7 +47,7 @@ export function getWingJoinTube(cfg: PlaneConfig) {
   const st = (z: number) => getWingStation3D(cfg, z / half, 1, null, false);
   const sparX = (sp: (typeof through)[number], z: number) => st(z).xLE + (sp.posPercent / 100) * st(z).chord;
   const clr = (sp: (typeof through)[number]) => sp.sizeMm / 2 + hole / 2 + SPAR_WEB_MM;
-  const foil = generateAirfoil(cfg.airfoil, 60);
+  const foil = generateWingAirfoil(cfg, 60);
   const fits = (x: number) =>
     ribs.every((z) => {
       const s = st(z);
@@ -130,7 +130,7 @@ export function getTubeLock(cfg: PlaneConfig) {
   const x = jt.plateXs[1] + jt.t / 2 + t / 2 + 0.3;
   const half = cfg.wingspan / 2;
   const ribZs = wingRibUs(cfg).map((u) => u * half);
-  const foil = generateAirfoil(cfg.airfoil, 60);
+  const foil = generateWingAirfoil(cfg, 60);
   // Level tab at the tube's height, as tall as R0 and R1 allow (2.5 mm of rib left above and below)
   let hMax = Infinity;
   for (const z of ribZs.slice(0, 2)) {

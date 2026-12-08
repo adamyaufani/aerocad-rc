@@ -313,6 +313,8 @@ export interface PlaneConfig {
 
   // Wing
   airfoil: AirfoilId;
+  /** Optional custom airfoil max thickness (% of chord, 5..22). Undefined uses the airfoil's native thickness. */
+  airfoilThicknessPct?: number;
   wingspan: number;
   rootChord: number;
   tipChord: number;

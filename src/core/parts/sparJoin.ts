@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { PlaneConfig, SparConfig } from '../types';
-import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
+import { generateWingAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getBuildStyle } from '../buildStyle';
 import { isV2BoxKit } from '../geometry/fuselageShape';
 import { getMaterial } from '../materials/materials';
@@ -26,7 +26,7 @@ export function getSparJoin(cfg: PlaneConfig) {
   if (!ts || getWingRootU(cfg) <= 0) return null;
   const main = cfg.spars.find((s) => s.enabled && s.id === 'main' && s.shape === 'round' && s.material === 'carbon_tube');
   if (!main) return null;
-  const foil = generateAirfoil(cfg.airfoil, RIB_FOIL_POINTS);
+  const foil = generateWingAirfoil(cfg, RIB_FOIL_POINTS);
   const fx = main.posPercent / 100;
   const st = getWingStation3D(cfg, 0, 1, null, false);
   const af = getAirfoilMidAndHeightAt(foil, fx);

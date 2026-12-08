@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
-import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
+import { generateWingAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getBuildStyle } from '../buildStyle';
 import { getMaterial } from '../materials/materials';
 import { getEscSize, getMotorSize } from '../hardware/componentSizes';
@@ -68,7 +68,7 @@ export function getTwinMotorMount(cfg: PlaneConfig): { x: number; y: number; z: 
   const n = getTwinNacelle(cfg);
   if (!n) return null;
   const st = getWingStation3D(cfg, n.zc / (cfg.wingspan / 2), 1, null, false);
-  const foil = generateAirfoil(cfg.airfoil, RIB_FOIL_POINTS);
+  const foil = generateWingAirfoil(cfg, RIB_FOIL_POINTS);
   // Thrust line at the nacelle centre's chord line near the nose; straight ahead in world X
   const yc = getAirfoilMidAndHeightAt(foil, 0.1).midZ * st.chord;
   const p = new THREE.Vector3(0, yc, 0).applyMatrix4(ribMatrix(st));
@@ -122,7 +122,7 @@ function holeFitsInPoly(h: PartHole, poly: Vec2[], margin = 1.5): boolean {
   return pts.every((p) => pointInPoly(p, poly));
 }
 
-export function buildNacelleParts(cfg: PlaneConfig, foil: ReturnType<typeof generateAirfoil>): StructuralPart[] {
+export function buildNacelleParts(cfg: PlaneConfig, foil: ReturnType<typeof generateWingAirfoil>): StructuralPart[] {
   if (getBuildStyle(cfg) !== 'builtup' || cfg.propulsion.nacelleStyle === 'print3d') return [];
   const n = getTwinNacelle(cfg);
   if (!n) return [];

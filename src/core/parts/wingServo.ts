@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
-import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
+import { generateWingAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { getControlSurfaceSpanU, getFlapSpanU, getWingRibU, getWingStation3D } from '../geometry/stations';
 import { getServoSize, type BoxSize } from '../hardware/componentSizes';
@@ -98,7 +98,7 @@ function computeBay(cfg: PlaneConfig, kind: WingServoBay['kind'], uReq: number, 
   const uc = (us[k] + us[k + 1]) / 2;
   const bayWidthMm = (us[k + 1] - us[k]) * half - (ribThick(cfg, k) + ribThick(cfg, k + 1)) / 2;
 
-  const foil = generateAirfoil(cfg.airfoil, RIB_FOIL_POINTS);
+  const foil = generateWingAirfoil(cfg, RIB_FOIL_POINTS);
   const st = getWingStation3D(cfg, uc, 1, null, false);
   const c = st.chord;
   const lower = foil.lower.map(([x, y]) => [x * c, y * c] as Vec2);
@@ -184,7 +184,7 @@ interface BaySeat {
  * Returns the world frame of that plane: u = span (toward +Z), v = world X, w = up, origin at x = 0.
  */
 function bayFrame(cfg: PlaneConfig, bay: WingServoBay, side: 1 | -1) {
-  const foil = generateAirfoil(cfg.airfoil, RIB_FOIL_POINTS);
+  const foil = generateWingAirfoil(cfg, RIB_FOIL_POINTS);
   const halfRibs = Math.max(1, Math.floor((cfg.ribCount - 1) / 2));
   const stC = getWingStation3D(cfg, bay.uc, side, null, false);
   const [cb0, cb1] = bearerChords(bay, stC.chord);

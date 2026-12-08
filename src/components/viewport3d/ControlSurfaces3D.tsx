@@ -3,7 +3,7 @@ import { FLAP_MAX_DEG } from '../../core/aero/aerodynamics';
 import * as THREE from 'three';
 import { Edges } from '@react-three/drei';
 import { usePlaneStore } from '../../store/usePlaneStore';
-import { generateAirfoil, getAirfoilMidAndHeightAt } from '../../core/airfoil/naca';
+import { generateWingAirfoil, getAirfoilMidAndHeightAt } from '../../core/airfoil/naca';
 import { airfoilPointToWorld, getWingStation3D } from '../../core/geometry/aircraftGeometry';
 import { getWingSurfaceZones } from '../../core/geometry/stations';
 import { getTailFrame, getTailHinges } from '../../core/geometry/tailPlanform';
@@ -134,7 +134,10 @@ export const ControlSurfaces3D: React.FC<{ stress: WingStressResult; applyFlex: 
 }) => {
   const cfg = usePlaneStore((s) => s.config);
   const { roll, pitch, yaw, flap } = usePlaneStore((s) => s.controlInput);
-  const foil = useMemo(() => generateAirfoil(cfg.airfoil, 18), [cfg.airfoil]);
+  const foil = useMemo(
+    () => generateWingAirfoil({ airfoil: cfg.airfoil, airfoilThicknessPct: cfg.airfoilThicknessPct }, 18),
+    [cfg.airfoil, cfg.airfoilThicknessPct],
+  );
 
   const anyActive = Math.abs(roll) > 0.01 || Math.abs(pitch) > 0.01 || Math.abs(yaw) > 0.01 || flap > 0.01;
   // Only render the 3D flap geometry when deflected (or always show subtle flaps when any control is moved)

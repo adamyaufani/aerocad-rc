@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Nacelle3DConfig, NacelleMountPattern, NacelleProfile, PlaneConfig, PrintFilament } from '../types';
-import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
+import { generateWingAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getEscSize, getMotorSize } from '../hardware/componentSizes';
 import { getWingRootU, getWingStation3D } from '../geometry/stations';
 import { ribMatrix } from './frames';
@@ -125,7 +125,7 @@ export function resolveNacelle3D(cfg: PlaneConfig): ResolvedNacelle3D | null {
   const zc = base ? base.zc : Math.min(halfSpan * 0.85, Math.max(zRoot + cfg.propulsion.propDiaMm / 2 + 12, cfg.propulsion.twinSpanRatio * halfSpan));
   const u = Math.min(0.95, zc / halfSpan);
   const st = getWingStation3D(cfg, u, 1, null, false);
-  const foil = generateAirfoil(cfg.airfoil, 32);
+  const foil = generateWingAirfoil(cfg, 32);
 
   // Measure actual airfoil max thickness at nacelle station
   let maxThickFrac = 0.12;
@@ -281,7 +281,7 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
   if (!spec) return null;
 
   const { profile, filament, wallMm, firewallMm, noseDiaMm, bodyDiaMm, aftFairingMm, fitClearanceMm, coolingVents } = spec.cfg;
-  const foil = generateAirfoil(cfg.airfoil, 32);
+  const foil = generateWingAirfoil(cfg, 32);
 
   // N must be divisible by 4 so indices 0 (+Z) and N/2 (-Z) sit exactly on the horizontal equator!
   const N = 48;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
-import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
+import { generateWingAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { getCessnaStations, getFormerStationsX, getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
 import { getFormerPoly2D, getWingRibU, getWingRootU, getWingStation3D, getWingSurfaceZones } from '../geometry/stations';
@@ -37,7 +37,7 @@ export function buildStickParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): 
   const stock = getWingStock(cfg);
 
   if (stock) {
-    const foil = generateAirfoil(cfg.airfoil, RIB_FOIL_POINTS);
+    const foil = generateWingAirfoil(cfg, RIB_FOIL_POINTS);
     const halfRibs = Math.max(1, Math.floor((cfg.ribCount - 1) / 2));
     const throughFuse = getWingRootU(cfg) > 0;
     const us = Array.from({ length: halfRibs + 1 }, (_, i) => getWingRibU(cfg, i, halfRibs));
@@ -339,7 +339,7 @@ function elevatorJoinerStick(cfg: PlaneConfig): StickPart | null {
  * the side wall, 6 mm into the fuselage.
  */
 function wingPinStick(cfg: PlaneConfig): StickPart | null {
-  const pin = getWingPin(cfg, generateAirfoil(cfg.airfoil, RIB_FOIL_POINTS));
+  const pin = getWingPin(cfg, generateWingAirfoil(cfg, RIB_FOIL_POINTS));
   if (!pin) return null;
   const r = pin.dia / 2;
   return {
@@ -376,7 +376,7 @@ function wingPinStick(cfg: PlaneConfig): StickPart | null {
  */
 export function getWingStrutGeometry(cfg: PlaneConfig) {
   if (!cfg.wingStruts || cfg.wingMount !== 'high') return null;
-  const foil = generateAirfoil(cfg.airfoil, RIB_FOIL_POINTS);
+  const foil = generateWingAirfoil(cfg, RIB_FOIL_POINTS);
   const root = getWingStation3D(cfg, 0, 1, null, false);
   const xFit = root.xLE + root.chord * 0.38;
   const dims = getFuseDimsAtX(cfg, xFit);

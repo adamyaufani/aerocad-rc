@@ -1,6 +1,6 @@
 import type { PlaneConfig } from '../types';
 import { getFlapSpanU } from '../geometry/stations';
-import { AIRFOIL_META } from '../airfoil/naca';
+import { getEffectiveAirfoilMeta } from '../airfoil/naca';
 import type { WeightBalanceResult } from './weightAndBalance';
 
 export interface SpanAeroSample {
@@ -42,7 +42,7 @@ const AIR_NU = 1.48e-5; // kinematic viscosity m^2/s
 export const FLAP_MAX_DEG = 40;
 
 export function solveAerodynamics(cfg: PlaneConfig, wb: WeightBalanceResult): AeroSimResult {
-  const foil = AIRFOIL_META[cfg.airfoil];
+  const foil = getEffectiveAirfoilMeta(cfg);
   const AR = Math.max(1.5, wb.aspectRatio);
   const bM = cfg.wingspan / 1000;
   const sM2 = wb.wingAreaDm2 / 100;

@@ -1,4 +1,4 @@
-import { generateAirfoil } from '../airfoil/naca';
+import { generateWingAirfoil } from '../airfoil/naca';
 import { applySketchCutouts } from '../sketch';
 import { overrideKey, resolvePartSpec } from './overrides';
 import type { PlaneConfig } from '../types';
@@ -17,7 +17,7 @@ import { buildWingParts } from './wing';
  * so callers have one import site. Each builder lives in its own module next to this file.
  */
 export function buildStructuralParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): StructuralPart[] {
-  const foil = generateAirfoil(cfg.airfoil, RIB_FOIL_POINTS);
+  const foil = generateWingAirfoil(cfg, RIB_FOIL_POINTS);
   const wing = buildWingParts(cfg, foil, opts.stress ?? null, opts.applyFlex ?? false);
   // Winglets seat on a rib: they add their dowel-pin holes to it
   const wl = buildWinglets(cfg, wing.ribs);

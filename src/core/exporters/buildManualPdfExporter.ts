@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
-import { AIRFOIL_META } from '../airfoil/naca';
+import { getEffectiveAirfoilMeta } from '../airfoil/naca';
 import type { WeightBalanceResult } from '../aero/weightAndBalance';
 import { getFormerStationsX, getFuselagePodLength } from '../geometry/fuselageShape';
 import { getTailFrame } from '../geometry/tailPlanform';
@@ -102,7 +102,7 @@ export async function generateBuildManualPDF(
   const blue = rgb(0.14, 0.38, 0.78);
   const fillSoft = rgb(0.96, 0.97, 0.99);
 
-  const foil = AIRFOIL_META[cfg.airfoil];
+  const foil = getEffectiveAirfoilMeta(cfg);
   const layout = build2DCuttingLayout(cfg);
   const { parts, sticks } = computeModel(cfg);
   const tf = getTailFrame(cfg);

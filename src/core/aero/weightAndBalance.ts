@@ -4,7 +4,7 @@ import { getWingJoinTube } from '../geometry/joinTube';
 import type { PlaneConfig } from '../types';
 import { getMaterial } from '../materials/materials';
 import { computeBatteryMetrics, type BatteryMetrics } from './battery';
-import { generateAirfoil } from '../airfoil/naca';
+import { generateWingAirfoil } from '../airfoil/naca';
 import { getFuseDimsAtX, getFuselagePodLength, getMotorMountX } from '../geometry/fuselageShape';
 import { getMotorSize } from '../hardware/componentSizes';
 import { computeModel } from '../model';
@@ -75,7 +75,7 @@ export interface WeightBalanceResult {
 
 export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   const batteryMetrics = computeBatteryMetrics(cfg.battery);
-  const foil = generateAirfoil(cfg.airfoil, 18);
+  const foil = generateWingAirfoil(cfg, 18);
 
   const b = cfg.wingspan;
   const cr = cfg.rootChord;

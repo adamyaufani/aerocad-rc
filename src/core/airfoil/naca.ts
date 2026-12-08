@@ -1,4 +1,4 @@
-import type { AirfoilId } from '../types';
+import type { AirfoilId, PlaneConfig } from '../types';
 
 export interface AirfoilMeta {
   id: AirfoilId;
@@ -228,10 +228,15 @@ export interface AirfoilProfile {
   meta: AirfoilMeta;
 }
 
-function generateKFmProfile(id: 'kfm2' | 'kfm3' | 'kfm4', numPts: number, meta: AirfoilMeta): AirfoilProfile {
+function generateKFmProfile(
+  id: 'kfm2' | 'kfm3' | 'kfm4',
+  numPts: number,
+  meta: AirfoilMeta,
+  scale = 1,
+): AirfoilProfile {
   const upper: [number, number][] = [];
   const lower: [number, number][] = [];
-  const tLayer = 0.036; // ~5mm foam on ~140mm chord visual ratio
+  const tLayer = 0.036 * scale; // ~5mm foam on ~140mm chord visual ratio, scaled with thickness override
 
   for (let i = 0; i <= numPts; i++) {
     const xc = i / numPts;
@@ -292,17 +297,69 @@ function generateKFmProfile(id: 'kfm2' | 'kfm3' | 'kfm4', numPts: number, meta: 
   return { upper, lower, loop, meta };
 }
 
-export function generateAirfoil(id: AirfoilId, numPts = 24): AirfoilProfile {
-  const meta = AIRFOIL_META[id] ?? AIRFOIL_META['2412'];
+/** Clamp custom thickness percentage to a safe aerodynamic/structural range (5%..22%). */
+export function clampAirfoilThicknessPct(pct: number): number {
+  return Math.min(22, Math.max(5, pct));
+}
+
+/**
+ * Resolve effective airfoil metadata (name, thicknessRatio, Cd0, Cl_max) taking an optional
+ * custom thickness (% chord) override into account. Returns the exact base metadata when unset.
+ */
+export function getEffectiveAirfoilMeta(cfg: Pick<PlaneConfig, 'airfoil' | 'airfoilThicknessPct'>): AirfoilMeta {
+  const base = AIRFOIL_META[cfg.airfoil] ?? AIRFOIL_META['2412'];
+  if (cfg.airfoilThicknessPct === undefined) return base;
+  const clampedPct = clampAirfoilThicknessPct(cfg.airfoilThicknessPct);
+  const t = clampedPct / 100;
+  if (Math.abs(t - base.thicknessRatio) < 1e-4) return base;
+  const dt = t - base.thicknessRatio;
+  // Hoerner / Raymer airfoil form-factor scaling: ff = 1 + 2(t/c) + 60(t/c)^4
+  const ffBase = 1 + 2 * base.thicknessRatio + 60 * Math.pow(base.thicknessRatio, 4);
+  const ffNew = 1 + 2 * t + 60 * Math.pow(t, 4);
+  const cd0 = Math.max(0.0055, base.cd0 * (ffNew / ffBase));
+  // Thin airfoils (<9%) lose peak Cl_max due to leading-edge separation; thicker sections gain mildly
+  const thinPenalty = t < 0.09 ? (0.09 - t) * 3.5 : 0;
+  const thickGain = dt > 0 ? Math.min(0.12, dt * 1.4) : Math.max(-0.08, dt * 0.9);
+  const clMax = Math.max(0.82, Math.min(1.75, base.clMax + thickGain - thinPenalty));
+  const pctStr = clampedPct.toFixed(1).replace(/\.0$/, '');
+  const baseLabel = base.name.replace(/\s*—\s*[\d.]+%$/, '');
+  return {
+    ...base,
+    name: `${baseLabel} — ${pctStr}%`,
+    thicknessRatio: t,
+    cd0,
+    clMax,
+  };
+}
+
+/** Generate the main wing airfoil profile honoring cfg.airfoilThicknessPct when specified. */
+export function generateWingAirfoil(
+  cfg: Pick<PlaneConfig, 'airfoil' | 'airfoilThicknessPct'>,
+  numPts = 24,
+): AirfoilProfile {
+  const override = cfg.airfoilThicknessPct !== undefined ? clampAirfoilThicknessPct(cfg.airfoilThicknessPct) / 100 : undefined;
+  return generateAirfoil(cfg.airfoil, numPts, override);
+}
+
+export function generateAirfoil(id: AirfoilId, numPts = 24, thicknessRatioOverride?: number): AirfoilProfile {
+  const baseMeta = AIRFOIL_META[id] ?? AIRFOIL_META['2412'];
+  const meta =
+    thicknessRatioOverride !== undefined
+      ? getEffectiveAirfoilMeta({ airfoil: id, airfoilThicknessPct: thicknessRatioOverride * 100 })
+      : baseMeta;
 
   if (id === 'kfm2' || id === 'kfm3' || id === 'kfm4') {
-    return generateKFmProfile(id, Math.max(numPts, 28), meta);
+    const scale =
+      thicknessRatioOverride !== undefined
+        ? meta.thicknessRatio / Math.max(0.02, baseMeta.thicknessRatio)
+        : 1;
+    return generateKFmProfile(id, Math.max(numPts, 28), meta, scale);
   }
 
   const upper: [number, number][] = [];
   const lower: [number, number][] = [];
 
-  let m = 0, p = 0, t = meta.thicknessRatio;
+  let m = 0, p = 0, t = baseMeta.thicknessRatio;
   let reflexAmt = 0;
 
   if (id === 'mh60_10') {
@@ -320,6 +377,10 @@ export function generateAirfoil(id: AirfoilId, numPts = 24): AirfoilProfile {
     m = parseInt(s[0], 10) / 100;
     p = parseInt(s[1], 10) / 10;
     t = parseInt(s.slice(2, 4), 10) / 100;
+  }
+
+  if (thicknessRatioOverride !== undefined) {
+    t = meta.thicknessRatio;
   }
 
   for (let i = 0; i <= numPts; i++) {

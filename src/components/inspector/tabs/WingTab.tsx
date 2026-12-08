@@ -3,7 +3,7 @@ import { Plus, Scissors, Trash2 } from 'lucide-react';
 import { SPAR_MATERIALS } from '../../../core/materials/materials';
 import { getBuildStyle } from '../../../core/buildStyle';
 import { getWingStock } from '../../../core/parts/builtupStock';
-import { AIRFOIL_META } from '../../../core/airfoil/naca';
+import { AIRFOIL_META, getEffectiveAirfoilMeta } from '../../../core/airfoil/naca';
 import { getWingletStation } from '../../../core/geometry/stations';
 import type { MaterialId } from '../../../core/types';
 import { SliderControl, MiniAirfoilThumb, AirfoilMiniPreview } from '../controls';
@@ -24,6 +24,15 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
   const [afFilter, setAfFilter] = useState<string>('ALL');
   const allAirfoils = Object.values(AIRFOIL_META);
   const filteredAirfoils = afFilter === 'ALL' ? allAirfoils : allAirfoils.filter((a) => a.group === afFilter);
+  const baseAirfoilMeta = AIRFOIL_META[cfg.airfoil];
+  const effectiveAirfoilMeta = getEffectiveAirfoilMeta(cfg);
+  const nativeThickPct = Math.round(baseAirfoilMeta.thicknessRatio * 1000) / 10;
+  const activeThickPct =
+    cfg.airfoilThicknessPct !== undefined
+      ? Math.round(cfg.airfoilThicknessPct * 10) / 10
+      : nativeThickPct;
+  const rootThickMm = cfg.rootChord * effectiveAirfoilMeta.thicknessRatio;
+  const tipThickMm = cfg.tipChord * effectiveAirfoilMeta.thicknessRatio;
 
   return (
     <>
@@ -61,9 +70,51 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
       <div className="panel-section">
         <div className="section-header">
           <span className="section-title">Airfoil Library (KFm / MH60 / NACA)</span>
-          <span className="section-sub mono">{AIRFOIL_META[cfg.airfoil].name}</span>
+          <span className="section-sub mono">{effectiveAirfoilMeta.name}</span>
         </div>
         <AirfoilMiniPreview />
+        <div style={{ marginTop: 8, marginBottom: 8 }}>
+          <SliderControl
+            label="Tebal Airfoil (% Chord)"
+            value={activeThickPct}
+            min={5}
+            max={20}
+            step={0.5}
+            unit="%"
+            onChange={(v) =>
+              updateConfig({
+                airfoilThicknessPct: Math.abs(v - nativeThickPct) < 0.05 ? undefined : v,
+              })
+            }
+          />
+          <div className="pill-group" style={{ marginTop: 4 }}>
+            {[
+              { lbl: 'Tipis 7% (Speed)', val: 7 },
+              { lbl: 'Cepat 9%', val: 9 },
+              { lbl: `Bawaan ${nativeThickPct}%`, val: undefined as number | undefined },
+              { lbl: 'Tebal 15% (Lift)', val: 15 },
+            ].map((opt) => {
+              const isSelected =
+                opt.val === undefined
+                  ? cfg.airfoilThicknessPct === undefined
+                  : Math.abs(activeThickPct - opt.val) < 0.05 && cfg.airfoilThicknessPct !== undefined;
+              return (
+                <button
+                  key={opt.lbl}
+                  className={`pill-btn ${isSelected ? 'active' : ''}`}
+                  onClick={() => updateConfig({ airfoilThicknessPct: opt.val })}
+                >
+                  {opt.lbl}
+                </button>
+              );
+            })}
+          </div>
+          <div className="info-note" style={{ marginTop: 5, fontSize: 10.5 }}>
+            Tebal fisik rib: <strong>Root {rootThickMm.toFixed(1)} mm</strong> ·{' '}
+            <strong>Tip {tipThickMm.toFixed(1)} mm</strong> (Cd0 {effectiveAirfoilMeta.cd0.toFixed(4)} · Cl_max{' '}
+            {effectiveAirfoilMeta.clMax.toFixed(2)})
+          </div>
+        </div>
         <div className="pill-group">
           {[
             ['ALL', 'Semua'],
@@ -88,7 +139,7 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
               <button
                 key={af.id}
                 className={`airfoil-card ${active ? 'active' : ''}`}
-                onClick={() => updateConfig({ airfoil: af.id })}
+                onClick={() => updateConfig({ airfoil: af.id, airfoilThicknessPct: undefined })}
               >
                 <MiniAirfoilThumb id={af.id} active={active} />
                 <div style={{ minWidth: 0, flex: 1 }}>

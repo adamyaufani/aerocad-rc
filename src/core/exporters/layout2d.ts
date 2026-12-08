@@ -1,7 +1,7 @@
 import { getWingJoinTube } from '../geometry/joinTube';
 import type { MaterialId, PlaneConfig } from '../types';
 import { getSparCut } from '../parts/sparJoin';
-import { AIRFOIL_META } from '../airfoil/naca';
+import { getEffectiveAirfoilMeta } from '../airfoil/naca';
 import { getMaterial, PROCESS_LABEL } from '../materials/materials';
 import { computeBatteryMetrics } from '../aero/battery';
 import { computeModel } from '../model';
@@ -392,7 +392,7 @@ export function build2DCuttingLayout(cfg: PlaneConfig): Layout2DSheet {
     sheetW,
     sheetH,
     margin,
-    title: `AeroCAD 1:1 TEMPLATE — ${cfg.name} (${cfg.planeType.toUpperCase()}) | WS ${cfg.wingspan}mm | ${AIRFOIL_META[cfg.airfoil].name}`,
+    title: `AeroCAD 1:1 TEMPLATE — ${cfg.name} (${cfg.planeType.toUpperCase()}) | WS ${cfg.wingspan}mm | ${getEffectiveAirfoilMeta(cfg).name}`,
     subtitle:
       `Scale 1:1 (mm) • Battery: ${bat.label} (${bat.lengthMm}×${bat.widthMm}×${bat.heightMm}mm)${kerfNote}` +
       (parts.some((p) => p.cutOutline) ? ' • +jig tab: rakit di papan datar, potong tab setelah lem kering' : ''),

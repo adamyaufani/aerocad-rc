@@ -1,5 +1,5 @@
 import type { PlaneConfig } from '../types';
-import { AIRFOIL_META } from '../airfoil/naca';
+import { getEffectiveAirfoilMeta } from '../airfoil/naca';
 import { getFuseDimsAtX, type WeightBalanceResult } from '../aero/weightAndBalance';
 import { getWingSurfaceZones } from '../geometry/stations';
 
@@ -25,7 +25,7 @@ export function generateTopViewPlanSVG(
   const cx = widthMm / 2;
   const topY = padY + 42; // X=0 (Nose) at topY, +X goes downward (clears title + wingspan dim)
   const halfSpan = cfg.wingspan / 2;
-  const foil = AIRFOIL_META[cfg.airfoil];
+  const foil = getEffectiveAirfoilMeta(cfg);
 
   const out: string[] = [];
   out.push(
@@ -207,7 +207,7 @@ export async function generatePlanOverviewPDF(
     color: dark,
   });
   page.drawText(
-    `WS ${cfg.wingspan}mm | Root ${cfg.rootChord}mm / Tip ${cfg.tipChord}mm | Airfoil ${AIRFOIL_META[cfg.airfoil].name} | AUW ${Math.round(wb.totalMassG)}g | CG ${wb.actualCgPercentMac.toFixed(1)}% MAC (${Math.round(wb.actualCgX)}mm from Nose)`,
+    `WS ${cfg.wingspan}mm | Root ${cfg.rootChord}mm / Tip ${cfg.tipChord}mm | Airfoil ${getEffectiveAirfoilMeta(cfg).name} | AUW ${Math.round(wb.totalMassG)}g | CG ${wb.actualCgPercentMac.toFixed(1)}% MAC (${Math.round(wb.actualCgX)}mm from Nose)`,
     { x: 42, y: pageH - 54, size: 9, font, color: muted }
   );
 

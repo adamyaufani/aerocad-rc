@@ -2,7 +2,7 @@ import type { PlaneConfig } from '../types';
 import type { WingStressResult } from '../structure/wingStress';
 import { getMaterial } from '../materials/materials';
 import { getBuildStyle } from '../buildStyle';
-import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
+import { generateWingAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getFuseDimsAtX, getFuselagePodLength, getWingBaseZ } from './fuselageShape';
 
 /** Shared wing/fuselage station math used by 3D meshes, structural parts and templates. */
@@ -135,7 +135,7 @@ export function getTipStation(
 export function getTipPlateLine(cfg: PlaneConfig): { at: (x: number) => number; t: number } | null {
   if (getBuildStyle(cfg) !== 'builtup' || getTipExtMm(cfg) <= 0) return null;
   const st = getWingStation3D(cfg, 1, 1, null, false);
-  const foil = generateAirfoil(cfg.airfoil, 60);
+  const foil = generateWingAirfoil(cfg, 60);
   const ys = cfg.spars
     .filter((p) => p.enabled && (p.mount ?? 'through') === 'through')
     .map((p) => p.posPercent / 100)

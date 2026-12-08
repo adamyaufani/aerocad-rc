@@ -1,6 +1,6 @@
 import type { PlaneConfig } from '../types';
 import { getMaterial } from '../materials/materials';
-import { AIRFOIL_META } from '../airfoil/naca';
+import { getEffectiveAirfoilMeta } from '../airfoil/naca';
 import type { WeightBalanceResult } from '../aero/weightAndBalance';
 
 export interface SpanStressSample {
@@ -35,7 +35,7 @@ export function solveWingStress(cfg: PlaneConfig, wb: WeightBalanceResult): Wing
 
   // Total lift carried by one half-wing (fuselage/battery weight bends the wing up!)
   const halfLiftN = 0.5 * (wb.totalMassG / 1000) * 9.81 * gLoad;
-  const foil = AIRFOIL_META[cfg.airfoil];
+  const foil = getEffectiveAirfoilMeta(cfg);
   const skinMat = getMaterial(cfg.materials.wingSkin);
   const joinerMat = getMaterial(cfg.materials.wingJoiner);
 

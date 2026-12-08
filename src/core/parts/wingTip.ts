@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { getBuildStyle } from '../buildStyle';
 import { getMaterial } from '../materials/materials';
-import { generateAirfoil } from '../airfoil/naca';
+import { generateWingAirfoil } from '../airfoil/naca';
 import { getTipExtMm, getTipPlateLine, getTipStation, getWingStation3D, tipPointToWorld, tipSkinY } from '../geometry/stations';
 import { offsetPolygonRobust, roundCorners, subtractPolygonAll } from './clipper';
 import { getWingStock } from './builtupStock';
@@ -26,7 +26,7 @@ export function buildWingTipParts(cfg: PlaneConfig): StructuralPart[] {
   if (getBuildStyle(cfg) !== 'builtup' || ext <= 0 || !plate) return [];
   const material = cfg.materials.wingRibs;
   const t = getMaterial(material).thicknessMm;
-  const foil = generateAirfoil(cfg.airfoil, RIB_FOIL_POINTS);
+  const foil = generateWingAirfoil(cfg, RIB_FOIL_POINTS);
   const half = cfg.wingspan / 2;
   const dih = (cfg.dihedralDeg * Math.PI) / 180;
   const zFace = cfg.ribThickness / 2; // tip rib's outer face, outboard of u = 1

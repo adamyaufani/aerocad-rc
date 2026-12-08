@@ -1,6 +1,6 @@
 import React from 'react';
 import { usePlaneStore } from '../../store/usePlaneStore';
-import { generateAirfoil, getAirfoilMidAndHeightAt } from '../../core/airfoil/naca';
+import { generateAirfoil, generateWingAirfoil, getAirfoilMidAndHeightAt } from '../../core/airfoil/naca';
 import type { AirfoilId } from '../../core/types';
 
 export const SliderControl: React.FC<{
@@ -63,7 +63,7 @@ export const MiniAirfoilThumb: React.FC<{ id: AirfoilId; active: boolean }> = ({
 
 export const AirfoilMiniPreview: React.FC = () => {
   const cfg = usePlaneStore((s) => s.config);
-  const foil = generateAirfoil(cfg.airfoil, 30);
+  const foil = generateWingAirfoil(cfg, 30);
   const W = 280;
   const H = 74;
   const padX = 16;

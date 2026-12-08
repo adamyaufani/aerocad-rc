@@ -2,6 +2,7 @@ import type { AeroSimResult } from '../aero/aerodynamics';
 import type { WeightBalanceResult } from '../aero/weightAndBalance';
 import { build2DCuttingLayout } from '../exporters/layout2d';
 import { recommendElectronics } from '../hardware/recommend';
+import { getEffectiveAirfoilMeta } from '../airfoil/naca';
 import type { PlaneConfig } from '../types';
 
 /**
@@ -55,7 +56,7 @@ export function formatSpecSheetMarkdown(
     `- **Base Type**: ${cfg.planeType} (${cfg.buildStyle ?? 'hybrid'})`,
     `- **Wingspan**: ${cfg.wingspan} mm`,
     `- **Fuselage Length**: ${cfg.fuseLength} mm`,
-    `- **Airfoil**: ${cfg.airfoil.toUpperCase()}`,
+    `- **Airfoil**: ${getEffectiveAirfoilMeta(cfg).name}`,
     `- **Wing Area**: ${wb.wingAreaDm2.toFixed(1)} dm²`,
     `- **Estimated AUW**: ${Math.round(wb.totalMassG)} g (Airframe: ${Math.round(wb.airframeMassG)} g)`,
     `- **Wing Loading**: ${wb.wingLoadingGDm2.toFixed(1)} g/dm² (${wb.wclCategory})`,

@@ -5,7 +5,7 @@ import type { ThreeEvent } from '@react-three/fiber';
 import { ContactShadows, Edges, GizmoHelper, GizmoViewcube, Grid, Line } from '@react-three/drei';
 import { usePlaneStore } from '../../store/usePlaneStore';
 import { getMaterial } from '../../core/materials/materials';
-import { generateAirfoil, getAirfoilMidAndHeightAt } from '../../core/airfoil/naca';
+import { generateWingAirfoil, getAirfoilMidAndHeightAt } from '../../core/airfoil/naca';
 import {
   getFuseDimsAtX,
   getFuselagePodLength,
@@ -75,9 +75,15 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
   const showSkinEdges = displayMode !== 'solid';
   const applyFlex = isStress && cfg.sim.showWingFlex;
 
-  const foil = useMemo(() => generateAirfoil(cfg.airfoil, 18), [cfg.airfoil]);
+  const foil = useMemo(
+    () => generateWingAirfoil({ airfoil: cfg.airfoil, airfoilThicknessPct: cfg.airfoilThicknessPct }, 18),
+    [cfg.airfoil, cfg.airfoilThicknessPct],
+  );
   // Same sampling as the rib cut outlines, so spars sit exactly in their holes / notches
-  const sparFoil = useMemo(() => generateAirfoil(cfg.airfoil, RIB_FOIL_POINTS), [cfg.airfoil]);
+  const sparFoil = useMemo(
+    () => generateWingAirfoil({ airfoil: cfg.airfoil, airfoilThicknessPct: cfg.airfoilThicknessPct }, RIB_FOIL_POINTS),
+    [cfg.airfoil, cfg.airfoilThicknessPct],
+  );
 
   const triggerCameraDirection = usePlaneStore((s) => s.triggerCameraDirection);
   const handleViewCubeClick = (e: ThreeEvent<MouseEvent>): null => {

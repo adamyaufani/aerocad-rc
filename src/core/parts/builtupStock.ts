@@ -1,6 +1,6 @@
 import type { MaterialId, PlaneConfig } from '../types';
 import { getBuildStyle } from '../buildStyle';
-import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
+import { generateWingAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import type { Vec2 } from './types';
 import { clipToBox } from './clipper';
 
@@ -35,7 +35,7 @@ export function getWingStock(cfg: PlaneConfig): WingStock | null {
   const preset = cfg.wingLePreset ?? 'auto';
   const leMm =
     preset === 'ply_3mm' ? 3 : preset === 'balsa_5x5' ? 5 : snapStrip(Math.min(10, Math.max(4, cfg.rootChord * 0.03)));
-  const foil = generateAirfoil(cfg.airfoil, 40);
+  const foil = generateWingAirfoil(cfg, 40);
   const noseH = getAirfoilMidAndHeightAt(foil, leMm / cfg.rootChord).thickness * cfg.rootChord;
   const need = noseH + 1; // sanding allowance
   const leHeightMm = LE_HEIGHTS.find((h) => h >= need) ?? Math.ceil(need);
