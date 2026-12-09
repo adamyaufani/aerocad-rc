@@ -451,19 +451,30 @@ export function buildWingParts(
       // Skip R2 so it keeps a standard wide pass-through hole for the aileron servo lead & plug
       if (cfg.lighteningMotif !== 'va' || i === 2 || b - a < 16) return false;
       const cx = (a + b) / 2;
-      const w = b - a;
-      const h = Math.min(uniformH * 1.15, holeH(cx, w) * 1.12);
-      const cy = getAirfoilMidAndHeightAt(foil, cx / chord).midZ * chord;
-      const va = buildVaHolesInBox(cx, cy, w, h, 'LIGHTENING_HOLES');
-      if (!va) return false;
-      const fits = va.every(
-        (vh) =>
-          holeInside(vh, outline) &&
-          holes.every((o) => Math.abs(o.cx - vh.cx) > (o.w + vh.w) / 2 + 2.5 || Math.abs(o.cy - vh.cy) > (o.h + vh.h) / 2 + 2.5)
-      );
-      if (!fits) return false;
-      holes.push(...va);
-      return true;
+      const baseW = b - a;
+      const baseH = Math.min(uniformH * 1.15, holeH(cx, baseW) * 1.12);
+      const baseCy = getAirfoilMidAndHeightAt(foil, cx / chord).midZ * chord;
+      // Try full size first, then slight upward shift / smaller scale so ribs with bottom servo-hatch
+      // bearer notches (e.g. R3/R4) still fit a clean VA motif strictly inside the rib outline.
+      for (const [wScale, hScale, dy] of [
+        [1.0, 1.0, 0],
+        [0.92, 0.88, 1.5],
+        [0.85, 0.8, 2.5],
+        [0.78, 0.72, 3.5],
+      ] as const) {
+        const va = buildVaHolesInBox(cx, baseCy + dy, baseW * wScale, baseH * hScale, 'LIGHTENING_HOLES');
+        if (!va) continue;
+        const fits = va.every(
+          (vh) =>
+            holeInside(vh, outline) &&
+            holes.every((o) => Math.abs(o.cx - vh.cx) > (o.w + vh.w) / 2 + 2.5 || Math.abs(o.cy - vh.cy) > (o.h + vh.h) / 2 + 2.5)
+        );
+        if (fits) {
+          holes.push(...va);
+          return true;
+        }
+      }
+      return false;
     };
     let midRow = false;
     let aftRow = false;
