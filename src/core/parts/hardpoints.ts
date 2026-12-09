@@ -303,21 +303,31 @@ export function buildHardpoints(cfg: PlaneConfig): StructuralPart[] {
       );
       out.push({
         id: 'hp_control_horn',
-        label: 'Control Horn (ply 3mm, 3 lubang clevis)',
+        label: 'Control Horn (ply 3mm, 2-tab colok, 3 lubang clevis)',
         kind: 'hardpoint',
         material: hornMat,
         thicknessMm: hornT,
+        // Classic swept laser-cut control horn (90° CW from vertical reference):
+        // 2 plug-in locking tabs along the bottom (17.5 mm total span × 4 mm deep, fits 18.2×3.2 mm HORN_SLOT),
+        // front arm aligned over the hinge line with 3 clevis holes, and swept spine aft.
         outline: [
-          [-9, 0],
-          [9, 0],
-          [9, 3.5],
-          [4, 4.5],
-          [2.5, 16],
-          [-2.5, 16],
-          [-5.5, 4.5],
-          [-9, 3.5],
+          [0, 0],
+          [2.0, 0],
+          [2.5, -4.0],
+          [8.0, -4.0],
+          [8.5, 0],
+          [12.5, 0],
+          [13.0, -4.0],
+          [19.0, -4.0],
+          [19.5, 0],
+          [21.5, 0],
+          [21.5, 1.5],
+          [3.5, 19.5],
+          [-1.0, 19.5],
+          [-2.5, 17.5],
+          [-2.5, 4.0],
         ],
-        holes: [9.5, 12, 14.2].map((cy) => ({ shape: 'round' as const, cx: 0, cy, w: 1.6, h: 1.6, layer: 'SCREW_PILOT' })),
+        holes: [9.5, 13.0, 16.5].map((cy) => ({ shape: 'round' as const, cx: 0.5, cy, w: 1.6, h: 1.6, layer: 'SCREW_PILOT' })),
         instances: hornInstances,
       });
     }
