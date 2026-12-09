@@ -432,7 +432,7 @@ export function buildFuseSides(
   // they are cut by one function run per wall.
   type DoorCut = { du0: number; du1: number; dv0: number; dv1: number; sill: number };
   const shelfPlan = getBatteryShelfPlan(cfg);
-  const cutOpenings = (holes: PartHole[], doorSpan: { x0: number; x1: number } | null): DoorCut | null => {
+  const cutOpenings = (holes: PartHole[], doorSpan: { x0: number; x1: number } | null, flipVaX = false): DoorCut | null => {
     const shelfTop = shelfPlan ? shelfPlan.yTop : null;
     let door: DoorCut | null = null;
     // Truss openings in every bay except the nose bay behind the firewall (motor loads) and the tail bay
@@ -649,7 +649,7 @@ export function buildFuseSides(
         for (const kz of keep) freePcs = freePcs.flatMap((pc) => (pc.length >= 3 ? subtractPolygonAll(pc, kz) : []));
         const largest = freePcs.sort((p, q) => polyAreaCentroid(q).area - polyAreaCentroid(p).area)[0];
         if (largest && largest.length >= 3) {
-          const vaHoles = buildVaHolesInBay(polyHole(largest, 'LIGHTENING_HOLES'));
+          const vaHoles = buildVaHolesInBay(polyHole(largest, 'LIGHTENING_HOLES'), { flipX: flipVaX });
           if (vaHoles && vaHoles.every((vh) => holeInside(vh, outline))) {
             holes.push(...vaHoles);
             tailVaPlaced = true;
@@ -855,15 +855,16 @@ export function buildFuseSides(
   });
 
   const doorSpan = getBatteryDoorSpanX(cfg);
-  if (!doorSpan) {
-    cutOpenings(holes, null);
+  const splitForVa = cfg.lighteningMotif === 'va' && cfg.hasTail !== false;
+  if (!doorSpan && !splitForVa) {
+    cutOpenings(holes, null, false);
     return [wall('fuse_side', 'Side Wall Fuselage', holes, [left, right], [1, -1])];
   }
-  // Right is −Z (the pilot faces −X with +Y up)
+  // Right is −Z (the pilot faces −X with +Y up), so flip VA horizontally on the right wall
   const leftHoles = [...holes];
-  cutOpenings(leftHoles, null);
+  cutOpenings(leftHoles, null, false);
   const rightHoles = [...holes];
-  const door = cutOpenings(rightHoles, doorSpan);
+  const door = cutOpenings(rightHoles, doorSpan, true);
   const out = [
     wall('fuse_side', 'Side Wall Fuselage Kiri', leftHoles, [left], [1]),
     wall('fuse_side_r', door ? 'Side Wall Fuselage Kanan (pintu baterai)' : 'Side Wall Fuselage Kanan', rightHoles, [right], [-1]),

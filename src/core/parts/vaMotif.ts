@@ -49,6 +49,8 @@ const VA_REPEAT_GAP_MIN = 3.2; // mm solid balsa web between repeated VA units
 export interface VaOrientation {
   /** Rotate 90° so logo X runs along local v (span) and logo Y runs along -u (forward), e.g. H-stab top view. */
   spanwiseTopView?: boolean;
+  /** Mirror horizontally (so the right fuselage side wall reads VA instead of AV when viewed from outside). */
+  flipX?: boolean;
   /** Mirror vertically (flips AV back to VA when viewing a part whose +v axis points down, e.g. H-stab from +Y). */
   flipY?: boolean;
   /** Prefer fitting at least this many repeated VA units (2 or 3) by scaling height down proportionally. */
@@ -85,13 +87,9 @@ export function buildVaHolesInBox(
     // height too aggressively on nearly-square bays (like V-stab).
     if (count > 1 && count > minRep && slotW / availH < 1.15) continue;
 
-    let logoW = slotW;
-    let logoH = Math.min(availH, slotW / 1.35);
-    if (logoW / logoH > 2.15) {
-      logoW = logoH * VA_NATURAL_ASPECT;
-    } else if (logoW / logoH < 1.25) {
-      logoH = logoW / VA_NATURAL_ASPECT;
-    }
+    // Lock exact VA aspect ratio (VA_NATURAL_ASPECT) so the logo's proportions are never stretched or squished
+    const logoH = Math.min(availH, slotW / VA_NATURAL_ASPECT);
+    const logoW = logoH * VA_NATURAL_ASPECT;
     if (logoW < VA_MIN_W || logoH < VA_MIN_H) continue;
     chosen = { count, logoW, logoH, gap };
     break;
@@ -105,7 +103,7 @@ export function buildVaHolesInBox(
   for (let k = 0; k < count; k++) {
     const unitCenterX = -totalW / 2 + logoW / 2 + k * (logoW + gap);
     const mapPt = ([nx, ny]: Vec2): Vec2 => {
-      const lx = unitCenterX + (nx - 0.5) * logoW;
+      const lx = unitCenterX + ((opts.flipX ? 1 - nx : nx) - 0.5) * logoW;
       const ly = (opts.flipY ? 0.5 - ny : ny - 0.5) * logoH;
       if (opts.spanwiseTopView) {
         // Top view of H-stab: local u = +X (aft), local v = +Z (right).
