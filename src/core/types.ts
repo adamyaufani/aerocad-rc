@@ -122,6 +122,15 @@ export interface FlapConfig {
   chordPct: number;     // % of local chord from TE
 }
 
+/** Built-up box fuselage: split long side walls into interlocking puzzle-joint segments. */
+export interface FuseSideSplitConfig {
+  enabled: boolean;
+  /** '2piece' = Front+Cabin | Tail; '3piece' = Nose | Cabin | Tail. */
+  mode: '2piece' | '3piece';
+  /** Optional stronger material for front/nose-cabin segment(s) (e.g. 'plywood_3mm'). Undefined = same as side wall. */
+  frontMaterial?: MaterialId;
+}
+
 /** Built-up D-box leading-edge thin balsa sheeting + laser-cut slotted plywood LE former. */
 export interface WingDboxConfig {
   enabled: boolean;
@@ -374,6 +383,8 @@ export interface PlaneConfig {
   wingLePreset?: LeStockPreset;
   /** Built-up D-box leading-edge thin balsa sheeting + slotted plywood LE former. */
   wingDbox?: WingDboxConfig;
+  /** Built-up box fuselage: split long side walls into interlocking puzzle-joint segments. */
+  fuseSideSplit?: FuseSideSplitConfig;
   /** Lightening cutout motif for ribs and tail (2nd bay of H-stab & V-stab): 'standard' or 'va' (Vani Aero). */
   lighteningMotif?: 'standard' | 'va';
   controlSurface: ControlSurfaceConfig;

@@ -119,6 +119,87 @@ export const FuselageTab: React.FC = () => {
             <SliderControl label="Stringer" value={deck.stringerMm} min={3} max={8} step={1} unit=" mm" onChange={(v) => updateConfig({ turtleDeck: { ...deck, stringerMm: v } })} />
           </>
         )}
+        {getBuildStyle(cfg) === 'builtup' && cfg.fuseShape === 'box' && cfg.hasTail && (() => {
+          const sp = cfg.fuseSideSplit;
+          const patchSplit = (patch: Partial<NonNullable<typeof cfg.fuseSideSplit>>) =>
+            updateConfig({
+              fuseSideSplit: {
+                enabled: sp?.enabled ?? false,
+                mode: sp?.mode ?? '2piece',
+                frontMaterial: sp?.frontMaterial,
+                ...patch,
+              },
+            });
+          return (
+            <div style={{ marginTop: 6 }}>
+              <label
+                style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, cursor: 'pointer' }}
+                title="Pecah dinding samping panjang menjadi 2–3 segmen bersambungan puzzle agar muat di bed laser kecil/menengah & bisa campur ply depan + balsa ekor"
+              >
+                <input
+                  type="checkbox"
+                  checked={Boolean(sp?.enabled)}
+                  onChange={(e) => patchSplit({ enabled: e.target.checked })}
+                  style={{ accentColor: '#e47e25' }}
+                />
+                Pecah Dinding Samping (Sambungan Puzzle)
+              </label>
+              {sp?.enabled && (
+                <div
+                  style={{
+                    borderLeft: '2px solid var(--accent)',
+                    paddingLeft: 8,
+                    margin: '6px 0 8px 4px',
+                  }}
+                >
+                  <div className="select-row">
+                    <label>Jumlah Segmen</label>
+                    <div className="pill-group" style={{ width: 190 }}>
+                      {(
+                        [
+                          ['2piece', '2 Bagian'],
+                          ['3piece', '3 Bagian'],
+                        ] as const
+                      ).map(([val, lbl]) => (
+                        <button
+                          key={val}
+                          className={`pill-btn ${(sp.mode ?? '2piece') === val ? 'active' : ''}`}
+                          onClick={() => patchSplit({ mode: val })}
+                        >
+                          {lbl}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="select-row">
+                    <label>Bahan Depan/Kabin</label>
+                    <div className="pill-group" style={{ width: 190 }}>
+                      {(
+                        [
+                          [undefined, 'Sama (Balsa)'],
+                          ['plywood_3mm', 'Ply 3mm (Kuat)'],
+                        ] as const
+                      ).map(([val, lbl]) => (
+                        <button
+                          key={lbl}
+                          className={`pill-btn ${sp.frontMaterial === val ? 'active' : ''}`}
+                          onClick={() => patchSplit({ frontMaterial: val })}
+                        >
+                          {lbl}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="info-note" style={{ marginTop: 4, fontSize: 10.5 }}>
+                    {sp.mode === '3piece'
+                      ? 'Terpecah jadi Hidung + Kabin + Ekor dengan sambungan dovetail/puzzle solid (aman dari slot former & truss).'
+                      : 'Terpecah jadi Depan+Kabin + Ekor dengan sambungan dovetail/puzzle solid — ekor tetap ringan.'}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, cursor: 'pointer', marginTop: 4 }}>
           <input
             type="checkbox"

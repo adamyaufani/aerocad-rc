@@ -92,9 +92,22 @@ export function partCode(part: StructuralPart): string {
       const m = part.id.match(/former_(\d+)(_top)?/);
       return m ? `F${Number(m[1]) + 1}${m[2] ? 'T' : ''}` : `F${n + 1}`;
     }
-    case 'fuse_side':
+    case 'fuse_side': {
       if (part.id === 'battery_door') return 'DOOR';
-      return part.id === 'fuse_side_r' ? 'SIDE R' : part.instances.length === 1 ? 'SIDE L' : 'SIDE';
+      const isRight = part.id.startsWith('fuse_side_r');
+      const sideTag = isRight ? 'R' : part.instances.length === 1 ? 'L' : '';
+      const seg = part.id.endsWith('_nose')
+        ? 'N'
+        : part.id.endsWith('_mid')
+          ? 'M'
+          : part.id.endsWith('_fwd')
+            ? 'F'
+            : part.id.endsWith('_aft')
+              ? 'A'
+              : '';
+      if (seg) return `SIDE-${seg}${sideTag}`;
+      return sideTag ? `SIDE ${sideTag}` : 'SIDE';
+    }
     case 'fuse_sheet':
       if (part.id.startsWith('battery_hatch_rib')) return `BHR${Number(part.id.slice(-1)) + 1}`;
       if (part.id === 'dash_crown') return 'DASH';

@@ -24,6 +24,7 @@ import { offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll,
 import { X, Y, Z, frame } from './frames';
 import { cleanLoop, holeInside, pointInside, polyAreaCentroid, polyHole, vAt } from './polygon';
 import { buildVaHolesInBay } from './vaMotif';
+import { PUZZLE_KEEP_HALF_MM, splitOutlineWithPuzzleJoints } from './puzzleSplit';
 import { resolvePartSpec } from './overrides';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
@@ -428,11 +429,45 @@ export function buildFuseSides(
     });
   }
 
+  // Optional puzzle-joint split stations along the side wall (built-up tailed fuselages).
+  // Kept ≥ 14 mm clear of every former tab slot and battery door, and added to `keep[]` so every
+  // puzzle tooth sits in 100% solid wood.
+  const splitCfg = cfg.fuseSideSplit?.enabled && cfg.hasTail !== false ? cfg.fuseSideSplit : null;
+  const doorSpan = getBatteryDoorSpanX(cfg);
+  const uSplits: number[] = [];
+  if (splitCfg) {
+    const uMaxWall = dev.uAt(dev.xs[dev.xs.length - 1]);
+    const formerUs = stations.map((st) => ({ u: dev.uAt(st.x), half: st.t / 2 + 12 }));
+    const doorU0 = doorSpan ? dev.uAt(doorSpan.x0) - 14 : Infinity;
+    const doorU1 = doorSpan ? dev.uAt(doorSpan.x1) + 14 : -Infinity;
+    const isSafeU = (u: number) =>
+      u > 45 &&
+      u < uMaxWall - 45 &&
+      formerUs.every((f) => Math.abs(u - f.u) > f.half) &&
+      !(u >= doorU0 && u <= doorU1);
+    const pickSafeU = (targetU: number): number | null => {
+      for (const du of [0, 8, -8, 16, -16, 24, -24, 34, -34, 46, -46, 60, -60]) {
+        const cand = targetU + du;
+        if (isSafeU(cand)) return cand;
+      }
+      return null;
+    };
+    const uTailTarget = dev.uAt(Math.min(dev.xs[dev.xs.length - 1] - 60, cfg.wingOffsetX + cfg.rootChord + 28));
+    const uTail = pickSafeU(uTailTarget);
+    if (splitCfg.mode === '3piece') {
+      const uNoseTarget = dev.uAt(Math.max(cfg.noseLength + 12, cfg.wingOffsetX - 18));
+      const uNose = pickSafeU(uNoseTarget);
+      if (uNose !== null && (uTail === null || uTail - uNose >= 75)) uSplits.push(uNose);
+    }
+    if (uTail !== null) uSplits.push(uTail);
+    uSplits.sort((a, b) => a - b);
+  }
+
   // The openings differ per side only where the v2 battery door replaces the right cabin windows, so
   // they are cut by one function run per wall.
   type DoorCut = { du0: number; du1: number; dv0: number; dv1: number; sill: number };
   const shelfPlan = getBatteryShelfPlan(cfg);
-  const cutOpenings = (holes: PartHole[], doorSpan: { x0: number; x1: number } | null, flipVaX = false): DoorCut | null => {
+  const cutOpenings = (holes: PartHole[], doorSpanArg: { x0: number; x1: number } | null, flipVaX = false): DoorCut | null => {
     const shelfTop = shelfPlan ? shelfPlan.yTop : null;
     let door: DoorCut | null = null;
     // Truss openings in every bay except the nose bay behind the firewall (motor loads) and the tail bay
@@ -441,7 +476,7 @@ export function buildFuseSides(
     // alternate direction (Warren truss), so neighbouring bays' diagonals meet at the same former.
     // Solid where something bears on the wall: the wing root (R0 glues to it, and the joiner, spars,
     // pin and lock tab pass through) and around every tab slot (formers, servo tray).
-    const keep: Vec2[][] = [];
+    const keep: Vec2[][] = uSplits.map((us) => rectUV(us - PUZZLE_KEEP_HALF_MM, us + PUZZLE_KEEP_HALF_MM, -1e4, 1e4));
     const rootKeep: Vec2[] = v2Cabin ? v2Cabin.rootKeep : rootLoop.length >= 3 ? offsetPolygonRobust(rootLoop, 6) : [];
     if (rootKeep.length >= 3) keep.push(rootKeep);
     // Flying wing pod: R0 only needs a glue rim, not the whole airfoil solid; the lattice runs on behind
@@ -526,8 +561,8 @@ export function buildFuseSides(
       // window (seen through it like the full size's rear bulkhead); the openings below stop at it.
       const { uf0, uf1, ur0, ur1, sill, head } = v2Cabin;
       const doorCut =
-        doorSpan && shelfTop !== null
-          ? { du0: dev.uAt(doorSpan.x0), du1: dev.uAt(doorSpan.x1), dv0: shelfTop + 6, dv1: head, sill }
+        doorSpanArg && shelfTop !== null
+          ? { du0: dev.uAt(doorSpanArg.x0), du1: dev.uAt(doorSpanArg.x1), dv0: shelfTop + 6, dv1: head, sill }
           : null;
       if (doorCut && doorCut.dv1 - doorCut.dv0 > 30 && doorCut.du1 - doorCut.du0 > 60) {
         // Battery door (right wall): it replaces the windows and openings it overlaps
@@ -613,9 +648,9 @@ export function buildFuseSides(
         const underWing = rootKeep.filter(([u]) => u >= u0 - 2 && u <= u1 + 2).map(([, v]) => v);
         const head = Math.min(...e.map((q) => q.top), ...(underWing.length ? [Math.min(...underWing) - 4] : []));
         // Battery door (right wall of v2): the whole bay side opens instead of the two windows
-        if (doorSpan && shelfTop !== null) {
-          const du0 = dev.uAt(doorSpan.x0);
-          const du1 = dev.uAt(doorSpan.x1);
+        if (doorSpanArg && shelfTop !== null) {
+          const du0 = dev.uAt(doorSpanArg.x0);
+          const du1 = dev.uAt(doorSpanArg.x1);
           // Bottom edge 6 mm above the shelf, so the shelf's tab slots stay in the fixed wall
           const dv0 = shelfTop + 6;
           if (head - dv0 > 30 && du1 - du0 > 60) {
@@ -841,24 +876,62 @@ export function buildFuseSides(
     // w runs along the plan-view normal (+Z-ish on both sides keeps the frame right-handed)
     return new THREE.Vector3(x - (p.z * dz) / len, p.y, side * dev.zAt(x) + p.z / len);
   };
-  const wall = (id: string, label: string, wallHoles: PartHole[], instances: THREE.Matrix4[], sides: (1 | -1)[]): StructuralPart => ({
-    id,
-    label,
-    kind: 'fuse_side',
-    material,
-    thicknessMm: ts,
-    outline,
-    holes: wallHoles,
-    // Nominal flat placement (qty and orientation); the real, bent placement is `warp`.
-    instances,
-    warp: (p, k) => wallWarp(p, sides[k]),
-  });
+  const makeWalls = (
+    id: string,
+    label: string,
+    wallHoles: PartHole[],
+    instances: THREE.Matrix4[],
+    sides: (1 | -1)[],
+  ): StructuralPart[] => {
+    if (uSplits.length === 0) {
+      return [
+        {
+          id,
+          label,
+          kind: 'fuse_side',
+          material,
+          thicknessMm: ts,
+          outline,
+          holes: wallHoles,
+          // Nominal flat placement (qty and orientation); the real, bent placement is `warp`.
+          instances,
+          warp: (p, k) => wallWarp(p, sides[k]),
+        },
+      ];
+    }
+    const segs = splitOutlineWithPuzzleJoints(outline, wallHoles, uSplits);
+    const meta =
+      segs.length >= 3
+        ? [
+            { suf: '_nose', name: 'Hidung', isFront: true },
+            { suf: '_mid', name: 'Kabin', isFront: true },
+            { suf: '_aft', name: 'Ekor', isFront: false },
+          ]
+        : [
+            { suf: '_fwd', name: 'Depan & Kabin', isFront: true },
+            { suf: '_aft', name: 'Ekor', isFront: false },
+          ];
+    return segs.map((seg, idx) => {
+      const m = meta[Math.min(idx, meta.length - 1)];
+      const segMat = m.isFront && splitCfg?.frontMaterial ? splitCfg.frontMaterial : material;
+      const segSpec = resolvePartSpec(cfg, `${id}${m.suf}`, segMat, getMaterial(segMat).thicknessMm);
+      return {
+        id: `${id}${m.suf}`,
+        label: `${label} (${m.name})`,
+        kind: 'fuse_side',
+        ...segSpec,
+        outline: seg.outline,
+        holes: seg.holes,
+        instances,
+        warp: (p, k) => wallWarp(p, sides[k]),
+      };
+    });
+  };
 
-  const doorSpan = getBatteryDoorSpanX(cfg);
   const splitForVa = cfg.lighteningMotif === 'va' && cfg.hasTail !== false;
   if (!doorSpan && !splitForVa) {
     cutOpenings(holes, null, false);
-    return [wall('fuse_side', 'Side Wall Fuselage', holes, [left, right], [1, -1])];
+    return makeWalls('fuse_side', 'Side Wall Fuselage', holes, [left, right], [1, -1]);
   }
   // Right is −Z (the pilot faces −X with +Y up), so flip VA horizontally on the right wall
   const leftHoles = [...holes];
@@ -866,8 +939,8 @@ export function buildFuseSides(
   const rightHoles = [...holes];
   const door = cutOpenings(rightHoles, doorSpan, true);
   const out = [
-    wall('fuse_side', 'Side Wall Fuselage Kiri', leftHoles, [left], [1]),
-    wall('fuse_side_r', door ? 'Side Wall Fuselage Kanan (pintu baterai)' : 'Side Wall Fuselage Kanan', rightHoles, [right], [-1]),
+    ...makeWalls('fuse_side', 'Side Wall Fuselage Kiri', leftHoles, [left], [1]),
+    ...makeWalls('fuse_side_r', door ? 'Side Wall Fuselage Kanan (pintu baterai)' : 'Side Wall Fuselage Kanan', rightHoles, [right], [-1]),
   ];
   if (door) out.push(...buildBatteryDoor(cfg, door, ts, material, right, (p) => wallWarp(p, -1)));
   return out;

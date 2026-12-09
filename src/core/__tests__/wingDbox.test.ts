@@ -177,4 +177,50 @@ describe('Built-up D-box LE sheeting + slotted plywood LE former', () => {
     expect(buildVaHolesInBox(0, 0, 26, 14, 'LIGHTENING_HOLES')?.length).toBe(4);  // VA     (1×4)
     expect(buildVaHolesInBox(0, 0, 12, 14, 'LIGHTENING_HOLES')).toBeNull();       // too narrow
   });
+
+  it.each(['trainer_v2', 'cessna172_v2'] as const)(
+    'splits built-up fuselage side walls into 2 or 3 interlocking puzzle-joint segments with optional ply front material (%s)',
+    (preset) => {
+      const raw = structuredClone(PLANE_PRESETS[preset].config);
+      const baseCfg: PlaneConfig = applyBuildStyle(raw, 'builtup');
+      const unsplitWall = computeModel(baseCfg).parts.find((p) => p.id === 'fuse_side')!;
+      const fullSpanU = Math.max(...unsplitWall.outline.map(([u]) => u)) - Math.min(...unsplitWall.outline.map(([u]) => u));
+
+      for (const mode of ['2piece', '3piece'] as const) {
+        const splitCfg: PlaneConfig = {
+          ...baseCfg,
+          fuseSideSplit: { enabled: true, mode, frontMaterial: 'plywood_3mm' },
+        };
+        const { parts } = computeModel(splitCfg);
+        const sideSegs = parts.filter((p) => p.kind === 'fuse_side' && p.id !== 'battery_door');
+        const expectedCountPerSide = mode === '3piece' ? 3 : 2;
+        const leftSegs = sideSegs.filter((p) => !p.id.startsWith('fuse_side_r'));
+        expect(leftSegs.length, `${preset} ${mode} left segments`).toBe(expectedCountPerSide);
+
+        // Front segment uses plywood_3mm, aft segment stays balsa
+        expect(leftSegs[0].material).toBe('plywood_3mm');
+        expect(leftSegs[leftSegs.length - 1].material).toBe(unsplitWall.material);
+
+        // Each segment is substantially shorter than the unsplit side wall and has valid holes & 3D mesh
+        for (const seg of sideSegs) {
+          const segSpanU = Math.max(...seg.outline.map(([u]) => u)) - Math.min(...seg.outline.map(([u]) => u));
+          expect(segSpanU).toBeLessThan(fullSpanU * 0.82);
+          for (const h of seg.holes) {
+            expect(holeInside(h, seg.outline), `${preset} ${mode} ${seg.id} ${h.layer}`).toBe(true);
+          }
+          expect(partCode(seg)).toMatch(/^SIDE-[FMNA][LR]?$/);
+        }
+
+        const geo = buildPartsGeometry(sideSegs);
+        const pos = geo.getAttribute('position');
+        expect(pos.count).toBeGreaterThan(200);
+        for (let i = 0; i < pos.count; i++) {
+          expect(Number.isFinite(pos.getX(i))).toBe(true);
+          expect(Number.isFinite(pos.getY(i))).toBe(true);
+          expect(Number.isFinite(pos.getZ(i))).toBe(true);
+        }
+        geo.dispose();
+      }
+    }
+  );
 });
