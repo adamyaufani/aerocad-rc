@@ -12,7 +12,7 @@ import { NEG, X, Y, Z, frame, stationFrame } from './frames';
 import { getServoTrayPlan, getSteeringServoPlan } from './hardpoints';
 import { clipToBox, offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll, unionPolygons } from './clipper';
 import { resolvePartSpec } from './overrides';
-import { buildFuseSides, getFuseInnerWidth, getFuseSideThickness, getV2WindowHeadY, type FormerSlot, type SideBand } from './fuseSides';
+import { buildFuseSides, getFuseInnerWidth, getFuseSideThickness, getTailHornClearance, getV2WindowHeadY, type FormerSlot, type SideBand } from './fuseSides';
 import { buildFuseKeels, getKeelSpec, keelSlotsForFormer } from './fuseKeels';
 import { buildPodSheets } from './podSheets';
 import { getTailMountPlan } from './tail';
@@ -76,6 +76,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   const cessnaKit = isCessnaKit(cfg);
   const cessna = cfg.fuseProfile === 'cessna_cabin' ? getCessnaStations(cfg) : null;
   const deck = getTurtleDeckPlan(cfg);
+  const tailClearance = getTailHornClearance(cfg, longeron ?? 0);
   for (let i = 0; i < n; i++) {
     const isFirewall = i === fwIdx;
     // The flying wing's spar box formers (ahead of / behind the joiner tube) are ply
@@ -430,6 +431,26 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
         ];
         pc.outline = unionPolygons(pc.outline, [tab(fw / 2 - 0.05, dims.w / 2), tab(-dims.w / 2, -fw / 2 + 0.05)]);
         sideSlots.push({ x, t, yc: c + dims.zc, h: th });
+      }
+    }
+    // Tail-post former: matching right-edge (+u = −Z) notch below the H-stab so the rudder control
+    // horn & pushrod clevis swing cleanly through the rear-right corner without hitting the tail post
+    // while keeping the centerline (u = 0) rudder hinge area solid.
+    if (i === n - 1 && !isFirewall && tailClearance) {
+      const v0 = tailClearance.y0 - dims.zc;
+      const v1 = tailClearance.y1 - dims.zc;
+      const uCut0 = Math.max(2.5, fw / 2 - Math.min(10, fw * 0.42));
+      if (fw / 2 - uCut0 >= 2) {
+        const notch: Vec2[] = [
+          [uCut0, v0],
+          [dims.w / 2 + 5, v0],
+          [dims.w / 2 + 5, v1],
+          [uCut0, v1],
+        ];
+        for (const pc of pieces) {
+          const cut = subtractPolygon(pc.outline, notch);
+          if (cut.outline.length >= 3) pc.outline = cut.outline;
+        }
       }
     }
     for (const pc of pieces) {

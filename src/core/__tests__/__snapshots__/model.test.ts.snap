@@ -161,7 +161,7 @@ exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] 
 exports[`preset cessna172_chamfer > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 855,
-  "cgPctMac": 32.2,
+  "cgPctMac": 32.1,
   "cutList": [
     "2x702 Leading Edge",
     "2x298 Flap Hinge Spar (Sub-TE)",
@@ -273,7 +273,7 @@ exports[`preset cessna172_chamfer > style hybrid > matches the key-numbers snaps
 exports[`preset cessna172_chamfer_deck > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 870,
-  "cgPctMac": 29.4,
+  "cgPctMac": 29.3,
   "cutList": [
     "2x649 Leading Edge",
     "2x275 Flap Hinge Spar (Sub-TE)",
@@ -1099,7 +1099,7 @@ exports[`preset trainer > style hybrid > matches the key-numbers snapshot 1`] = 
 exports[`preset trainer_v2 > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 741,
-  "cgPctMac": 41.7,
+  "cgPctMac": 41.6,
   "cutList": [
     "2x606 Leading Edge",
     "2x173 Trailing Edge (segitiga)",
@@ -1131,7 +1131,7 @@ exports[`preset trainer_v2 > style builtup > matches the key-numbers snapshot 1`
   },
   "sheet": [
     890,
-    1477,
+    1630,
   ],
   "sticks": [
     "le_stock:605/605",

@@ -20,6 +20,7 @@ import { getWingLockTab, getWingPin, planJoiner } from './wing';
 import { getTubeLock, getWingJoinTube } from '../geometry/joinTube';
 import { getSparJoin } from './sparJoin';
 import { getBatteryDoorSpanX, getBatteryShelfPlan } from './batteryHatch';
+import { getTailMountPlan } from './tail';
 import { offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll, unionPolygons } from './clipper';
 import { X, Y, Z, frame } from './frames';
 import { cleanLoop, holeInside, pointInside, polyAreaCentroid, polyHole, vAt } from './polygon';
@@ -222,6 +223,30 @@ export function getV2WindowHeadY(cfg: PlaneConfig, foil: ReturnType<typeof gener
   const dev = developSide(cfg, ts);
   const sideSt = getWingStation3D(cfg, getWingRootU(cfg), 1, null, false);
   return getV2CabinPlan(cfg, dev, rootLoopOnWall(foil, sideSt, dev))?.head ?? null;
+}
+
+/**
+ * Rear-right tail corner clearance band [y0, y1] (world Y) for the rudder control horn & pushrod
+ * below the H-stab, shared by the right side wall (open rear-edge notch) and the tail-post former
+ * (matching right-edge notch).
+ */
+export function getTailHornClearance(
+  cfg: PlaneConfig,
+  longeronMm: number,
+): { y0: number; y1: number; lengthMm: number } | null {
+  if (cfg.hasTail === false || cfg.planeType === 'cessna172_foam') return null;
+  if (!isV2BoxKit(cfg) && cfg.lighteningMotif !== 'va') return null;
+  const tailMount = getTailMountPlan(cfg);
+  if (!tailMount) return null;
+  const xEnd = getFuselagePodLength(cfg);
+  const dEnd = getFuseDimsAtX(cfg, xEnd);
+  const yTop = Math.min(getSideWallTopY(cfg, xEnd) - longeronMm - 2.5, tailMount.stab.y - tailMount.tS / 2 - 2.5);
+  const yBot = dEnd.zc - dEnd.h / 2 + longeronMm + 2.5;
+  const avail = yTop - yBot;
+  if (avail < 7) return null;
+  const y1 = yTop;
+  const y0 = Math.max(yBot, y1 - Math.min(22, avail));
+  return { y0, y1, lengthMm: 26 };
 }
 
 export function buildFuseSides(
@@ -512,7 +537,6 @@ export function buildFuseSides(
     holes: PartHole[],
     doorSpanArg: { x0: number; x1: number } | null,
     flipVaX = false,
-    isRightWall = false,
   ): DoorCut | null => {
     const shelfTop = shelfPlan ? shelfPlan.yTop : null;
     let door: DoorCut | null = null;
@@ -920,33 +944,6 @@ export function buildFuseSides(
           for (let i = Math.max(0, r.i0 - pad); i <= Math.min(nu - 1, r.i1 + pad); i++) free[j][i] = false;
       }
     }
-    // Right tail side wall: rounded pushrod & control-horn swing clearance slot below the H-stab near the tail post
-    if (isRightWall && cfg.hasTail !== false && !isFoamBox) {
-      const uEnd = dev.uAt(dev.xs[dev.xs.length - 1]);
-      const stabSlot = holes.find((h) => h.layer === 'STAB_SLOT');
-      const uExit1 = uEnd - 6;
-      const uExit0 = Math.max(uEnd - 34, stabSlot ? stabSlot.cx - stabSlot.w / 2 + 2 : uEnd - 34);
-      if (uExit1 - uExit0 >= 14) {
-        const xMid = dev.xAt((uExit0 + uExit1) / 2);
-        const eMid = edgeAt(xMid);
-        const vTopLim = stabSlot ? Math.min(eMid.top, stabSlot.cy - stabSlot.h / 2 - 4) : eMid.top;
-        const vBotLim = eMid.bot;
-        const slotH = Math.min(11, vTopLim - vBotLim - 2);
-        if (slotH >= 6) {
-          const vc = (vTopLim + vBotLim) / 2;
-          const slotPoly = roundCorners(rectUV(uExit0, uExit1, vc - slotH / 2, vc + slotH / 2), Math.min(3, slotH / 2 - 0.5));
-          const exitHole = polyHole(slotPoly, 'PUSHROD_EXIT');
-          const clearOfSlots = holes.every(
-            (h) =>
-              h.layer === 'LIGHTENING_HOLES' ||
-              Math.abs(h.cx - exitHole.cx) > (h.w + exitHole.w) / 2 + 2 ||
-              Math.abs(h.cy - exitHole.cy) > (h.h + exitHole.h) / 2 + 2
-          );
-          if (clearOfSlots && holeInside(exitHole, outline)) holes.push(exitHole);
-        }
-      }
-    }
-
     return door;
   };
 
@@ -965,6 +962,7 @@ export function buildFuseSides(
   const makeWalls = (
     id: string,
     label: string,
+    wallOutline: Vec2[],
     wallHoles: PartHole[],
     instances: THREE.Matrix4[],
     sides: (1 | -1)[],
@@ -977,7 +975,7 @@ export function buildFuseSides(
           kind: 'fuse_side',
           material,
           thicknessMm: ts,
-          outline,
+          outline: wallOutline,
           holes: wallHoles,
           // Nominal flat placement (qty and orientation); the real, bent placement is `warp`.
           instances,
@@ -985,7 +983,7 @@ export function buildFuseSides(
         },
       ];
     }
-    const segs = splitOutlineWithPuzzleJoints(outline, wallHoles, splitStations);
+    const segs = splitOutlineWithPuzzleJoints(wallOutline, wallHoles, splitStations);
     const meta =
       segs.length >= 3
         ? [
@@ -1015,18 +1013,37 @@ export function buildFuseSides(
   };
 
   const splitForVa = cfg.lighteningMotif === 'va' && cfg.hasTail !== false;
-  if (!doorSpan && !splitForVa) {
-    cutOpenings(holes, null, false, false);
-    return makeWalls('fuse_side', 'Side Wall Fuselage', holes, [left, right], [1, -1]);
+  const tailClearance = getTailHornClearance(cfg, longeronMm);
+  if (!doorSpan && !splitForVa && !tailClearance) {
+    cutOpenings(holes, null, false);
+    return makeWalls('fuse_side', 'Side Wall Fuselage', outline, holes, [left, right], [1, -1]);
   }
   // Right is −Z (the pilot faces −X with +Y up), so flip VA horizontally on the right wall
   const leftHoles = [...holes];
-  cutOpenings(leftHoles, null, false, false);
+  cutOpenings(leftHoles, null, false);
   const rightHoles = [...holes];
-  const door = cutOpenings(rightHoles, doorSpan, true, true);
+  const door = cutOpenings(rightHoles, doorSpan, true);
+  // Open rear-edge corner notch on the right tail wall below the H-stab so the rudder control horn
+  // and pushrod clevis swing clear (paired with a matching right-edge notch on the tail-post former).
+  let rightOutline = outline;
+  if (tailClearance) {
+    const uEnd = dev.uAt(dev.xs[dev.xs.length - 1]);
+    let u0 = uEnd - tailClearance.lengthMm;
+    for (const h of rightHoles) {
+      if (h.layer === 'LIGHTENING_HOLES') continue;
+      if (h.cy + h.h / 2 > tailClearance.y0 - 2 && h.cy - h.h / 2 < tailClearance.y1 + 2) {
+        const rightEdge = h.cx + h.w / 2 + 4;
+        if (rightEdge < uEnd - 10) u0 = Math.max(u0, rightEdge);
+      }
+    }
+    if (uEnd - u0 >= 10) {
+      const cut = subtractPolygon(rightOutline, rectUV(u0, uEnd + 5, tailClearance.y0, tailClearance.y1));
+      if (cut.outline.length >= 3) rightOutline = cut.outline;
+    }
+  }
   const out = [
-    ...makeWalls('fuse_side', 'Side Wall Fuselage Kiri', leftHoles, [left], [1]),
-    ...makeWalls('fuse_side_r', door ? 'Side Wall Fuselage Kanan (pintu baterai)' : 'Side Wall Fuselage Kanan', rightHoles, [right], [-1]),
+    ...makeWalls('fuse_side', 'Side Wall Fuselage Kiri', outline, leftHoles, [left], [1]),
+    ...makeWalls('fuse_side_r', door ? 'Side Wall Fuselage Kanan (pintu baterai)' : 'Side Wall Fuselage Kanan', rightOutline, rightHoles, [right], [-1]),
   ];
   if (door) out.push(...buildBatteryDoor(cfg, door, ts, material, right, (p) => wallWarp(p, -1)));
   return out;
