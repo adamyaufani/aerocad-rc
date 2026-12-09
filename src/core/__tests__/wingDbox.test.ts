@@ -195,7 +195,17 @@ describe('Built-up D-box LE sheeting + slotted plywood LE former', () => {
         const sideSegs = parts.filter((p) => p.kind === 'fuse_side' && p.id !== 'battery_door');
         const expectedCountPerSide = mode === '3piece' ? 3 : 2;
         const leftSegs = sideSegs.filter((p) => !p.id.startsWith('fuse_side_r'));
+        const rightSegs = sideSegs.filter((p) => p.id.startsWith('fuse_side_r'));
         expect(leftSegs.length, `${preset} ${mode} left segments`).toBe(expectedCountPerSide);
+        if (parts.some((p) => p.id === 'battery_door')) {
+          const doorPart = parts.find((p) => p.id === 'battery_door')!;
+          const dUs = doorPart.outline.map(([u]) => u);
+          const segRanges = rightSegs.map((s) => `${s.id}[${Math.min(...s.outline.map(([u]) => u)).toFixed(0)}..${Math.max(...s.outline.map(([u]) => u)).toFixed(0)}](holes:${s.holes.map((h) => h.layer).filter((l) => l === 'DOOR').length})`).join(', ');
+          expect(
+            rightSegs.some((s) => s.holes.some((h) => h.layer === 'DOOR')),
+            `${preset} ${mode} right wall keeps DOOR cutout | door=[${Math.min(...dUs).toFixed(0)}..${Math.max(...dUs).toFixed(0)}] | ${segRanges}`
+          ).toBe(true);
+        }
 
         // Front segment uses plywood_3mm, aft segment stays balsa
         expect(leftSegs[0].material).toBe('plywood_3mm');
