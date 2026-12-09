@@ -34,6 +34,17 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
       : nativeThickPct;
   const rootThickMm = cfg.rootChord * effectiveAirfoilMeta.thicknessRatio;
   const tipThickMm = cfg.tipChord * effectiveAirfoilMeta.thicknessRatio;
+  const minThickMm = Math.ceil(cfg.rootChord * 0.05 * 2) / 2;
+  const maxThickMm = Math.floor(cfg.rootChord * 0.22 * 2) / 2;
+  const setThickFromMm = (mmVal: number) => {
+    if (!Number.isFinite(mmVal) || mmVal <= 0) return;
+    const clampedMm = Math.min(maxThickMm, Math.max(minThickMm, mmVal));
+    const pct = Math.round(((clampedMm / Math.max(1, cfg.rootChord)) * 100) * 100) / 100;
+    const clampedPct = Math.min(22, Math.max(5, pct));
+    updateConfig({
+      airfoilThicknessPct: Math.abs(clampedPct - nativeThickPct) < 0.05 ? undefined : clampedPct,
+    });
+  };
 
   return (
     <>
@@ -76,11 +87,42 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
         <AirfoilMiniPreview />
         <div style={{ marginTop: 8, marginBottom: 8 }}>
           <SliderControl
+            label="Tebal Airfoil (mm @ Root)"
+            value={Math.round(rootThickMm * 10) / 10}
+            min={minThickMm}
+            max={maxThickMm}
+            step={0.5}
+            unit=" mm"
+            onChange={setThickFromMm}
+          />
+          <div className="select-row" style={{ marginTop: -2, marginBottom: 6 }}>
+            <label style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Ketik Tebal Root (mm)</label>
+            <input
+              type="number"
+              className="mono"
+              min={minThickMm}
+              max={maxThickMm}
+              step={0.1}
+              value={Number(rootThickMm.toFixed(1))}
+              onChange={(e) => setThickFromMm(parseFloat(e.target.value))}
+              style={{
+                width: 74,
+                padding: '3px 6px',
+                fontSize: 11.5,
+                textAlign: 'right',
+                background: 'var(--bg-input, rgba(255,255,255,0.06))',
+                color: 'var(--text-primary)',
+                border: '1px solid var(--border)',
+                borderRadius: 4,
+              }}
+            />
+          </div>
+          <SliderControl
             label="Tebal Airfoil (% Chord)"
             value={activeThickPct}
             min={5}
-            max={20}
-            step={0.5}
+            max={22}
+            step={0.1}
             unit="%"
             onChange={(v) =>
               updateConfig({
