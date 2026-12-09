@@ -655,6 +655,7 @@ export function buildFuseSides(
     const startBay = v2 && cs ? 1 : 0;
     let tailVaPlaced = false;
     let tailBoomVaPlaced = false;
+    let tailBoomSeen = 0;
     let tailTrussSeen = 0;
     for (let i = startBay; i + 2 < sorted.length; i++) {
       if (isFoamBox) continue;
@@ -724,9 +725,10 @@ export function buildFuseSides(
       const isRearTailBay = cfg.hasTail !== false && mid > cfg.wingOffsetX + cfg.rootChord;
       const isTailBoomBay = cfg.hasTail !== false && cs !== null && mid > cs.rearStepEnd + 5;
       if (isRearTailBay) tailTrussSeen++;
+      if (isTailBoomBay) tailBoomSeen++;
       const wantVaHere =
         cfg.lighteningMotif === 'va' &&
-        ((isTailBoomBay && !tailBoomVaPlaced) ||
+        ((isTailBoomBay && !tailBoomVaPlaced && (tailBoomSeen >= 2 || i + 3 >= sorted.length)) ||
           (isRearTailBay && !isTailBoomBay && !tailVaPlaced && (tailTrussSeen >= 2 || i + 3 >= sorted.length)));
       if (wantVaHere) {
         let freePcs: Vec2[][] = [pts];
