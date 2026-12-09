@@ -23,7 +23,7 @@ import { getBatteryDoorSpanX, getBatteryShelfPlan } from './batteryHatch';
 import { offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll, unionPolygons } from './clipper';
 import { X, Y, Z, frame } from './frames';
 import { cleanLoop, holeInside, pointInside, polyAreaCentroid, polyHole, vAt } from './polygon';
-import { buildVaHolesInBay } from './vaMotif';
+import { buildVaBannerInBay, buildVaHolesInBay } from './vaMotif';
 import { PUZZLE_KEEP_HALF_MM, splitOutlineWithPuzzleJoints, type PuzzleSplitStation } from './puzzleSplit';
 import { resolvePartSpec } from './overrides';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
@@ -735,7 +735,9 @@ export function buildFuseSides(
         for (const kz of keep) freePcs = freePcs.flatMap((pc) => (pc.length >= 3 ? subtractPolygonAll(pc, kz) : []));
         const largest = freePcs.sort((p, q) => polyAreaCentroid(q).area - polyAreaCentroid(p).area)[0];
         if (largest && largest.length >= 3) {
-          const vaHoles = buildVaHolesInBay(polyHole(largest, 'LIGHTENING_HOLES'), { flipX: flipVaX });
+          const vaHoles = isTailBoomBay
+            ? buildVaBannerInBay(polyHole(largest, 'LIGHTENING_HOLES'), { flipX: flipVaX })
+            : buildVaHolesInBay(polyHole(largest, 'LIGHTENING_HOLES'), { flipX: flipVaX });
           if (vaHoles && vaHoles.every((vh) => holeInside(vh, outline))) {
             holes.push(...vaHoles);
             if (isTailBoomBay) tailBoomVaPlaced = true;

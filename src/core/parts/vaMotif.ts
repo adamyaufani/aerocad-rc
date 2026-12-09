@@ -1,4 +1,5 @@
-import { holeInside, polyHole } from './polygon';
+import { roundCorners, subtractPolygonAll } from './clipper';
+import { holeInside, polyAreaCentroid, polyHole } from './polygon';
 import type { PartHole, Vec2 } from './types';
 
 /**
@@ -225,6 +226,79 @@ export function buildVaHolesInBay(bay: PartHole, opts: VaOrientation = {}): Part
   }
 
   return best?.holes ?? null;
+}
+
+/**
+ * Build a centered horizontal VAVAVA (3×) banner inside a fuselage tail bay, flanked above and below
+ * by tapered lightening cutouts that follow the bay's exact top and bottom edges (separated by a 5 mm
+ * solid wood rail on top & bottom of the VAVAVA strip).
+ */
+export function buildVaBannerInBay(bay: PartHole, opts: VaOrientation = {}): PartHole[] | null {
+  const poly = bay.points;
+  if (!poly || poly.length < 3) return null;
+
+  let minU = Infinity;
+  let maxU = -Infinity;
+  let minV = Infinity;
+  let maxV = -Infinity;
+  for (const [u, v] of poly) {
+    if (u < minU) minU = u;
+    if (u > maxU) maxU = u;
+    if (v < minV) minV = v;
+    if (v > maxV) maxV = v;
+  }
+
+  const midV = (minV + maxV) / 2;
+  const spanM = polySpanAt(poly, midV, 'y');
+  if (!spanM) return null;
+  const u0 = spanM[0];
+  const u1 = spanM[1];
+  const bayW = u1 - u0;
+  const bayH = maxV - minV;
+  if (bayW < 45 || bayH < 26) return buildVaHolesInBay(bay, opts);
+
+  // Target a crisp 3x VAVAVA horizontal banner across ~92% of bay width, ~30–40% of bay height
+  const cx = (u0 + u1) / 2;
+  const cy = midV;
+  const targetH = Math.min(bayH * 0.36, 20);
+  const vaHoles = buildVaHolesInBox(cx, cy, bayW * 0.92, targetH, bay.layer, {
+    ...opts,
+    minRepeats: 3,
+  });
+  if (!vaHoles || !vaHoles.every((h) => holeInside(h, poly))) {
+    return buildVaHolesInBay(bay, opts);
+  }
+
+  let vaMinV = Infinity;
+  let vaMaxV = -Infinity;
+  for (const h of vaHoles) {
+    vaMinV = Math.min(vaMinV, h.cy - h.h / 2);
+    vaMaxV = Math.max(vaMaxV, h.cy + h.h / 2);
+  }
+
+  // Subtract the horizontal banner band (with 5 mm solid wood rails above & below VAVAVA) from the bay
+  // to produce crisp tapered upper & lower lightening slots hugging the bay's top & bottom edges.
+  const RAIL_MM = 5;
+  const band: Vec2[] = [
+    [minU - 20, vaMinV - RAIL_MM],
+    [maxU + 20, vaMinV - RAIL_MM],
+    [maxU + 20, vaMaxV + RAIL_MM],
+    [minU - 20, vaMaxV + RAIL_MM],
+  ];
+  const flankPcs = subtractPolygonAll(poly, band);
+  const flanks: PartHole[] = [];
+  for (const pc of flankPcs) {
+    if (pc.length < 3) continue;
+    const ys = pc.map((p) => p[1]);
+    const us = pc.map((p) => p[0]);
+    if (Math.max(...ys) - Math.min(...ys) < 6 || Math.max(...us) - Math.min(...us) < 16) continue;
+    if (Math.abs(polyAreaCentroid(pc).area) < 120) continue;
+    const r = roundCorners(pc, 2.5);
+    const hole = polyHole(r.length >= 3 ? r : pc, bay.layer);
+    if (holeInside(hole, poly)) flanks.push(hole);
+  }
+
+  return [...vaHoles, ...flanks];
 }
 
 /**
