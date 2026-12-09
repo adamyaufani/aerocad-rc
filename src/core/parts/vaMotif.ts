@@ -49,6 +49,8 @@ const VA_REPEAT_GAP_MIN = 3.2; // mm solid balsa web between repeated VA units
 export interface VaOrientation {
   /** Rotate 90° so logo X runs along local v (span) and logo Y runs along -u (forward), e.g. H-stab top view. */
   spanwiseTopView?: boolean;
+  /** Mirror vertically (flips AV back to VA when viewing a part whose +v axis points down, e.g. H-stab from +Y). */
+  flipY?: boolean;
   /** Prefer fitting at least this many repeated VA units (2 or 3) by scaling height down proportionally. */
   minRepeats?: number;
 }
@@ -104,7 +106,7 @@ export function buildVaHolesInBox(
     const unitCenterX = -totalW / 2 + logoW / 2 + k * (logoW + gap);
     const mapPt = ([nx, ny]: Vec2): Vec2 => {
       const lx = unitCenterX + (nx - 0.5) * logoW;
-      const ly = (ny - 0.5) * logoH;
+      const ly = (opts.flipY ? 0.5 - ny : ny - 0.5) * logoH;
       if (opts.spanwiseTopView) {
         // Top view of H-stab: local u = +X (aft), local v = +Z (right).
         // Place logo upright facing forward (-u = top of VA, +v = right of VA).

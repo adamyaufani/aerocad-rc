@@ -205,7 +205,7 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     const stabOutline = cleanLoop([...zs.map((z) => [le(z), z] as Vec2), ...zs.slice().reverse().map((z) => [stabBack0(z), z] as Vec2)]);
     let stabHoles = latticeOpenings(0, vHalf, le, stabBack0, ribZ, fw, (u, z) => [u, z]);
     if (cfg.lighteningMotif === 'va' && stabHoles.length > 0) {
-      stabHoles = applyVaToTailBays(stabHoles, [Math.min(1, stabHoles.length - 1)], { minRepeats: 3 });
+      stabHoles = applyVaToTailBays(stabHoles, [Math.min(1, stabHoles.length - 1)], { minRepeats: 3, flipY: true });
     }
     const pos = new THREE.Vector3(tf.hX, tf.hY, 0);
     const sin = Math.sin(theta);
@@ -252,12 +252,26 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     const stabBack = (z: number) => (mp && Math.abs(z) < mp.zCut ? Math.min(stabBack0(z), mp.xStabEnd - tf.hX) : stabBack0(z));
     const ribZ: number[] = [];
     const n = Math.max(2, Math.round(tf.hHalf / 55));
-    for (let k = -n; k <= n; k++) ribZ.push((k / n) * tf.hHalf * Math.max(0.45, tf.stabRoundU));
+    const zSpanMax = tf.hHalf * Math.max(0.45, tf.stabRoundU);
+    if (cfg.lighteningMotif === 'va') {
+      // Compact solid root band around the fuselage/fin mount, then even bays outboard
+      const zRoot = Math.min(zSpanMax * 0.42, Math.max((mp?.zCut ?? 0) + 10, tf.hHalf * 0.14));
+      ribZ.push(0);
+      for (const sgn of [-1, 1] as const) {
+        ribZ.push(sgn * zRoot);
+        for (let k = 1; k <= n - 1; k++) {
+          ribZ.push(sgn * (zRoot + ((zSpanMax - zRoot) * k) / Math.max(1, n - 1)));
+        }
+      }
+      ribZ.sort((a, b) => a - b);
+    } else {
+      for (let k = -n; k <= n; k++) ribZ.push((k / n) * zSpanMax);
+    }
     let stabOutline = cleanLoop([...zs.map((z) => [le(z), z] as Vec2), ...zs.slice().reverse().map((z) => [stabBack0(z), z] as Vec2)]);
     let stabHoles = latticeOpenings(-tf.hHalf, tf.hHalf, le, stabBack, ribZ, fw, (u, z) => [u, z]);
     if (cfg.lighteningMotif === 'va' && stabHoles.length > 0) {
-      // Keep the innermost root bays solid (around the fuselage/fin mount) and place the VA motif
-      // right next to the solid root on both right (+Z) and left (-Z) halves.
+      // Keep the compact innermost root bays solid (around the fuselage/fin mount) and place the
+      // VAVAVA motif right next to the solid root on both right (+Z) and left (-Z) halves.
       const rightBays = stabHoles
         .map((h, idx) => ({ idx, cy: h.cy }))
         .filter((b) => b.cy > 0)
@@ -282,7 +296,7 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
       const targets: number[] = [];
       if (fRight.length > 0) targets.push(fRight[0].idx);
       if (fLeft.length > 0) targets.push(fLeft[0].idx);
-      stabHoles = applyVaToTailBays(filtered, targets, { minRepeats: 3 });
+      stabHoles = applyVaToTailBays(filtered, targets, { minRepeats: 3, flipY: true });
     }
     if (mp) {
       const cut = subtractPolygon(stabOutline, rect(mp.xStabEnd - tf.hX, xh + 50, -mp.zCut, mp.zCut));
