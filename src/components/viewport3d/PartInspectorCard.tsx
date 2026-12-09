@@ -262,6 +262,21 @@ export const PartInspectorCard: React.FC<{ wb: WeightBalanceResult }> = ({ wb })
   const { area } = partAreaCentroid(structuralPart);
   const qty = structuralPart.instances.length;
   const partMassG = (area * structuralPart.thicknessMm * qty * matSpec.densityKgM3) / 1e6;
+  const pts = structuralPart.cutOutline ?? structuralPart.outline;
+  let minU = Infinity;
+  let maxU = -Infinity;
+  let minV = Infinity;
+  let maxV = -Infinity;
+  for (const [u, v] of pts) {
+    if (u < minU) minU = u;
+    if (u > maxU) maxU = u;
+    if (v < minV) minV = v;
+    if (v > maxV) maxV = v;
+  }
+  const spanU = Number.isFinite(minU) ? maxU - minU : 0;
+  const spanV = Number.isFinite(minV) ? maxV - minV : 0;
+  const lenMm = Math.max(spanU, spanV);
+  const widMm = Math.min(spanU, spanV);
 
   return (
     <div className="part-inspector-card" onClick={(e) => e.stopPropagation()}>
@@ -272,7 +287,7 @@ export const PartInspectorCard: React.FC<{ wb: WeightBalanceResult }> = ({ wb })
             {override && <span className="pi-badge">Custom</span>}
           </div>
           <div className="part-inspector-sub">
-            {KIND_LABELS[structuralPart.kind] ?? structuralPart.kind} • {qty}× • {structuralPart.thicknessMm.toFixed(1)} mm • ~{partMassG.toFixed(1)} g
+            {KIND_LABELS[structuralPart.kind] ?? structuralPart.kind} • {qty}× • {lenMm.toFixed(1)}×{widMm.toFixed(1)}×{structuralPart.thicknessMm.toFixed(1)} mm • ~{partMassG.toFixed(1)} g
           </div>
         </div>
         <div style={{ display: 'flex', gap: 4 }}>
@@ -290,6 +305,12 @@ export const PartInspectorCard: React.FC<{ wb: WeightBalanceResult }> = ({ wb })
       </div>
 
       <div className="part-inspector-body">
+        <div className="pi-field">
+          <div className="pi-row">
+            <span>Ukuran Potong (P × L)</span>
+            <span className="mono">{lenMm.toFixed(1)} × {widMm.toFixed(1)} mm</span>
+          </div>
+        </div>
         <label className="pi-field">
           <span>Material Khusus Part Ini</span>
           <select
