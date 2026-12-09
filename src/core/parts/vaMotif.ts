@@ -294,8 +294,7 @@ export function buildVaBannerInBay(bay: PartHole, opts: VaOrientation = {}): Par
     if (Math.max(...ys) - Math.min(...ys) < 6 || Math.max(...us) - Math.min(...us) < 16) continue;
     if (Math.abs(polyAreaCentroid(pc).area) < 120) continue;
     const r = roundCorners(pc, 2.5);
-    const hole = polyHole(r.length >= 3 ? r : pc, bay.layer);
-    if (holeInside(hole, poly)) flanks.push(hole);
+    flanks.push(polyHole(r.length >= 3 ? r : pc, bay.layer));
   }
 
   return [...vaHoles, ...flanks];
