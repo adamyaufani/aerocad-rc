@@ -73,7 +73,12 @@ export function getServoTrayPlan(cfg: PlaneConfig) {
   const ts = cfg.electronics.tailServos;
   if (!cfg.hasTail || !ts.enabled) return null;
   const xc = getTailServoX(cfg);
-  const plan = trayPlanAt(cfg, getServoSize(ts.weightG), ts.count, xc);
+  const sv = getServoSize(ts.weightG);
+  const dims = getFuseDimsAtX(cfg, xc);
+  // Sit lower in the rear bay so pushrods run straight & level to the low rudder/elevator control horns
+  const minCentreY = dims.zc - dims.h / 2 + sv.heightMm / 2 + 5;
+  const lowServoY = Math.max(minCentreY, dims.zc - dims.h * 0.16);
+  const plan = trayPlanAt(cfg, sv, ts.count, xc, lowServoY);
   // v2 box kits: the tray spans its whole bay, former to former. Cessna 172 v2: the floor of the bay behind
   // the rear window, resting on the low former there and butted against the next one's front face.
   // Trainer v2: butted against both formers' faces.

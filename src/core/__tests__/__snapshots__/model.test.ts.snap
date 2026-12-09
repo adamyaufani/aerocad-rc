@@ -161,7 +161,7 @@ exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] 
 exports[`preset cessna172_chamfer > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 855,
-  "cgPctMac": 32.1,
+  "cgPctMac": 32.2,
   "cutList": [
     "2x702 Leading Edge",
     "2x298 Flap Hinge Spar (Sub-TE)",
@@ -272,7 +272,7 @@ exports[`preset cessna172_chamfer > style hybrid > matches the key-numbers snaps
 
 exports[`preset cessna172_chamfer_deck > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 871,
+  "auwG": 870,
   "cgPctMac": 29.4,
   "cutList": [
     "2x649 Leading Edge",
@@ -327,7 +327,7 @@ exports[`preset cessna172_chamfer_deck > style builtup > matches the key-numbers
 exports[`preset cessna172_chamfer_deck > style hybrid > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 880,
-  "cgPctMac": 24,
+  "cgPctMac": 23.9,
   "cutList": [
     "2x648 Leading Edge",
     "2x273 Flap Hinge Spar (Sub-TE)",
@@ -476,7 +476,7 @@ exports[`preset cessna172_foam > style hybrid > matches the key-numbers snapshot
 exports[`preset cessna172_v2 > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 870,
-  "cgPctMac": 29.3,
+  "cgPctMac": 29.2,
   "cutList": [
     "2x649 Leading Edge",
     "2x275 Flap Hinge Spar (Sub-TE)",
@@ -882,7 +882,7 @@ exports[`preset piper_j3 > style builtup > matches the key-numbers snapshot 1`] 
   },
   "sheet": [
     959,
-    1823,
+    1807,
   ],
   "sticks": [
     "le_stock:738/738",
@@ -930,7 +930,7 @@ exports[`preset piper_j3 > style hybrid > matches the key-numbers snapshot 1`] =
   },
   "sheet": [
     959,
-    1821,
+    1805,
   ],
   "sticks": [
     "le_stock:737/737",
@@ -1098,8 +1098,8 @@ exports[`preset trainer > style hybrid > matches the key-numbers snapshot 1`] = 
 
 exports[`preset trainer_v2 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 742,
-  "cgPctMac": 41.8,
+  "auwG": 741,
+  "cgPctMac": 41.7,
   "cutList": [
     "2x606 Leading Edge",
     "2x173 Trailing Edge (segitiga)",

@@ -508,7 +508,12 @@ export function buildFuseSides(
   // they are cut by one function run per wall.
   type DoorCut = { du0: number; du1: number; dv0: number; dv1: number; sill: number };
   const shelfPlan = getBatteryShelfPlan(cfg);
-  const cutOpenings = (holes: PartHole[], doorSpanArg: { x0: number; x1: number } | null, flipVaX = false): DoorCut | null => {
+  const cutOpenings = (
+    holes: PartHole[],
+    doorSpanArg: { x0: number; x1: number } | null,
+    flipVaX = false,
+    isRightWall = false,
+  ): DoorCut | null => {
     const shelfTop = shelfPlan ? shelfPlan.yTop : null;
     let door: DoorCut | null = null;
     // Truss openings in every bay except the nose bay behind the firewall (motor loads) and the tail bay
@@ -915,6 +920,33 @@ export function buildFuseSides(
           for (let i = Math.max(0, r.i0 - pad); i <= Math.min(nu - 1, r.i1 + pad); i++) free[j][i] = false;
       }
     }
+    // Right tail side wall: rounded pushrod & control-horn swing clearance slot below the H-stab near the tail post
+    if (isRightWall && cfg.hasTail !== false && !isFoamBox) {
+      const uEnd = dev.uAt(dev.xs[dev.xs.length - 1]);
+      const stabSlot = holes.find((h) => h.layer === 'STAB_SLOT');
+      const uExit1 = uEnd - 6;
+      const uExit0 = Math.max(uEnd - 34, stabSlot ? stabSlot.cx - stabSlot.w / 2 + 2 : uEnd - 34);
+      if (uExit1 - uExit0 >= 14) {
+        const xMid = dev.xAt((uExit0 + uExit1) / 2);
+        const eMid = edgeAt(xMid);
+        const vTopLim = stabSlot ? Math.min(eMid.top, stabSlot.cy - stabSlot.h / 2 - 4) : eMid.top;
+        const vBotLim = eMid.bot;
+        const slotH = Math.min(11, vTopLim - vBotLim - 2);
+        if (slotH >= 6) {
+          const vc = (vTopLim + vBotLim) / 2;
+          const slotPoly = roundCorners(rectUV(uExit0, uExit1, vc - slotH / 2, vc + slotH / 2), Math.min(3, slotH / 2 - 0.5));
+          const exitHole = polyHole(slotPoly, 'PUSHROD_EXIT');
+          const clearOfSlots = holes.every(
+            (h) =>
+              h.layer === 'LIGHTENING_HOLES' ||
+              Math.abs(h.cx - exitHole.cx) > (h.w + exitHole.w) / 2 + 2 ||
+              Math.abs(h.cy - exitHole.cy) > (h.h + exitHole.h) / 2 + 2
+          );
+          if (clearOfSlots && holeInside(exitHole, outline)) holes.push(exitHole);
+        }
+      }
+    }
+
     return door;
   };
 
@@ -984,14 +1016,14 @@ export function buildFuseSides(
 
   const splitForVa = cfg.lighteningMotif === 'va' && cfg.hasTail !== false;
   if (!doorSpan && !splitForVa) {
-    cutOpenings(holes, null, false);
+    cutOpenings(holes, null, false, false);
     return makeWalls('fuse_side', 'Side Wall Fuselage', holes, [left, right], [1, -1]);
   }
   // Right is −Z (the pilot faces −X with +Y up), so flip VA horizontally on the right wall
   const leftHoles = [...holes];
-  cutOpenings(leftHoles, null, false);
+  cutOpenings(leftHoles, null, false, false);
   const rightHoles = [...holes];
-  const door = cutOpenings(rightHoles, doorSpan, true);
+  const door = cutOpenings(rightHoles, doorSpan, true, true);
   const out = [
     ...makeWalls('fuse_side', 'Side Wall Fuselage Kiri', leftHoles, [left], [1]),
     ...makeWalls('fuse_side_r', door ? 'Side Wall Fuselage Kanan (pintu baterai)' : 'Side Wall Fuselage Kanan', rightHoles, [right], [-1]),
