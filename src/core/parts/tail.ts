@@ -333,11 +333,13 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
         ];
         const hornZMin = Math.max(w?.zRun ?? 0, nh);
         const zInnerMid = w && w.zRun > nh + 14 ? (nh + w.zRun) / 2 : nh + 10;
+        // Hug the inner root edge (rudder notch) as closely as fits so the pushrod stays tucked near the body
         const zCandidates = [
+          nh + 5,
+          nh + 6.5,
+          nh + 8,
           zInnerMid,
-          nh + 10,
-          nh + 14,
-          hornZMin + 6,
+          hornZMin + 5,
         ];
         let hornSlots: PartHole[] = [];
         let hornZUsed: number | null = null;
@@ -366,7 +368,7 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
       }
     } else if (ze.length > 2) {
       const elevOutline: Vec2[] = cleanLoop([...ze.map((z) => [front(), z] as Vec2), ...ze.slice().reverse().map((z) => [te(z), z] as Vec2)]);
-      const hornZ = 10;
+      const hornZ = 7;
       const hornU0 = front() + 2.5;
       const hornSlots: PartHole[] = [
         { shape: 'square', cx: hornU0 + 3.2, cy: hornZ, w: 6.4 + SLOT_CLEARANCE_MM, h: 3 + SLOT_CLEARANCE_MM, layer: 'HORN_SLOT' },
@@ -692,19 +694,34 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
         instances: [fFrame],
       });
       if (yr.length > 2) {
-        // 2-tab control horn slots (matching 3mm ply hp_control_horn) low on the rudder for straight pushrod routing
-        const rudHornY = rudFloor + 9;
-        const rudHornU0 = rudFront(rudHornY) + 2.5;
-        const rudHornSlots: PartHole[] = [
-          { shape: 'square', cx: rudHornU0 + 3.2, cy: rudHornY, w: 6.4 + SLOT_CLEARANCE_MM, h: 3 + SLOT_CLEARANCE_MM, layer: 'HORN_SLOT' },
-          { shape: 'square', cx: rudHornU0 + 13.95, cy: rudHornY, w: 6.8 + SLOT_CLEARANCE_MM, h: 3 + SLOT_CLEARANCE_MM, layer: 'HORN_SLOT' },
+        // 2-tab control horn slots (matching 3mm ply hp_control_horn): prefer below the elevator line
+        // (between rudder bottom and U-wire notch) for a straight hidden pushrod; fallback above if no lower tab.
+        const vw = tf.hY - tf.hZ;
+        const hh = mp ? mp.wire.d / 2 + 2.5 : 0;
+        const rudBelowMid = mp && vw - hh - yr[0] >= 10 ? (yr[0] + (vw - hh)) / 2 : null;
+        const rudHornCandidates = [
+          ...(rudBelowMid !== null ? [rudBelowMid, yr[0] + 7, vw - hh - 6] : []),
+          rudFloor + 8,
         ];
-        const hasRudHorn = rudHornSlots.every((s) => holeInside(s, rudOutline));
-        const rudLatticeStart = hasRudHorn ? rudHornY + 6 : rudFloor;
+        let rudHornSlots: PartHole[] = [];
+        let rudHornYUsed: number | null = null;
+        for (const yc of rudHornCandidates) {
+          const u0 = rudFront(yc) + 2.5;
+          const cand: PartHole[] = [
+            { shape: 'square', cx: u0 + 3.2, cy: yc, w: 6.4 + SLOT_CLEARANCE_MM, h: 3 + SLOT_CLEARANCE_MM, layer: 'HORN_SLOT' },
+            { shape: 'square', cx: u0 + 13.95, cy: yc, w: 6.8 + SLOT_CLEARANCE_MM, h: 3 + SLOT_CLEARANCE_MM, layer: 'HORN_SLOT' },
+          ];
+          if (cand.every((s) => holeInside(s, rudOutline))) {
+            rudHornSlots = cand;
+            rudHornYUsed = yc;
+            break;
+          }
+        }
+        const rudLatticeStart = rudHornYUsed !== null && rudHornYUsed >= rudFloor ? rudHornYUsed + 6 : rudFloor;
         const rudHoles = evenLattice
           ? latticeOpeningsEven(rudLatticeStart, yr[yr.length - 1], rudFront, rudBack, ribY, Math.max(4, fw * 0.8))
           : latticeOpenings(rudLatticeStart, yr[yr.length - 1], rudFront, rudBack, ribY, Math.max(4, fw * 0.8), (u, y) => [u, y]);
-        if (hasRudHorn) rudHoles.push(...rudHornSlots);
+        if (rudHornSlots.length > 0) rudHoles.push(...rudHornSlots);
         out.push({
           id: `tail_rudder_${fi}`,
           label: `Rudder${suffix}`,

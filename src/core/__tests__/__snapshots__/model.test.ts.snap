@@ -2,7 +2,7 @@
 
 exports[`preset aerobatic > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 810,
+  "auwG": 809,
   "cgPctMac": 31.6,
   "cutList": [
     "2x505 Leading Edge",
@@ -74,7 +74,7 @@ exports[`preset aerobatic > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 860,
+  "auwG": 859,
   "cgPctMac": 29,
   "cutList": [
     "2x649 Leading Edge",
@@ -161,7 +161,7 @@ exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] 
 exports[`preset cessna172_chamfer > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 855,
-  "cgPctMac": 32.2,
+  "cgPctMac": 32.1,
   "cutList": [
     "2x702 Leading Edge",
     "2x298 Flap Hinge Spar (Sub-TE)",
@@ -273,7 +273,7 @@ exports[`preset cessna172_chamfer > style hybrid > matches the key-numbers snaps
 exports[`preset cessna172_chamfer_deck > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 871,
-  "cgPctMac": 29.5,
+  "cgPctMac": 29.4,
   "cutList": [
     "2x649 Leading Edge",
     "2x275 Flap Hinge Spar (Sub-TE)",
@@ -851,7 +851,7 @@ exports[`preset jet_edf > style hybrid > matches the key-numbers snapshot 1`] = 
 exports[`preset piper_j3 > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 852,
-  "cgPctMac": 29.4,
+  "cgPctMac": 29.3,
   "cutList": [
     "2x739 Leading Edge",
     "2x317 Trailing Edge (segitiga)",
@@ -899,7 +899,7 @@ exports[`preset piper_j3 > style builtup > matches the key-numbers snapshot 1`] 
 exports[`preset piper_j3 > style hybrid > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 858,
-  "cgPctMac": 25.1,
+  "cgPctMac": 25,
   "cutList": [
     "2x738 Leading Edge",
     "2x317 Trailing Edge (segitiga)",
@@ -1098,8 +1098,8 @@ exports[`preset trainer > style hybrid > matches the key-numbers snapshot 1`] = 
 
 exports[`preset trainer_v2 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 743,
-  "cgPctMac": 41.9,
+  "auwG": 742,
+  "cgPctMac": 41.8,
   "cutList": [
     "2x606 Leading Edge",
     "2x173 Trailing Edge (segitiga)",
@@ -1252,7 +1252,7 @@ exports[`preset twin_boom > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset twin_motor > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 967,
+  "auwG": 966,
   "cgPctMac": 31.9,
   "cutList": [
     "2x648 Leading Edge",
