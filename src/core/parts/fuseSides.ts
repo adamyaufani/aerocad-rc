@@ -446,9 +446,11 @@ export function buildFuseSides(
       formerUs.every((f) => Math.abs(u - f.u) > f.half) &&
       !(u >= doorU0 && u <= doorU1);
     const pickSafeU = (targetU: number): number | null => {
-      for (const du of [0, 8, -8, 16, -16, 24, -24, 34, -34, 46, -46, 60, -60]) {
-        const cand = targetU + du;
-        if (isSafeU(cand)) return cand;
+      for (let d = 0; d <= 140; d += 2) {
+        for (const sgn of d === 0 ? [1] : [1, -1]) {
+          const cand = targetU + sgn * d;
+          if (isSafeU(cand)) return cand;
+        }
       }
       return null;
     };

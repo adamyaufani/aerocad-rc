@@ -9,12 +9,15 @@ const fromPath = (p: ClipperLib.IntPoint[]): Vec2[] => p.map((pt) => [pt.X / SCA
 /** Half-width of the solid keep-zone around a puzzle seam so no truss/window touches the teeth (mm). */
 export const PUZZLE_KEEP_HALF_MM = 12;
 
+/** Small nominal seam gap (mm) so interlocking puzzle teeth render visibly in 3D (like DOOR_GAP_MM). */
+const PUZZLE_SEAM_GAP_MM = 0.3;
+
 /**
  * Build a dovetail/puzzle seam polyline from vBot to vTop centered at uSplit.
  * Uses 2–3 tapered trapezoidal teeth (depth ±6 mm) that lock both longitudinally (X) and
- * vertically (Y) during gluing, with zero sharp inside corners.
+ * vertically (Y) during gluing. `uShift` applies half the seam gap (-gap/2 on left piece, +gap/2 on right).
  */
-function buildPuzzleSeam(uSplit: number, vBot: number, vTop: number): Vec2[] {
+function buildPuzzleSeam(uSplit: number, vBot: number, vTop: number, uShift = 0): Vec2[] {
   const h = vTop - vBot;
   const toothDepth = Math.min(6, Math.max(3.5, h * 0.08));
   const nTeeth = h >= 65 ? 3 : h >= 35 ? 2 : 1;
@@ -23,21 +26,22 @@ function buildPuzzleSeam(uSplit: number, vBot: number, vTop: number): Vec2[] {
   const step = usable / nTeeth;
   const flare = Math.min(1.6, step * 0.12); // dovetail taper locks pieces longitudinally
 
-  const pts: Vec2[] = [[uSplit, vBot - 20]];
+  const u0 = uSplit + uShift;
+  const pts: Vec2[] = [[u0, vBot - 20]];
   for (let k = 0; k < nTeeth; k++) {
     const va = vBot + margin + k * step;
     const vm0 = va + step * 0.22;
     const vm1 = va + step * 0.78;
     const dir = k % 2 === 0 ? 1 : -1;
-    const tipU = uSplit + dir * toothDepth;
+    const tipU = u0 + dir * toothDepth;
     pts.push(
-      [uSplit, vm0],
+      [u0, vm0],
       [tipU, vm0 - flare],
       [tipU, vm1 + flare],
-      [uSplit, vm1],
+      [u0, vm1],
     );
   }
-  pts.push([uSplit, vTop + 20]);
+  pts.push([u0, vTop + 20]);
   return pts;
 }
 
@@ -86,9 +90,8 @@ export function splitOutlineWithPuzzleJoints(
     if (v > maxV) maxV = v;
   }
 
-  // Build one seam polyline per split station, using local vertical bounds of the wall at uSplit
-  const seams: Vec2[][] = sorted.map((uSplit) => {
-    // Estimate local top & bottom of the wall near uSplit so teeth sit nicely inside the local height
+  // Build left/right shifted seam polylines per split station (tiny gap so puzzle teeth are visible in 3D)
+  const seamBounds = sorted.map((uSplit) => {
     let localBot = minV;
     let localTop = maxV;
     const nearVs = outline.filter(([u]) => Math.abs(u - uSplit) < 45).map(([, v]) => v);
@@ -96,16 +99,20 @@ export function splitOutlineWithPuzzleJoints(
       localBot = Math.min(...nearVs);
       localTop = Math.max(...nearVs);
     }
-    return buildPuzzleSeam(uSplit, localBot, localTop);
+    return {
+      uSplit,
+      leftOfSeam: buildPuzzleSeam(uSplit, localBot, localTop, -PUZZLE_SEAM_GAP_MM / 2),
+      rightOfSeam: buildPuzzleSeam(uSplit, localBot, localTop, PUZZLE_SEAM_GAP_MM / 2),
+    };
   });
 
   const FAR_L = minU - 100;
   const FAR_R = maxU + 100;
   const segments: { outline: Vec2[]; holes: PartHole[] }[] = [];
 
-  for (let s = 0; s <= seams.length; s++) {
-    const leftEdge: Vec2[] = s === 0 ? [[FAR_L, minV - 30], [FAR_L, maxV + 30]] : seams[s - 1];
-    const rightEdge: Vec2[] = s === seams.length ? [[FAR_R, minV - 30], [FAR_R, maxV + 30]] : seams[s];
+  for (let s = 0; s <= seamBounds.length; s++) {
+    const leftEdge: Vec2[] = s === 0 ? [[FAR_L, minV - 30], [FAR_L, maxV + 30]] : seamBounds[s - 1].rightOfSeam;
+    const rightEdge: Vec2[] = s === seamBounds.length ? [[FAR_R, minV - 30], [FAR_R, maxV + 30]] : seamBounds[s].leftOfSeam;
     // Strip polygon between leftEdge (bottom→top) and rightEdge (top→bottom)
     const strip: Vec2[] = [...leftEdge, ...rightEdge.slice().reverse()];
     const segOutline = intersectPoly(outline, strip);
