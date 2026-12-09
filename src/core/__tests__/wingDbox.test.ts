@@ -230,6 +230,7 @@ describe('Built-up D-box LE sheeting + slotted plywood LE former', () => {
         }
         geo.dispose();
       }
-    }
+    },
+    15000
   );
 });

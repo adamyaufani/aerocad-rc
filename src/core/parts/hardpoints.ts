@@ -294,7 +294,7 @@ export function buildHardpoints(cfg: PlaneConfig): StructuralPart[] {
       (tf.hasStab ? 1 : 0) +
       (tf.hasFin && hg.hasRudder ? 1 : 0);
     if (hornCount > 0) {
-      const hornMat = 'plywood_1_5mm' as const;
+      const hornMat = 'plywood_3mm' as const;
       const hornT = getMaterial(hornMat).thicknessMm;
       const baseX = cfg.wingOffsetX + cfg.rootChord * 0.65;
       const baseY = getFuseDimsAtX(cfg, baseX).zc;
@@ -303,7 +303,7 @@ export function buildHardpoints(cfg: PlaneConfig): StructuralPart[] {
       );
       out.push({
         id: 'hp_control_horn',
-        label: 'Control Horn (ply 1.5mm, 3 lubang clevis)',
+        label: 'Control Horn (ply 3mm, 3 lubang clevis)',
         kind: 'hardpoint',
         material: hornMat,
         thicknessMm: hornT,

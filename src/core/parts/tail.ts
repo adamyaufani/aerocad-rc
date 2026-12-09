@@ -15,7 +15,7 @@ import {
   taillessFinProfile,
 } from '../geometry/tailPlanform';
 import { NEG, X, Y, Z, frame } from './frames';
-import { cleanLoop, polyAreaCentroid, polyHole } from './polygon';
+import { cleanLoop, holeInside, polyAreaCentroid, polyHole } from './polygon';
 import { applyVaToTailBays } from './vaMotif';
 import { offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll, unionPolygons } from './clipper';
 import { getBuildStyle } from '../buildStyle';
@@ -324,6 +324,23 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
           if (r.outline.length >= 3) outline = r.outline;
         }
         const pos = new THREE.Vector3(tf.hX, tf.hY, 0);
+        // Control horn slot (3mm ply hp_control_horn: 18 mm base × 3 mm thick) near the inner end of the elevator
+        const hornZMin = Math.max(w?.zRun ?? 0, nh);
+        const hornZ = hornZMin + 10;
+        const hornChord = te(hornZ) - front();
+        const hornW = Math.min(18, Math.max(10, hornChord - 6)) + SLOT_CLEARANCE_MM;
+        const hornH = 3 + SLOT_CLEARANCE_MM;
+        const hornSlot: PartHole = {
+          shape: 'square',
+          cx: front() + 3 + hornW / 2,
+          cy: hornZ,
+          w: hornW,
+          h: hornH,
+          layer: 'HORN_SLOT',
+        };
+        const hasHornSlot = hornChord >= 16 && holeInside(hornSlot, outline);
+        const elevHoles = latticeOpenings(hasHornSlot ? hornZ + 7 : hornZMin, zR[zR.length - 1], front, te, ribZ, efw, (u, z) => [u, z]);
+        if (hasHornSlot) elevHoles.push(hornSlot);
         out.push({
           id: 'tail_elevator',
           label: 'Elevator',
@@ -331,20 +348,38 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
           material,
           thicknessMm: t,
           outline,
-          holes: latticeOpenings(Math.max(w?.zRun ?? 0, nh), zR[zR.length - 1], front, te, ribZ, efw, (u, z) => [u, z]),
+          holes: elevHoles,
           instances: [stabFrame, frame(X, NEG(Z), Y, pos)],
         });
       }
     } else if (ze.length > 2) {
-      const elevOutline: Vec2[] = [...ze.map((z) => [front(), z] as Vec2), ...ze.slice().reverse().map((z) => [te(z), z] as Vec2)];
+      const elevOutline: Vec2[] = cleanLoop([...ze.map((z) => [front(), z] as Vec2), ...ze.slice().reverse().map((z) => [te(z), z] as Vec2)]);
+      const hornZ = 16;
+      const hornChord = te(hornZ) - front();
+      const hornW = Math.min(18, Math.max(10, hornChord - 6)) + SLOT_CLEARANCE_MM;
+      const hornH = 3 + SLOT_CLEARANCE_MM;
+      const hornSlot: PartHole = {
+        shape: 'square',
+        cx: front() + 3 + hornW / 2,
+        cy: hornZ,
+        w: hornW,
+        h: hornH,
+        layer: 'HORN_SLOT',
+      };
+      const hasHornSlot = hornChord >= 16 && holeInside(hornSlot, elevOutline);
+      let elevHoles = latticeOpenings(ze[0], ze[ze.length - 1], front, te, ribZ, efw, (u, z) => [u, z]);
+      if (hasHornSlot) {
+        elevHoles = elevHoles.filter((h) => Math.abs(h.cy - hornZ) > h.h / 2 + hornH / 2 + 4);
+        elevHoles.push(hornSlot);
+      }
       out.push({
         id: 'tail_elevator',
         label: 'Elevator',
         kind: 'tail_elevator',
         material,
         thicknessMm: t,
-        outline: cleanLoop(elevOutline),
-        holes: latticeOpenings(ze[0], ze[ze.length - 1], front, te, ribZ, efw, (u, z) => [u, z]),
+        outline: elevOutline,
+        holes: elevHoles,
         instances: [stabFrame],
       });
     }
