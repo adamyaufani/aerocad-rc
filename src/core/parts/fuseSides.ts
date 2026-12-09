@@ -478,10 +478,26 @@ export function buildFuseSides(
     }
 
     if (splitCfg.mode === '3piece') {
-      const uNoseTarget = dev.uAt(Math.max(cfg.noseLength + 12, cfg.wingOffsetX - 18));
-      const uNose = pickSafeU(uNoseTarget);
-      if (uNose !== null && (tailStation === null || tailStation.u - uNose >= 75)) {
-        splitStations.push({ u: uNose });
+      // Prefer centering the Nose-to-Cabin seam directly on the front cabin pillar former (F3)
+      const uNoseTarget = v2Cabin ? v2Cabin.uPost : dev.uAt(Math.max(cfg.noseLength + 12, cfg.wingOffsetX - 18));
+      const doorEdge = doorSpan ? dev.uAt(doorSpan.x0) - 4 : Infinity;
+      const bestNoseFormer = formerUs
+        .filter((f) => f.u > 55 && f.u < (tailStation ? tailStation.u - 75 : uMaxWall - 55) && f.u <= doorEdge)
+        .sort((a, b) => Math.abs(a.u - uNoseTarget) - Math.abs(b.u - uNoseTarget))[0];
+
+      if (bestNoseFormer && Math.abs(bestNoseFormer.u - uNoseTarget) < 60) {
+        const fSlot = holes.find((h) => h.layer === 'FORMER_SLOT' && Math.abs(h.cx - bestNoseFormer.u) < 2);
+        splitStations.push({
+          u: bestNoseFormer.u,
+          formerSlot: fSlot
+            ? { vBot: fSlot.cy - fSlot.h / 2, vTop: fSlot.cy + fSlot.h / 2, w: fSlot.w }
+            : undefined,
+        });
+      } else {
+        const uNose = pickSafeU(uNoseTarget);
+        if (uNose !== null && (tailStation === null || tailStation.u - uNose >= 75)) {
+          splitStations.push({ u: uNose });
+        }
       }
     }
     if (tailStation !== null) splitStations.push(tailStation);
