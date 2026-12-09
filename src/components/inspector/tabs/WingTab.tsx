@@ -366,6 +366,27 @@ export const WingTab: React.FC<{ wb: WeightBalanceResult }> = ({ wb }) => {
                 </>
               );
             })()}
+            <div className="select-row" style={{ marginTop: 4 }}>
+              <label title="Ganti lubang peringan di ribs, H-stab bay ke-2, dan V-stab bay ke-2 dengan motif identitas VA (Vani Aero)">
+                Motif Peringan
+              </label>
+              <div className="pill-group" style={{ width: 190 }}>
+                {(
+                  [
+                    ['standard', 'Standar'],
+                    ['va', 'VA (Vani Aero)'],
+                  ] as const
+                ).map(([val, lbl]) => (
+                  <button
+                    key={val}
+                    className={`pill-btn ${(cfg.lighteningMotif ?? 'standard') === val ? 'active' : ''}`}
+                    onClick={() => updateConfig({ lighteningMotif: val })}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            </div>
           </>
         )}
         {cfg.wingMount === 'high' && (

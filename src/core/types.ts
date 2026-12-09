@@ -374,6 +374,8 @@ export interface PlaneConfig {
   wingLePreset?: LeStockPreset;
   /** Built-up D-box leading-edge thin balsa sheeting + slotted plywood LE former. */
   wingDbox?: WingDboxConfig;
+  /** Lightening cutout motif for ribs and tail (2nd bay of H-stab & V-stab): 'standard' or 'va' (Vani Aero). */
+  lighteningMotif?: 'standard' | 'va';
   controlSurface: ControlSurfaceConfig;
   /** Trailing-edge flaps (optional; absent = none). */
   flaps?: FlapConfig;

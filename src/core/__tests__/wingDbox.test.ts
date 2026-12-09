@@ -135,4 +135,36 @@ describe('Built-up D-box LE sheeting + slotted plywood LE former', () => {
     expect(m2.parts.find((p) => p.id === 'wing_dbox_skin')).toBeUndefined();
     expect(m2.parts.find((p) => p.id === 'wing_le_former')).toBeUndefined();
   });
+
+  it('replaces 2nd bay of V-stab, 2nd bays of H-stab, and main rib bay with valid 4-stroke VA motif when enabled', () => {
+    const raw = structuredClone(PLANE_PRESETS.trainer_v2.config);
+    const stdCfg: PlaneConfig = applyBuildStyle(raw, 'builtup');
+    const vaCfg: PlaneConfig = { ...stdCfg, lighteningMotif: 'va' };
+
+    const stdParts = computeModel(stdCfg).parts;
+    const vaParts = computeModel(vaCfg).parts;
+
+    const stdFin = stdParts.find((p) => p.kind === 'tail_fin')!;
+    const vaFin = vaParts.find((p) => p.kind === 'tail_fin')!;
+    // Replacing 1 bay hole with 4 VA stroke holes increases fin hole count by 3
+    expect(vaFin.holes.length).toBe(stdFin.holes.length + 3);
+    for (const h of vaFin.holes) expect(holeInside(h, vaFin.outline)).toBe(true);
+
+    const stdStab = stdParts.find((p) => p.kind === 'tail_stab')!;
+    const vaStab = vaParts.find((p) => p.kind === 'tail_stab')!;
+    // Replacing 2 symmetric bays (left & right 2nd bay) increases stab hole count by 6
+    expect(vaStab.holes.length).toBe(stdStab.holes.length + 6);
+    for (const h of vaStab.holes) expect(holeInside(h, vaStab.outline)).toBe(true);
+
+    const vaRibs = vaParts.filter((p) => p.kind === 'wing_rib');
+    expect(vaRibs.some((r) => r.holes.filter((h) => h.layer === 'LIGHTENING_HOLES').length >= 4)).toBe(true);
+    for (const r of vaRibs) {
+      for (const h of r.holes) expect(holeInside(h, r.outline)).toBe(true);
+    }
+
+    const geo = buildPartsGeometry([vaFin, vaStab, vaRibs[1]]);
+    const pos = geo.getAttribute('position');
+    expect(pos.count).toBeGreaterThan(100);
+    geo.dispose();
+  });
 });

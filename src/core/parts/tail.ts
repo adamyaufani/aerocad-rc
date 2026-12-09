@@ -16,6 +16,7 @@ import {
 } from '../geometry/tailPlanform';
 import { NEG, X, Y, Z, frame } from './frames';
 import { cleanLoop, polyAreaCentroid, polyHole } from './polygon';
+import { applyVaToTailBays } from './vaMotif';
 import { offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll, unionPolygons } from './clipper';
 import { getBuildStyle } from '../buildStyle';
 import { getFormerStationsX, getFuseDimsAtX, getFuselagePodLength, isV2BoxKit } from '../geometry/fuselageShape';
@@ -202,7 +203,10 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     const n = Math.max(2, Math.round(vHalf / 55));
     for (let k = 0; k <= n; k++) ribZ.push((k / n) * vHalf * Math.max(0.45, tf.stabRoundU));
     const stabOutline = cleanLoop([...zs.map((z) => [le(z), z] as Vec2), ...zs.slice().reverse().map((z) => [stabBack0(z), z] as Vec2)]);
-    const stabHoles = latticeOpenings(0, vHalf, le, stabBack0, ribZ, fw, (u, z) => [u, z]);
+    let stabHoles = latticeOpenings(0, vHalf, le, stabBack0, ribZ, fw, (u, z) => [u, z]);
+    if (cfg.lighteningMotif === 'va' && stabHoles.length > 0) {
+      stabHoles = applyVaToTailBays(stabHoles, [Math.min(1, stabHoles.length - 1)], { spanwiseTopView: true });
+    }
     const pos = new THREE.Vector3(tf.hX, tf.hY, 0);
     const sin = Math.sin(theta);
     const cos = Math.cos(theta);
@@ -250,7 +254,22 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     const n = Math.max(2, Math.round(tf.hHalf / 55));
     for (let k = -n; k <= n; k++) ribZ.push((k / n) * tf.hHalf * Math.max(0.45, tf.stabRoundU));
     let stabOutline = cleanLoop([...zs.map((z) => [le(z), z] as Vec2), ...zs.slice().reverse().map((z) => [stabBack0(z), z] as Vec2)]);
-    const stabHoles = latticeOpenings(-tf.hHalf, tf.hHalf, le, stabBack, ribZ, fw, (u, z) => [u, z]);
+    let stabHoles = latticeOpenings(-tf.hHalf, tf.hHalf, le, stabBack, ribZ, fw, (u, z) => [u, z]);
+    if (cfg.lighteningMotif === 'va' && stabHoles.length > 0) {
+      // Replace the 2nd bay outward from centreline on both right (+Z) and left (-Z) halves
+      const rightBays = stabHoles
+        .map((h, idx) => ({ idx, cy: h.cy }))
+        .filter((b) => b.cy > 0)
+        .sort((a, b) => a.cy - b.cy);
+      const leftBays = stabHoles
+        .map((h, idx) => ({ idx, cy: h.cy }))
+        .filter((b) => b.cy < 0)
+        .sort((a, b) => b.cy - a.cy);
+      const targets: number[] = [];
+      if (rightBays.length > 0) targets.push(rightBays[Math.min(1, rightBays.length - 1)].idx);
+      if (leftBays.length > 0) targets.push(leftBays[Math.min(1, leftBays.length - 1)].idx);
+      stabHoles = applyVaToTailBays(stabHoles, targets, { spanwiseTopView: true });
+    }
     if (mp) {
       const cut = subtractPolygon(stabOutline, rect(mp.xStabEnd - tf.hX, xh + 50, -mp.zCut, mp.zCut));
       if (cut.outline.length >= 3) stabOutline = cut.outline;
@@ -603,6 +622,13 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     tf.finZ.forEach((zOff, fi) => {
       const fFrame = frame(X, Y, Z, new THREE.Vector3(tf.L, tf.hZ, zOff));
       const suffix = tf.finZ.length > 1 ? (fi === 0 ? ' L' : ' R') : '';
+      let finHoles = evenLattice
+        ? latticeOpeningsEven(finFloor, yTopFin, le, finBack, ribY, fw)
+        : latticeOpenings(finFloor, yTopFin, le, finBack, ribY, fw, (u, y) => [u, y]);
+      if (cfg.lighteningMotif === 'va' && finHoles.length > 0) {
+        // Replace the 2nd bay from bottom (index 1, fallback 0 if only 1 bay) with the VA motif
+        finHoles = applyVaToTailBays(finHoles, [Math.min(1, finHoles.length - 1)]);
+      }
       out.push({
         id: `tail_fin_${fi}`,
         label: `Sirip (Fin)${suffix}`,
@@ -610,7 +636,7 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
         material,
         thicknessMm: t,
         outline: finOutline,
-        holes: evenLattice ? latticeOpeningsEven(finFloor, yTopFin, le, finBack, ribY, fw) : latticeOpenings(finFloor, yTopFin, le, finBack, ribY, fw, (u, y) => [u, y]),
+        holes: finHoles,
         instances: [fFrame],
       });
       if (yr.length > 2)

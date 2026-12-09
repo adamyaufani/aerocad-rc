@@ -16,6 +16,7 @@ import { getTwinNacelle } from './nacelle';
 import { roundCorners, unionPolygons } from './clipper';
 import { HATCH_BEARER_W, buildWingServoParts, getHatchNotches, getServoLeadHole, getWingServoBays } from './wingServo';
 import { buildWingDboxParts, getRootSheetEndFx, getWingDbox, notchRibForPlyLeFormer, stepDownRibForDbox } from './wingDbox';
+import { buildVaHolesInBox } from './vaMotif';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
 /** Wing ribs (joiner slot, spar holes/notches, LE/TE stock cut-back, jig tabs) and the dihedral joiner. */
@@ -446,10 +447,29 @@ export function buildWingParts(
       return false;
     };
     const skipRibLightening = cfg.planeType === 'cessna172_foam';
+    const placeVaInBay = (a: number, b: number): boolean => {
+      if (cfg.lighteningMotif !== 'va' || b - a < 18) return false;
+      const cx = (a + b) / 2;
+      const w = Math.min(46, b - a);
+      const h = Math.min(uniformH * 1.15, holeH(cx, w) * 1.12);
+      const cy = getAirfoilMidAndHeightAt(foil, cx / chord).midZ * chord;
+      const va = buildVaHolesInBox(cx, cy, w, h, 'LIGHTENING_HOLES');
+      if (!va) return false;
+      const fits = va.every(
+        (vh) =>
+          holeInside(vh, outline) &&
+          holes.every((o) => Math.abs(o.cx - vh.cx) > (o.w + vh.w) / 2 + 2.5 || Math.abs(o.cy - vh.cy) > (o.h + vh.h) / 2 + 2.5)
+      );
+      if (!fits) return false;
+      holes.push(...va);
+      return true;
+    };
     let midRow = false;
     let aftRow = false;
     if (!skipRibLightening && sparSpans.length >= 2) {
-      midRow = placeRow(sparSpans[0][1] + ROW_MARGIN, sparSpans[1][0] - ROW_MARGIN);
+      const midA = sparSpans[0][1] + ROW_MARGIN;
+      const midB = sparSpans[1][0] - ROW_MARGIN;
+      midRow = placeVaInBay(midA, midB) || placeRow(midA, midB);
       // Behind the last spar: up to where the section is still deep enough for a 6.5 mm hole
       const a = sparSpans[sparSpans.length - 1][1] + ROW_MARGIN;
       let b = ribU1 - 10;
