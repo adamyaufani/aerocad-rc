@@ -10,6 +10,7 @@ export const AirframeTab: React.FC = () => {
   const {
     config: cfg,
     scaleAircraft,
+    updateConfig,
     updateMaterials,
   } = usePlaneStore();
   const [targetWsInput, setTargetWsInput] = useState<string>('');
@@ -64,6 +65,41 @@ export const AirframeTab: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {getBuildStyle(cfg) === 'builtup' && (
+        <div className="panel-section">
+          <div className="section-header">
+            <span className="section-title">Motif Peringan Rangka</span>
+            <span className="section-sub">Ribs · H-Stab · V-Stab · Ekor</span>
+          </div>
+          <div className="select-row">
+            <label title="Ganti lubang peringan di ribs (kecuali R0 & R2 jalur kabel), H-stab, V-stab, dan dinding ekor dengan motif identitas VA (Vani Aero)">
+              Motif Peringan
+            </label>
+            <div className="pill-group" style={{ width: 195 }}>
+              {(
+                [
+                  ['standard', 'Standar'],
+                  ['va', 'VA (Vani Aero)'],
+                ] as const
+              ).map(([val, lbl]) => (
+                <button
+                  key={val}
+                  className={`pill-btn ${(cfg.lighteningMotif ?? 'standard') === val ? 'active' : ''}`}
+                  onClick={() => updateConfig({ lighteningMotif: val })}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          </div>
+          {cfg.lighteningMotif === 'va' && (
+            <div className="info-note" style={{ marginTop: 4, fontSize: 10.5 }}>
+              Aktif di ribs sayap (R0 &amp; R2 tetap jalur kabel servo), V-Stab, H-Stab (VAVAVA + root solid), dan 1 kolom ekor fuselage.
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="panel-section">
         <div className="section-header">
