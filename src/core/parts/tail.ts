@@ -251,8 +251,8 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     const n = Math.max(2, Math.round(tf.hHalf / 55));
     const zSpanMax = tf.hHalf * Math.max(0.45, tf.stabRoundU);
     if (cfg.lighteningMotif === 'va') {
-      // Short solid root band just covering the fuselage/fin mount + a ~5 mm shoulder, then standard lattice outboard
-      const zRoot = Math.min(zSpanMax * 0.28, Math.max((mp?.zCut ?? 0) + 5, tf.hHalf * 0.08));
+      // Solid root band covering the fuselage/fin mount + ~30% shoulder outboard, then standard lattice
+      const zRoot = Math.min(zSpanMax * 0.35, Math.max((mp?.zCut ?? 0) + 12, tf.hHalf * 0.18));
       ribZ.push(0);
       for (const sgn of [-1, 1] as const) {
         ribZ.push(sgn * zRoot);
