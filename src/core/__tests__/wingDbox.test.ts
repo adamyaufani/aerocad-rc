@@ -154,9 +154,8 @@ describe('Built-up D-box LE sheeting + slotted plywood LE former', () => {
 
     const stdStab = stdParts.find((p) => p.kind === 'tail_stab')!;
     const vaStab = vaParts.find((p) => p.kind === 'tail_stab')!;
-    // Root bays are made solid (-2 lattice holes), and the adjacent left & right bays become 4*k VA strokes each
-    expect(vaStab.holes.length - stdStab.holes.length).toBeGreaterThanOrEqual(4);
-    expect((vaStab.holes.length - stdStab.holes.length + 4) % 4).toBe(0);
+    // H-stab keeps standard lattice outboard with a short solid root (no VAVAVA on H-stab)
+    expect(vaStab.holes.length).toBeLessThanOrEqual(stdStab.holes.length);
     for (const h of vaStab.holes) expect(holeInside(h, vaStab.outline)).toBe(true);
 
     const vaRibs = vaParts.filter((p) => p.kind === 'wing_rib');

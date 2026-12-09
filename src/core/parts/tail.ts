@@ -203,10 +203,7 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     const n = Math.max(2, Math.round(vHalf / 55));
     for (let k = 0; k <= n; k++) ribZ.push((k / n) * vHalf * Math.max(0.45, tf.stabRoundU));
     const stabOutline = cleanLoop([...zs.map((z) => [le(z), z] as Vec2), ...zs.slice().reverse().map((z) => [stabBack0(z), z] as Vec2)]);
-    let stabHoles = latticeOpenings(0, vHalf, le, stabBack0, ribZ, fw, (u, z) => [u, z]);
-    if (cfg.lighteningMotif === 'va' && stabHoles.length > 0) {
-      stabHoles = applyVaToTailBays(stabHoles, [Math.min(1, stabHoles.length - 1)], { minRepeats: 3, flipY: true });
-    }
+    const stabHoles = latticeOpenings(0, vHalf, le, stabBack0, ribZ, fw, (u, z) => [u, z]);
     const pos = new THREE.Vector3(tf.hX, tf.hY, 0);
     const sin = Math.sin(theta);
     const cos = Math.cos(theta);
@@ -254,8 +251,8 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     const n = Math.max(2, Math.round(tf.hHalf / 55));
     const zSpanMax = tf.hHalf * Math.max(0.45, tf.stabRoundU);
     if (cfg.lighteningMotif === 'va') {
-      // Compact solid root band around the fuselage/fin mount, then even bays outboard
-      const zRoot = Math.min(zSpanMax * 0.42, Math.max((mp?.zCut ?? 0) + 10, tf.hHalf * 0.14));
+      // Short solid root band just covering the fuselage/fin mount + a ~5 mm shoulder, then standard lattice outboard
+      const zRoot = Math.min(zSpanMax * 0.28, Math.max((mp?.zCut ?? 0) + 5, tf.hHalf * 0.08));
       ribZ.push(0);
       for (const sgn of [-1, 1] as const) {
         ribZ.push(sgn * zRoot);
@@ -270,8 +267,7 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     let stabOutline = cleanLoop([...zs.map((z) => [le(z), z] as Vec2), ...zs.slice().reverse().map((z) => [stabBack0(z), z] as Vec2)]);
     let stabHoles = latticeOpenings(-tf.hHalf, tf.hHalf, le, stabBack, ribZ, fw, (u, z) => [u, z]);
     if (cfg.lighteningMotif === 'va' && stabHoles.length > 0) {
-      // Keep the compact innermost root bays solid (around the fuselage/fin mount) and place the
-      // VAVAVA motif right next to the solid root on both right (+Z) and left (-Z) halves.
+      // Keep the short innermost root bays solid (around the fuselage/fin mount), standard lattice outboard
       const rightBays = stabHoles
         .map((h, idx) => ({ idx, cy: h.cy }))
         .filter((b) => b.cy > 0)
@@ -283,20 +279,7 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
       const dropRoot = new Set<number>();
       if (rightBays.length > 1) dropRoot.add(rightBays[0].idx);
       if (leftBays.length > 1) dropRoot.add(leftBays[0].idx);
-      const filtered = stabHoles.filter((_, idx) => !dropRoot.has(idx));
-      // After dropping the solid root bays, the bays right next to the root are now closest to cy = 0
-      const fRight = filtered
-        .map((h, idx) => ({ idx, cy: h.cy }))
-        .filter((b) => b.cy > 0)
-        .sort((a, b) => a.cy - b.cy);
-      const fLeft = filtered
-        .map((h, idx) => ({ idx, cy: h.cy }))
-        .filter((b) => b.cy < 0)
-        .sort((a, b) => b.cy - a.cy);
-      const targets: number[] = [];
-      if (fRight.length > 0) targets.push(fRight[0].idx);
-      if (fLeft.length > 0) targets.push(fLeft[0].idx);
-      stabHoles = applyVaToTailBays(filtered, targets, { minRepeats: 3, flipY: true });
+      stabHoles = stabHoles.filter((_, idx) => !dropRoot.has(idx));
     }
     if (mp) {
       const cut = subtractPolygon(stabOutline, rect(mp.xStabEnd - tf.hX, xh + 50, -mp.zCut, mp.zCut));
