@@ -324,24 +324,35 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
           if (r.outline.length >= 3) outline = r.outline;
         }
         const pos = new THREE.Vector3(tf.hX, tf.hY, 0);
-        // Control horn slot (3mm ply hp_control_horn: 18 mm base × 3 mm thick) close to the elevator root
-        // so the pushrod exits straight from the fuselage tail without S-bends
+        // 2-tab control horn slots matching hp_control_horn (plywood 3mm: front tab 6.4mm, rear tab 6.8mm,
+        // 10.75 mm center-to-center). Prefer the solid inner root zone between the rudder notch and U-wire leg.
+        const hornU0 = front() + (w?.groove ?? 0) + 2.5;
+        const makeHornSlots = (u0: number, v: number): PartHole[] => [
+          { shape: 'square', cx: u0 + 3.2, cy: v, w: 6.4 + SLOT_CLEARANCE_MM, h: 3 + SLOT_CLEARANCE_MM, layer: 'HORN_SLOT' },
+          { shape: 'square', cx: u0 + 13.95, cy: v, w: 6.8 + SLOT_CLEARANCE_MM, h: 3 + SLOT_CLEARANCE_MM, layer: 'HORN_SLOT' },
+        ];
         const hornZMin = Math.max(w?.zRun ?? 0, nh);
-        const hornZ = hornZMin + 5;
-        const hornChord = te(hornZ) - front();
-        const hornW = Math.min(18, Math.max(10, hornChord - 6)) + SLOT_CLEARANCE_MM;
-        const hornH = 3 + SLOT_CLEARANCE_MM;
-        const hornSlot: PartHole = {
-          shape: 'square',
-          cx: front() + 3 + hornW / 2,
-          cy: hornZ,
-          w: hornW,
-          h: hornH,
-          layer: 'HORN_SLOT',
-        };
-        const hasHornSlot = hornChord >= 16 && holeInside(hornSlot, outline);
-        const elevHoles = latticeOpenings(hasHornSlot ? hornZ + 6 : hornZMin, zR[zR.length - 1], front, te, ribZ, efw, (u, z) => [u, z]);
-        if (hasHornSlot) elevHoles.push(hornSlot);
+        const zInnerMid = w && w.zRun > nh + 14 ? (nh + w.zRun) / 2 : nh + 10;
+        const zCandidates = [
+          zInnerMid,
+          nh + 10,
+          nh + 14,
+          hornZMin + 6,
+        ];
+        let hornSlots: PartHole[] = [];
+        let hornZUsed: number | null = null;
+        for (const zc of zCandidates) {
+          if (w && Math.abs(zc - w.zRun) < 5) continue;
+          const cand = makeHornSlots(hornU0, zc);
+          if (cand.every((s) => holeInside(s, outline))) {
+            hornSlots = cand;
+            hornZUsed = zc;
+            break;
+          }
+        }
+        const latticeStartZ = hornZUsed !== null && hornZUsed > hornZMin ? hornZUsed + 6 : hornZMin;
+        const elevHoles = latticeOpenings(latticeStartZ, zR[zR.length - 1], front, te, ribZ, efw, (u, z) => [u, z]);
+        if (hornSlots.length > 0) elevHoles.push(...hornSlots);
         out.push({
           id: 'tail_elevator',
           label: 'Elevator',
@@ -356,22 +367,16 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     } else if (ze.length > 2) {
       const elevOutline: Vec2[] = cleanLoop([...ze.map((z) => [front(), z] as Vec2), ...ze.slice().reverse().map((z) => [te(z), z] as Vec2)]);
       const hornZ = 10;
-      const hornChord = te(hornZ) - front();
-      const hornW = Math.min(18, Math.max(10, hornChord - 6)) + SLOT_CLEARANCE_MM;
-      const hornH = 3 + SLOT_CLEARANCE_MM;
-      const hornSlot: PartHole = {
-        shape: 'square',
-        cx: front() + 3 + hornW / 2,
-        cy: hornZ,
-        w: hornW,
-        h: hornH,
-        layer: 'HORN_SLOT',
-      };
-      const hasHornSlot = hornChord >= 16 && holeInside(hornSlot, elevOutline);
+      const hornU0 = front() + 2.5;
+      const hornSlots: PartHole[] = [
+        { shape: 'square', cx: hornU0 + 3.2, cy: hornZ, w: 6.4 + SLOT_CLEARANCE_MM, h: 3 + SLOT_CLEARANCE_MM, layer: 'HORN_SLOT' },
+        { shape: 'square', cx: hornU0 + 13.95, cy: hornZ, w: 6.8 + SLOT_CLEARANCE_MM, h: 3 + SLOT_CLEARANCE_MM, layer: 'HORN_SLOT' },
+      ];
+      const hasHornSlot = hornSlots.every((s) => holeInside(s, elevOutline));
       let elevHoles = latticeOpenings(ze[0], ze[ze.length - 1], front, te, ribZ, efw, (u, z) => [u, z]);
       if (hasHornSlot) {
-        elevHoles = elevHoles.filter((h) => Math.abs(h.cy - hornZ) > h.h / 2 + hornH / 2 + 4);
-        elevHoles.push(hornSlot);
+        elevHoles = elevHoles.filter((h) => Math.abs(h.cy - hornZ) > h.h / 2 + (3 + SLOT_CLEARANCE_MM) / 2 + 4);
+        elevHoles.push(...hornSlots);
       }
       out.push({
         id: 'tail_elevator',
@@ -687,25 +692,19 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
         instances: [fFrame],
       });
       if (yr.length > 2) {
-        // Control horn slot (3mm ply hp_control_horn) low on the rudder so the pushrod runs straight
+        // 2-tab control horn slots (matching 3mm ply hp_control_horn) low on the rudder for straight pushrod routing
         const rudHornY = rudFloor + 9;
-        const rudHornChord = rudBack(rudHornY) - rudFront(rudHornY);
-        const rudHornW = Math.min(18, Math.max(10, rudHornChord - 6)) + SLOT_CLEARANCE_MM;
-        const rudHornH = 3 + SLOT_CLEARANCE_MM;
-        const rudHornSlot: PartHole = {
-          shape: 'square',
-          cx: rudFront(rudHornY) + 3 + rudHornW / 2,
-          cy: rudHornY,
-          w: rudHornW,
-          h: rudHornH,
-          layer: 'HORN_SLOT',
-        };
-        const hasRudHorn = rudHornChord >= 16 && holeInside(rudHornSlot, rudOutline);
+        const rudHornU0 = rudFront(rudHornY) + 2.5;
+        const rudHornSlots: PartHole[] = [
+          { shape: 'square', cx: rudHornU0 + 3.2, cy: rudHornY, w: 6.4 + SLOT_CLEARANCE_MM, h: 3 + SLOT_CLEARANCE_MM, layer: 'HORN_SLOT' },
+          { shape: 'square', cx: rudHornU0 + 13.95, cy: rudHornY, w: 6.8 + SLOT_CLEARANCE_MM, h: 3 + SLOT_CLEARANCE_MM, layer: 'HORN_SLOT' },
+        ];
+        const hasRudHorn = rudHornSlots.every((s) => holeInside(s, rudOutline));
         const rudLatticeStart = hasRudHorn ? rudHornY + 6 : rudFloor;
         const rudHoles = evenLattice
           ? latticeOpeningsEven(rudLatticeStart, yr[yr.length - 1], rudFront, rudBack, ribY, Math.max(4, fw * 0.8))
           : latticeOpenings(rudLatticeStart, yr[yr.length - 1], rudFront, rudBack, ribY, Math.max(4, fw * 0.8), (u, y) => [u, y]);
-        if (hasRudHorn) rudHoles.push(rudHornSlot);
+        if (hasRudHorn) rudHoles.push(...rudHornSlots);
         out.push({
           id: `tail_rudder_${fi}`,
           label: `Rudder${suffix}`,

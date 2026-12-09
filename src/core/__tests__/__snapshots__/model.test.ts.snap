@@ -2,7 +2,7 @@
 
 exports[`preset aerobatic > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 809,
+  "auwG": 810,
   "cgPctMac": 31.6,
   "cutList": [
     "2x505 Leading Edge",
@@ -75,7 +75,7 @@ exports[`preset aerobatic > style hybrid > matches the key-numbers snapshot 1`] 
 exports[`preset cessna172 > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 860,
-  "cgPctMac": 29.1,
+  "cgPctMac": 29,
   "cutList": [
     "2x649 Leading Edge",
     "2x275 Flap Hinge Spar (Sub-TE)",
@@ -161,7 +161,7 @@ exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] 
 exports[`preset cessna172_chamfer > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 855,
-  "cgPctMac": 32.3,
+  "cgPctMac": 32.2,
   "cutList": [
     "2x702 Leading Edge",
     "2x298 Flap Hinge Spar (Sub-TE)",
@@ -217,7 +217,7 @@ exports[`preset cessna172_chamfer > style builtup > matches the key-numbers snap
 exports[`preset cessna172_chamfer > style hybrid > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 878,
-  "cgPctMac": 28.9,
+  "cgPctMac": 28.8,
   "cutList": [
     "2x701 Leading Edge",
     "2x296 Flap Hinge Spar (Sub-TE)",
@@ -273,7 +273,7 @@ exports[`preset cessna172_chamfer > style hybrid > matches the key-numbers snaps
 exports[`preset cessna172_chamfer_deck > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 871,
-  "cgPctMac": 29.6,
+  "cgPctMac": 29.5,
   "cutList": [
     "2x649 Leading Edge",
     "2x275 Flap Hinge Spar (Sub-TE)",
@@ -381,7 +381,7 @@ exports[`preset cessna172_chamfer_deck > style hybrid > matches the key-numbers 
 exports[`preset cessna172_foam > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 967,
-  "cgPctMac": 39.9,
+  "cgPctMac": 39.8,
   "cutList": [
     "2x706 Leading Edge",
     "2x174 Flap Hinge Spar (Sub-TE)",
@@ -476,7 +476,7 @@ exports[`preset cessna172_foam > style hybrid > matches the key-numbers snapshot
 exports[`preset cessna172_v2 > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 870,
-  "cgPctMac": 29.4,
+  "cgPctMac": 29.3,
   "cutList": [
     "2x649 Leading Edge",
     "2x275 Flap Hinge Spar (Sub-TE)",
@@ -705,8 +705,8 @@ exports[`preset flying_wing > style hybrid > matches the key-numbers snapshot 1`
 
 exports[`preset glider > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 688,
-  "cgPctMac": 31.1,
+  "auwG": 687,
+  "cgPctMac": 31,
   "cutList": [
     "2x863 Leading Edge",
     "2x384 Trailing Edge (segitiga)",
@@ -851,7 +851,7 @@ exports[`preset jet_edf > style hybrid > matches the key-numbers snapshot 1`] = 
 exports[`preset piper_j3 > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 852,
-  "cgPctMac": 29.5,
+  "cgPctMac": 29.4,
   "cutList": [
     "2x739 Leading Edge",
     "2x317 Trailing Edge (segitiga)",
@@ -898,7 +898,7 @@ exports[`preset piper_j3 > style builtup > matches the key-numbers snapshot 1`] 
 
 exports[`preset piper_j3 > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 859,
+  "auwG": 858,
   "cgPctMac": 25.1,
   "cutList": [
     "2x738 Leading Edge",
@@ -1020,7 +1020,7 @@ exports[`preset plank > style hybrid > matches the key-numbers snapshot 1`] = `
 exports[`preset trainer > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 717,
-  "cgPctMac": 40.5,
+  "cgPctMac": 40.4,
   "cutList": [
     "2x606 Leading Edge",
     "2x173 Trailing Edge (segitiga)",
@@ -1099,7 +1099,7 @@ exports[`preset trainer > style hybrid > matches the key-numbers snapshot 1`] = 
 exports[`preset trainer_v2 > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 743,
-  "cgPctMac": 42,
+  "cgPctMac": 41.9,
   "cutList": [
     "2x606 Leading Edge",
     "2x173 Trailing Edge (segitiga)",
@@ -1253,7 +1253,7 @@ exports[`preset twin_boom > style hybrid > matches the key-numbers snapshot 1`] 
 exports[`preset twin_motor > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 967,
-  "cgPctMac": 32,
+  "cgPctMac": 31.9,
   "cutList": [
     "2x648 Leading Edge",
     "2x186 Trailing Edge (segitiga)",
