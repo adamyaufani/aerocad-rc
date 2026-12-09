@@ -145,9 +145,10 @@ function polySpanAt(poly: Vec2[], q: number, axis: 'x' | 'y'): [number, number] 
 }
 
 /**
- * Map the VA / VAVA / VAVAVA motif directly across a (possibly swept/tapered) tail bay polygon
- * so it fills the bay boldly and proportionally to the tail's frame width, while staying strictly
- * inside the bay polygon.
+ * Find the largest unskewed (axis-aligned) VA / VAVA / VAVAVA motif that fits strictly inside a
+ * (possibly swept/tapered) tail bay polygon. Searches height fractions across the bay's true
+ * inscribed horizontal span [uLeft, uRight] so the logo stays 100% true to its original proportions
+ * without any shearing while filling as much of the bay as possible.
  */
 export function buildVaHolesInBay(bay: PartHole, opts: VaOrientation = {}): PartHole[] | null {
   const poly = bay.points;
@@ -164,68 +165,60 @@ export function buildVaHolesInBay(bay: PartHole, opts: VaOrientation = {}): Part
     if (v > maxV) maxV = v;
   }
 
-  // Bay dimensions in logo coordinates
-  const spanY = opts.spanwiseTopView ? maxU - minU : maxV - minV;
-  const midQ = opts.spanwiseTopView ? (minU + maxU) / 2 : (minV + maxV) / 2;
-  const midSpan = polySpanAt(poly, midQ, opts.spanwiseTopView ? 'x' : 'y');
-  const avgW = midSpan ? midSpan[1] - midSpan[0] : opts.spanwiseTopView ? maxV - minV : maxU - minU;
+  const axis: 'x' | 'y' = opts.spanwiseTopView ? 'x' : 'y';
+  const qMin = opts.spanwiseTopView ? minU : minV;
+  const qMax = opts.spanwiseTopView ? maxU : maxV;
+  const qSpan = qMax - qMin;
+  if (qSpan < VA_MIN_H) return null;
 
-  if (avgW < VA_MIN_W || spanY < VA_MIN_H) return null;
+  let best: { holes: PartHole[]; score: number } | null = null;
 
-  // Choose repeat count (3 → 2 → 1) based on the bay's actual aspect ratio so strokes stay bold & proportional
-  let count = 1;
-  for (const c of [3, 2, 1]) {
-    const gap = c > 1 ? Math.max(VA_REPEAT_GAP_MIN, spanY * 0.16) : 0;
-    const slotW = (avgW - (c - 1) * gap) / c;
-    if (slotW >= VA_MIN_W && (c === 1 || slotW / spanY >= 1.25)) {
-      count = c;
-      break;
-    }
-  }
+  // Test candidate vertical bands (height fractions & slight vertical shifts) to find the largest
+  // unskewed inscribed rectangle in the swept/tapered bay.
+  for (const hFrac of [0.94, 0.88, 0.82, 0.76, 0.7, 0.62]) {
+    const bandH = qSpan * hFrac;
+    const slack = qSpan - bandH;
+    for (const shift of [0.5, 0.3, 0.7, 0.15, 0.85]) {
+      const qa = qMin + slack * shift;
+      const qb = qa + bandH;
+      const spanA = polySpanAt(poly, qa, axis);
+      const spanB = polySpanAt(poly, qb, axis);
+      const spanM = polySpanAt(poly, (qa + qb) / 2, axis);
+      if (!spanA || !spanB || !spanM) continue;
 
-  // Try progressively slightly larger edge margins (from 2% full fill up to 14%) until all strokes sit inside `poly`
-  for (const margin of [0.02, 0.05, 0.08, 0.12, 0.16]) {
-    const y0 = (opts.spanwiseTopView ? maxU : minV) + (opts.spanwiseTopView ? -1 : 1) * spanY * margin;
-    const y1 = (opts.spanwiseTopView ? minU : maxV) + (opts.spanwiseTopView ? 1 : -1) * spanY * margin;
-    const gapFrac = count > 1 ? Math.max(0.06, Math.min(0.12, VA_REPEAT_GAP_MIN / Math.max(avgW, 1))) : 0;
-    const usableWFrac = 1 - 2 * margin;
-    const unitWFrac = (usableWFrac - (count - 1) * gapFrac) / count;
-    if (unitWFrac <= 0.1) continue;
+      const lo = Math.max(spanA[0], spanB[0], spanM[0]);
+      const hi = Math.min(spanA[1], spanB[1], spanM[1]);
+      const bandW = hi - lo;
+      if (bandW < VA_MIN_W) continue;
 
-    let valid = true;
-    const out: PartHole[] = [];
-    for (let k = 0; k < count && valid; k++) {
-      const xStart = margin + k * (unitWFrac + gapFrac);
-      for (const stroke of VA_STROKES_NORM) {
-        const pts: Vec2[] = [];
-        for (const [nx, ny] of stroke) {
-          const q = y0 + ny * (y1 - y0);
-          const span = polySpanAt(poly, q, opts.spanwiseTopView ? 'x' : 'y');
-          if (!span) {
-            valid = false;
-            break;
-          }
-          const fx = xStart + nx * unitWFrac;
-          const along = span[0] + fx * (span[1] - span[0]);
-          pts.push(opts.spanwiseTopView ? [q, along] : [along, q]);
-        }
-        if (!valid) break;
-        out.push(polyHole(pts, bay.layer));
+      const cx = opts.spanwiseTopView ? (qa + qb) / 2 : (lo + hi) / 2;
+      const cy = opts.spanwiseTopView ? (lo + hi) / 2 : (qa + qb) / 2;
+      // 4% safety inset keeps every VA vertex strictly inside `poly` (avoids boundary-edge raycast flakes)
+      const boxW = (opts.spanwiseTopView ? bandH : bandW) * 0.96;
+      const boxH = (opts.spanwiseTopView ? bandW : bandH) * 0.96;
+
+      const holes = buildVaHolesInBox(cx, cy, boxW, boxH, bay.layer, opts);
+      if (!holes || !holes.every((h) => holeInside(h, poly))) continue;
+
+      // Score by actual total bounding area covered by the VA holes
+      let hMinU = Infinity;
+      let hMaxU = -Infinity;
+      let hMinV = Infinity;
+      let hMaxV = -Infinity;
+      for (const h of holes) {
+        hMinU = Math.min(hMinU, h.cx - h.w / 2);
+        hMaxU = Math.max(hMaxU, h.cx + h.w / 2);
+        hMinV = Math.min(hMinV, h.cy - h.h / 2);
+        hMaxV = Math.max(hMaxV, h.cy + h.h / 2);
+      }
+      const score = (hMaxU - hMinU) * (hMaxV - hMinV);
+      if (!best || score > best.score) {
+        best = { holes, score };
       }
     }
-    if (valid && out.length === count * 4 && out.every((h) => holeInside(h, poly))) {
-      return out;
-    }
   }
 
-  // Fallback to centered box if bay shape is unusually concave
-  const cx = (minU + maxU) / 2;
-  const cy = (minV + maxV) / 2;
-  for (const scale of [0.85, 0.72, 0.6]) {
-    const holes = buildVaHolesInBox(cx, cy, (maxU - minU) * scale, (maxV - minV) * scale, bay.layer, opts);
-    if (holes && holes.every((h) => holeInside(h, poly))) return holes;
-  }
-  return null;
+  return best?.holes ?? null;
 }
 
 /**
