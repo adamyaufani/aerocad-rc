@@ -454,7 +454,9 @@ export function buildFuseSides(
       }
       return null;
     };
-    const uTailTarget = dev.uAt(Math.min(dev.xs[dev.xs.length - 1] - 60, cfg.wingOffsetX + cfg.rootChord + 28));
+    const csSplit = isCessnaKit(cfg) ? getCessnaStations(cfg) : null;
+    const tailTargetX = csSplit ? csSplit.rearStepEnd + 16 : cfg.wingOffsetX + cfg.rootChord + 28;
+    const uTailTarget = dev.uAt(Math.min(dev.xs[dev.xs.length - 1] - 60, tailTargetX));
     const uTail = pickSafeU(uTailTarget);
     if (splitCfg.mode === '3piece') {
       const uNoseTarget = dev.uAt(Math.max(cfg.noseLength + 12, cfg.wingOffsetX - 18));
