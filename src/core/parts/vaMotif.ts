@@ -49,6 +49,8 @@ const VA_REPEAT_GAP_MIN = 3.2; // mm solid balsa web between repeated VA units
 export interface VaOrientation {
   /** Rotate 90° so logo X runs along local v (span) and logo Y runs along -u (forward), e.g. H-stab top view. */
   spanwiseTopView?: boolean;
+  /** Prefer fitting at least this many repeated VA units (2 or 3) by scaling height down proportionally. */
+  minRepeats?: number;
 }
 
 /**
@@ -71,16 +73,18 @@ export function buildVaHolesInBox(
   if (availW < VA_MIN_W || availH < VA_MIN_H) return null;
 
   // Choose the highest repeat count (3 → 2 → 1) that keeps each VA readable and laser-safe
+  const minRep = opts.minRepeats ?? 1;
   let chosen: { count: number; logoW: number; logoH: number; gap: number } | null = null;
   for (const count of [3, 2, 1]) {
-    const gap = count > 1 ? Math.max(VA_REPEAT_GAP_MIN, availH * 0.22) : 0;
+    const gap = count > 1 ? Math.max(VA_REPEAT_GAP_MIN, Math.min(6, availH * 0.16)) : 0;
     const slotW = (availW - (count - 1) * gap) / count;
     if (slotW < VA_MIN_W) continue;
-    // For multi-repeat (VAVA / VAVAVA), require enough width so units aren't overly shrunk in height
-    if (count > 1 && slotW / availH < 1.15) continue;
+    // Unless caller explicitly requests multi-repeats (e.g. H-stab VAVA/VAVAVA), avoid shrinking
+    // height too aggressively on nearly-square bays (like V-stab).
+    if (count > 1 && count > minRep && slotW / availH < 1.15) continue;
 
     let logoW = slotW;
-    let logoH = availH;
+    let logoH = Math.min(availH, slotW / 1.35);
     if (logoW / logoH > 2.15) {
       logoW = logoH * VA_NATURAL_ASPECT;
     } else if (logoW / logoH < 1.25) {
@@ -211,7 +215,9 @@ export function buildVaHolesInBay(bay: PartHole, opts: VaOrientation = {}): Part
         hMinV = Math.min(hMinV, h.cy - h.h / 2);
         hMaxV = Math.max(hMaxV, h.cy + h.h / 2);
       }
-      const score = (hMaxU - hMinU) * (hMaxV - hMinV);
+      // Prefer higher repeat count when minRepeats is requested, then largest covered area
+      const repeatBonus = (opts.minRepeats ?? 1) > 1 ? holes.length * 1e6 : 0;
+      const score = repeatBonus + (hMaxU - hMinU) * (hMaxV - hMinV);
       if (!best || score > best.score) {
         best = { holes, score };
       }

@@ -205,7 +205,7 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     const stabOutline = cleanLoop([...zs.map((z) => [le(z), z] as Vec2), ...zs.slice().reverse().map((z) => [stabBack0(z), z] as Vec2)]);
     let stabHoles = latticeOpenings(0, vHalf, le, stabBack0, ribZ, fw, (u, z) => [u, z]);
     if (cfg.lighteningMotif === 'va' && stabHoles.length > 0) {
-      stabHoles = applyVaToTailBays(stabHoles, [Math.min(1, stabHoles.length - 1)]);
+      stabHoles = applyVaToTailBays(stabHoles, [Math.min(1, stabHoles.length - 1)], { minRepeats: 3 });
     }
     const pos = new THREE.Vector3(tf.hX, tf.hY, 0);
     const sin = Math.sin(theta);
@@ -282,7 +282,7 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
       const targets: number[] = [];
       if (fRight.length > 0) targets.push(fRight[0].idx);
       if (fLeft.length > 0) targets.push(fLeft[0].idx);
-      stabHoles = applyVaToTailBays(filtered, targets);
+      stabHoles = applyVaToTailBays(filtered, targets, { minRepeats: 3 });
     }
     if (mp) {
       const cut = subtractPolygon(stabOutline, rect(mp.xStabEnd - tf.hX, xh + 50, -mp.zCut, mp.zCut));
