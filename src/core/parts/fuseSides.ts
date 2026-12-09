@@ -654,6 +654,7 @@ export function buildFuseSides(
     // On single_tractor, keep a 20 mm solid band behind the front firewall for motor & nose-gear loads.
     const startBay = v2 && cs ? 1 : 0;
     let tailVaPlaced = false;
+    let tailBoomVaPlaced = false;
     let tailTrussSeen = 0;
     for (let i = startBay; i + 2 < sorted.length; i++) {
       if (isFoamBox) continue;
@@ -717,10 +718,17 @@ export function buildFuseSides(
         ...xs.map((x, j): Vec2 => [dev.uAt(x), e[j].bot]),
         ...xs.map((x, j): Vec2 => [dev.uAt(x), e[j].top]).reverse(),
       ];
-      // VA motif in one rear fuselage tail bay (behind wing TE, clear of keep zones / servo tray)
+      // VA motif in rear fuselage bays:
+      // 1) Behind wing TE (servo-tray / mid-rear bay)
+      // 2) First clean truss bay of the tail boom aft of cs.rearStepEnd (left & right tail walls)
       const isRearTailBay = cfg.hasTail !== false && mid > cfg.wingOffsetX + cfg.rootChord;
+      const isTailBoomBay = cfg.hasTail !== false && cs !== null && mid > cs.rearStepEnd + 5;
       if (isRearTailBay) tailTrussSeen++;
-      if (cfg.lighteningMotif === 'va' && isRearTailBay && !tailVaPlaced && (tailTrussSeen >= 2 || i + 3 >= sorted.length)) {
+      const wantVaHere =
+        cfg.lighteningMotif === 'va' &&
+        ((isTailBoomBay && !tailBoomVaPlaced) ||
+          (isRearTailBay && !isTailBoomBay && !tailVaPlaced && (tailTrussSeen >= 2 || i + 3 >= sorted.length)));
+      if (wantVaHere) {
         let freePcs: Vec2[][] = [pts];
         for (const kz of keep) freePcs = freePcs.flatMap((pc) => (pc.length >= 3 ? subtractPolygonAll(pc, kz) : []));
         const largest = freePcs.sort((p, q) => polyAreaCentroid(q).area - polyAreaCentroid(p).area)[0];
@@ -728,7 +736,8 @@ export function buildFuseSides(
           const vaHoles = buildVaHolesInBay(polyHole(largest, 'LIGHTENING_HOLES'), { flipX: flipVaX });
           if (vaHoles && vaHoles.every((vh) => holeInside(vh, outline))) {
             holes.push(...vaHoles);
-            tailVaPlaced = true;
+            if (isTailBoomBay) tailBoomVaPlaced = true;
+            else tailVaPlaced = true;
             continue;
           }
         }
