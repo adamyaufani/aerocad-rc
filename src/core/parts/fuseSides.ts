@@ -918,6 +918,15 @@ function buildBatteryDoor(
       const win: Vec2[] = [[a0, wb], [a1, wb], [a1, wt], [a0, wt]];
       holes.push(polyHole(roundCorners(win, 3), 'WINDOW'));
     }
+    // Lower panel lightening cutouts below the window sill and clear of the bottom magnet blocks
+    const lb = d.dv0 + DOOR_BLOCK_H_MM + 1;
+    const lt = wb - 6;
+    if (lt - lb >= 12) {
+      for (const [a0, a1] of spans) {
+        const lo: Vec2[] = [[a0, lb], [a1, lb], [a1, lt], [a0, lt]];
+        holes.push(polyHole(roundCorners(lo, 3), 'LIGHTENING_HOLES'));
+      }
+    }
   }
   const panelOutline: Vec2[] = [[d.du0 + g, d.dv0 + g], [d.du1 - g, d.dv0 + g], [d.du1 - g, d.dv1 - g], [d.du0 + g, d.dv1 - g]];
   const panel: StructuralPart = {
