@@ -116,8 +116,38 @@ export function buildVaHolesInBox(
 }
 
 /**
- * Compute an axis-aligned rectangle safely inscribed inside a convex/trapezoidal bay polygon,
- * then replace that bay hole with the 4 VA stencil holes if all 4 fit strictly inside the bay.
+ * Intersect a polygon with a horizontal line y = yq (or vertical line x = xq when transposed)
+ * and return [minCoord, maxCoord], or null if no intersection.
+ */
+function polySpanAt(poly: Vec2[], q: number, axis: 'x' | 'y'): [number, number] | null {
+  let lo = Infinity;
+  let hi = -Infinity;
+  const idxQ = axis === 'y' ? 1 : 0;
+  const idxV = axis === 'y' ? 0 : 1;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i];
+    const b = poly[(i + 1) % poly.length];
+    const qa = a[idxQ];
+    const qb = b[idxQ];
+    if ((qa <= q && qb >= q) || (qb <= q && qa >= q)) {
+      if (Math.abs(qb - qa) < 1e-9) {
+        lo = Math.min(lo, a[idxV], b[idxV]);
+        hi = Math.max(hi, a[idxV], b[idxV]);
+      } else {
+        const t = (q - qa) / (qb - qa);
+        const val = a[idxV] + (b[idxV] - a[idxV]) * t;
+        lo = Math.min(lo, val);
+        hi = Math.max(hi, val);
+      }
+    }
+  }
+  return lo < hi - 1e-3 ? [lo, hi] : null;
+}
+
+/**
+ * Map the VA / VAVA / VAVAVA motif directly across a (possibly swept/tapered) tail bay polygon
+ * so it fills the bay boldly and proportionally to the tail's frame width, while staying strictly
+ * inside the bay polygon.
  */
 export function buildVaHolesInBay(bay: PartHole, opts: VaOrientation = {}): PartHole[] | null {
   const poly = bay.points;
@@ -133,18 +163,67 @@ export function buildVaHolesInBay(bay: PartHole, opts: VaOrientation = {}): Part
     if (v < minV) minV = v;
     if (v > maxV) maxV = v;
   }
+
+  // Bay dimensions in logo coordinates
+  const spanY = opts.spanwiseTopView ? maxU - minU : maxV - minV;
+  const midQ = opts.spanwiseTopView ? (minU + maxU) / 2 : (minV + maxV) / 2;
+  const midSpan = polySpanAt(poly, midQ, opts.spanwiseTopView ? 'x' : 'y');
+  const avgW = midSpan ? midSpan[1] - midSpan[0] : opts.spanwiseTopView ? maxV - minV : maxU - minU;
+
+  if (avgW < VA_MIN_W || spanY < VA_MIN_H) return null;
+
+  // Choose repeat count (3 → 2 → 1) based on the bay's actual aspect ratio so strokes stay bold & proportional
+  let count = 1;
+  for (const c of [3, 2, 1]) {
+    const gap = c > 1 ? Math.max(VA_REPEAT_GAP_MIN, spanY * 0.16) : 0;
+    const slotW = (avgW - (c - 1) * gap) / c;
+    if (slotW >= VA_MIN_W && (c === 1 || slotW / spanY >= 1.25)) {
+      count = c;
+      break;
+    }
+  }
+
+  // Try progressively slightly larger edge margins (from 2% full fill up to 14%) until all strokes sit inside `poly`
+  for (const margin of [0.02, 0.05, 0.08, 0.12, 0.16]) {
+    const y0 = (opts.spanwiseTopView ? maxU : minV) + (opts.spanwiseTopView ? -1 : 1) * spanY * margin;
+    const y1 = (opts.spanwiseTopView ? minU : maxV) + (opts.spanwiseTopView ? 1 : -1) * spanY * margin;
+    const gapFrac = count > 1 ? Math.max(0.06, Math.min(0.12, VA_REPEAT_GAP_MIN / Math.max(avgW, 1))) : 0;
+    const usableWFrac = 1 - 2 * margin;
+    const unitWFrac = (usableWFrac - (count - 1) * gapFrac) / count;
+    if (unitWFrac <= 0.1) continue;
+
+    let valid = true;
+    const out: PartHole[] = [];
+    for (let k = 0; k < count && valid; k++) {
+      const xStart = margin + k * (unitWFrac + gapFrac);
+      for (const stroke of VA_STROKES_NORM) {
+        const pts: Vec2[] = [];
+        for (const [nx, ny] of stroke) {
+          const q = y0 + ny * (y1 - y0);
+          const span = polySpanAt(poly, q, opts.spanwiseTopView ? 'x' : 'y');
+          if (!span) {
+            valid = false;
+            break;
+          }
+          const fx = xStart + nx * unitWFrac;
+          const along = span[0] + fx * (span[1] - span[0]);
+          pts.push(opts.spanwiseTopView ? [q, along] : [along, q]);
+        }
+        if (!valid) break;
+        out.push(polyHole(pts, bay.layer));
+      }
+    }
+    if (valid && out.length === count * 4 && out.every((h) => holeInside(h, poly))) {
+      return out;
+    }
+  }
+
+  // Fallback to centered box if bay shape is unusually concave
   const cx = (minU + maxU) / 2;
   const cy = (minV + maxV) / 2;
-  const fullW = maxU - minU;
-  const fullH = maxV - minV;
-
-  // Try scales from 96% down to 55% to find the largest VA motif strictly inside the (possibly tapered/swept) bay
-  for (const scale of [0.96, 0.88, 0.8, 0.72, 0.64, 0.56]) {
-    const holes = buildVaHolesInBox(cx, cy, fullW * scale, fullH * scale, bay.layer, opts);
-    if (!holes) continue;
-    if (holes.every((h) => holeInside(h, poly))) {
-      return holes;
-    }
+  for (const scale of [0.85, 0.72, 0.6]) {
+    const holes = buildVaHolesInBox(cx, cy, (maxU - minU) * scale, (maxV - minV) * scale, bay.layer, opts);
+    if (holes && holes.every((h) => holeInside(h, poly))) return holes;
   }
   return null;
 }
