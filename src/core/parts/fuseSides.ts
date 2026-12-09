@@ -342,13 +342,23 @@ export function buildFuseSides(
       const ph: PartHole = { shape: 'round', cx: dev.uAt(q.x), cy: q.y, w: pin.dia + SLOT_CLEARANCE_MM, h: pin.dia + SLOT_CLEARANCE_MM, layer: 'WING_PIN' };
       if (holeInside(ph, outline)) holes.push(ph);
     }
-    // Servo lead pass-through midway between the spars, only where it fits on the sheet
+    // Servo lead pass-through (Ø10 mm) aligned with R0's open mid-spar bay; nudge along the bay
+    // if the midpoint is occupied by the joiner, lock tab, or a former slot so the wall always passes
+    // the servo plug through cleanly.
     const sparFracs = cfg.spars.filter((sp) => sp.enabled).map((sp) => sp.posPercent / 100).sort((a, b) => a - b);
-    const wireFx = sparFracs.length >= 2 ? (sparFracs[0] + sparFracs[1]) / 2 : 0.48;
-    const [wxW, wyW] = airfoilPointToWorld(wireFx, getAirfoilMidAndHeightAt(foil, wireFx).midZ, sideSt);
-    const wire: PartHole = { shape: 'round', cx: dev.uAt(wxW), cy: wyW, w: 10, h: 10, layer: 'SERVO_LEAD' };
-    if (holeInside(wire, outline) && holes.every((h) => Math.hypot(h.cx - wire.cx, h.cy - wire.cy) > (h.w + wire.w) / 2 + 2))
-      holes.push(wire);
+    const baseWireFx = sparFracs.length >= 2 ? (sparFracs[0] + sparFracs[1]) / 2 : 0.48;
+    const minWireFx = sparFracs.length >= 2 ? sparFracs[0] + 0.05 : 0.25;
+    const maxWireFx = sparFracs.length >= 2 ? sparFracs[1] - 0.05 : 0.72;
+    for (const dfx of [0, 0.06, -0.06, 0.12, -0.12, 0.18, -0.18]) {
+      const wireFx = baseWireFx + dfx;
+      if (wireFx < minWireFx || wireFx > maxWireFx) continue;
+      const [wxW, wyW] = airfoilPointToWorld(wireFx, getAirfoilMidAndHeightAt(foil, wireFx).midZ, sideSt);
+      const wire: PartHole = { shape: 'round', cx: dev.uAt(wxW), cy: wyW, w: 10, h: 10, layer: 'SERVO_LEAD' };
+      if (holeInside(wire, outline) && holes.every((h) => Math.hypot(h.cx - wire.cx, h.cy - wire.cy) > (h.w + wire.w) / 2 + 2)) {
+        holes.push(wire);
+        break;
+      }
+    }
   }
 
   // Root airfoil section on the wall (developed u, world Y): R0 glues to the wall inside it
