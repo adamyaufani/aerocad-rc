@@ -23,6 +23,7 @@ import { getBatteryDoorSpanX, getBatteryShelfPlan } from './batteryHatch';
 import { offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll, unionPolygons } from './clipper';
 import { X, Y, Z, frame } from './frames';
 import { cleanLoop, holeInside, pointInside, polyAreaCentroid, polyHole, vAt } from './polygon';
+import { buildVaHolesInBay } from './vaMotif';
 import { resolvePartSpec } from './overrides';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
@@ -576,6 +577,8 @@ export function buildFuseSides(
     // Start at i = 0 (nose bay) unless v2 && cs already cuts rounded lightening windows there.
     // On single_tractor, keep a 20 mm solid band behind the front firewall for motor & nose-gear loads.
     const startBay = v2 && cs ? 1 : 0;
+    let tailVaPlaced = false;
+    let tailTrussSeen = 0;
     for (let i = startBay; i + 2 < sorted.length; i++) {
       if (isFoamBox) continue;
       const a = sorted[i];
@@ -638,6 +641,22 @@ export function buildFuseSides(
         ...xs.map((x, j): Vec2 => [dev.uAt(x), e[j].bot]),
         ...xs.map((x, j): Vec2 => [dev.uAt(x), e[j].top]).reverse(),
       ];
+      // VA motif in one rear fuselage tail bay (behind wing TE, clear of keep zones / servo tray)
+      const isRearTailBay = cfg.hasTail !== false && mid > cfg.wingOffsetX + cfg.rootChord;
+      if (isRearTailBay) tailTrussSeen++;
+      if (cfg.lighteningMotif === 'va' && isRearTailBay && !tailVaPlaced && (tailTrussSeen >= 2 || i + 3 >= sorted.length)) {
+        let freePcs: Vec2[][] = [pts];
+        for (const kz of keep) freePcs = freePcs.flatMap((pc) => (pc.length >= 3 ? subtractPolygonAll(pc, kz) : []));
+        const largest = freePcs.sort((p, q) => polyAreaCentroid(q).area - polyAreaCentroid(p).area)[0];
+        if (largest && largest.length >= 3) {
+          const vaHoles = buildVaHolesInBay(polyHole(largest, 'LIGHTENING_HOLES'));
+          if (vaHoles && vaHoles.every((vh) => holeInside(vh, outline))) {
+            holes.push(...vaHoles);
+            tailVaPlaced = true;
+            continue;
+          }
+        }
+      }
       // Diagonal strut: a band of width diagW from pa to pb (run on past both ends)
       const strutBand = (pa: Vec2, pb: Vec2): Vec2[] => {
         const len = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]);
