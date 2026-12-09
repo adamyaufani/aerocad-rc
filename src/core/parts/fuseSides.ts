@@ -24,7 +24,7 @@ import { offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll,
 import { X, Y, Z, frame } from './frames';
 import { cleanLoop, holeInside, pointInside, polyAreaCentroid, polyHole, vAt } from './polygon';
 import { buildVaHolesInBay } from './vaMotif';
-import { PUZZLE_KEEP_HALF_MM, splitOutlineWithPuzzleJoints } from './puzzleSplit';
+import { PUZZLE_KEEP_HALF_MM, splitOutlineWithPuzzleJoints, type PuzzleSplitStation } from './puzzleSplit';
 import { resolvePartSpec } from './overrides';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
@@ -430,14 +430,14 @@ export function buildFuseSides(
   }
 
   // Optional puzzle-joint split stations along the side wall (built-up tailed fuselages).
-  // Kept ≥ 14 mm clear of every former tab slot and battery door, and added to `keep[]` so every
-  // puzzle tooth sits in 100% solid wood.
+  // The tail joint snaps directly onto the cabin-end former (e.g. F6 at cs.rearStepEnd) so both
+  // Cabin and Tail halves bite onto the former's tab, locked above & below by dovetail teeth.
   const splitCfg = cfg.fuseSideSplit?.enabled && cfg.hasTail !== false ? cfg.fuseSideSplit : null;
   const doorSpan = getBatteryDoorSpanX(cfg);
-  const uSplits: number[] = [];
+  const splitStations: PuzzleSplitStation[] = [];
   if (splitCfg) {
     const uMaxWall = dev.uAt(dev.xs[dev.xs.length - 1]);
-    const formerUs = stations.map((st) => ({ u: dev.uAt(st.x), half: st.t / 2 + 12 }));
+    const formerUs = stations.map((st) => ({ st, u: dev.uAt(st.x), half: st.t / 2 + 12 }));
     const doorU0 = doorSpan ? dev.uAt(doorSpan.x0) - 14 : Infinity;
     const doorU1 = doorSpan ? dev.uAt(doorSpan.x1) + 14 : -Infinity;
     const isSafeU = (u: number) =>
@@ -455,16 +455,37 @@ export function buildFuseSides(
       return null;
     };
     const csSplit = isCessnaKit(cfg) ? getCessnaStations(cfg) : null;
-    const tailTargetX = csSplit ? csSplit.rearStepEnd + 16 : cfg.wingOffsetX + cfg.rootChord + 28;
+    const tailTargetX = csSplit ? csSplit.rearStepEnd : cfg.wingOffsetX + cfg.rootChord + 28;
     const uTailTarget = dev.uAt(Math.min(dev.xs[dev.xs.length - 1] - 60, tailTargetX));
-    const uTail = pickSafeU(uTailTarget);
+
+    // Prefer centering the tail seam directly on the former nearest tailTargetX (e.g. F6)
+    const bestFormer = formerUs
+      .filter((f) => f.u > 55 && f.u < uMaxWall - 55 && !(f.u >= doorU0 && f.u <= doorU1))
+      .sort((a, b) => Math.abs(a.u - uTailTarget) - Math.abs(b.u - uTailTarget))[0];
+
+    let tailStation: PuzzleSplitStation | null = null;
+    if (bestFormer && Math.abs(bestFormer.u - uTailTarget) < 60) {
+      const fSlot = holes.find((h) => h.layer === 'FORMER_SLOT' && Math.abs(h.cx - bestFormer.u) < 2);
+      tailStation = {
+        u: bestFormer.u,
+        formerSlot: fSlot
+          ? { vBot: fSlot.cy - fSlot.h / 2, vTop: fSlot.cy + fSlot.h / 2, w: fSlot.w }
+          : undefined,
+      };
+    } else {
+      const uTail = pickSafeU(uTailTarget);
+      if (uTail !== null) tailStation = { u: uTail };
+    }
+
     if (splitCfg.mode === '3piece') {
       const uNoseTarget = dev.uAt(Math.max(cfg.noseLength + 12, cfg.wingOffsetX - 18));
       const uNose = pickSafeU(uNoseTarget);
-      if (uNose !== null && (uTail === null || uTail - uNose >= 75)) uSplits.push(uNose);
+      if (uNose !== null && (tailStation === null || tailStation.u - uNose >= 75)) {
+        splitStations.push({ u: uNose });
+      }
     }
-    if (uTail !== null) uSplits.push(uTail);
-    uSplits.sort((a, b) => a - b);
+    if (tailStation !== null) splitStations.push(tailStation);
+    splitStations.sort((a, b) => a.u - b.u);
   }
 
   // The openings differ per side only where the v2 battery door replaces the right cabin windows, so
@@ -480,7 +501,7 @@ export function buildFuseSides(
     // alternate direction (Warren truss), so neighbouring bays' diagonals meet at the same former.
     // Solid where something bears on the wall: the wing root (R0 glues to it, and the joiner, spars,
     // pin and lock tab pass through) and around every tab slot (formers, servo tray).
-    const keep: Vec2[][] = uSplits.map((us) => rectUV(us - PUZZLE_KEEP_HALF_MM, us + PUZZLE_KEEP_HALF_MM, -1e4, 1e4));
+    const keep: Vec2[][] = splitStations.map((st) => rectUV(st.u - PUZZLE_KEEP_HALF_MM, st.u + PUZZLE_KEEP_HALF_MM, -1e4, 1e4));
     const rootKeep: Vec2[] = v2Cabin ? v2Cabin.rootKeep : rootLoop.length >= 3 ? offsetPolygonRobust(rootLoop, 6) : [];
     if (rootKeep.length >= 3) keep.push(rootKeep);
     // Flying wing pod: R0 only needs a glue rim, not the whole airfoil solid; the lattice runs on behind
@@ -887,7 +908,7 @@ export function buildFuseSides(
     instances: THREE.Matrix4[],
     sides: (1 | -1)[],
   ): StructuralPart[] => {
-    if (uSplits.length === 0) {
+    if (splitStations.length === 0) {
       return [
         {
           id,
@@ -903,7 +924,7 @@ export function buildFuseSides(
         },
       ];
     }
-    const segs = splitOutlineWithPuzzleJoints(outline, wallHoles, uSplits);
+    const segs = splitOutlineWithPuzzleJoints(outline, wallHoles, splitStations);
     const meta =
       segs.length >= 3
         ? [
