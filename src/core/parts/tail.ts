@@ -256,7 +256,8 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
     let stabOutline = cleanLoop([...zs.map((z) => [le(z), z] as Vec2), ...zs.slice().reverse().map((z) => [stabBack0(z), z] as Vec2)]);
     let stabHoles = latticeOpenings(-tf.hHalf, tf.hHalf, le, stabBack, ribZ, fw, (u, z) => [u, z]);
     if (cfg.lighteningMotif === 'va' && stabHoles.length > 0) {
-      // Replace the 2nd bay outward from centreline on both right (+Z) and left (-Z) halves
+      // Keep the innermost root bays solid (around the fuselage/fin mount) and place the VA motif
+      // right next to the solid root on both right (+Z) and left (-Z) halves.
       const rightBays = stabHoles
         .map((h, idx) => ({ idx, cy: h.cy }))
         .filter((b) => b.cy > 0)
@@ -265,10 +266,23 @@ export function buildLatticeTail(cfg: PlaneConfig): StructuralPart[] {
         .map((h, idx) => ({ idx, cy: h.cy }))
         .filter((b) => b.cy < 0)
         .sort((a, b) => b.cy - a.cy);
+      const dropRoot = new Set<number>();
+      if (rightBays.length > 1) dropRoot.add(rightBays[0].idx);
+      if (leftBays.length > 1) dropRoot.add(leftBays[0].idx);
+      const filtered = stabHoles.filter((_, idx) => !dropRoot.has(idx));
+      // After dropping the solid root bays, the bays right next to the root are now closest to cy = 0
+      const fRight = filtered
+        .map((h, idx) => ({ idx, cy: h.cy }))
+        .filter((b) => b.cy > 0)
+        .sort((a, b) => a.cy - b.cy);
+      const fLeft = filtered
+        .map((h, idx) => ({ idx, cy: h.cy }))
+        .filter((b) => b.cy < 0)
+        .sort((a, b) => b.cy - a.cy);
       const targets: number[] = [];
-      if (rightBays.length > 0) targets.push(rightBays[Math.min(1, rightBays.length - 1)].idx);
-      if (leftBays.length > 0) targets.push(leftBays[Math.min(1, leftBays.length - 1)].idx);
-      stabHoles = applyVaToTailBays(stabHoles, targets, { spanwiseTopView: true });
+      if (fRight.length > 0) targets.push(fRight[0].idx);
+      if (fLeft.length > 0) targets.push(fLeft[0].idx);
+      stabHoles = applyVaToTailBays(filtered, targets, { spanwiseTopView: true });
     }
     if (mp) {
       const cut = subtractPolygon(stabOutline, rect(mp.xStabEnd - tf.hX, xh + 50, -mp.zCut, mp.zCut));
