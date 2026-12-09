@@ -1,5 +1,6 @@
 import type { AircraftMeshes } from '../geometry/aircraftGeometry';
 import { buildNacelle3D, isPrint3DNacelle } from '../parts/nacelle3d';
+import { buildCowl3D, isPrint3DCowl } from '../parts/cowl3d';
 import type { PlaneConfig } from '../types';
 
 /**
@@ -22,6 +23,14 @@ export function generateBinarySTL(
       if (fwArr && fwArr.length > 0) extraTris.push(new Float32Array(fwArr));
       nac.worldGeometry.dispose();
       nac.firewallMount?.worldGeometry.dispose();
+    }
+  }
+  if (isPrint3DCowl(cfg)) {
+    const cowl = buildCowl3D(cfg);
+    if (cowl) {
+      const cowlArr = cowl.worldGeometry.getAttribute('position')?.array as Float32Array | undefined;
+      if (cowlArr && cowlArr.length > 0) extraTris.push(new Float32Array(cowlArr));
+      cowl.worldGeometry.dispose();
     }
   }
 

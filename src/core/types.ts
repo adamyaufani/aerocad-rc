@@ -242,6 +242,27 @@ export interface Nacelle3DConfig {
   hideMotorPreview?: boolean;
 }
 
+export interface Cowl3DConfig {
+  /** Enable the 3D-printed nose cowl / nose cone. */
+  enabled: boolean;
+  /** Print filament (PLA 1.24 g/cm³ or PETG 1.27 g/cm³). */
+  filament: PrintFilament;
+  /** Shell wall thickness (mm, 1.0..2.8, default 1.6). */
+  wallMm: number;
+  /** Front cowl length ahead of the fuselage nose join (mm; 0 = auto from motor / nose width). */
+  lengthMm: number;
+  /** Slip-fit rear overlap collar onto the fuselage nose (mm, default 12). */
+  overlapMm: number;
+  /** Slip-fit inner clearance around the fuselage nose (mm, default 0.4). */
+  fitClearanceMm: number;
+  /** Front spinner/prop opening diameter for nose-motor planes (mm; 0 = auto from motor diameter). */
+  spinnerDiaMm: number;
+  /** Front twin cheek cooling intakes flanking the spinner opening (single-tractor only). */
+  coolingVents: boolean;
+  /** Slide the cowl forward in the 3D viewport to inspect the motor & firewall inside. */
+  previewExploded: boolean;
+}
+
 export interface PropulsionConfig {
   mode: PropulsionMode;
   /** Optional real-scale brushless motor preset (e.g. '2306', '2207', '2212'); 'auto'/undefined sizes from weightG. */
@@ -258,6 +279,8 @@ export interface PropulsionConfig {
   nacelleStyle?: NacelleStyle;
   /** Parametric overrides for the 3D-printed twin-motor nacelle. */
   nacelle3d?: Partial<Nacelle3DConfig>;
+  /** Optional watertight 3D-printed nose cowl / nose cone (PLA/PETG STL). */
+  cowl3d?: Partial<Cowl3DConfig>;
   edfDiaMm: number;
   escWeightG: number;
   avgCruisePowerW: number;

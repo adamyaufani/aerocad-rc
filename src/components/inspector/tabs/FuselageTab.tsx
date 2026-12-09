@@ -4,6 +4,7 @@ import { getEffectiveVStabTip, getFinSweepDeg, getTailType, getVTailAngleDeg } f
 import { getAutoMotorBoxMm, getCessnaStations, getTailTaperSide, isCessnaKit, setCessnaNoseLength, setWingNoseReach } from '../../../core/geometry/fuselageShape';
 import { isTaillessWing } from '../../../store/presets';
 import type {
+  Cowl3DConfig,
   MotorPresetId,
   Nacelle3DConfig,
   NacelleFirewallStyle,
@@ -17,6 +18,11 @@ import { SliderControl } from '../controls';
 import { getBuildStyle } from '../../../core/buildStyle';
 import { getLandingGear } from '../../../core/parts/structuralParts';
 import { getTwinNacelle } from '../../../core/parts/nacelle';
+import {
+  buildCowl3D,
+  DEFAULT_COWL_3D,
+  generateCowl3DSTL,
+} from '../../../core/parts/cowl3d';
 import {
   buildNacelle3D,
   DEFAULT_NACELLE_3D,
@@ -573,6 +579,173 @@ export const FuselageTab: React.FC = () => {
                 )
               )}
             </>
+          );
+        })()}
+
+        {(() => {
+          const cowlUser = cfg.propulsion.cowl3d ?? {};
+          const cowlOn = Boolean(cowlUser.enabled);
+          const updateCowl = (patch: Partial<Cowl3DConfig>) =>
+            updatePropulsion({ cowl3d: { ...cowlUser, ...patch } });
+          const builtCowl = cowlOn ? buildCowl3D(cfg) : null;
+          const slug = cfg.name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+          const filTag = (cowlUser.filament ?? DEFAULT_COWL_3D.filament).toLowerCase();
+          const downloadCowlStl = () => {
+            const buf = generateCowl3DSTL(cfg);
+            if (!buf) return;
+            const blob = new Blob([buf], { type: 'application/octet-stream' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${slug}_${builtCowl?.spec.hasNoseMotor ? 'cowl' : 'nose_cone'}_${filTag}.stl`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+          };
+          return (
+            <div style={{ marginTop: 8, marginBottom: 8 }}>
+              <div className="select-row">
+                <label>Cowl / Hidung 3D Print</label>
+                <div className="pill-group" style={{ width: 175 }}>
+                  <button
+                    type="button"
+                    className={`pill-btn ${!cowlOn ? 'active' : ''}`}
+                    onClick={() => updateCowl({ enabled: false })}
+                  >
+                    Mati
+                  </button>
+                  <button
+                    type="button"
+                    className={`pill-btn ${cowlOn ? 'active' : ''}`}
+                    onClick={() => updateCowl({ enabled: true })}
+                  >
+                    Aktif (STL)
+                  </button>
+                </div>
+              </div>
+              {cowlOn && builtCowl && (
+                <div
+                  style={{
+                    background: 'rgba(255,255,255,0.03)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 6,
+                    padding: '8px 9px',
+                    marginTop: 5,
+                  }}
+                >
+                  <div className="select-row">
+                    <label>Filamen</label>
+                    <div className="pill-group" style={{ width: 155 }}>
+                      {(['pla', 'petg'] as const).map((fil) => (
+                        <button
+                          key={fil}
+                          type="button"
+                          className={`pill-btn ${builtCowl.spec.cfg.filament === fil ? 'active' : ''}`}
+                          onClick={() => updateCowl({ filament: fil })}
+                        >
+                          {fil.toUpperCase()}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <SliderControl
+                    label="Tebal Dinding Cowl"
+                    value={builtCowl.spec.cfg.wallMm}
+                    min={1.0}
+                    max={2.6}
+                    step={0.2}
+                    unit=" mm"
+                    onChange={(v) => updateCowl({ wallMm: v })}
+                  />
+                  <SliderControl
+                    label="Panjang Hidung Cowl"
+                    value={Math.round(builtCowl.spec.cfg.lengthMm)}
+                    min={20}
+                    max={120}
+                    step={2}
+                    unit=" mm"
+                    onChange={(v) => updateCowl({ lengthMm: v })}
+                  />
+                  <SliderControl
+                    label="Overlap Sarung Fuselage"
+                    value={Math.round(builtCowl.spec.cfg.overlapMm)}
+                    min={6}
+                    max={26}
+                    step={1}
+                    unit=" mm"
+                    onChange={(v) => updateCowl({ overlapMm: v })}
+                  />
+                  {builtCowl.spec.hasNoseMotor && (
+                    <>
+                      <SliderControl
+                        label="Lubang Spinner Depan"
+                        value={Math.round(builtCowl.spec.spinnerDiaMm)}
+                        min={16}
+                        max={65}
+                        step={1}
+                        unit=" mm"
+                        onChange={(v) => updateCowl({ spinnerDiaMm: v })}
+                      />
+                      <div className="select-row">
+                        <label>Lubang Cooling Kiri/Kanan</label>
+                        <div className="pill-group" style={{ width: 130 }}>
+                          <button
+                            type="button"
+                            className={`pill-btn ${builtCowl.spec.cfg.coolingVents ? 'active' : ''}`}
+                            onClick={() => updateCowl({ coolingVents: true })}
+                          >
+                            Aktif
+                          </button>
+                          <button
+                            type="button"
+                            className={`pill-btn ${!builtCowl.spec.cfg.coolingVents ? 'active' : ''}`}
+                            onClick={() => updateCowl({ coolingVents: false })}
+                          >
+                            Mati
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                  <div className="select-row" style={{ marginTop: 4 }}>
+                    <label>Preview 3D Cowl</label>
+                    <div className="pill-group" style={{ width: 175 }}>
+                      <button
+                        type="button"
+                        className={`pill-btn ${!builtCowl.spec.cfg.previewExploded ? 'active' : ''}`}
+                        onClick={() => updateCowl({ previewExploded: false })}
+                      >
+                        Terpasang
+                      </button>
+                      <button
+                        type="button"
+                        className={`pill-btn ${builtCowl.spec.cfg.previewExploded ? 'active' : ''}`}
+                        onClick={() => updateCowl({ previewExploded: true })}
+                      >
+                        Tarik Depan
+                      </button>
+                    </div>
+                  </div>
+                  <div className="mono" style={{ fontSize: 10.5, color: 'var(--text-secondary)', margin: '6px 0 7px', lineHeight: 1.4 }}>
+                    Mode: <strong>{builtCowl.spec.hasNoseMotor ? 'Cowl Motor Depan' : 'Nose Cone Tertutup (Twin)'}</strong>
+                    <br />
+                    Ukuran belakang: {builtCowl.spec.rearWidthMm.toFixed(1)} × {builtCowl.spec.rearHeightMm.toFixed(1)} mm · Panjang total{' '}
+                    <strong>{builtCowl.spec.totalLenMm.toFixed(1)} mm</strong>
+                    <br />
+                    Estimasi berat: <strong>~{builtCowl.massG.toFixed(1)} g</strong> ({builtCowl.spec.cfg.filament.toUpperCase()}) · Datar Z=0 tanpa support
+                  </div>
+                  <button
+                    type="button"
+                    className="pill-btn active"
+                    style={{ width: '100%', padding: '7px 8px', fontSize: 11, fontWeight: 600 }}
+                    onClick={downloadCowlStl}
+                  >
+                    ⬇ STL {builtCowl.spec.hasNoseMotor ? 'Cowl Hidung' : 'Nose Cone'} 3D Print
+                  </button>
+                </div>
+              )}
+            </div>
           );
         })()}
 

@@ -1,5 +1,6 @@
 import { getTwinMotorMount } from '../parts/nacelle';
 import { buildNacelle3D, isPrint3DNacelle } from '../parts/nacelle3d';
+import { buildCowl3D, isPrint3DCowl } from '../parts/cowl3d';
 import { getWingJoinTube } from '../geometry/joinTube';
 import type { PlaneConfig } from '../types';
 import { getMaterial } from '../materials/materials';
@@ -132,6 +133,7 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   const dboxSkin = partsMass(ofKind('wing_skin').filter((p) => p.id === 'wing_dbox_skin'));
   const rootSheet = partsMass(ofKind('wing_skin').filter((p) => p.id.startsWith('wing_root_sheet_')));
   const nac3d = isPrint3DNacelle(cfg) ? buildNacelle3D(cfg, 1) : null;
+  const cowl3d = isPrint3DCowl(cfg) ? buildCowl3D(cfg) : null;
   const gear = getLandingGear(cfg);
   let gearMassG = 0;
   if (gear) {
@@ -155,6 +157,15 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
       : []),
     ...(hardpoints.massG > 0
       ? [{ id: 'hardpoints', name: `Hardpoint Ply (servo tray / gear plate${ofKind('hardpoint').some((p) => p.id.startsWith('nacelle')) ? ' / nacelle motor' : ''})`, massG: hardpoints.massG, xMm: hardpoints.xMm, category: 'structure' as const }]
+      : []),
+    ...(cowl3d
+      ? [{
+          id: 'cowl_3d',
+          name: `${cowl3d.spec.hasNoseMotor ? 'Cowl Hidung' : 'Nose Cone'} 3D Print (${cowl3d.spec.cfg.filament.toUpperCase()})`,
+          massG: cowl3d.massG,
+          xMm: (cowl3d.spec.xFront + cowl3d.spec.xBack) / 2,
+          category: 'structure' as const,
+        }]
       : []),
     ...(nac3d
       ? [{

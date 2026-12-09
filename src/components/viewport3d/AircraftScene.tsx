@@ -26,6 +26,7 @@ import { RIB_FOIL_POINTS, getBatteryCentreY, getFuseInnerWidth, getBatteryShelfP
 import { getBuildStyle } from '../../core/buildStyle';
 import { getTwinEscBay, getTwinMotorMount } from '../../core/parts/nacelle';
 import { buildNacelle3D, isPrint3DNacelle } from '../../core/parts/nacelle3d';
+import { buildCowl3D, isPrint3DCowl } from '../../core/parts/cowl3d';
 import { getLiIonCellLayout } from '../../core/aero/battery';
 import {
   getEscSize,
@@ -294,6 +295,13 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
     return ([-1, 1] as const).map((side) => ({ side, x: m.x, y: m.y, z: side * m.z }));
   }, [cfg]);
   const twinEscBay = useMemo(() => getTwinEscBay(cfg), [cfg]);
+  const print3dCowl = useMemo(() => (isPrint3DCowl(cfg) ? buildCowl3D(cfg) : null), [cfg]);
+  useEffect(() => {
+    return () => {
+      print3dCowl?.worldGeometry.dispose();
+    };
+  }, [print3dCowl]);
+
   const print3dNacelles = useMemo(() => {
     if (!isPrint3DNacelle(cfg)) return [];
     const left = buildNacelle3D(cfg, -1);
@@ -686,6 +694,19 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
           </group>
         );
       })()}
+
+      {print3dCowl && (
+        <mesh
+          geometry={print3dCowl.worldGeometry}
+          position={[print3dCowl.spec.cfg.previewExploded ? -32 : 0, 0, 0]}
+        >
+          <meshStandardMaterial
+            color={print3dCowl.spec.cfg.filament === 'petg' ? '#475569' : '#334155'}
+            roughness={print3dCowl.spec.cfg.filament === 'petg' ? 0.32 : 0.48}
+            metalness={0.08}
+          />
+        </mesh>
+      )}
 
       {cfg.propulsion.mode === 'twin_wing' &&
         print3dNacelles.map((nac, idx) => {
