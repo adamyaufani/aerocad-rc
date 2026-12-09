@@ -42,8 +42,9 @@ const VA_STROKES_NORM: readonly Vec2[][] = [
 ];
 
 const VA_NATURAL_ASPECT = 1.75; // width / height
-const VA_MIN_W = 18; // mm (keeps inter-stroke webs >= ~1.5 mm)
+const VA_MIN_W = 16; // mm per VA unit (keeps inter-stroke webs >= ~1.5 mm)
 const VA_MIN_H = 7.5; // mm
+const VA_REPEAT_GAP_MIN = 3.2; // mm solid balsa web between repeated VA units
 
 export interface VaOrientation {
   /** Rotate 90° so logo X runs along local v (span) and logo Y runs along -u (forward), e.g. H-stab top view. */
@@ -51,8 +52,9 @@ export interface VaOrientation {
 }
 
 /**
- * Build the 4 VA stencil lightening holes fitted inside a centered rectangle (cx, cy, maxW, maxH).
- * Returns null if the available box is too small for laser-safe balsa webs.
+ * Build repeated VA stencil lightening holes (VAVAVA 3×, VAVA 2×, or VA 1× depending on available width)
+ * fitted inside a centered rectangle (cx, cy, maxW, maxH).
+ * Returns null if even a single VA does not fit with laser-safe balsa webs.
  */
 export function buildVaHolesInBox(
   cx: number,
@@ -68,28 +70,49 @@ export function buildVaHolesInBox(
 
   if (availW < VA_MIN_W || availH < VA_MIN_H) return null;
 
-  // Fit inside (availW, availH) while keeping the VA proportions clean (aspect 1.35..2.15)
-  let logoW = availW;
-  let logoH = availH;
-  if (logoW / logoH > 2.15) {
-    logoW = logoH * VA_NATURAL_ASPECT;
-  } else if (logoW / logoH < 1.35) {
-    logoH = logoW / VA_NATURAL_ASPECT;
-  }
-  if (logoW < VA_MIN_W || logoH < VA_MIN_H) return null;
+  // Choose the highest repeat count (3 → 2 → 1) that keeps each VA readable and laser-safe
+  let chosen: { count: number; logoW: number; logoH: number; gap: number } | null = null;
+  for (const count of [3, 2, 1]) {
+    const gap = count > 1 ? Math.max(VA_REPEAT_GAP_MIN, availH * 0.22) : 0;
+    const slotW = (availW - (count - 1) * gap) / count;
+    if (slotW < VA_MIN_W) continue;
+    // For multi-repeat (VAVA / VAVAVA), require enough width so units aren't overly shrunk in height
+    if (count > 1 && slotW / availH < 1.15) continue;
 
-  const mapPt = ([nx, ny]: Vec2): Vec2 => {
-    const lx = (nx - 0.5) * logoW;
-    const ly = (ny - 0.5) * logoH;
-    if (opts.spanwiseTopView) {
-      // Top view of H-stab: local u = +X (aft), local v = +Z (right).
-      // Place logo upright facing forward (-u = top of VA, +v = right of VA).
-      return [cx - ly, cy + lx];
+    let logoW = slotW;
+    let logoH = availH;
+    if (logoW / logoH > 2.15) {
+      logoW = logoH * VA_NATURAL_ASPECT;
+    } else if (logoW / logoH < 1.25) {
+      logoH = logoW / VA_NATURAL_ASPECT;
     }
-    return [cx + lx, cy + ly];
-  };
+    if (logoW < VA_MIN_W || logoH < VA_MIN_H) continue;
+    chosen = { count, logoW, logoH, gap };
+    break;
+  }
+  if (!chosen) return null;
 
-  return VA_STROKES_NORM.map((stroke) => polyHole(stroke.map(mapPt), layer));
+  const { count, logoW, logoH, gap } = chosen;
+  const totalW = count * logoW + (count - 1) * gap;
+  const out: PartHole[] = [];
+
+  for (let k = 0; k < count; k++) {
+    const unitCenterX = -totalW / 2 + logoW / 2 + k * (logoW + gap);
+    const mapPt = ([nx, ny]: Vec2): Vec2 => {
+      const lx = unitCenterX + (nx - 0.5) * logoW;
+      const ly = (ny - 0.5) * logoH;
+      if (opts.spanwiseTopView) {
+        // Top view of H-stab: local u = +X (aft), local v = +Z (right).
+        // Place logo upright facing forward (-u = top of VA, +v = right of VA).
+        return [cx - ly, cy + lx];
+      }
+      return [cx + lx, cy + ly];
+    };
+    for (const stroke of VA_STROKES_NORM) {
+      out.push(polyHole(stroke.map(mapPt), layer));
+    }
+  }
+  return out;
 }
 
 /**

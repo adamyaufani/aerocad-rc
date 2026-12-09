@@ -6,6 +6,7 @@ import { buildPartsGeometry } from '../parts/structuralParts';
 import { computeWeightAndBalance } from '../aero/weightAndBalance';
 import { build2DCuttingLayout, partCode } from '../exporters/layout2d';
 import { DEFAULT_WING_DBOX } from '../parts/wingDbox';
+import { buildVaHolesInBox } from '../parts/vaMotif';
 import { holeInside, splitAtLE, vAt } from '../parts/polygon';
 import type { PlaneConfig } from '../types';
 
@@ -146,18 +147,20 @@ describe('Built-up D-box LE sheeting + slotted plywood LE former', () => {
 
     const stdFin = stdParts.find((p) => p.kind === 'tail_fin')!;
     const vaFin = vaParts.find((p) => p.kind === 'tail_fin')!;
-    // Replacing 1 bay hole with 4 VA stroke holes increases fin hole count by 3
-    expect(vaFin.holes.length).toBe(stdFin.holes.length + 3);
+    // Replacing 1 bay hole with 4*k VA stroke holes (k = 1..3) increases fin hole count by 4*k - 1
+    expect(vaFin.holes.length - stdFin.holes.length).toBeGreaterThanOrEqual(3);
+    expect((vaFin.holes.length - stdFin.holes.length + 1) % 4).toBe(0);
     for (const h of vaFin.holes) expect(holeInside(h, vaFin.outline)).toBe(true);
 
     const stdStab = stdParts.find((p) => p.kind === 'tail_stab')!;
     const vaStab = vaParts.find((p) => p.kind === 'tail_stab')!;
-    // Replacing 2 symmetric bays (left & right 2nd bay) increases stab hole count by 6
-    expect(vaStab.holes.length).toBe(stdStab.holes.length + 6);
+    // Replacing 2 symmetric bays (left & right 2nd bay) with 4*k VA stroke holes each
+    expect(vaStab.holes.length - stdStab.holes.length).toBeGreaterThanOrEqual(6);
+    expect((vaStab.holes.length - stdStab.holes.length + 2) % 4).toBe(0);
     for (const h of vaStab.holes) expect(holeInside(h, vaStab.outline)).toBe(true);
 
     const vaRibs = vaParts.filter((p) => p.kind === 'wing_rib');
-    expect(vaRibs.some((r) => r.holes.filter((h) => h.layer === 'LIGHTENING_HOLES').length >= 4)).toBe(true);
+    expect(vaRibs.some((r) => r.holes.filter((h) => h.layer === 'LIGHTENING_HOLES').length >= 8)).toBe(true);
     for (const r of vaRibs) {
       for (const h of r.holes) expect(holeInside(h, r.outline)).toBe(true);
     }
@@ -166,5 +169,12 @@ describe('Built-up D-box LE sheeting + slotted plywood LE former', () => {
     const pos = geo.getAttribute('position');
     expect(pos.count).toBeGreaterThan(100);
     geo.dispose();
+  });
+
+  it('repeats VA motif 3x (VAVAVA), 2x (VAVA), or 1x (VA) depending on available bay width', () => {
+    expect(buildVaHolesInBox(0, 0, 90, 14, 'LIGHTENING_HOLES')?.length).toBe(12); // VAVAVA (3×4)
+    expect(buildVaHolesInBox(0, 0, 44, 14, 'LIGHTENING_HOLES')?.length).toBe(8);  // VAVA   (2×4)
+    expect(buildVaHolesInBox(0, 0, 26, 14, 'LIGHTENING_HOLES')?.length).toBe(4);  // VA     (1×4)
+    expect(buildVaHolesInBox(0, 0, 12, 14, 'LIGHTENING_HOLES')).toBeNull();       // too narrow
   });
 });
