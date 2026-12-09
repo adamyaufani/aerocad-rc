@@ -434,9 +434,9 @@ export const FuselageTab: React.FC = () => {
                     <br />
                     {built3d.firewallMount ? (
                       <>
-                        Flange rata Ø{Number(built3d.spec.noseDiaMm.toFixed(1))} mm (coakan bawah kotak rounded 6×4 mm) + 3 lidah masuk {built3d.spec.tongueLenMm.toFixed(1)} mm (Ø2 mm)
+                        Flange rata Ø{Number(built3d.spec.noseDiaMm.toFixed(1))} mm (coakan bawah kotak rounded 10×4 mm) + 3 lidah masuk {built3d.spec.tongueLenMm.toFixed(1)} mm (Ø2 mm)
                         <br />
-                        Shell: kiri/kanan <strong>Ø2 mm</strong>, atas oval <strong>3×6 mm</strong> (angle up/down), bawah <strong>slot terbuka 6×20 mm sampai bibir depan</strong>
+                        Shell: kiri/kanan <strong>Ø2 mm</strong>, atas oval <strong>3×6 mm</strong> (angle up/down), bawah <strong>slot terbuka 10×20 mm sampai bibir depan</strong>
                         <br />
                         Berat: Shell {(built3d.massG - built3d.firewallMount.massG).toFixed(1)} g + Mount{' '}
                         {built3d.firewallMount.massG.toFixed(1)} g = <strong>~{built3d.massG.toFixed(1)} g</strong> / sisi ({(built3d.massG * 2).toFixed(1)} g ×2 {built3d.spec.cfg.filament.toUpperCase()})
