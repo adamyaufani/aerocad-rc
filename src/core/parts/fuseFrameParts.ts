@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { FuseFrameConfig, PlaneConfig } from '../types';
 import { getFormerStationsX, getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
-import { FRAME_BOT_STRINGERS, FRAME_TOP_STRINGERS, frameAtX, frameCornerSizes, frameSection, frameStringers, getFuseFrame, getFuseFrameStartX, type FrameStringer } from '../geometry/fuseFrame';
+import { FRAME_BOT_STRINGERS, FRAME_TOP_STRINGERS, frameAtX, frameCornerSizes, frameSection, frameStringers, getFrameTopStartX, getFuseFrame, type FrameStringer } from '../geometry/fuseFrame';
 import { getFirewallX } from '../geometry/fuselageShape';
 import { offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll, unionPolygons } from './clipper';
 import { cleanLoop, clipV, polyAreaCentroid, polyHole } from './polygon';
@@ -99,43 +99,47 @@ export function buildFrameFormer(
 }
 
 /**
- * Bottom cap on a box former ahead of the frame tail (firewall to cabin back): below the side walls'
- * bottom edge the former runs out to the skin line with rounded / chamfered corners and open notches for
- * the three bottom stringers; above it the box outline (between the walls) stays as it is.
+ * Caps on a box former ahead of the frame tail: below the side walls' bottom edge (firewall to cabin back)
+ * and, with `withTop`, above their top edge (behind the wing, F4 to F6) the former runs out to the skin line
+ * with rounded / chamfered corners and open notches for the cap's three stringers; between the walls the box
+ * outline stays as it is.
  */
-export function applyFrameBottomCap(
+export function applyFrameCaps(
   outline: Vec2[],
   w: number,
   h: number,
-  f: FuseFrameConfig
-): { outline: Vec2[]; bandBot: number } {
-  const { cB } = frameCornerSizes(w, h, f);
+  f: FuseFrameConfig,
+  withTop: boolean
+): { outline: Vec2[]; bandBot: number; bandTop: number } {
+  const { cT, cB } = frameCornerSizes(w, h, f);
   const bandBot = -h / 2 + cB;
-  // Cap = the section below the band's bottom (overlapping 0.5 mm so the union welds); box = the rest
-  const cap = clipV(frameSection(w, h, 0, f).map(([u, v]): Vec2 => [u, v]), -Infinity, bandBot + 0.5);
-  const box = clipV(outline, bandBot, Infinity);
-  if (cap.length < 3 || box.length < 3) return { outline, bandBot };
-  let out = unionPolygons(box, [cap]);
+  const bandTop = withTop ? h / 2 - cT : Infinity;
+  const sec = frameSection(w, h, 0, f).map(([u, v]): Vec2 => [u, v]);
+  // Caps = the section beyond the band's edges (overlapping 0.5 mm so the union welds); box = the rest
+  const caps = [clipV(sec, -Infinity, bandBot + 0.5), ...(withTop ? [clipV(sec, bandTop - 0.5, Infinity)] : [])];
+  const box = clipV(outline, bandBot, bandTop);
+  if (box.length < 3 || caps.some((c) => c.length < 3)) return { outline, bandBot, bandTop };
+  let out = unionPolygons(box, caps);
   const stringers = frameStringers(w, h, f);
   const c = SLOT_CLEARANCE_MM;
-  for (const k of FRAME_BOT_STRINGERS) {
+  for (const k of withTop ? [...FRAME_TOP_STRINGERS, ...FRAME_BOT_STRINGERS] : FRAME_BOT_STRINGERS) {
     const res = subtractPolygon(out, stringerRect(stringers[k], (f.stringerW + c) / 2, -(f.stringerT + c / 2), 5));
     if (res.outline.length >= 3) out = res.outline;
   }
-  return { outline: cleanLoop(out), bandBot };
+  return { outline: cleanLoop(out), bandBot, bandTop };
 }
 
 /**
  * The frame's balsa stringers (cut list): six strips, flush with the skin line in the formers' open
- * notches, to the tail post: the three top ones from the cabin's back former, the three bottom ones from
- * the firewall.
+ * notches, to the tail post: the three top ones from the cabin former at the wing's trailing edge, the
+ * three bottom ones from the firewall.
  */
 export function buildFrameStringers(cfg: PlaneConfig): StickPart | null {
   const f = getFuseFrame(cfg);
   if (!f) return null;
   const podLen = getFuselagePodLength(cfg);
-  const x0 = getFuseFrameStartX(cfg);
-  // Top stringers from the cabin's back former, bottom ones from the firewall
+  const x0 = getFrameTopStartX(cfg);
+  // Top stringers from the wing's trailing-edge former, bottom ones from the firewall
   const all = getFormerStationsX(cfg).map((x) => Math.min(Math.max(x, 0.5), podLen - 0.5));
   const xFw = getFirewallX(cfg);
   const xsTop = all.filter((x) => x >= x0 - 1);

@@ -1,6 +1,6 @@
 import type { FrameCornerStyle, FuseFrameConfig, PlaneConfig } from '../types';
 import { getBuildStyle } from '../buildStyle';
-import { getCessnaStations, getFormerStationsX, getFuseDimsAtX } from './fuselageShape';
+import { getCessnaStations, getFuseDimsAtX } from './fuselageShape';
 
 /**
  * Built-up frame fuselage (box + chamfer combined). Each former carries the full cross-section: a
@@ -47,23 +47,28 @@ export function isFrameStation(cfg: PlaneConfig, x: number): boolean {
   return !!getFuseFrame(cfg) && x > getFuseFrameStartX(cfg) + 1;
 }
 
-const rampCache = new WeakMap<PlaneConfig, number>();
+/**
+ * World X where the top caps start growing: the cabin former at the wing's trailing edge (F4). Ahead of
+ * it the top stays square (the wing sits on it); from there to the cabin's back former (F6) the caps grow
+ * to full size, so F6 is already a full frame section and the tail runs on from it without a kink.
+ */
+export function getFrameTopStartX(cfg: PlaneConfig): number {
+  return cfg.fuseProfile === 'cessna_cabin' ? getCessnaStations(cfg).cabinEnd : -Infinity;
+}
+
+/** True when station x carries rounded top caps (behind the top start). */
+export function hasFrameTop(cfg: PlaneConfig, x: number): boolean {
+  return !!getFuseFrame(cfg) && x > getFrameTopStartX(cfg) + 1;
+}
 
 /**
- * Top-cap size factor (0…1) at station x: the top caps grow from nothing at the frame's start (flush with
- * the square box cabin ahead of it, where the wing sits) to full size at the second frame former behind it,
- * so the skin, the side-wall band and the corner stringers fair into the box instead of kinking at its back
- * former. The bottom caps run full size from the firewall to the tail.
+ * Top-cap size factor (0…1) at station x: 0 at the top start (F4), full at the frame start (F6). The bottom
+ * caps run full size from the firewall to the tail.
  */
 export function frameRampAt(cfg: PlaneConfig, x: number): number {
-  const x0 = getFuseFrameStartX(cfg);
-  if (!Number.isFinite(x0)) return 1;
-  let x1 = rampCache.get(cfg);
-  if (x1 === undefined) {
-    const behind = getFormerStationsX(cfg).filter((s) => s > x0 + 1);
-    x1 = behind[Math.min(1, behind.length - 1)] ?? x0 + 100;
-    rampCache.set(cfg, x1);
-  }
+  const x0 = getFrameTopStartX(cfg);
+  const x1 = getFuseFrameStartX(cfg);
+  if (!Number.isFinite(x0) || !Number.isFinite(x1)) return 1;
   return Math.min(1, Math.max(0, (x - x0) / Math.max(x1 - x0, 1)));
 }
 

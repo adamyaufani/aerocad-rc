@@ -17,7 +17,7 @@ import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { balanceBattery } from '../balance';
 import { getFormerStationsX, getFuseDimsAtX } from '../geometry/fuselageShape';
-import { frameAtX, frameBandAt, frameRampAt, frameStringers, getFuseFrame, getFuseFrameStartX, isFrameStation } from '../geometry/fuseFrame';
+import { frameAtX, frameBandAt, frameRampAt, frameStringers, getFrameTopStartX, getFuseFrame, getFuseFrameStartX, isFrameStation } from '../geometry/fuseFrame';
 import { holeInside, pointInside } from '../parts/polygon';
 import { getControlSurfaceSpanU, getWingRibU } from '../geometry/stations';
 import { getTubeLock, getWingJoinTube } from '../geometry/joinTube';
@@ -510,16 +510,23 @@ describe('frame fuselage (chamfered Cessna tail)', () => {
     }
   });
 
-  it('fairs the caps in from the box cabin (no kink at the frame start)', () => {
+  it('fairs the top caps in behind the wing: square at F4, full at the cabin back former (no kink)', () => {
+    const xT = getFrameTopStartX(cfg);
     const x0 = getFuseFrameStartX(cfg);
-    const behind = getFormerStationsX(cfg).filter((x) => x > x0 + 1);
-    expect(frameRampAt(cfg, x0)).toBe(0);
-    expect(frameRampAt(cfg, behind[0])).toBeGreaterThan(0);
-    expect(frameRampAt(cfg, behind[0])).toBeLessThan(1);
-    expect(frameRampAt(cfg, behind[1])).toBe(1);
-    // At the start the band reaches (almost) the box top, so the wall's top edge runs on smoothly
-    const d = getFuseDimsAtX(cfg, x0);
-    expect(frameBandAt(cfg, x0, f).top).toBeGreaterThan(d.zc + d.h / 2 - 1);
+    expect(xT).toBeLessThan(x0 - 20);
+    expect(frameRampAt(cfg, xT)).toBe(0);
+    expect(frameRampAt(cfg, (xT + x0) / 2)).toBeCloseTo(0.5, 5);
+    expect(frameRampAt(cfg, x0)).toBe(1);
+    // At the top start the band reaches the box top (the wing sits there); at F6 it is the tail's band
+    const d = getFuseDimsAtX(cfg, xT);
+    expect(frameBandAt(cfg, xT, f).top).toBeGreaterThan(d.zc + d.h / 2 - 1);
+    // F6 (the cabin's back former) is a full frame section: notched for all six stringers
+    const f6 = parts.find((p) => /^former_\d+$/.test(p.id) && Math.abs(p.instances[0].elements[12] - x0) < 3)!;
+    const d6 = getFuseDimsAtX(cfg, f6.instances[0].elements[12]);
+    for (const s of frameStringers(d6.w, d6.h, f)) {
+      const seat: [number, number] = [s.u - s.nu * (f.stringerT / 2), s.v - s.nv * (f.stringerT / 2)];
+      expect(pointInside(seat, f6.outline)).toBe(false);
+    }
   });
 
   it('rounds the bottom from the firewall: cabin formers notched for the bottom stringers, walls stop above', () => {
@@ -539,11 +546,12 @@ describe('frame fuselage (chamfered Cessna tail)', () => {
     }
     const side = parts.find((p) => p.id === 'fuse_side')!;
     expect(Math.min(...side.outline.map(([, v]) => v))).toBeGreaterThan(Math.min(...cabin.map((p) => getFuseDimsAtX(cfg, p.instances[0].elements[12]).zc - getFuseDimsAtX(cfg, p.instances[0].elements[12]).h / 2)) + 5);
-    // Bottom stringers start at the firewall, top ones at the cabin's back former
+    // Bottom stringers start at the firewall, top ones at the wing's trailing-edge former
     const str = sticks.find((s) => s.id === 'frame_stringer')!;
     const startX = (k: number) => Math.min(...str.pieces[k].flat().map((v) => v.x));
     expect(startX(3)).toBeLessThan(x0 - 200);
-    expect(startX(0)).toBeGreaterThan(x0 - 10);
+    expect(startX(0)).toBeGreaterThan(getFrameTopStartX(cfg) - 10);
+    expect(startX(0)).toBeLessThan(x0 - 20);
   });
 
   it.each(['2piece', '3piece'] as const)('splits the band wall into puzzle pieces (%s)', (mode) => {
