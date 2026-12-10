@@ -557,6 +557,16 @@ describe('frame fuselage (chamfered Cessna tail)', () => {
     expect(Math.abs(startX(0) - firstFull)).toBeLessThan(10);
     const f4 = parts.find((p) => /^former_\d+$/.test(p.id) && Math.abs(p.instances[0].elements[12] - getFrameTopStartX(cfg)) < 2)!;
     expect(f4.label).toContain('sampai sill jendela');
+    // A small former at the rear glass's knee between F4 and F5 carries the sheet round the rear window:
+    // from just between the walls up to the body's top line
+    const gf = parts.find((p) => p.id === 'rear_glass_former')!;
+    const gx = gf.instances[0].elements[12];
+    expect(gx).toBeGreaterThan(getFrameTopStartX(cfg) + 10);
+    expect(gx).toBeLessThan(firstFull - 10);
+    const gd = getFuseDimsAtX(cfg, gx);
+    const gvs = gf.outline.map(([, v]) => v);
+    expect(Math.max(...gvs)).toBeCloseTo(gd.h / 2, 0);
+    expect(Math.min(...gvs) + gd.zc).toBeLessThan(getSideWallTopY(cfg, gx));
     // At the trailing-edge former the top corner strips are sanded flush with the square box corner
     for (const k of [1, 2]) {
       const end = str.pieces[k][0];

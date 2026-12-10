@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import type { FuseFrameConfig, PlaneConfig } from '../types';
 import { getFormerStationsX, getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
 import { FRAME_BOT_STRINGERS, FRAME_TOP_STRINGERS, frameAtX, frameCornerSizes, frameSection, frameStringers, FRAME_TAIL_BOX_MATERIAL, getFrameTailBox, getFrameTopStartX, getFuseFrame, type FrameStringer } from '../geometry/fuseFrame';
-import { getFirewallX } from '../geometry/fuselageShape';
-import { subtractPolygon, unionPolygons } from './clipper';
-import { cleanLoop, clipV, polyHole } from './polygon';
+import { getFirewallX, getSideWallTopY, getV2RearGlassKnee } from '../geometry/fuselageShape';
+import { getFuseInnerWidth } from './fuseSides';
+import { offsetPolygonRobust, subtractPolygon, unionPolygons } from './clipper';
+import { cleanLoop, clipV, polyAreaCentroid, polyHole } from './polygon';
 import { roundCorners } from './clipper';
 import { getMaterial } from '../materials/materials';
 import { NEG, X, Y, Z, frame, stationFrame } from './frames';
@@ -230,4 +231,49 @@ export function buildTailBoxPlates(cfg: PlaneConfig, fin: { tabs: number[]; tabL
     });
   }
   return out;
+}
+
+/** Depth (mm) the rear-glass former reaches down between the side walls, below their top edge. */
+const GLASS_FORMER_DROP_MM = 10;
+
+/**
+ * Small former at the rear glass's knee between F4 and F5 (Cessna Chamfer frame body): the top of the frame
+ * section there, from just inside the side walls up to the body's top line, carrying the balsa sheet that
+ * shapes the rear window's curve. Its shoulders sit on the walls' top edges, its lower edge glues between
+ * them (no slots needed); a rim-6 opening lightens it.
+ */
+export function buildRearGlassFormer(cfg: PlaneConfig): StructuralPart | null {
+  const f = getFuseFrame(cfg);
+  const knee = getV2RearGlassKnee(cfg);
+  if (!f || !knee) return null;
+  const x = knee.xK;
+  const d = getFuseDimsAtX(cfg, x);
+  const wallTop = getSideWallTopY(cfg, x) - d.zc;
+  if (d.h / 2 - wallTop < 8) return null;
+  const innerW = getFuseInnerWidth(cfg, x);
+  // Full section above the wall top; between the walls only below it
+  const sec = frameSection(d.w, d.h, 0, frameAtX(cfg, x, f)).map(([u, v]): Vec2 => [u, v]);
+  const above = cleanLoop(clipV(sec, wallTop, Infinity));
+  const below: Vec2[] = [
+    [-innerW / 2 + 0.25, wallTop - GLASS_FORMER_DROP_MM],
+    [innerW / 2 - 0.25, wallTop - GLASS_FORMER_DROP_MM],
+    [innerW / 2 - 0.25, wallTop + 0.5],
+    [-innerW / 2 + 0.25, wallTop + 0.5],
+  ];
+  if (above.length < 3) return null;
+  const outline = cleanLoop(unionPolygons(above, [below]));
+  const holes: PartHole[] = [];
+  const inner = roundCorners(offsetPolygonRobust(outline, -6), 4);
+  if (inner.length >= 3 && polyAreaCentroid(inner).area > 100) holes.push(polyHole(inner, 'LIGHTENING_HOLES'));
+  const { thicknessMm: t, material } = resolvePartSpec(cfg, 'rear_glass_former', cfg.materials.fuselage, getMaterial(cfg.materials.fuselage).thicknessMm);
+  return {
+    id: 'rear_glass_former',
+    label: `Former Kecil Jendela Belakang @ X=${Math.round(x)} (penopang sheet balsa)`,
+    kind: 'former',
+    material,
+    thicknessMm: t,
+    outline,
+    holes,
+    instances: [stationFrame(x, d.zc)],
+  };
 }

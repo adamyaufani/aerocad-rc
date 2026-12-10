@@ -161,7 +161,7 @@ exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] 
 exports[`preset cessna172_chamfer > style builtup > matches the key-numbers snapshot 1`] = `
 {
   "auwG": 962,
-  "cgPctMac": 36.5,
+  "cgPctMac": 36.6,
   "cutList": [
     "2x682 Leading Edge",
     "2x290 Flap Hinge Spar (Sub-TE)",
@@ -182,7 +182,7 @@ exports[`preset cessna172_chamfer > style builtup > matches the key-numbers snap
   "partCopies": {
     "battery_tray": 1,
     "firewall": 2,
-    "former": 13,
+    "former": 14,
     "fuse_sheet": 7,
     "fuse_side": 4,
     "hardpoint": 12,
@@ -197,7 +197,7 @@ exports[`preset cessna172_chamfer > style builtup > matches the key-numbers snap
   },
   "sheet": [
     992,
-    2117,
+    2164,
   ],
   "sticks": [
     "le_stock:682/682",
@@ -216,8 +216,8 @@ exports[`preset cessna172_chamfer > style builtup > matches the key-numbers snap
 
 exports[`preset cessna172_chamfer > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 1006,
-  "cgPctMac": 34.6,
+  "auwG": 1007,
+  "cgPctMac": 34.7,
   "cutList": [
     "2x681 Leading Edge",
     "2x287 Flap Hinge Spar (Sub-TE)",
@@ -238,7 +238,7 @@ exports[`preset cessna172_chamfer > style hybrid > matches the key-numbers snaps
   "partCopies": {
     "battery_tray": 1,
     "firewall": 2,
-    "former": 13,
+    "former": 14,
     "fuse_sheet": 7,
     "fuse_side": 4,
     "hardpoint": 12,
@@ -253,7 +253,7 @@ exports[`preset cessna172_chamfer > style hybrid > matches the key-numbers snaps
   },
   "sheet": [
     992,
-    2116,
+    2163,
   ],
   "sticks": [
     "le_stock:681/681",

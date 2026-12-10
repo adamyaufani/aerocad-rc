@@ -6,7 +6,7 @@ import { computeBatteryMetrics } from '../aero/battery';
 import { cessnaV2PostCentreX, isV2BoxKit, getCessnaStations, getFormerStationsX, getFuseDimsAtX, getCessnaDeckY, getFuselagePodLength, getFuselageStartX, getFirewallLayers, getFirewallX, getMotorBayLen, getMotorBoxLen, getThrustLineY, getSideWallTopY, getV2WindowSillY, isCessnaKit } from '../geometry/fuselageShape';
 import { getFormerPoly2D, getWingStation3D } from '../geometry/stations';
 import { frameAtX, frameBandAt, getFrameTailBox, getFuseFrame, hasFrameTop, isFrameStation, isTailBoxStation } from '../geometry/fuseFrame';
-import { applyFrameCaps, buildFrameFormer, buildTailBoxFormer, buildTailBoxPlates } from './fuseFrameParts';
+import { applyFrameCaps, buildFrameFormer, buildRearGlassFormer, buildTailBoxFormer, buildTailBoxPlates } from './fuseFrameParts';
 import { getTubeLock, getWingJoinTube } from '../geometry/joinTube';
 import { getMotorSize } from '../hardware/componentSizes';
 import { getLongeronCentres, getLongeronSize, notchedBoxOutline } from './builtupStock';
@@ -584,6 +584,9 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   const tailTray = isV2BoxKit(cfg) ? getServoTrayPlan(cfg) : null;
   if (tailTray && tailTray.tabDepth > 0)
     bands.push({ x0: tailTray.x0, x1: tailTray.x0 + tailTray.L, y0: tailTray.yMid - tailTray.t / 2, y1: tailTray.yMid + tailTray.t / 2 });
+  // Cessna Chamfer: small former at the rear glass's knee (F4–F5), for the balsa sheet round the rear window
+  const glassFormer = cfg.planeType === 'cessna172_chamfer' ? buildRearGlassFormer(cfg) : null;
+  if (glassFormer) parts.push(glassFormer);
   const sides = buildFuseSides(cfg, foil, sideSlots, [...stations, ...lowStations], longeron ?? 0, bands);
   parts.push(...sides);
   if (sides.length) parts.push(...buildTailSheets(cfg, tailMount?.finTabs ?? [], tailMount?.tabLen ?? 0, tailMount?.tS ?? 0));

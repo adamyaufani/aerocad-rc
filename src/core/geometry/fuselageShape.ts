@@ -259,13 +259,7 @@ function baseFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; z
       // Bottom and plan-view sides are straight from the cabin to the tail post.
       const s = Math.min(1, Math.max(0, (x - cabinEnd) / Math.max(xEnd - cabinEnd, 1)));
       // Cessna copies: a higher spine behind the rear glass (taller F5) and the knee the glass drops to
-      const rearGlass =
-        isCessnaV2(cfg) && cfg.planeType !== 'piper_j3'
-          ? (() => {
-              const xK = Math.min(cabinEnd + cfg.rootChord * V2_GLASS_KNEE_FRAC, rearStepEnd - 15);
-              return xK > cabinEnd + 15 ? { xK, yK: H * (V2_SPINE_TOP_FRAC + V2_GLASS_KNEE_RISE_FRAC) } : null;
-            })()
-          : null;
+      const rearGlass = getV2RearGlassKnee(cfg);
       const spineTopUsed = rearGlass ? H * V2_SPINE_TOP_FRAC : spineTop;
       const tailSlope = (tailTop - spineTopUsed) / Math.max(xEnd - rearStepEnd, 1);
       if (cfg.planeType === 'piper_j3') {
@@ -500,6 +494,17 @@ const V2_SPINE_TOP_FRAC = 0.24;
 /** Cessna copies: the rear glass's knee, root-chord fraction behind the cabin end, and its rise over the spine. */
 const V2_GLASS_KNEE_FRAC = 0.27;
 const V2_GLASS_KNEE_RISE_FRAC = 0.05;
+
+/**
+ * Cessna copies: the knee of the rear glass line between F4 (cabin end) and F5 (world x, and the body top
+ * there), where the steep drop behind the roof turns into the gentle run to the spine. Null elsewhere.
+ */
+export function getV2RearGlassKnee(cfg: PlaneConfig): { xK: number; yK: number } | null {
+  if (cfg.fuseProfile !== 'cessna_cabin' || !isCessnaV2(cfg) || cfg.planeType === 'piper_j3') return null;
+  const { cabinEnd, rearStepEnd } = getCessnaStations(cfg);
+  const xK = Math.min(cabinEnd + cfg.rootChord * V2_GLASS_KNEE_FRAC, rearStepEnd - 15);
+  return xK > cabinEnd + 15 ? { xK, yK: cfg.fuseHeight * (V2_SPINE_TOP_FRAC + V2_GLASS_KNEE_RISE_FRAC) } : null;
+}
 
 /** Cessna 172 v2: plan width at the nose (fraction of the body width) where the walls end round the motor. */
 const V2_NOSE_W = 0.8;
