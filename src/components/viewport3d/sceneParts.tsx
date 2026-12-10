@@ -4,7 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import { Environment, Lightformer } from '@react-three/drei';
 import { usePlaneStore } from '../../store/usePlaneStore';
 import { getFuseDimsAtX } from '../../core/aero/weightAndBalance';
-import { getCessnaStations, getCessnaV2WindowXs, getFuselagePodLength } from '../../core/geometry/fuselageShape';
+import { V2_B_POST_MM, V2_C_PILLAR_MM, getCessnaStations, getCessnaV2WindowXs, getFuselagePodLength } from '../../core/geometry/fuselageShape';
 import { getLandingGear } from '../../core/parts/structuralParts';
 import type { MotorSize } from '../../core/hardware/componentSizes';
 import { buildCanopyGeometry, buildPropellerGeometry, buildSpinnerGeometry } from './partsGeometry';
@@ -275,6 +275,17 @@ export const Canopy3D: React.FC<{ ghost: boolean }> = ({ ghost }) => {
   const sideWinH = cfg.fuseHeight * (v2Win ? 0.3 : 0.34);
   const sideWinY = cfg.fuseHeight * (v2Win ? 0.23 : 0.22);
   const sideWinZ = cfg.fuseWidth / 2 + 0.8;
+  // Cessna copies: door window, B post, rear side window, upright C pillar, then the wrapped rear glass
+  // (shallower, under the wing TE), as the side walls cut them
+  const wx = getCessnaV2WindowXs(cfg);
+  const sidePanes: { x0: number; x1: number; k: number }[] =
+    v2Win && wx.cPillar !== null
+      ? [
+          { x0: wx.front0, x1: wx.front1, k: 1 },
+          { x0: wx.front1 + V2_B_POST_MM, x1: wx.cPillar, k: 1 },
+          { x0: wx.cPillar + V2_C_PILLAR_MM, x1: v2Win[1], k: 0.7 },
+        ]
+      : [{ x0: sideWinX - sideWinLen / 2, x1: sideWinX + sideWinLen / 2, k: 1 }];
 
   const glassMat = (
     <meshPhysicalMaterial
@@ -294,12 +305,16 @@ export const Canopy3D: React.FC<{ ghost: boolean }> = ({ ghost }) => {
     <group>
       <mesh geometry={geo}>{glassMat}</mesh>
       {rearWinGeo && <mesh geometry={rearWinGeo}>{glassMat}</mesh>}
-      {isCessna && !cfg.hasTwinBoom && ([-1, 1] as const).map((s) => (
-        <mesh key={s} position={[sideWinX, sideWinY, s * sideWinZ]}>
-          <boxGeometry args={[sideWinLen, sideWinH, 1.4]} />
-          {glassMat}
-        </mesh>
-      ))}
+      {isCessna && !cfg.hasTwinBoom && ([-1, 1] as const).flatMap((s) =>
+        sidePanes
+          .filter((p) => p.x1 - p.x0 > 5)
+          .map((p, i) => (
+            <mesh key={`${s}_${i}`} position={[(p.x0 + p.x1) / 2, sideWinY + (sideWinH * (1 - p.k)) / 2, s * sideWinZ]}>
+              <boxGeometry args={[p.x1 - p.x0, sideWinH * p.k, 1.4]} />
+              {glassMat}
+            </mesh>
+          ))
+      )}
     </group>
   );
 };

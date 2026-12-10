@@ -239,12 +239,15 @@ describe('designer studio mode & component taxonomy', () => {
       expect(rib.holes.some((h) => h.layer === 'LIGHTENING_HOLES')).toBe(false);
     }
     const sides = m.parts.filter((p) => p.id === 'fuse_side' || p.id === 'fuse_side_r');
-    expect(sides.length).toBe(2);
-    // Solid foam sidewalls: cabin windows & battery door present, no rear truss / nose lightening holes
+    // No battery door on the Cessna copies for now: one wall part, mirrored for both sides
+    expect(sides.length).toBe(1);
+    expect(sides[0].instances.length).toBe(2);
+    // Solid foam sidewalls: cabin windows present, no rear truss / nose lightening holes
     const balsaSides = computeModel(applyBuildStyle(PLANE_PRESETS.cessna172_v2.config, 'builtup')).parts.find((p) => p.id === 'fuse_side')!;
     const leftFoam = sides.find((p) => p.id === 'fuse_side')!;
     expect(leftFoam.thicknessMm).toBe(5);
-    expect(leftFoam.holes.filter((h) => h.layer === 'LIGHTENING_HOLES').length).toBeLessThanOrEqual(2);
+    // Windows only: door window, rear side window, rear glass behind the C pillar
+    expect(leftFoam.holes.filter((h) => h.layer === 'LIGHTENING_HOLES').length).toBeLessThanOrEqual(3);
     expect(leftFoam.holes.filter((h) => h.layer === 'LIGHTENING_HOLES').length).toBeLessThan(
       balsaSides.holes.filter((h) => h.layer === 'LIGHTENING_HOLES').length,
     );
@@ -343,12 +346,12 @@ describe('designer studio mode & component taxonomy', () => {
     const deckModel = computeModel(deckCfg);
     expect(deckModel.parts.some((p) => p.id === 'fuse_side')).toBe(true);
     expect(deckModel.sticks.some((s) => s.kind === 'stringer')).toBe(true);
-    expect(deckModel.parts.some((p) => p.id === 'battery_door')).toBe(true);
+    expect(deckModel.parts.some((p) => p.id === 'battery_door')).toBe(false); // door off for now
 
     const chamferCfg = PLANE_PRESETS.cessna172_chamfer.config;
     const chamferModel = computeModel(chamferCfg);
     expect(chamferModel.parts.some((p) => p.id === 'fuse_side')).toBe(true);
-    expect(chamferModel.parts.some((p) => p.id === 'battery_door')).toBe(true);
+    expect(chamferModel.parts.some((p) => p.id === 'battery_door')).toBe(false);
     // Frame tail: six ply stringers in the formers' notches replace the keels and longerons
     expect(chamferModel.parts.some((p) => p.id.startsWith('fuse_keel'))).toBe(false);
     expect(chamferModel.sticks.some((s) => s.kind === 'longeron')).toBe(false);

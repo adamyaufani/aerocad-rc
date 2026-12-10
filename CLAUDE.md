@@ -53,12 +53,12 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             motor box ply (Cessna asli); v2: firewall laminasi (getFirewallLayers) + nose ring (buildNoseRing)
   fuseSides.ts              side wall fuselage box Built-up (dibentang/ditekuk via `warp`, slot tab former,
                             saddle sayap, bukaan truss Warren di bay belakang; Cessna v2 (ikut sisi C182, getV2CabinPlan):
-                            jendela depan persegi + tiang + jendela belakang teardrop sampai stasiun cabinBack (former rendah F5 hanya sampai bawah tray servo ekor; side wall tetap
+                            jendela pintu persegi (sampai tiang B 0,46c) + jendela belakang sampai tiang C tegak (0,8c, V2_C_PILLAR_MM) + kaca belakang membungkus di belakangnya (sisa teardrop sampai stasiun cabinBack; Piper tetap tanpa tiang C) (former rendah F5 hanya sampai bawah tray servo ekor; side wall tetap
                             punya tiang penuh di F5 + pita solid sepanjang tray F5→F6 (SideBand); keep zone yang jadi pulau
                             di bukaan truss disambung ke tepi bawah), bukaan besar
                             di bawah jendela (terpotong di former), notch di depan tiang untuk mika windshield yang membungkus
                             ke samping (bibir atap = lipLoop: ikut airfoil di atas & hidung LE, margin 4 mm hanya di bawah), bay belakang truss (v2: sudut bukaan rounded R4; pod flying wing box: lattice X rapat, sel ≈ 0,7× tinggi dinding, R0 hanya bingkai 6 mm), jendela peringan persegi sudut bulat di panel hidung; side wall
-                            kanan jadi part sendiri `fuse_side_r` dengan pintu baterai berengsel atas (mulai di tiang jendela)
+                            kanan jadi part sendiri `fuse_side_r` dengan pintu baterai berengsel atas (sementara dimatikan di salinan Cessna, getBatteryDoorSpanX; hanya Piper) (mulai di tiang jendela)
                             + 2 blok magnet); getFuseInnerWidth()
   fuseSheets.ts             top/bottom sheet ekor Built-up (balsa 2 mm, lubang peringan per bay + rib tengah — Cessna v2: 1 lubang
                             per sisi per bay tanpa rib silang, rib tengah bawah sempit; atas mulai

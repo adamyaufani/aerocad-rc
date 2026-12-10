@@ -462,8 +462,21 @@ export function getCessnaStations(cfg: PlaneConfig) {
 export function getCessnaV2WindowXs(cfg: PlaneConfig) {
   const { wingStart } = getCessnaStations(cfg);
   const c = cfg.rootChord;
-  return { post: wingStart + 0.053 * c, front0: wingStart + 0.12 * c, front1: wingStart + 0.537 * c };
+  // Cessna copies: one big door window to the B post, then the rear window ends at an upright C pillar;
+  // behind it the convex rear glass wraps round to the pillar (cPillar = the pillar's front edge)
+  const cessna = cfg.planeType !== 'piper_j3';
+  return {
+    post: wingStart + 0.053 * c,
+    front0: wingStart + 0.12 * c,
+    front1: wingStart + (cessna ? 0.46 : 0.537) * c,
+    cPillar: cessna ? wingStart + 0.8 * c : null,
+  };
 }
+
+/** Width (mm) of the upright C pillar between the rear side window and the wrapped rear glass. */
+export const V2_C_PILLAR_MM = 12;
+/** Width (mm) of the B post between the door window and the rear side window. */
+export const V2_B_POST_MM = 15;
 
 /** Cessna 172 v2: plan width at the nose (fraction of the body width) where the walls end round the motor. */
 const V2_NOSE_W = 0.8;

@@ -80,6 +80,8 @@ export function getBatteryDoorSpanX(cfg: PlaneConfig): { x0: number; x1: number 
     !getFuseSideThickness(cfg)
   )
     return null;
+  // Cessna copies: no door for now (comes back once the scale cabin body is settled); battery in via the hatch
+  if (cfg.planeType !== 'piper_j3') return null;
   const cs = getCessnaStations(cfg);
   const fx = getFormerStationsX(cfg);
   const tF = getMaterial(cfg.materials.fuselage).thicknessMm;
