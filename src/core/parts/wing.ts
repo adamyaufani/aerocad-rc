@@ -448,8 +448,8 @@ export function buildWingParts(
     };
     const skipRibLightening = cfg.planeType === 'cessna172_foam';
     const placeVaInBay = (a: number, b: number): boolean => {
-      // Skip R0 and R2 so they keep standard wide pass-through holes for the aileron servo lead & plug
-      if (cfg.lighteningMotif !== 'va' || i === 0 || i === 2 || b - a < 16) return false;
+      // Skip R0, R1 and R2 so they keep standard wide pass-through holes for the servo leads & plugs
+      if (cfg.lighteningMotif !== 'va' || i <= 2 || b - a < 16) return false;
       const cx = (a + b) / 2;
       const baseW = b - a;
       const baseH = Math.min(uniformH * 1.15, holeH(cx, baseW) * 1.12);

@@ -9,6 +9,7 @@ import {
   getCessnaStations,
   getCessnaV2WindowXs,
   V2_B_POST_MM,
+  getV2WindowSillY,
   getFuseDimsAtX,
   getFuselagePodLength,
   getFuselageStartX,
@@ -146,8 +147,7 @@ function getV2CabinPlan(cfg: PlaneConfig, dev: ReturnType<typeof developSide>, r
   const uf1 = dev.uAt(wx.front1);
   const ur0 = uf1 + V2_B_POST_MM;
   const ur1 = dev.uAt(cs.cabinBack) - tF / 2 - 7;
-  // Cessna copies: the sill a little higher, as on the full size (Piper keeps its own)
-  const sill = cfg.fuseHeight * (cfg.planeType === 'piper_j3' ? 0.08 : 0.13);
+  const sill = getV2WindowSillY(cfg);
   // Head: 4 mm under the root rib's lowest point over the windows (R0 glues to the wall above)
   const uTE = Math.max(...rootLoop.map(([u]) => u));
   const under = rootLoop.filter(([u]) => u >= uf0 && u <= Math.min(ur1, uTE)).map(([, v]) => v);

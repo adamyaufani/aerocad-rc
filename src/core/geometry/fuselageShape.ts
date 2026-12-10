@@ -487,6 +487,11 @@ export function getCessnaV2WindowXs(cfg: PlaneConfig) {
   };
 }
 
+/** Cessna v2 cabin windows' sill (world Y): a little higher on the Cessna copies, Piper keeps its own. */
+export function getV2WindowSillY(cfg: PlaneConfig): number {
+  return cfg.fuseHeight * (cfg.planeType === 'piper_j3' ? 0.08 : 0.13);
+}
+
 /** Width (mm) of the B post between the door window and the rear side window. */
 export const V2_B_POST_MM = 15;
 

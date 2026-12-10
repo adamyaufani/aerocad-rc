@@ -160,8 +160,8 @@ exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset cessna172_chamfer > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 963,
-  "cgPctMac": 36.7,
+  "auwG": 962,
+  "cgPctMac": 36.5,
   "cutList": [
     "2x682 Leading Edge",
     "2x290 Flap Hinge Spar (Sub-TE)",
@@ -171,8 +171,8 @@ exports[`preset cessna172_chamfer > style builtup > matches the key-numbers snap
     "2x391 Wing Strut",
     "2x394 Wing Strut",
     "2x110 Pin Anti-putar Sayap",
-    "1x505 Stringer Rangka Badan",
-    "2x511 Stringer Rangka Badan",
+    "1x386 Stringer Rangka Badan",
+    "2x387 Stringer Rangka Badan",
     "3x920 Stringer Rangka Badan",
     "1x153 Kawat U Joiner Elevator (lurus 126 mm, kaki 14 mm)",
     "1x36 Pushrod Steering Roda Hidung (incl. Z-bend)",
@@ -197,7 +197,7 @@ exports[`preset cessna172_chamfer > style builtup > matches the key-numbers snap
   },
   "sheet": [
     992,
-    2176,
+    2117,
   ],
   "sticks": [
     "le_stock:682/682",
@@ -207,7 +207,7 @@ exports[`preset cessna172_chamfer > style builtup > matches the key-numbers snap
     "aileron_stock:387/387",
     "wing_strut:391/393/391/393",
     "wing_pin:109/109",
-    "frame_stringer:505/510/510/919/919/919",
+    "frame_stringer:386/387/387/919/919/919",
     "elev_joiner:153",
     "steer_pushrod:36",
   ],
@@ -216,8 +216,8 @@ exports[`preset cessna172_chamfer > style builtup > matches the key-numbers snap
 
 exports[`preset cessna172_chamfer > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 1008,
-  "cgPctMac": 34.7,
+  "auwG": 1006,
+  "cgPctMac": 34.6,
   "cutList": [
     "2x681 Leading Edge",
     "2x287 Flap Hinge Spar (Sub-TE)",
@@ -227,8 +227,8 @@ exports[`preset cessna172_chamfer > style hybrid > matches the key-numbers snaps
     "2x391 Wing Strut",
     "2x394 Wing Strut",
     "2x114 Pin Anti-putar Sayap",
-    "1x504 Stringer Rangka Badan",
-    "2x510 Stringer Rangka Badan",
+    "1x385 Stringer Rangka Badan",
+    "2x386 Stringer Rangka Badan",
     "3x919 Stringer Rangka Badan",
     "1x155 Kawat U Joiner Elevator (lurus 128 mm, kaki 14 mm)",
     "1x36 Pushrod Steering Roda Hidung (incl. Z-bend)",
@@ -253,7 +253,7 @@ exports[`preset cessna172_chamfer > style hybrid > matches the key-numbers snaps
   },
   "sheet": [
     992,
-    2175,
+    2116,
   ],
   "sticks": [
     "le_stock:681/681",
@@ -263,7 +263,7 @@ exports[`preset cessna172_chamfer > style hybrid > matches the key-numbers snaps
     "aileron_stock:384/384",
     "wing_strut:391/393/391/393",
     "wing_pin:113/113",
-    "frame_stringer:504/509/509/918/918/918",
+    "frame_stringer:385/386/386/918/918/918",
     "elev_joiner:155",
     "steer_pushrod:36",
   ],

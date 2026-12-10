@@ -3,7 +3,7 @@ import type { PlaneConfig } from '../types';
 import { generateAirfoil } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { computeBatteryMetrics } from '../aero/battery';
-import { cessnaV2PostCentreX, isV2BoxKit, getCessnaStations, getFormerStationsX, getFuseDimsAtX, getCessnaDeckY, getFuselagePodLength, getFuselageStartX, getFirewallLayers, getFirewallX, getMotorBayLen, getMotorBoxLen, getThrustLineY, getSideWallTopY, isCessnaKit } from '../geometry/fuselageShape';
+import { cessnaV2PostCentreX, isV2BoxKit, getCessnaStations, getFormerStationsX, getFuseDimsAtX, getCessnaDeckY, getFuselagePodLength, getFuselageStartX, getFirewallLayers, getFirewallX, getMotorBayLen, getMotorBoxLen, getThrustLineY, getSideWallTopY, getV2WindowSillY, isCessnaKit } from '../geometry/fuselageShape';
 import { getFormerPoly2D, getWingStation3D } from '../geometry/stations';
 import { frameAtX, frameBandAt, getFrameTailBox, getFuseFrame, hasFrameTop, isFrameStation, isTailBoxStation } from '../geometry/fuseFrame';
 import { applyFrameCaps, buildFrameFormer, buildTailBoxFormer, buildTailBoxPlates } from './fuseFrameParts';
@@ -97,6 +97,9 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     // tray (which rests on it: the floor of the servo bay), so nothing stands in the rear window; the
     // side walls' truss runs past it
     const lowTop = (() => {
+      // Cessna Chamfer (frame body): the cabin-end former F4 stops at the window sill, so no post stands in
+      // the rear window (the floor still rests on it)
+      if (fuseFrame && cessna && Math.abs(xRaw - cessna.cabinEnd) < 0.5) return getV2WindowSillY(cfg);
       if (cessna?.cabinBack == null || Math.abs(xRaw - cessna.cabinBack) > 0.5) return null;
       const tray = getServoTrayPlan(cfg);
       return tray ? tray.yMid - tray.t / 2 : null;
@@ -541,7 +544,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
         id: pc.top ? `former_${i}_top` : `former_${i}`,
         label: isFirewall
           ? `F${i + 1} Firewall${layers > 1 ? ` (${layers} lapis, dilaminasi)` : ''}`
-          : `F${i + 1}${pc.top ? ' atas' : ''} @ X=${Math.round(x)}${lowTop !== null ? ' (rendah, lantai servo)' : ''}${isTubeBox ? ' (spar box, ply)' : ''}`,
+          : `F${i + 1}${pc.top ? ' atas' : ''} @ X=${Math.round(x)}${lowTop !== null ? (fuseFrame && cessna && Math.abs(xRaw - cessna.cabinEnd) < 0.5 ? ' (rendah, sampai sill jendela)' : ' (rendah, lantai servo)') : ''}${isTubeBox ? ' (spar box, ply)' : ''}`,
         kind: isFirewall ? 'firewall' : 'former',
         material,
         thicknessMm: tPly,

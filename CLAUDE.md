@@ -72,7 +72,7 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             kotak / serong / bulat, ukuran = fraksi setengah dimensi terkecil), di pita tengah menyempit setebal side wall
                             (tab hanya di pita); side wall = pita tengah saja (getSideWallTopY/BotY → frameBandAt), memanjang sampai ekor;
                             6 stringer balsa 3×5 (tengah + 2 sudut, atas & bawah) di takikan terbuka former (frameStringers, cut list
-                            frame_stringer; 3 bawah mulai di firewall, 3 atas di former TE sayap F4); sudut bawah membulat dari firewall
+                            frame_stringer; 3 bawah mulai di firewall, 3 atas di former penuh pertama di belakang F4; F4 = former rendah sampai sill jendela (getV2WindowSillY) agar tidak ada tiang di jendela belakang); sudut bawah membulat dari firewall
                             sampai ekor (former kabin: applyFrameCaps, side wall berhenti di atasnya = getSideWallBotY; battery shelf naik
                             agar slotnya tetap di wall, gear plate jadi doubler di bawah shelf, fitting strut di tepi bawah wall); sudut atas
                             mulai 0 di F4 (getFrameTopStartX = cabinEnd, TE sayap) dan penuh di F6 (frameRampAt/frameAtX, hasFrameTop), jadi F6
@@ -143,7 +143,7 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             setebal sheet (stepDownRibForDbox), former LE ply 3×5 mm bertakik (notchRibForPlyLeFormer), opsi sheeting penuh
                             bay R0–R1 (rootSheeting, getRootSheetEndFx)
   vaMotif.ts                motif lubang peringan "VA" (Vani Aero; cfg.lighteningMotif 'va'): 4 segi empat diagonal → web truss Warren,
-                            diulang VA / VAVA / VAVAVA sesuai lebar bay (buildVaHolesInBay / Banner); dipakai di rib (kecuali R2 & bay servo
+                            diulang VA / VAVA / VAVAVA sesuai lebar bay (buildVaHolesInBay / Banner); dipakai di rib (kecuali R0–R2 & bay servo
                             yang perlu jalur kabel/hatch), side wall ekor (bay tengah), dan bay ke-2 stab/fin
   puzzleSplit.ts            side wall box dipotong 2 bagian (depan+kabin | ekor) atau 3 bagian (hidung | kabin | ekor) dengan gigi
                             dovetail (cfg.fuseSideSplit; frontMaterial opsional mis. ply 3 mm); seam tepat di former (F3/F6) agar kedua

@@ -548,12 +548,15 @@ describe('frame fuselage (chamfered Cessna tail)', () => {
     }
     const side = parts.find((p) => p.id === 'fuse_side')!;
     expect(Math.min(...side.outline.map(([, v]) => v))).toBeGreaterThan(Math.min(...cabin.map((p) => getFuseDimsAtX(cfg, p.instances[0].elements[12]).zc - getFuseDimsAtX(cfg, p.instances[0].elements[12]).h / 2)) + 5);
-    // Bottom stringers start at the firewall, top ones at the wing's trailing-edge former
+    // Bottom stringers start at the firewall, top ones at the first full former behind the cabin (the
+    // cabin-end former F4 stops at the window sill)
     const str = sticks.find((s) => s.id === 'frame_stringer')!;
     const startX = (k: number) => Math.min(...str.pieces[k].flat().map((v) => v.x));
     expect(startX(3)).toBeLessThan(x0 - 200);
-    expect(startX(0)).toBeGreaterThan(getFrameTopStartX(cfg) - 10);
-    expect(startX(0)).toBeLessThan(x0 - 20);
+    const firstFull = getFormerStationsX(cfg).find((x) => x > getFrameTopStartX(cfg) + 1)!;
+    expect(Math.abs(startX(0) - firstFull)).toBeLessThan(10);
+    const f4 = parts.find((p) => /^former_\d+$/.test(p.id) && Math.abs(p.instances[0].elements[12] - getFrameTopStartX(cfg)) < 2)!;
+    expect(f4.label).toContain('sampai sill jendela');
     // At the trailing-edge former the top corner strips are sanded flush with the square box corner
     for (const k of [1, 2]) {
       const end = str.pieces[k][0];

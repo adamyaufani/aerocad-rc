@@ -101,7 +101,8 @@ export function buildFrameStringers(cfg: PlaneConfig): StickPart | null {
   // (square on its front face)
   const xEnd = getFrameTailBox(cfg)?.x0 ?? Infinity;
   const endFace = (xs: number[]) => xs.map((x) => (Math.abs(x - xEnd) < 1 ? xEnd - getMaterial(cfg.materials.fuselage).thicknessMm / 2 : x));
-  const xsTop = endFace(all.filter((x) => x >= x0 - 1 && x <= xEnd + 1));
+  // (the Chamfer's cabin-end former F4 stops at the window sill: they start on the next one)
+  const xsTop = endFace(all.filter((x) => x >= x0 - 1 && x <= xEnd + 1 && !(cfg.planeType === 'cessna172_chamfer' && Math.abs(x - x0) < 1)));
   const xsBot = endFace(all.filter((x) => x >= xFw - 1 && x <= xEnd + 1));
   if (xsTop.length < 2 || xsBot.length < 2) return null;
   const W = f.stringerW;

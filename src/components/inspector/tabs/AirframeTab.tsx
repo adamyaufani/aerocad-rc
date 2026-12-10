@@ -73,7 +73,7 @@ export const AirframeTab: React.FC = () => {
             <span className="section-sub">Ribs · H-Stab · V-Stab · Ekor</span>
           </div>
           <div className="select-row">
-            <label title="Ganti lubang peringan di ribs (kecuali R0 & R2 jalur kabel), H-stab, V-stab, dan dinding ekor dengan motif identitas VA (Vani Aero)">
+            <label title="Ganti lubang peringan di ribs (kecuali R0–R2 jalur kabel), H-stab, V-stab, dan dinding ekor dengan motif identitas VA (Vani Aero)">
               Motif Peringan
             </label>
             <div className="pill-group" style={{ width: 195 }}>
