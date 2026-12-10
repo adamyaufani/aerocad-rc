@@ -17,7 +17,7 @@ import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { balanceBattery } from '../balance';
 import { getFormerStationsX, getFuseDimsAtX } from '../geometry/fuselageShape';
-import { frameBandAt, frameStringers, getFuseFrame, getFuseFrameStartX, isFrameStation } from '../geometry/fuseFrame';
+import { frameAtX, frameBandAt, frameRampAt, frameStringers, getFuseFrame, getFuseFrameStartX, isFrameStation } from '../geometry/fuseFrame';
 import { holeInside, pointInside } from '../parts/polygon';
 import { getControlSurfaceSpanU, getWingRibU } from '../geometry/stations';
 import { getTubeLock, getWingJoinTube } from '../geometry/joinTube';
@@ -497,7 +497,7 @@ describe('frame fuselage (chamfered Cessna tail)', () => {
       const d = getFuseDimsAtX(cfg, x);
       const band = frameBandAt(cfg, x, f);
       // Each stringer's seat (just inside the skin line) is cut away
-      for (const s of frameStringers(d.w, d.h, f)) {
+      for (const s of frameStringers(d.w, d.h, frameAtX(cfg, x, f))) {
         const seat: [number, number] = [s.u - s.nu * (f.stringerT / 2), s.v - s.nv * (f.stringerT / 2)];
         expect(pointInside(seat, p.outline)).toBe(false);
       }
@@ -508,6 +508,20 @@ describe('frame fuselage (chamfered Cessna tail)', () => {
         expect(inCap || (v > band.bot - d.zc && v < band.top - d.zc)).toBe(true);
       }
     }
+  });
+
+  it('fairs the caps in from the box cabin (no kink at the frame start)', () => {
+    const x0 = getFuseFrameStartX(cfg);
+    const behind = getFormerStationsX(cfg).filter((x) => x > x0 + 1);
+    expect(frameRampAt(cfg, x0)).toBe(0);
+    expect(frameRampAt(cfg, behind[0])).toBeGreaterThan(0);
+    expect(frameRampAt(cfg, behind[0])).toBeLessThan(1);
+    expect(frameRampAt(cfg, behind[1])).toBe(1);
+    // At the start the band is (almost) the full box height, so the wall's top edge runs on smoothly
+    const d = getFuseDimsAtX(cfg, x0);
+    const band = frameBandAt(cfg, x0, f);
+    expect(band.top).toBeGreaterThan(d.zc + d.h / 2 - 1);
+    expect(band.bot).toBeLessThan(d.zc - d.h / 2 + 1);
   });
 
   it.each(['2piece', '3piece'] as const)('splits the band wall into puzzle pieces (%s)', (mode) => {

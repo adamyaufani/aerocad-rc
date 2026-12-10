@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { FuseFrameConfig, PlaneConfig } from '../types';
 import { getFormerStationsX, getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
-import { frameCornerSizes, frameSection, frameStringers, getFuseFrame, getFuseFrameStartX, type FrameStringer } from '../geometry/fuseFrame';
+import { frameAtX, frameCornerSizes, frameSection, frameStringers, getFuseFrame, getFuseFrameStartX, type FrameStringer } from '../geometry/fuseFrame';
 import { offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll } from './clipper';
 import { cleanLoop, polyAreaCentroid, polyHole } from './polygon';
 import { stationFrame } from './frames';
@@ -116,7 +116,7 @@ export function buildFrameStringers(cfg: PlaneConfig): StickPart | null {
   for (const x of xs) {
     const d = getFuseDimsAtX(cfg, x);
     const m = stationFrame(x, d.zc);
-    frameStringers(d.w, d.h, f).forEach((s, k) => {
+    frameStringers(d.w, d.h, frameAtX(cfg, x, f)).forEach((s, k) => {
       pieces[k].push(stringerRect(s, W / 2, -T, 0).map(([u, v]) => new THREE.Vector3(u, v, 0).applyMatrix4(m)));
     });
   }

@@ -1,6 +1,6 @@
 import type { FrameCornerStyle, FuseFrameConfig, PlaneConfig } from '../types';
 import { getBuildStyle } from '../buildStyle';
-import { getCessnaStations, getFuseDimsAtX } from './fuselageShape';
+import { getCessnaStations, getFormerStationsX, getFuseDimsAtX } from './fuselageShape';
 
 /**
  * Built-up frame fuselage (box + chamfer combined). Each former carries the full cross-section: a
@@ -45,6 +45,31 @@ export function getFuseFrameStartX(cfg: PlaneConfig): number {
 /** True when station x is built as a frame section. */
 export function isFrameStation(cfg: PlaneConfig, x: number): boolean {
   return !!getFuseFrame(cfg) && x > getFuseFrameStartX(cfg) + 1;
+}
+
+const rampCache = new WeakMap<PlaneConfig, number>();
+
+/**
+ * Corner-size factor (0…1) at station x: the caps grow from nothing at the frame's start (flush with the
+ * square box cabin ahead of it) to full size at the second frame former behind it, so the skin, the side-wall
+ * band and the corner stringers fair into the box instead of kinking at its back former.
+ */
+export function frameRampAt(cfg: PlaneConfig, x: number): number {
+  const x0 = getFuseFrameStartX(cfg);
+  if (!Number.isFinite(x0)) return 1;
+  let x1 = rampCache.get(cfg);
+  if (x1 === undefined) {
+    const behind = getFormerStationsX(cfg).filter((s) => s > x0 + 1);
+    x1 = behind[Math.min(1, behind.length - 1)] ?? x0 + 100;
+    rampCache.set(cfg, x1);
+  }
+  return Math.min(1, Math.max(0, (x - x0) / Math.max(x1 - x0, 1)));
+}
+
+/** The frame config at station x, its corner sizes scaled by the transition ramp behind the cabin. */
+export function frameAtX(cfg: PlaneConfig, x: number, f: FuseFrameConfig): FuseFrameConfig {
+  const k = frameRampAt(cfg, x);
+  return k >= 1 ? f : { ...f, topSize: f.topSize * k, botSize: f.botSize * k };
 }
 
 /** Corner sizes (mm) of the top and bottom caps for a w × h section. */
@@ -96,7 +121,7 @@ export function frameSection(w: number, h: number, vc: number, f: FuseFrameConfi
 /** The side-wall band at station x (world Y of its top and bottom edge). */
 export function frameBandAt(cfg: PlaneConfig, x: number, f: FuseFrameConfig): { top: number; bot: number } {
   const d = getFuseDimsAtX(cfg, x);
-  const { cT, cB } = frameCornerSizes(d.w, d.h, f);
+  const { cT, cB } = frameCornerSizes(d.w, d.h, frameAtX(cfg, x, f));
   return { top: d.zc + d.h / 2 - cT, bot: d.zc - d.h / 2 + cB };
 }
 

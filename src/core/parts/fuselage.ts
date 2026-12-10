@@ -5,7 +5,7 @@ import { getMaterial } from '../materials/materials';
 import { computeBatteryMetrics } from '../aero/battery';
 import { cessnaV2PostCentreX, isV2BoxKit, getCessnaStations, getFormerStationsX, getFuseDimsAtX, getCessnaDeckY, getFuselagePodLength, getFuselageStartX, getFirewallLayers, getFirewallX, getMotorBayLen, getMotorBoxLen, getThrustLineY, getSideWallTopY, isCessnaKit } from '../geometry/fuselageShape';
 import { getFormerPoly2D, getWingStation3D } from '../geometry/stations';
-import { getFuseFrame, isFrameStation } from '../geometry/fuseFrame';
+import { frameAtX, getFuseFrame, isFrameStation } from '../geometry/fuseFrame';
 import { buildFrameFormer } from './fuseFrameParts';
 import { getTubeLock, getWingJoinTube } from '../geometry/joinTube';
 import { getMotorSize } from '../hardware/componentSizes';
@@ -110,7 +110,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     let outline = getFormerPoly2D(fw, dims.h, 0, formerShape).map(([pz, py]) => [pz, py] as Vec2);
     // Frame fuselage (box + chamfer combined): the former carries the whole section, stringer notches
     // round its caps, the side walls cover its middle band
-    const frameSt = fuseFrame && !isFirewall && isFrameStation(cfg, x) ? buildFrameFormer(dims.w, dims.h, fw, fuseFrame, i === n - 1) : null;
+    const frameSt = fuseFrame && !isFirewall && isFrameStation(cfg, x) ? buildFrameFormer(dims.w, dims.h, fw, frameAtX(cfg, x, fuseFrame), i === n - 1) : null;
     if (frameSt) outline = frameSt.outline;
     if (lowTop !== null) outline = cleanLoop(clipV(outline, -Infinity, lowTop - dims.zc));
     // Cessna kit: the low side wall stops below the deck line; above it the former widens to the full
