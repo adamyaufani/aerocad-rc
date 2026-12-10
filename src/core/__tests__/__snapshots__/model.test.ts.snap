@@ -160,8 +160,8 @@ exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset cessna172_chamfer > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 964,
-  "cgPctMac": 36.8,
+  "auwG": 969,
+  "cgPctMac": 39.1,
   "cutList": [
     "2x682 Leading Edge",
     "2x290 Flap Hinge Spar (Sub-TE)",
@@ -196,8 +196,8 @@ exports[`preset cessna172_chamfer > style builtup > matches the key-numbers snap
     "wing_tip": 8,
   },
   "sheet": [
-    992,
-    2237,
+    996,
+    2355,
   ],
   "sticks": [
     "le_stock:682/682",
@@ -216,8 +216,8 @@ exports[`preset cessna172_chamfer > style builtup > matches the key-numbers snap
 
 exports[`preset cessna172_chamfer > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 1008,
-  "cgPctMac": 34.9,
+  "auwG": 1013,
+  "cgPctMac": 36.8,
   "cutList": [
     "2x681 Leading Edge",
     "2x287 Flap Hinge Spar (Sub-TE)",
@@ -252,8 +252,8 @@ exports[`preset cessna172_chamfer > style hybrid > matches the key-numbers snaps
     "wing_tip": 8,
   },
   "sheet": [
-    992,
-    2236,
+    996,
+    2354,
   ],
   "sticks": [
     "le_stock:681/681",
@@ -272,8 +272,8 @@ exports[`preset cessna172_chamfer > style hybrid > matches the key-numbers snaps
 
 exports[`preset cessna172_chamfer_deck > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 917,
-  "cgPctMac": 26.7,
+  "auwG": 916,
+  "cgPctMac": 29,
   "cutList": [
     "2x634 Leading Edge",
     "2x269 Flap Hinge Spar (Sub-TE)",
@@ -317,7 +317,7 @@ exports[`preset cessna172_chamfer_deck > style builtup > matches the key-numbers
     "aileron_stock:359/359",
     "wing_strut:377/379/377/379",
     "wing_pin:103/103",
-    "deck_stringer:215/215",
+    "deck_stringer:216/216",
     "elev_joiner:153",
     "steer_pushrod:36",
   ],
@@ -326,8 +326,8 @@ exports[`preset cessna172_chamfer_deck > style builtup > matches the key-numbers
 
 exports[`preset cessna172_chamfer_deck > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 934,
-  "cgPctMac": 22.2,
+  "auwG": 931,
+  "cgPctMac": 23.6,
   "cutList": [
     "2x633 Leading Edge",
     "2x267 Flap Hinge Spar (Sub-TE)",
@@ -371,7 +371,7 @@ exports[`preset cessna172_chamfer_deck > style hybrid > matches the key-numbers 
     "aileron_stock:357/357",
     "wing_strut:377/379/377/379",
     "wing_pin:106/106",
-    "deck_stringer:215/215",
+    "deck_stringer:216/216",
     "elev_joiner:155",
     "steer_pushrod:36",
   ],
@@ -380,8 +380,8 @@ exports[`preset cessna172_chamfer_deck > style hybrid > matches the key-numbers 
 
 exports[`preset cessna172_foam > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 980,
-  "cgPctMac": 39.9,
+  "auwG": 981,
+  "cgPctMac": 42.4,
   "cutList": [
     "2x706 Leading Edge",
     "2x174 Flap Hinge Spar (Sub-TE)",
@@ -432,8 +432,8 @@ exports[`preset cessna172_foam > style builtup > matches the key-numbers snapsho
 
 exports[`preset cessna172_foam > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 861,
-  "cgPctMac": 29.9,
+  "auwG": 860,
+  "cgPctMac": 31.6,
   "cutList": [
     "2x409 Wing Strut",
     "2x411 Wing Strut",
@@ -462,7 +462,7 @@ exports[`preset cessna172_foam > style hybrid > matches the key-numbers snapshot
   },
   "sheet": [
     1447,
-    2268,
+    2286,
   ],
   "sticks": [
     "wing_strut:409/411/409/411",
@@ -475,8 +475,8 @@ exports[`preset cessna172_foam > style hybrid > matches the key-numbers snapshot
 
 exports[`preset cessna172_v2 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 917,
-  "cgPctMac": 26.6,
+  "auwG": 915,
+  "cgPctMac": 28.8,
   "cutList": [
     "2x634 Leading Edge",
     "2x269 Flap Hinge Spar (Sub-TE)",

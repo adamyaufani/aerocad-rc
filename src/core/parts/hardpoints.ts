@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { getMaterial } from '../materials/materials';
-import { getCessnaStations, getFormerStationsX, getFirewallX, getFuseDimsAtX, getSideWallBotY, isCessnaKit, isV2BoxKit } from '../geometry/fuselageShape';
+import { getCessnaStations, getFormerStationsX, getFirewallX, getFuseDimsAtX, getFuselagePodLength, getSideWallBotY, isCessnaKit, isCessnaV2, isV2BoxKit } from '../geometry/fuselageShape';
 import { getFuseFrame } from '../geometry/fuseFrame';
 import { getBatteryShelfPlan, getGearFormerPlan } from './batteryHatch';
 import { getFlapSpanU, getWingSurfaceZones } from '../geometry/stations';
@@ -33,6 +33,9 @@ export function hasLandingGear(cfg: PlaneConfig): boolean {
   );
 }
 
+/** Cessna 172 nose wheel axle station as a fraction of the body length (measured off a full-size model). */
+const CESSNA_NOSE_WHEEL_FRAC = 0.096;
+
 /** Main landing gear geometry shared by the gear plate, the 3D legs/wheels and W&B. */
 export function getLandingGear(cfg: PlaneConfig) {
   if (!hasLandingGear(cfg)) return null;
@@ -52,7 +55,14 @@ export function getLandingGear(cfg: PlaneConfig) {
   return {
     x,
     /** Tricycle nose leg station (behind the firewall when a motor box sits ahead of it) */
-    noseX: Math.max(26, getFirewallX(cfg) + 15, Math.min(cfg.noseLength * 0.32, cfg.wingOffsetX - 45)),
+    // (Cessna copies: the nose wheel at the full size's station, ~9.6 % of the body length)
+    noseX: Math.max(
+      26,
+      getFirewallX(cfg) + 15,
+      isCessnaV2(cfg) && cfg.planeType !== 'piper_j3'
+        ? Math.min(getFuselagePodLength(cfg) * CESSNA_NOSE_WHEEL_FRAC + 4, cfg.wingOffsetX - 60)
+        : Math.min(cfg.noseLength * 0.32, cfg.wingOffsetX - 45)
+    ),
     bottomY,
     plateW: Math.max(20, getFuseInnerWidth(cfg, x) - 4),
     /** Main wheel diameter (mm): from the body height, 40…76 mm (bigger Cub wheels on piper_j3) */
