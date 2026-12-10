@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import type { FuseFrameConfig, PlaneConfig } from '../types';
 import { getFormerStationsX, getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
-import { frameAtX, frameCornerSizes, frameSection, frameStringers, getFuseFrame, getFuseFrameStartX, type FrameStringer } from '../geometry/fuseFrame';
-import { offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll } from './clipper';
-import { cleanLoop, polyAreaCentroid, polyHole } from './polygon';
+import { FRAME_BOT_STRINGERS, FRAME_TOP_STRINGERS, frameAtX, frameCornerSizes, frameSection, frameStringers, getFuseFrame, getFuseFrameStartX, type FrameStringer } from '../geometry/fuseFrame';
+import { getFirewallX } from '../geometry/fuselageShape';
+import { offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll, unionPolygons } from './clipper';
+import { cleanLoop, clipV, polyAreaCentroid, polyHole } from './polygon';
 import { stationFrame } from './frames';
 import { SLOT_CLEARANCE_MM, type PartHole, type StickPart, type Vec2 } from './types';
 
@@ -98,27 +99,61 @@ export function buildFrameFormer(
 }
 
 /**
+ * Bottom cap on a box former ahead of the frame tail (firewall to cabin back): below the side walls'
+ * bottom edge the former runs out to the skin line with rounded / chamfered corners and open notches for
+ * the three bottom stringers; above it the box outline (between the walls) stays as it is.
+ */
+export function applyFrameBottomCap(
+  outline: Vec2[],
+  w: number,
+  h: number,
+  f: FuseFrameConfig
+): { outline: Vec2[]; bandBot: number } {
+  const { cB } = frameCornerSizes(w, h, f);
+  const bandBot = -h / 2 + cB;
+  // Cap = the section below the band's bottom (overlapping 0.5 mm so the union welds); box = the rest
+  const cap = clipV(frameSection(w, h, 0, f).map(([u, v]): Vec2 => [u, v]), -Infinity, bandBot + 0.5);
+  const box = clipV(outline, bandBot, Infinity);
+  if (cap.length < 3 || box.length < 3) return { outline, bandBot };
+  let out = unionPolygons(box, [cap]);
+  const stringers = frameStringers(w, h, f);
+  const c = SLOT_CLEARANCE_MM;
+  for (const k of FRAME_BOT_STRINGERS) {
+    const res = subtractPolygon(out, stringerRect(stringers[k], (f.stringerW + c) / 2, -(f.stringerT + c / 2), 5));
+    if (res.outline.length >= 3) out = res.outline;
+  }
+  return { outline: cleanLoop(out), bandBot };
+}
+
+/**
  * The frame's balsa stringers (cut list): six strips, flush with the skin line in the formers' open
- * notches, from the first frame former (the cabin's back former) to the tail post.
+ * notches, to the tail post: the three top ones from the cabin's back former, the three bottom ones from
+ * the firewall.
  */
 export function buildFrameStringers(cfg: PlaneConfig): StickPart | null {
   const f = getFuseFrame(cfg);
   if (!f) return null;
   const podLen = getFuselagePodLength(cfg);
   const x0 = getFuseFrameStartX(cfg);
-  const xs = getFormerStationsX(cfg)
-    .map((x) => Math.min(Math.max(x, 0.5), podLen - 0.5))
-    .filter((x) => x >= x0 - 1);
-  if (xs.length < 2) return null;
+  // Top stringers from the cabin's back former, bottom ones from the firewall
+  const all = getFormerStationsX(cfg).map((x) => Math.min(Math.max(x, 0.5), podLen - 0.5));
+  const xFw = getFirewallX(cfg);
+  const xsTop = all.filter((x) => x >= x0 - 1);
+  const xsBot = all.filter((x) => x >= xFw - 1);
+  if (xsTop.length < 2 || xsBot.length < 2) return null;
   const W = f.stringerW;
   const T = f.stringerT;
   const pieces: THREE.Vector3[][][] = Array.from({ length: 6 }, () => []);
-  for (const x of xs) {
-    const d = getFuseDimsAtX(cfg, x);
-    const m = stationFrame(x, d.zc);
-    frameStringers(d.w, d.h, frameAtX(cfg, x, f)).forEach((s, k) => {
-      pieces[k].push(stringerRect(s, W / 2, -T, 0).map(([u, v]) => new THREE.Vector3(u, v, 0).applyMatrix4(m)));
-    });
+  for (const [xs, ks] of [
+    [xsTop, FRAME_TOP_STRINGERS],
+    [xsBot, FRAME_BOT_STRINGERS],
+  ] as const) {
+    for (const x of xs) {
+      const d = getFuseDimsAtX(cfg, x);
+      const m = stationFrame(x, d.zc);
+      const st = frameStringers(d.w, d.h, frameAtX(cfg, x, f));
+      for (const k of ks) pieces[k].push(stringerRect(st[k], W / 2, -T, 0).map(([u, v]) => new THREE.Vector3(u, v, 0).applyMatrix4(m)));
+    }
   }
   return {
     id: 'frame_stringer',

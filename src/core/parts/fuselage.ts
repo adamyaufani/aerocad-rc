@@ -6,7 +6,7 @@ import { computeBatteryMetrics } from '../aero/battery';
 import { cessnaV2PostCentreX, isV2BoxKit, getCessnaStations, getFormerStationsX, getFuseDimsAtX, getCessnaDeckY, getFuselagePodLength, getFuselageStartX, getFirewallLayers, getFirewallX, getMotorBayLen, getMotorBoxLen, getThrustLineY, getSideWallTopY, isCessnaKit } from '../geometry/fuselageShape';
 import { getFormerPoly2D, getWingStation3D } from '../geometry/stations';
 import { frameAtX, getFuseFrame, isFrameStation } from '../geometry/fuseFrame';
-import { buildFrameFormer } from './fuseFrameParts';
+import { applyFrameBottomCap, buildFrameFormer } from './fuseFrameParts';
 import { getTubeLock, getWingJoinTube } from '../geometry/joinTube';
 import { getMotorSize } from '../hardware/componentSizes';
 import { getLongeronCentres, getLongeronSize, notchedBoxOutline } from './builtupStock';
@@ -112,6 +112,9 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     // round its caps, the side walls cover its middle band
     const frameSt = fuseFrame && !isFirewall && isFrameStation(cfg, x) ? buildFrameFormer(dims.w, dims.h, fw, frameAtX(cfg, x, fuseFrame), i === n - 1) : null;
     if (frameSt) outline = frameSt.outline;
+    // Ahead of the frame tail (firewall to cabin back) the box former gets the rounded bottom cap
+    const capBandBot = fuseFrame && !frameSt ? applyFrameBottomCap(outline, dims.w, dims.h, frameAtX(cfg, x, fuseFrame)) : null;
+    if (capBandBot) outline = capBandBot.outline;
     if (lowTop !== null) outline = cleanLoop(clipV(outline, -Infinity, lowTop - dims.zc));
     // Cessna kit: the low side wall stops below the deck line; above it the former widens to the full
     // body width (balsa sheeting lands on it), so it stands at the real nose / cabin height
@@ -429,7 +432,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
         if (frameSt) {
           lo = Math.max(lo, frameSt.bandBot + 2);
           hi = Math.min(hi, frameSt.bandTop - 2);
-        }
+        } else if (capBandBot) lo = Math.max(lo, capBandBot.bandBot + 2);
         if (wLow < wHigh) {
           if (pc.top) lo = Math.max(lo, wHigh + 1.5);
           else hi = Math.min(hi, wLow - 1.5);

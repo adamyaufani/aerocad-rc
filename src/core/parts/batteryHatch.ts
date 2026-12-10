@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { computeBatteryMetrics } from '../aero/battery';
-import { getCessnaDeckY, getCessnaStations, getCessnaV2WindowXs, getFormerStationsX, getFirewallLayers, getFirewallX, getFuseDimsAtX, getFuselageStartX, getMotorBayLen, getSideWallTopY, isCessnaKit } from '../geometry/fuselageShape';
+import { getCessnaDeckY, getCessnaStations, getCessnaV2WindowXs, getFormerStationsX, getFirewallLayers, getFirewallX, getFuseDimsAtX, getFuselageStartX, getMotorBayLen, getSideWallBotY, getSideWallTopY, isCessnaKit } from '../geometry/fuselageShape';
+import { getFuseFrame } from '../geometry/fuseFrame';
 import { getMaterial } from '../materials/materials';
 import { getEscSize } from '../hardware/componentSizes';
 import { getFuseInnerWidth, getFuseSideThickness, type FormerSlot } from './fuseSides';
@@ -137,6 +138,12 @@ export function getBatteryShelfPlan(cfg: PlaneConfig) {
   } else {
     // Over the steering servo and its arm, else high enough for the ESC underneath
     bottom = Math.max(floor + 28, steer ? steer.armY + 6 : -Infinity);
+  }
+  // Frame fuselage: the side walls stop above the rounded bottom caps; the shelf's tab slots stay in them
+  if (getFuseFrame(cfg)) {
+    let wallBot = -Infinity;
+    for (let x = x0; x <= x1 + 0.1; x += 5) wallBot = Math.max(wallBot, getSideWallBotY(cfg, x));
+    bottom = Math.max(bottom, wallBot + 4.5);
   }
   const yTop = bottom + t;
   const W = Math.min(bat.widthMm + 16, getFuseInnerWidth(cfg, hp.xF2) - 2 * 10 - 8);

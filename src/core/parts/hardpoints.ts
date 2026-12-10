@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { getMaterial } from '../materials/materials';
-import { getCessnaStations, getFormerStationsX, getFirewallX, getFuseDimsAtX, isCessnaKit, isV2BoxKit } from '../geometry/fuselageShape';
+import { getCessnaStations, getFormerStationsX, getFirewallX, getFuseDimsAtX, getSideWallBotY, isCessnaKit, isV2BoxKit } from '../geometry/fuselageShape';
+import { getFuseFrame } from '../geometry/fuseFrame';
+import { getBatteryShelfPlan } from './batteryHatch';
 import { getFlapSpanU, getWingSurfaceZones } from '../geometry/stations';
 import { getTailFrame, getTailHinges } from '../geometry/tailPlanform';
 import { getBuildStyle } from '../buildStyle';
@@ -266,7 +268,11 @@ export function buildHardpoints(cfg: PlaneConfig): StructuralPart[] {
   const lg = getLandingGear(cfg);
   if (lg) {
     const L = 40;
-    const W = lg.plateW;
+    // Frame fuselage: the side walls stop above the rounded belly, so the plate is a doubler glued under
+    // the battery shelf (keyed into both walls) when it runs over the gear, else it spans the walls' bottom
+    const shelf = getFuseFrame(cfg) ? getBatteryShelfPlan(cfg) : null;
+    const onShelf = shelf && lg.x - L / 2 >= shelf.x0 - 0.1 && lg.x + L / 2 <= shelf.x1 + 0.1 ? shelf : null;
+    const W = onShelf ? onShelf.W : lg.plateW;
     const holes: PartHole[] = [];
     for (const u of [L / 2 - 12, L / 2 + 12])
       for (const v of [-(W / 2 - 7), W / 2 - 7]) holes.push({ shape: 'round', cx: u, cy: v, w: 2, h: 2, layer: 'SCREW_PILOT' });
@@ -284,7 +290,12 @@ export function buildHardpoints(cfg: PlaneConfig): StructuralPart[] {
         [0, W / 2],
       ],
       holes,
-      instances: [horiz(lg.x - L / 2, lg.bottomY + lon + t / 2)],
+      instances: [
+        horiz(
+          lg.x - L / 2,
+          onShelf ? onShelf.yTop - onShelf.t - t / 2 : getFuseFrame(cfg) ? getSideWallBotY(cfg, lg.x) + t / 2 : lg.bottomY + lon + t / 2
+        ),
+      ],
     });
   }
 

@@ -517,11 +517,33 @@ describe('frame fuselage (chamfered Cessna tail)', () => {
     expect(frameRampAt(cfg, behind[0])).toBeGreaterThan(0);
     expect(frameRampAt(cfg, behind[0])).toBeLessThan(1);
     expect(frameRampAt(cfg, behind[1])).toBe(1);
-    // At the start the band is (almost) the full box height, so the wall's top edge runs on smoothly
+    // At the start the band reaches (almost) the box top, so the wall's top edge runs on smoothly
     const d = getFuseDimsAtX(cfg, x0);
-    const band = frameBandAt(cfg, x0, f);
-    expect(band.top).toBeGreaterThan(d.zc + d.h / 2 - 1);
-    expect(band.bot).toBeLessThan(d.zc - d.h / 2 + 1);
+    expect(frameBandAt(cfg, x0, f).top).toBeGreaterThan(d.zc + d.h / 2 - 1);
+  });
+
+  it('rounds the bottom from the firewall: cabin formers notched for the bottom stringers, walls stop above', () => {
+    const x0 = getFuseFrameStartX(cfg);
+    const cabin = parts.filter((p) => /^former_\d+$/.test(p.id) && p.instances[0].elements[12] < x0 + 1);
+    expect(cabin.length).toBeGreaterThanOrEqual(4);
+    for (const p of cabin) {
+      const x = p.instances[0].elements[12];
+      const d = getFuseDimsAtX(cfg, x);
+      const band = frameBandAt(cfg, x, f);
+      expect(band.bot).toBeGreaterThan(d.zc - d.h / 2 + 5);
+      const st = frameStringers(d.w, d.h, frameAtX(cfg, x, f));
+      for (const s of st.slice(3)) {
+        const seat: [number, number] = [s.u - s.nu * (f.stringerT / 2), s.v - s.nv * (f.stringerT / 2)];
+        expect(pointInside(seat, p.outline)).toBe(false);
+      }
+    }
+    const side = parts.find((p) => p.id === 'fuse_side')!;
+    expect(Math.min(...side.outline.map(([, v]) => v))).toBeGreaterThan(Math.min(...cabin.map((p) => getFuseDimsAtX(cfg, p.instances[0].elements[12]).zc - getFuseDimsAtX(cfg, p.instances[0].elements[12]).h / 2)) + 5);
+    // Bottom stringers start at the firewall, top ones at the cabin's back former
+    const str = sticks.find((s) => s.id === 'frame_stringer')!;
+    const startX = (k: number) => Math.min(...str.pieces[k].flat().map((v) => v.x));
+    expect(startX(3)).toBeLessThan(x0 - 200);
+    expect(startX(0)).toBeGreaterThan(x0 - 10);
   });
 
   it.each(['2piece', '3piece'] as const)('splits the band wall into puzzle pieces (%s)', (mode) => {

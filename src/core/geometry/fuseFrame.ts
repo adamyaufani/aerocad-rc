@@ -50,9 +50,10 @@ export function isFrameStation(cfg: PlaneConfig, x: number): boolean {
 const rampCache = new WeakMap<PlaneConfig, number>();
 
 /**
- * Corner-size factor (0…1) at station x: the caps grow from nothing at the frame's start (flush with the
- * square box cabin ahead of it) to full size at the second frame former behind it, so the skin, the side-wall
- * band and the corner stringers fair into the box instead of kinking at its back former.
+ * Top-cap size factor (0…1) at station x: the top caps grow from nothing at the frame's start (flush with
+ * the square box cabin ahead of it, where the wing sits) to full size at the second frame former behind it,
+ * so the skin, the side-wall band and the corner stringers fair into the box instead of kinking at its back
+ * former. The bottom caps run full size from the firewall to the tail.
  */
 export function frameRampAt(cfg: PlaneConfig, x: number): number {
   const x0 = getFuseFrameStartX(cfg);
@@ -66,11 +67,15 @@ export function frameRampAt(cfg: PlaneConfig, x: number): number {
   return Math.min(1, Math.max(0, (x - x0) / Math.max(x1 - x0, 1)));
 }
 
-/** The frame config at station x, its corner sizes scaled by the transition ramp behind the cabin. */
+/** The frame config at station x: top caps scaled by the ramp behind the cabin, bottom caps full size. */
 export function frameAtX(cfg: PlaneConfig, x: number, f: FuseFrameConfig): FuseFrameConfig {
   const k = frameRampAt(cfg, x);
-  return k >= 1 ? f : { ...f, topSize: f.topSize * k, botSize: f.botSize * k };
+  return k >= 1 ? f : { ...f, topSize: f.topSize * k };
 }
+
+/** Stringer indices in frameStringers order: top centre + top corners, bottom centre + bottom corners. */
+export const FRAME_TOP_STRINGERS = [0, 1, 2];
+export const FRAME_BOT_STRINGERS = [3, 4, 5];
 
 /** Corner sizes (mm) of the top and bottom caps for a w × h section. */
 export function frameCornerSizes(w: number, h: number, f: FuseFrameConfig): { cT: number; cB: number } {

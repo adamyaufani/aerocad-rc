@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { generateWingAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
-import { getCessnaStations, getFormerStationsX, getFuseDimsAtX, getFuselagePodLength } from '../geometry/fuselageShape';
+import { getCessnaStations, getFormerStationsX, getFuseDimsAtX, getFuselagePodLength, getSideWallBotY } from '../geometry/fuselageShape';
 import { getFormerPoly2D, getWingRibU, getWingRootU, getWingStation3D, getWingSurfaceZones } from '../geometry/stations';
 import { getLongeronCentres, getLongeronSize, getWingStock } from './builtupStock';
 import { getWingDbox } from './wingDbox';
@@ -398,7 +398,8 @@ export function getWingStrutGeometry(cfg: PlaneConfig) {
     const st = getWingStation3D(cfg, 0.58, side, null, false);
     fxs.forEach((fx, k) => {
       const b = new THREE.Vector3(st.xLE + fx * st.chord, st.yBase + vAt(foil.lower as Vec2[], fx) * st.chord - thickMm / 2, st.z);
-      const a = new THREE.Vector3(xFit + (k === 0 ? -5 : 5), dims.zc - dims.h / 2 + 8, side * (dims.w / 2 + thickMm / 2));
+      // The fitting bolts to the side wall near its bottom edge (above the rounded belly of a frame body)
+      const a = new THREE.Vector3(xFit + (k === 0 ? -5 : 5), getSideWallBotY(cfg, xFit) + 8, side * (dims.w / 2 + thickMm / 2));
       struts.push({ a, b });
     });
   }

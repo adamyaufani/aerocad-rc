@@ -599,8 +599,9 @@ export function getSideWallTopY(cfg: PlaneConfig, x: number): number {
 
 /** World Y of the side wall's bottom edge at station x (the body bottom, or the frame band's bottom). */
 export function getSideWallBotY(cfg: PlaneConfig, x: number): number {
+  // Frame fuselage: the bottom caps run from the firewall to the tail, the wall stops above them
   const frame = getFuseFrame(cfg);
-  if (frame && isFrameStation(cfg, x)) return frameBandAt(cfg, x, frame).bot;
+  if (frame) return frameBandAt(cfg, x, frame).bot;
   const d = getFuseDimsAtX(cfg, x);
   return d.zc - d.h / 2;
 }

@@ -160,21 +160,20 @@ exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset cessna172_chamfer > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 858,
-  "cgPctMac": 32.9,
+  "auwG": 849,
+  "cgPctMac": 33,
   "cutList": [
     "2x702 Leading Edge",
     "2x298 Flap Hinge Spar (Sub-TE)",
     "2x298 Flap (balsa baji)",
     "2x398 Aileron Hinge Spar (Sub-TE)",
     "2x399 Aileron (balsa baji)",
-    "2x407 Wing Strut",
-    "2x410 Wing Strut",
+    "2x400 Wing Strut",
+    "2x402 Wing Strut",
     "2x113 Pin Anti-putar Sayap",
     "1x424 Stringer Rangka Badan",
     "2x425 Stringer Rangka Badan",
-    "1x426 Stringer Rangka Badan",
-    "2x428 Stringer Rangka Badan",
+    "3x935 Stringer Rangka Badan",
     "1x153 Kawat U Joiner Elevator (lurus 126 mm, kaki 14 mm)",
     "1x36 Pushrod Steering Roda Hidung (incl. Z-bend)",
     "2x738 Main Spar (per belahan, ujung masuk spar box)",
@@ -198,7 +197,7 @@ exports[`preset cessna172_chamfer > style builtup > matches the key-numbers snap
   },
   "sheet": [
     1007,
-    1941,
+    1845,
   ],
   "sticks": [
     "le_stock:701/701",
@@ -206,9 +205,9 @@ exports[`preset cessna172_chamfer > style builtup > matches the key-numbers snap
     "flap_stock:298/298",
     "ail_hinge_spar:398/398",
     "aileron_stock:398/398",
-    "wing_strut:407/409/407/409",
+    "wing_strut:399/401/399/401",
     "wing_pin:112/112",
-    "frame_stringer:424/425/425/426/427/427",
+    "frame_stringer:424/425/425/934/935/935",
     "elev_joiner:153",
     "steer_pushrod:36",
   ],
@@ -217,7 +216,7 @@ exports[`preset cessna172_chamfer > style builtup > matches the key-numbers snap
 
 exports[`preset cessna172_chamfer > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 878,
+  "auwG": 875,
   "cgPctMac": 28.6,
   "cutList": [
     "2x701 Leading Edge",
@@ -225,13 +224,12 @@ exports[`preset cessna172_chamfer > style hybrid > matches the key-numbers snaps
     "2x296 Flap (balsa baji)",
     "2x396 Aileron Hinge Spar (Sub-TE)",
     "2x396 Aileron (balsa baji)",
-    "2x407 Wing Strut",
-    "2x410 Wing Strut",
+    "2x400 Wing Strut",
+    "2x402 Wing Strut",
     "2x117 Pin Anti-putar Sayap",
     "1x424 Stringer Rangka Badan",
     "2x425 Stringer Rangka Badan",
-    "1x426 Stringer Rangka Badan",
-    "2x428 Stringer Rangka Badan",
+    "3x935 Stringer Rangka Badan",
     "1x155 Kawat U Joiner Elevator (lurus 128 mm, kaki 14 mm)",
     "1x36 Pushrod Steering Roda Hidung (incl. Z-bend)",
     "2x738 Main Spar (per belahan, ujung masuk spar box)",
@@ -255,7 +253,7 @@ exports[`preset cessna172_chamfer > style hybrid > matches the key-numbers snaps
   },
   "sheet": [
     1007,
-    1929,
+    1837,
   ],
   "sticks": [
     "le_stock:700/700",
@@ -263,9 +261,9 @@ exports[`preset cessna172_chamfer > style hybrid > matches the key-numbers snaps
     "flap_stock:295/295",
     "ail_hinge_spar:395/395",
     "aileron_stock:395/395",
-    "wing_strut:407/409/407/409",
+    "wing_strut:399/401/399/401",
     "wing_pin:116/116",
-    "frame_stringer:424/425/425/426/427/427",
+    "frame_stringer:424/425/425/934/935/935",
     "elev_joiner:155",
     "steer_pushrod:36",
   ],
