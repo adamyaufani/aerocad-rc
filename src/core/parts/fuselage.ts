@@ -110,7 +110,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     let outline = getFormerPoly2D(fw, dims.h, 0, formerShape).map(([pz, py]) => [pz, py] as Vec2);
     // Frame fuselage (box + chamfer combined): the former carries the whole section, stringer notches
     // round its caps, the side walls cover its middle band
-    const frameSt = fuseFrame && !isFirewall && isFrameStation(cfg, x) ? buildFrameFormer(dims.w, dims.h, fw, frameAtX(cfg, x, fuseFrame), i === n - 1) : null;
+    const frameSt = fuseFrame && !isFirewall && isFrameStation(cfg, x) ? buildFrameFormer(dims.w, dims.h, fw, frameAtX(cfg, x, fuseFrame)) : null;
     if (frameSt) outline = frameSt.outline;
     // Ahead of the frame tail the box former gets the rounded bottom cap (from the firewall) and, behind the
     // wing (F4 to F6), the top caps growing to full size
@@ -212,7 +212,17 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
         .map((pc2) => polyHole(pc2, 'LIGHTENING_HOLES'));
     };
     if (frameSt) {
-      holes.push(...frameSt.holes);
+      // Same 6 mm rim (following the stringer notches) and X brace as the cabin's back former F6; the tail
+      // post stays solid
+      // post stays solid. Too small for an X: one opening inside the same rim
+      if (i < n - 1) {
+        const xh = xFrameHoles(outline, 'x');
+        if (xh.length) holes.push(...xh);
+        else {
+          const inner = roundCorners(offsetPolygonRobust(outline, -V2_TAIL_RIM_MM), 2.5);
+          if (inner.length >= 3 && polyAreaCentroid(inner).area > 100) holes.push(polyHole(inner, 'LIGHTENING_HOLES'));
+        }
+      }
     } else if (isFirewall && box) {
       // Motor box keys into the firewall: four tab slots, and inside the box a big opening for the motor
       // leads that is also the cooling-air inlet to the ESC (air enters the box through its side vents)
