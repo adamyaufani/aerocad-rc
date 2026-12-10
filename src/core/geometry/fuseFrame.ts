@@ -4,8 +4,8 @@ import { getCessnaStations, getFuseDimsAtX } from './fuselageShape';
 
 /**
  * Built-up frame fuselage (box + chamfer combined). Each former carries the full cross-section: a
- * middle band with straight sides, covered outside by a ply side-wall strip (the band only, not the
- * full body height), and top / bottom caps whose corners are square, chamfered or rounded. Ply stringers
+ * middle band with straight sides, covered outside by a side-wall strip (the band only, not the
+ * full body height), and top / bottom caps whose corners are square, chamfered or rounded. Balsa stringers
  * sit in open notches round the caps (centre line + one per corner) and shape the covering there.
  *
  * Section frame: u = across (+u = +Z), v = up, centred on the body centre line (zc).

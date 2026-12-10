@@ -18,7 +18,7 @@ import { getMaterial } from '../materials/materials';
 import { balanceBattery } from '../balance';
 import { getFormerStationsX, getFuseDimsAtX } from '../geometry/fuselageShape';
 import { frameBandAt, frameStringers, getFuseFrame, getFuseFrameStartX, isFrameStation } from '../geometry/fuseFrame';
-import { pointInside } from '../parts/polygon';
+import { holeInside, pointInside } from '../parts/polygon';
 import { getControlSurfaceSpanU, getWingRibU } from '../geometry/stations';
 import { getTubeLock, getWingJoinTube } from '../geometry/joinTube';
 
@@ -507,6 +507,16 @@ describe('frame fuselage (chamfered Cessna tail)', () => {
         const inCap = v > band.top - d.zc - 0.5 || v < band.bot - d.zc + 0.5;
         expect(inCap || (v > band.bot - d.zc && v < band.top - d.zc)).toBe(true);
       }
+    }
+  });
+
+  it.each(['2piece', '3piece'] as const)('splits the band wall into puzzle pieces (%s)', (mode) => {
+    const split = computeModel({ ...cfg, fuseSideSplit: { enabled: true, mode } }).parts.filter((p) => /^fuse_side_(fwd|mid|nose|aft)$/.test(p.id));
+    expect(split.length).toBe(mode === '2piece' ? 2 : 3);
+    for (const p of split) {
+      for (const h of p.holes ?? []) expect(holeInside(h, p.outline)).toBe(true);
+      const us = p.outline.map(([u]) => u);
+      expect(Math.max(...us) - Math.min(...us)).toBeLessThan(mode === '2piece' ? 560 : 450);
     }
   });
 

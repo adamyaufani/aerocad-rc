@@ -16,7 +16,7 @@ import type {
   PropulsionMode,
 } from '../../../core/types';
 import { SliderControl } from '../controls';
-import { DEFAULT_FUSE_FRAME } from '../../../core/geometry/fuseFrame';
+import { DEFAULT_FUSE_FRAME, getFuseFrame } from '../../../core/geometry/fuseFrame';
 import { getBuildStyle } from '../../../core/buildStyle';
 import { getLandingGear } from '../../../core/parts/structuralParts';
 import { getTwinNacelle } from '../../../core/parts/nacelle';
@@ -179,7 +179,7 @@ export const FuselageTab: React.FC = () => {
               {fr.enabled && (
                 <div style={{ borderLeft: '2px solid var(--accent)', paddingLeft: 8, margin: '6px 0 8px 4px' }}>
                   <div style={{ fontSize: 10.5, color: 'var(--text-muted)', margin: '2px 0 6px' }}>
-                    Dinding hanya di pita tengah; atas & bawah dibentuk former + 6 stringer ply {fr.stringerT}×{fr.stringerW} mm. Ukuran sudut = % dari setengah tinggi/lebar badan.
+                    Dinding hanya di pita tengah; atas & bawah dibentuk former + 6 stringer balsa {fr.stringerT}×{fr.stringerW} mm. Ukuran sudut = % dari setengah tinggi/lebar badan.
                   </div>
                   {corner('top', 'Atas')}
                   {corner('bot', 'Bawah')}
@@ -188,7 +188,7 @@ export const FuselageTab: React.FC = () => {
             </div>
           );
         })()}
-        {getBuildStyle(cfg) === 'builtup' && cfg.fuseShape === 'box' && cfg.hasTail && (() => {
+        {getBuildStyle(cfg) === 'builtup' && (cfg.fuseShape === 'box' || getFuseFrame(cfg)) && cfg.hasTail && (() => {
           const sp = cfg.fuseSideSplit;
           const patchSplit = (patch: Partial<NonNullable<typeof cfg.fuseSideSplit>>) =>
             updateConfig({

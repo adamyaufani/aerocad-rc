@@ -197,7 +197,7 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
       ? [{ id: 'deck_stringers', name: 'Stringer Turtle Deck ×2 (Balsa Strip)', massG: stringers.massG, xMm: stringers.xMm, category: 'structure' as const }]
       : []),
     ...(frameStringers.massG > 0
-      ? [{ id: 'frame_stringers', name: 'Stringer Rangka Badan ×6 (Ply Strip)', massG: frameStringers.massG, xMm: frameStringers.xMm, category: 'structure' as const }]
+      ? [{ id: 'frame_stringers', name: 'Stringer Rangka Badan ×6 (Balsa Strip)', massG: frameStringers.massG, xMm: frameStringers.xMm, category: 'structure' as const }]
       : []),
   ];
   const ribCopies = ofKind('wing_rib').reduce((n, p) => n + p.instances.length, 0);

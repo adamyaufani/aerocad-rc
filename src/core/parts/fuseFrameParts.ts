@@ -98,7 +98,7 @@ export function buildFrameFormer(
 }
 
 /**
- * The frame's ply stringers (cut list): six strips, flush with the skin line in the formers' open
+ * The frame's balsa stringers (cut list): six strips, flush with the skin line in the formers' open
  * notches, from the first frame former (the cabin's back former) to the tail post.
  */
 export function buildFrameStringers(cfg: PlaneConfig): StickPart | null {
@@ -124,8 +124,8 @@ export function buildFrameStringers(cfg: PlaneConfig): StickPart | null {
     id: 'frame_stringer',
     label: 'Stringer Rangka Badan',
     kind: 'stringer',
-    material: 'plywood_3mm',
-    sectionLabel: `${T}×${W} ply`,
+    material: 'balsa_strip',
+    sectionLabel: `${T}×${W}`,
     sectionArea: W * T,
     pieces,
   };

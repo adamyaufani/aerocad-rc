@@ -163,7 +163,7 @@ export type FrameCornerStyle = 'square' | 'chamfer' | 'round';
 
 /**
  * Built-up frame fuselage (box + chamfer combined): formers carry the cross-section, a ply side wall
- * covers only the middle band of each side, and ply stringers in open notches shape the top and bottom.
+ * covers only the middle band of each side, and balsa stringers in open notches shape the top and bottom.
  */
 export interface FuseFrameConfig {
   enabled: boolean;

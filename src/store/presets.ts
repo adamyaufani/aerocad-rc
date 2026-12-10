@@ -795,7 +795,7 @@ const CESSNA_CHAMFER_DECK: PresetMeta = {
 const CESSNA_CHAMFER: PresetMeta = {
   type: 'cessna172_chamfer',
   title: 'Cessna 172 (Chamfered)',
-  subtitle: 'Kabin box wall penuh + pintu; ekor rangka: former membulat, wall ply pita tengah, stringer ply',
+  subtitle: 'Kabin box wall penuh + pintu; ekor rangka: former membulat, wall pita tengah, stringer balsa',
   config: {
     ...structuredClone(BASE_PRESETS.cessna172.config),
     planeType: 'cessna172_chamfer',
