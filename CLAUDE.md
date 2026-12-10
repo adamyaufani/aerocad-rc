@@ -76,7 +76,8 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             agar slotnya tetap di wall, gear plate jadi doubler di bawah shelf, fitting strut di tepi bawah wall); sudut atas
                             mulai 0 di F4 (getFrameTopStartX = cabinEnd, TE sayap) dan penuh di F6 (frameRampAt/frameAtX, hasFrameTop), jadi F6
                             sudah penampang rangka penuh dan ekor menyambung mulus; ekor box ply 3 mm (tailBox, default on;
-                            getFrameTailBox): F8 → ujung = wall ekor sendiri (fuse_side(_r)_tailbox, potongan wall di belakang seam dovetail
+                            getFrameTailBox): modul ekor dengan stasiun sendiri (getTailModuleStations: depan box, former tengah 22 mm di depan LE stab,
+                            tail post; jumlah former hanya membagi bagian di depan box, bay di depan box ≤ 150 mm) F8 → ujung = wall ekor sendiri (fuse_side(_r)_tailbox, potongan wall di belakang seam dovetail
                             di F8, bukaan peringan per bay kecuali bay belakang) + plat atas/bawah (buildTailBoxPlates, slot tab sirip), former
                             box polos (buildTailBoxFormer), stab lewat slot wall ekor; sudut rangka mengecil dari F7 ke radius amplas (= tebal
                             ply) di F8 (frameAtX), stringer berhenti di F8; keel & longeron ekor tidak dipakai; former diringankan rim 6 mm + bar di tepi pita + tiang

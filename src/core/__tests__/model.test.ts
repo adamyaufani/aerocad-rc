@@ -16,9 +16,9 @@ import { clipU, getWingStock, notchedBoxOutline } from '../parts/builtupStock';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { balanceBattery } from '../balance';
-import { getFuseDimsAtX, getSideWallTopY } from '../geometry/fuselageShape';
+import { getFormerStationsX, getFuseDimsAtX, getSideWallTopY } from '../geometry/fuselageShape';
 import { getTailMountPlan } from '../parts/tail';
-import { frameAtX, frameBandAt, frameRampAt, frameStringers, getFrameTailBox, getFrameTopStartX, getFuseFrame, getFuseFrameStartX, isFrameStation } from '../geometry/fuseFrame';
+import { frameAtX, frameBandAt, frameRampAt, frameStringers, getFrameTailBox, getFrameTopStartX, getFuseFrame, getTailModuleStations, getFuseFrameStartX, isFrameStation } from '../geometry/fuseFrame';
 import { holeInside, pointInside } from '../parts/polygon';
 import { getControlSurfaceSpanU, getWingRibU } from '../geometry/stations';
 import { getTubeLock, getWingJoinTube } from '../geometry/joinTube';
@@ -561,6 +561,29 @@ describe('frame fuselage (chamfered Cessna tail)', () => {
         expect(Math.abs(p.z)).toBeLessThanOrEqual(d.w / 2 + 0.01);
         expect(p.y).toBeLessThanOrEqual(d.zc + d.h / 2 + 0.01);
       }
+    }
+  });
+
+  it('keeps the tail module (formers, box walls, plates) independent of the former count', () => {
+    const mod = getTailModuleStations(cfg)!;
+    expect(mod.length).toBe(3);
+    expect(mod[1]).toBeLessThan(getTailMountPlan(cfg)!.stab.x0); // middle former ahead of the stab
+    const sig = (c: PlaneConfig) => {
+      const ps = computeModel(c).parts;
+      const formers = ps.filter((p) => /^former_\d+$/.test(p.id)).sort((a, b) => +a.id.slice(7) - +b.id.slice(7));
+      return [...['fuse_side_tailbox', 'fuse_side_r_tailbox', 'tail_box_top', 'tail_box_bot'].map((id) => ps.find((p) => p.id === id)!), ...formers.slice(-mod.length)]
+        .map((p) => JSON.stringify([p.outline, p.holes]));
+    };
+    const ref = sig(cfg);
+    for (const n of [6, 8, 11, 14]) {
+      const c = { ...cfg, formerCount: n };
+      const xs = getFormerStationsX(c);
+      for (const x of mod) expect(xs.some((s) => Math.abs(s - x) < 1e-6), `n=${n} x=${x}`).toBe(true);
+      expect(xs.filter((x) => x > mod[0] + 1).length).toBe(mod.length - 1);
+      // bay ahead of the box stays braced
+      const i = xs.findIndex((x) => Math.abs(x - mod[0]) < 1e-6);
+      expect(mod[0] - xs[i - 1]).toBeLessThanOrEqual(150.01);
+      expect(sig(c), `n=${n}`).toEqual(ref);
     }
   });
 

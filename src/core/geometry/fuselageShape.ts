@@ -5,7 +5,7 @@ import { getMotorSize } from '../hardware/componentSizes';
 import { getFinRootLeX } from './tailPlanform';
 import { getMaterial } from '../materials/materials';
 import { getWingJoinTube } from './joinTube';
-import { frameBandAt, getFuseFrame, hasFrameTop } from './fuseFrame';
+import { frameBandAt, getFuseFrame, getTailModuleStations, hasFrameTop } from './fuseFrame';
 
 function smoothstep(t: number): number {
   const c = Math.max(0, Math.min(1, t));
@@ -396,12 +396,17 @@ export function getFormerStationsX(cfg: PlaneConfig): number[] {
 
   // Fill remaining former budget by subdividing the longest gaps between anchors. The v2 low former
   // behind the rear window comes on top of the budget, so the tail keeps its formers (truss posts).
-  const pts = [...anchors];
+  // Frame body with a tail box: the tail module's formers are set by the tail, the budget only fills
+  // the gaps ahead of the box
+  const tailMod = getTailModuleStations(cfg);
+  const pts = tailMod ? [...anchors.filter((x) => x < tailMod[0] - 30), ...tailMod] : [...anchors];
+  const fillEnd = tailMod ? tailMod[0] + 1 : Infinity;
   const budget = n + (cabinBack !== null ? 1 : 0);
   while (pts.length < budget) {
     let bestIdx = 0;
     let bestGap = -1;
     for (let i = 0; i < pts.length - 1; i++) {
+      if (pts[i + 1] > fillEnd) break;
       const gap = pts[i + 1] - pts[i];
       if (gap > bestGap) {
         bestGap = gap;
@@ -409,6 +414,13 @@ export function getFormerStationsX(cfg: PlaneConfig): number[] {
       }
     }
     pts.splice(bestIdx + 1, 0, (pts[bestIdx] + pts[bestIdx + 1]) / 2);
+  }
+  // A low former count must not leave the bay ahead of the tail box unbraced: split it to ≤ 150 mm
+  if (tailMod) {
+    const i = pts.indexOf(tailMod[0]);
+    const prev = pts[i - 1];
+    const k = Math.ceil((tailMod[0] - prev) / 150);
+    for (let j = k - 1; j >= 1; j--) pts.splice(i, 0, prev + ((tailMod[0] - prev) * j) / k);
   }
   return pts;
 }
