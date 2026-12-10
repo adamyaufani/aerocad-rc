@@ -737,9 +737,26 @@ const BASE_PRESETS: Record<
  * the body. The retired original keeps its own length.
  */
 export const CESSNA_SCALE_LENGTH_PCT = 72;
-function cessnaScaleLength<T extends Pick<PlaneConfig, 'wingspan' | 'fuseLength' | 'noseLength' | 'wingOffsetX'>>(c: T): T {
+/**
+ * Full-size C172 body section against its length (8.28 m): about 1.08 m wide outside (39.5 in cabin +
+ * skin) and 1.35 m belly to cabin roof (48 in cabin + floor and skin), ≈ 13 % and 16 % of the length.
+ */
+export const CESSNA_SCALE_WIDTH_PCT = 13;
+export const CESSNA_SCALE_HEIGHT_PCT = 16;
+function cessnaScaleLength<T extends Pick<PlaneConfig, 'wingspan' | 'fuseLength' | 'noseLength' | 'wingOffsetX' | 'fuseWidth' | 'fuseHeight'>>(
+  c: T,
+  { section = true }: { section?: boolean } = {}
+): T {
   const k = (c.wingspan * CESSNA_SCALE_LENGTH_PCT) / 100 / c.fuseLength;
-  return { ...c, fuseLength: Math.round(c.fuseLength * k), noseLength: Math.round(c.noseLength * k), wingOffsetX: Math.round(c.wingOffsetX * k) };
+  const L = Math.round(c.fuseLength * k);
+  return {
+    ...c,
+    fuseLength: L,
+    noseLength: Math.round(c.noseLength * k),
+    wingOffsetX: Math.round(c.wingOffsetX * k),
+    // The scale section too (balsa kits); the 5 mm foam box keeps its slimmer section (weight)
+    ...(section ? { fuseWidth: Math.round((L * CESSNA_SCALE_WIDTH_PCT) / 100), fuseHeight: Math.round((L * CESSNA_SCALE_HEIGHT_PCT) / 100) } : {}),
+  };
 }
 
 /**
@@ -781,7 +798,7 @@ const CESSNA_FOAM: PresetMeta = {
       propDiaMm: 229,
     },
     materials: { ...DEFAULT_MATERIALS, wingSkin: 'polyfoam_3mm' },
-  }),
+  }, { section: false }),
 };
 
 /**

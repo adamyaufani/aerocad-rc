@@ -596,7 +596,7 @@ describe('frame fuselage (chamfered Cessna tail)', () => {
     }
     // Formers between stand in edge notches
     expect(fl.mids.length).toBeGreaterThanOrEqual(1);
-    for (const xm of fl.mids) expect(pointInside([xm - sh.x0, sh.W / 2 - 3], floor.outline)).toBe(false);
+    for (const xm of fl.mids) expect(pointInside([xm - sh.x0, getFuseInnerWidth(cfg, xm) / 2 - 3], floor.outline)).toBe(false);
     // Main-gear former: a 3-ply tripler under the floor, its tabs in the floor's slots; no gear plate
     const gear = getGearFormerPlan(cfg)!;
     expect(gear).not.toBeNull();
@@ -689,7 +689,8 @@ describe('frame fuselage (chamfered Cessna tail)', () => {
     for (const p of split) {
       for (const h of p.holes ?? []) expect(holeInside(h, p.outline)).toBe(true);
       const us = p.outline.map(([u]) => u);
-      expect(Math.max(...us) - Math.min(...us)).toBeLessThan(mode === '2piece' ? 560 : 450);
+      // Each piece about half / a third of the body (scale-proportioned: 1084 mm long)
+      expect(Math.max(...us) - Math.min(...us)).toBeLessThan(cfg.fuseLength * (mode === '2piece' ? 0.53 : 0.42));
     }
   });
 
