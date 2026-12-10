@@ -72,6 +72,21 @@ export function getLandingGear(cfg: PlaneConfig) {
  * Null when there is no tail servo.
  */
 export function getServoTrayPlan(cfg: PlaneConfig) {
+  const plan = servoTrayPlanBase(cfg);
+  if (!plan || !getFuseFrame(cfg) || !plan.tabDepth) return plan;
+  // Frame body: the tray drops to just above the side wall band's bottom edge (its tabs still in the wall,
+  // 4 mm of sheet under the slots), so the band above it has room for lightening; the servos hanging
+  // through it stay 5 mm clear of the belly
+  let wallBot = -Infinity;
+  for (let k = 0; k <= 8; k++) wallBot = Math.max(wallBot, getSideWallBotY(cfg, plan.x0 + (plan.L * k) / 8));
+  const d = getFuseDimsAtX(cfg, plan.x0 + plan.servoU);
+  const earDrop = plan.sv.heightMm * 0.27;
+  const yTopMin = d.zc - d.h / 2 + 5 + plan.sv.heightMm - earDrop;
+  const yTop = Math.max(wallBot + 4 + plan.t, yTopMin);
+  return yTop < plan.yMid + plan.t / 2 ? { ...plan, yMid: yTop - plan.t / 2 } : plan;
+}
+
+function servoTrayPlanBase(cfg: PlaneConfig) {
   const ts = cfg.electronics.tailServos;
   if (!cfg.hasTail || !ts.enabled) return null;
   const xc = getTailServoX(cfg);
