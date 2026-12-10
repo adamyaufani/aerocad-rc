@@ -98,7 +98,8 @@ export const FuselageTab: React.FC = () => {
         )}
         <SliderControl label="Ukuran Cowling" value={cfg.noseCowlScale ?? 0.48} min={0.4} max={0.95} step={0.01} onChange={(v) => updateConfig({ noseCowlScale: v })} />
         <SliderControl label="Tail Upsweep" value={cfg.tailUpsweep ?? 0.36} min={0} max={1} step={0.02} onChange={(v) => updateConfig({ tailUpsweep: v })} />
-        <div className="select-row">
+        {/* Cessna Chamfer (balsa) is always a frame body: no box / chamfer choice */}
+        {!getFuseFrame(cfg) && <div className="select-row">
           <label>Profil Cross-Section</label>
           <div className="pill-group" style={{ width: 190 }}>
             {/* Chamfer is a built-up (balsa) option only; the foam hybrid keeps it simple: box */}
@@ -116,7 +117,7 @@ export const FuselageTab: React.FC = () => {
               </button>
             ))}
           </div>
-        </div>
+        </div>}
         {deck && shownShape === 'chamfered' && (
           <>
             <div style={{ fontSize: 10.5, color: 'var(--text-muted)', margin: '2px 0 6px' }}>
@@ -128,7 +129,7 @@ export const FuselageTab: React.FC = () => {
           </>
         )}
         {getBuildStyle(cfg) === 'builtup' && cfg.planeType === 'cessna172_chamfer' && (() => {
-          const fr = cfg.fuseFrame ?? { ...DEFAULT_FUSE_FRAME, enabled: false };
+          const fr = { ...DEFAULT_FUSE_FRAME, ...cfg.fuseFrame, enabled: true };
           const patchFrame = (patch: Partial<FuseFrameConfig>) => updateConfig({ fuseFrame: { ...fr, ...patch } });
           const corner = (which: 'top' | 'bot', label: string) => {
             const style = which === 'top' ? fr.topStyle : fr.botStyle;
@@ -169,14 +170,13 @@ export const FuselageTab: React.FC = () => {
           };
           return (
             <div style={{ marginTop: 6 }}>
-              <label
-                style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, cursor: 'pointer' }}
+              <div
+                style={{ fontSize: 12, fontWeight: 600 }}
                 title="Badan rangka: sudut bawah membulat dari firewall sampai ekor, sudut atas membulat di belakang kabin; dinding hanya di pita tengah, 6 stringer balsa di takikan former"
               >
-                <input type="checkbox" checked={fr.enabled} onChange={(e) => patchFrame({ enabled: e.target.checked })} style={{ accentColor: '#e47e25' }} />
-                Badan Rangka (former + stringer)
-              </label>
-              {fr.enabled && (
+                Badan Rangka Chamfer (former + stringer)
+              </div>
+              {(
                 <div style={{ borderLeft: '2px solid var(--accent)', paddingLeft: 8, margin: '6px 0 8px 4px' }}>
                   <div style={{ fontSize: 10.5, color: 'var(--text-muted)', margin: '2px 0 6px' }}>
                     Sudut bawah dari firewall sampai ekor, sudut atas di belakang kabin; dinding hanya di pita tengah, 6 stringer balsa {fr.stringerT}×{fr.stringerW} mm. Ukuran sudut = % dari setengah tinggi/lebar badan.

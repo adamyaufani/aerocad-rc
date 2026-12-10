@@ -66,7 +66,8 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             sambungan di former dekat TE); ditekuk via `warp`,
                             slot tab fin di sheet atas; getTailSheetTopY dipakai topAt fin); Cessna: slope jendela belakang = hatch
                             (frame ply 1,5 mm untuk mika + 4 magnet di blok sudut), akses servo ekor
-  fuseFrameParts.ts         badan rangka (box + chamfer digabung; cfg.fuseFrame, geometri di geometry/fuseFrame.ts; model pertama: Cessna
+  fuseFrameParts.ts         badan rangka (box + chamfer digabung; Cessna Chamfer Built-up SELALU badan rangka, opsi Box / toggle
+                            dihapus dari UI, getFuseFrame mengabaikan enabled; cfg.fuseFrame, geometri di geometry/fuseFrame.ts; model pertama: Cessna
                             172 Chamfer, di belakang kabin = getFuseFrameStartX): former = penampang penuh (sudut atas & bawah terpisah:
                             kotak / serong / bulat, ukuran = fraksi setengah dimensi terkecil), di pita tengah menyempit setebal side wall
                             (tab hanya di pita); side wall = pita tengah saja (getSideWallTopY/BotY → frameBandAt), memanjang sampai ekor;

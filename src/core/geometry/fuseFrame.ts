@@ -29,8 +29,10 @@ const CORNER_PTS = 7;
 
 /** Active frame-fuselage config, or null. First model: the chamfered Cessna 172 (its tail cone). */
 export function getFuseFrame(cfg: PlaneConfig): FuseFrameConfig | null {
-  const f = cfg.fuseFrame;
-  if (!f?.enabled || getBuildStyle(cfg) !== 'builtup' || cfg.planeType !== 'cessna172_chamfer') return null;
+  // The chamfered Cessna (balsa) is always a frame body: its box option is gone (a plain box tail on this
+  // model came out messy); older saved designs with the frame off open as a frame body too
+  if (getBuildStyle(cfg) !== 'builtup' || cfg.planeType !== 'cessna172_chamfer') return null;
+  const f = cfg.fuseFrame ?? DEFAULT_FUSE_FRAME;
   const clampSize = (s: number) => Math.min(0.9, Math.max(0.15, s));
   return {
     ...DEFAULT_FUSE_FRAME,
