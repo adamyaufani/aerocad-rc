@@ -252,7 +252,8 @@ export function buildRearGlassFormer(cfg: PlaneConfig): StructuralPart | null {
   if (d.h / 2 - wallTop < 8) return null;
   const innerW = getFuseInnerWidth(cfg, x);
   // Full section above the wall top; between the walls only below it
-  const sec = frameSection(d.w, d.h, 0, frameAtX(cfg, x, f)).map(([u, v]): Vec2 => [u, v]);
+  // (recessed by the rear-glass sheet's thickness: the sheet lies on it, flush with the body line)
+  const sec = offsetPolygonRobust(frameSection(d.w, d.h, 0, frameAtX(cfg, x, f)).map(([u, v]): Vec2 => [u, v]), -getRearGlassSheetT(cfg));
   const above = cleanLoop(clipV(sec, wallTop, Infinity));
   const below: Vec2[] = [
     [-innerW / 2 + 0.25, wallTop - GLASS_FORMER_DROP_MM],
@@ -275,5 +276,101 @@ export function buildRearGlassFormer(cfg: PlaneConfig): StructuralPart | null {
     outline,
     holes,
     instances: [stationFrame(x, d.zc)],
+  };
+}
+
+/** Balsa sheet round the rear window's curve (Cessna Chamfer): default thickness (mm). */
+const REAR_GLASS_SHEET_T_MM = 1.5;
+
+function getRearGlassSheetT(cfg: PlaneConfig): number {
+  return resolvePartSpec(cfg, 'rear_glass_sheet', 'balsa_3mm', REAR_GLASS_SHEET_T_MM).thicknessMm;
+}
+
+/** The body's top chain at station x above the side walls' top edge, from −Z to +Z (station frame u, v). */
+function topChain(cfg: PlaneConfig, f: FuseFrameConfig, x: number): { pts: Vec2[]; s: number[] } {
+  const d = getFuseDimsAtX(cfg, x);
+  const vw = getSideWallTopY(cfg, x) - d.zc;
+  const loop = frameSection(d.w, d.h, 0, frameAtX(cfg, x, f)).map(([u, v]): Vec2 => [u, v]);
+  // Start at the lowest point so the chain above the wall top is one run
+  const lo = loop.reduce((b, p, i) => (p[1] < loop[b][1] ? i : b), 0);
+  const ring = [...loop.slice(lo), ...loop.slice(0, lo), loop[lo]];
+  const pts: Vec2[] = [];
+  for (let i = 1; i < ring.length; i++) {
+    const [a, b] = [ring[i - 1], ring[i]];
+    if ((a[1] - vw) * (b[1] - vw) < 0) {
+      const k = (vw - a[1]) / (b[1] - a[1]);
+      pts.push([a[0] + (b[0] - a[0]) * k, vw]);
+    }
+    if (b[1] > vw && i < ring.length - 1) pts.push(b);
+  }
+  if (pts.length && pts[0][0] > pts[pts.length - 1][0]) pts.reverse();
+  const s = [0];
+  for (let i = 1; i < pts.length; i++) s.push(s[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  return { pts, s };
+}
+
+/**
+ * Cessna Chamfer: balsa sheet (1.5 mm) wrapped over the top of the body from the rear-glass former to F5,
+ * shaping the curve below the rear window. It lies on the recessed glass former, its edges on the side
+ * walls' top edges, and butts against F5's front face (F5 keeps the full line: the top stringers start
+ * there). Bent: u = across the top (arc length), v = along x.
+ */
+export function buildRearGlassSheet(cfg: PlaneConfig): StructuralPart | null {
+  const f = getFuseFrame(cfg);
+  const knee = getV2RearGlassKnee(cfg);
+  if (!f || !knee) return null;
+  const tF = getMaterial(cfg.materials.fuselage).thicknessMm;
+  const xF5 = getFormerStationsX(cfg).find((x) => x > knee.xK + 1);
+  if (xF5 == null) return null;
+  const x0 = knee.xK - tF / 2;
+  const x1 = xF5 - tF / 2;
+  if (x1 - x0 < 10) return null;
+  const spec = resolvePartSpec(cfg, 'rear_glass_sheet', 'balsa_3mm', REAR_GLASS_SHEET_T_MM);
+  const t = spec.thicknessMm;
+  const cache = new Map<number, ReturnType<typeof topChain>>();
+  const chain = (x: number) => {
+    const key = Math.round(x * 4) / 4;
+    let c = cache.get(key);
+    if (!c) cache.set(key, (c = topChain(cfg, f, key)));
+    return c;
+  };
+  const n = Math.max(2, Math.ceil((x1 - x0) / 8));
+  const xs = Array.from({ length: n + 1 }, (_, i) => x0 + ((x1 - x0) * i) / n);
+  const half = xs.map((x) => chain(x).s[chain(x).s.length - 1] / 2);
+  if (half.some((h) => !(h > 5))) return null;
+  const outline: Vec2[] = [...xs.map((x, i): Vec2 => [half[i], x - x0]), ...xs.map((x, i): Vec2 => [-half[i], x - x0]).reverse()];
+  const warp = (p: THREE.Vector3) => {
+    const x = Math.min(x1, Math.max(x0, x0 + p.y));
+    const { pts, s } = chain(x);
+    const L = s[s.length - 1];
+    const target = Math.min(L, Math.max(0, p.x + L / 2));
+    let k = 1;
+    while (k < pts.length - 1 && s[k] < target) k++;
+    const fr = (target - s[k - 1]) / Math.max(1e-9, s[k] - s[k - 1]);
+    const [a, b] = [pts[k - 1], pts[k]];
+    const u = a[0] + (b[0] - a[0]) * fr;
+    const v = a[1] + (b[1] - a[1]) * fr;
+    const tl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    // Outward normal of the chain (it runs −u → +u over the top): the tangent turned +90°
+    const nu = -(b[1] - a[1]) / tl;
+    const nv = (b[0] - a[0]) / tl;
+    // Outer face on the body line, inner face t below
+    const off = -t / 2 + p.z;
+    const d = getFuseDimsAtX(cfg, x);
+    // Station frame: u → −Z, v → +Y
+    return new THREE.Vector3(x0 + p.y, d.zc + v + nv * off, -(u + nu * off));
+  };
+  const d0 = getFuseDimsAtX(cfg, x0);
+  return {
+    id: 'rear_glass_sheet',
+    label: 'Sheet Balsa Lekukan Jendela Belakang',
+    kind: 'fuse_sheet',
+    material: spec.material,
+    thicknessMm: t,
+    outline,
+    holes: [],
+    // Nominal flat placement (qty); the bent placement is `warp`. u = −Z, v = +X, w = +Y
+    instances: [frame(NEG(Z), X, Y, new THREE.Vector3(x0, d0.zc + d0.h / 2, 0))],
+    warp: (p) => warp(p),
   };
 }

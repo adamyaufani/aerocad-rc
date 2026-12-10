@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { Matrix4, Vector3, type BufferGeometry } from 'three';
 import { PLANE_PRESETS } from '../../store/presets';
@@ -565,7 +566,18 @@ describe('frame fuselage (chamfered Cessna tail)', () => {
     expect(gx).toBeLessThan(firstFull - 10);
     const gd = getFuseDimsAtX(cfg, gx);
     const gvs = gf.outline.map(([, v]) => v);
-    expect(Math.max(...gvs)).toBeCloseTo(gd.h / 2, 0);
+    // ...recessed by the balsa sheet that wraps the top from it to F5 (butting against F5's front face)
+    const gs = parts.find((p) => p.id === 'rear_glass_sheet')!;
+    expect(Math.max(...gvs)).toBeCloseTo(gd.h / 2 - gs.thicknessMm, 0);
+    const out = (u: number, v: number) => gs.warp!(new THREE.Vector3(u, v, gs.thicknessMm / 2), 0);
+    const sv1 = Math.max(...gs.outline.map(([, v]) => v));
+    expect(out(0, 0).x).toBeCloseTo(gx - getMaterial(cfg.materials.fuselage).thicknessMm / 2, 1);
+    expect(out(0, sv1).x).toBeCloseTo(firstFull - getMaterial(cfg.materials.fuselage).thicknessMm / 2, 1);
+    for (const v of [0, sv1 / 2, sv1]) {
+      const o = out(0, v);
+      const d = getFuseDimsAtX(cfg, o.x);
+      expect(o.y).toBeCloseTo(d.zc + d.h / 2, 0);
+    }
     expect(Math.min(...gvs) + gd.zc).toBeLessThan(getSideWallTopY(cfg, gx));
     // At the trailing-edge former the top corner strips are sanded flush with the square box corner
     for (const k of [1, 2]) {
