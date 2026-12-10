@@ -171,15 +171,15 @@ export const FuselageTab: React.FC = () => {
             <div style={{ marginTop: 6 }}>
               <label
                 style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, cursor: 'pointer' }}
-                title="Ekor dibangun dari former berbentuk penampang penuh, dinding ply hanya di pita tengah, stringer ply di takikan atas & bawah"
+                title="Badan rangka: sudut bawah membulat dari firewall sampai ekor, sudut atas membulat di belakang kabin; dinding hanya di pita tengah, 6 stringer balsa di takikan former"
               >
                 <input type="checkbox" checked={fr.enabled} onChange={(e) => patchFrame({ enabled: e.target.checked })} style={{ accentColor: '#e47e25' }} />
-                Ekor Rangka (former + stringer)
+                Badan Rangka (former + stringer)
               </label>
               {fr.enabled && (
                 <div style={{ borderLeft: '2px solid var(--accent)', paddingLeft: 8, margin: '6px 0 8px 4px' }}>
                   <div style={{ fontSize: 10.5, color: 'var(--text-muted)', margin: '2px 0 6px' }}>
-                    Dinding hanya di pita tengah; atas & bawah dibentuk former + 6 stringer balsa {fr.stringerT}×{fr.stringerW} mm. Ukuran sudut = % dari setengah tinggi/lebar badan.
+                    Sudut bawah dari firewall sampai ekor, sudut atas di belakang kabin; dinding hanya di pita tengah, 6 stringer balsa {fr.stringerT}×{fr.stringerW} mm. Ukuran sudut = % dari setengah tinggi/lebar badan.
                   </div>
                   {corner('top', 'Atas')}
                   {corner('bot', 'Bawah')}
