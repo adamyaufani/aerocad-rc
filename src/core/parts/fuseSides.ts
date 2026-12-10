@@ -23,7 +23,7 @@ import { getTubeLock, getWingJoinTube } from '../geometry/joinTube';
 import { getSparJoin } from './sparJoin';
 import { getBatteryDoorSpanX, getBatteryShelfPlan } from './batteryHatch';
 import { getTailMountPlan } from './tail';
-import { offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll, unionPolygons } from './clipper';
+import { clipToBox, offsetPolygonRobust, roundCorners, subtractPolygon, subtractPolygonAll, unionPolygons } from './clipper';
 import { X, Y, Z, frame } from './frames';
 import { cleanLoop, holeInside, pointInside, polyAreaCentroid, polyHole, vAt } from './polygon';
 import { buildVaBannerInBay, buildVaHolesInBay } from './vaMotif';
@@ -729,8 +729,21 @@ export function buildFuseSides(
         for (const kz of keep) if (kz !== topKeep) free = free.flatMap((pc) => (pc.length >= 3 ? subtractPolygonAll(pc, kz) : []));
         const largest = free.sort((p, q) => polyAreaCentroid(q).area - polyAreaCentroid(p).area)[0];
         if (!largest || largest.length < 3) continue;
-        const clear = (h: PartHole) =>
-          holes.every((o) => o.layer === 'LIGHTENING_HOLES' || h.cx + h.w / 2 + 3 < o.cx - o.w / 2 || h.cx - h.w / 2 - 3 > o.cx + o.w / 2 || h.cy + h.h / 2 + 3 < o.cy - o.h / 2 || h.cy - h.h / 2 - 3 > o.cy + o.h / 2);
+        // (bounding boxes from the points: a poly hole's cx/cy is its centroid, not its box centre)
+        const box = (h: PartHole) => {
+          if (!h.points) return [h.cx - h.w / 2, h.cx + h.w / 2, h.cy - h.h / 2, h.cy + h.h / 2];
+          const us = h.points.map(([u]) => u);
+          const vs = h.points.map(([, v]) => v);
+          return [Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)];
+        };
+        const clear = (h: PartHole) => {
+          const [hu0, hu1, hv0, hv1] = box(h);
+          return holes.every((o) => {
+            if (o.layer === 'LIGHTENING_HOLES') return true;
+            const [ou0, ou1, ov0, ov1] = box(o);
+            return hu1 + 3 < ou0 || hu0 - 3 > ou1 || hv1 + 3 < ov0 || hv0 - 3 > ov1;
+          });
+        };
         const isMid = frameBayIdx.length > 0 && i === frameBayIdx[Math.floor((frameBayIdx.length - 1) / 2)];
         if (isMid && cfg.lighteningMotif === 'va' && cfg.hasTail !== false) {
           const va = buildVaHolesInBay(polyHole(largest, 'LIGHTENING_HOLES'), { flipX: flipVaX });
@@ -1087,6 +1100,35 @@ export function buildFuseSides(
           (h) => h.cx + h.w / 2 + 4 > hole.cx - hole.w / 2 && h.cx - h.w / 2 - 4 < hole.cx + hole.w / 2 && h.cy + h.h / 2 + 4 > hole.cy - hole.h / 2 && h.cy - h.h / 2 - 4 < hole.cy + hole.h / 2
         );
         if (!clash) boxSeg.holes.push(hole);
+      }
+      // A short box (one bay, the stab running along most of it): rounded openings under the stab slot
+      // instead, 5 mm of ply round every edge, slot and notch, 5 mm bars between them
+      if (!boxSeg.holes.some((h) => h.layer === 'LIGHTENING_HOLES')) {
+        const m = 5;
+        const ua = dev.uAt(tailBox.x0) + PUZZLE_KEEP_HALF_MM + 2;
+        const ub = dev.uAt(tailBox.x1) - ts / 2 - m;
+        const inner = offsetPolygonRobust(boxSeg.outline, -m);
+        const keepOut = boxSeg.holes.map((h) =>
+          offsetPolygonRobust(
+            h.points ?? rectUV(h.cx - h.w / 2, h.cx + h.w / 2, h.cy - h.h / 2, h.cy + h.h / 2),
+            m
+          )
+        );
+        const vsIn = inner.map(([, v]) => v);
+        const hAvg = (Math.max(...vsIn) - Math.min(...vsIn)) / 2;
+        const k = Math.max(1, Math.round((ub - ua) / Math.max(25, 1.6 * hAvg)));
+        const step = (ub - ua + m) / k;
+        for (let j = 0; j < k && inner.length >= 3; j++) {
+          let pcs = [clipToBox(inner, ua + j * step, ua + (j + 1) * step - m, -Infinity, Infinity)];
+          for (const z of keepOut) pcs = pcs.flatMap((pc) => (pc.length >= 3 && z.length >= 3 ? subtractPolygonAll(pc, z) : pc.length >= 3 ? [pc] : []));
+          for (const pc of pcs) {
+            if (pc.length < 3) continue;
+            const r = roundCorners(pc, 3);
+            const loop = r.length >= 3 ? r : pc;
+            const vs = loop.map(([, v]) => v);
+            if (polyAreaCentroid(loop).area > 80 && Math.max(...vs) - Math.min(...vs) >= 8) boxSeg.holes.push(polyHole(loop, 'LIGHTENING_HOLES'));
+          }
+        }
       }
     }
     const boxWall: StructuralPart[] = boxSeg

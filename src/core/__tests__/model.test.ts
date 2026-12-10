@@ -624,10 +624,16 @@ describe('frame fuselage (chamfered Cessna tail)', () => {
     expect(fwd.outline.length).toBeGreaterThan(4); // with side tabs
     const wallSlots = (ps: typeof parts) => ps.find((p) => p.id === 'fuse_side')!.holes;
     const lighten = wallSlots(parts).filter((h) => h.layer === 'LIGHTENING_HOLES' && h.cx > getFuseFrameStartX(cfg));
-    expect(lighten.length).toBeGreaterThanOrEqual(8); // X braces
+    // X braces: four openings in every bay behind the cabin (none dropped beside the former slots)
+    const bays = getFormerStationsX(cfg).filter((x) => x >= getFuseFrameStartX(cfg) - 1 && x <= box.x0 + 1).length - 1;
+    expect(lighten.length).toBeGreaterThanOrEqual(4 * bays);
+    // The short ply box wall is lightened too (under the stab slot)
+    expect(parts.find((p) => p.id === 'fuse_side_tailbox')!.holes.some((h) => h.layer === 'LIGHTENING_HOLES')).toBe(true);
     const va = computeModel({ ...cfg, lighteningMotif: 'va' }).parts;
     const vaHoles = wallSlots(va).filter((h) => h.layer === 'LIGHTENING_HOLES' && h.cx > getFuseFrameStartX(cfg));
-    expect(vaHoles.length).not.toBe(lighten.length);
+    // The middle bay swaps its X for the VA motif (same count possible, other openings)
+    const at = (hs: typeof lighten) => hs.map((h) => h.cx.toFixed(1)).join(' ');
+    expect(at(vaHoles)).not.toBe(at(lighten));
     for (const p of va.filter((q) => q.kind === 'fuse_side')) for (const h of p.holes) expect(holeInside(h, p.outline), `${p.id} ${h.layer}`).toBe(true);
   });
 
