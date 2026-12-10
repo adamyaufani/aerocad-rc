@@ -160,8 +160,8 @@ exports[`preset cessna172 > style hybrid > matches the key-numbers snapshot 1`] 
 
 exports[`preset cessna172_chamfer > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 862,
-  "cgPctMac": 38.4,
+  "auwG": 869,
+  "cgPctMac": 37.5,
   "cutList": [
     "2x702 Leading Edge",
     "2x298 Flap Hinge Spar (Sub-TE)",
@@ -171,9 +171,9 @@ exports[`preset cessna172_chamfer > style builtup > matches the key-numbers snap
     "2x400 Wing Strut",
     "2x402 Wing Strut",
     "2x113 Pin Anti-putar Sayap",
-    "1x436 Stringer Rangka Badan",
-    "2x440 Stringer Rangka Badan",
-    "3x827 Stringer Rangka Badan",
+    "1x505 Stringer Rangka Badan",
+    "2x509 Stringer Rangka Badan",
+    "3x916 Stringer Rangka Badan",
     "1x153 Kawat U Joiner Elevator (lurus 126 mm, kaki 14 mm)",
     "1x36 Pushrod Steering Roda Hidung (incl. Z-bend)",
     "2x738 Main Spar (per belahan, ujung masuk spar box)",
@@ -196,7 +196,7 @@ exports[`preset cessna172_chamfer > style builtup > matches the key-numbers snap
     "wing_tip": 8,
   },
   "sheet": [
-    923,
+    990,
     1933,
   ],
   "sticks": [
@@ -207,7 +207,7 @@ exports[`preset cessna172_chamfer > style builtup > matches the key-numbers snap
     "aileron_stock:398/398",
     "wing_strut:399/401/399/401",
     "wing_pin:112/112",
-    "frame_stringer:436/439/439/827/827/827",
+    "frame_stringer:505/508/508/916/916/916",
     "elev_joiner:153",
     "steer_pushrod:36",
   ],
@@ -216,8 +216,8 @@ exports[`preset cessna172_chamfer > style builtup > matches the key-numbers snap
 
 exports[`preset cessna172_chamfer > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 891,
-  "cgPctMac": 34.7,
+  "auwG": 900,
+  "cgPctMac": 33.7,
   "cutList": [
     "2x701 Leading Edge",
     "2x296 Flap Hinge Spar (Sub-TE)",
@@ -227,9 +227,9 @@ exports[`preset cessna172_chamfer > style hybrid > matches the key-numbers snaps
     "2x400 Wing Strut",
     "2x402 Wing Strut",
     "2x117 Pin Anti-putar Sayap",
-    "1x435 Stringer Rangka Badan",
-    "2x439 Stringer Rangka Badan",
-    "3x826 Stringer Rangka Badan",
+    "1x504 Stringer Rangka Badan",
+    "2x508 Stringer Rangka Badan",
+    "3x915 Stringer Rangka Badan",
     "1x155 Kawat U Joiner Elevator (lurus 128 mm, kaki 14 mm)",
     "1x36 Pushrod Steering Roda Hidung (incl. Z-bend)",
     "2x738 Main Spar (per belahan, ujung masuk spar box)",
@@ -252,8 +252,8 @@ exports[`preset cessna172_chamfer > style hybrid > matches the key-numbers snaps
     "wing_tip": 8,
   },
   "sheet": [
-    920,
-    1962,
+    990,
+    1924,
   ],
   "sticks": [
     "le_stock:700/700",
@@ -263,7 +263,7 @@ exports[`preset cessna172_chamfer > style hybrid > matches the key-numbers snaps
     "aileron_stock:395/395",
     "wing_strut:399/401/399/401",
     "wing_pin:116/116",
-    "frame_stringer:435/438/438/826/826/826",
+    "frame_stringer:504/507/507/915/915/915",
     "elev_joiner:155",
     "steer_pushrod:36",
   ],
@@ -272,8 +272,8 @@ exports[`preset cessna172_chamfer > style hybrid > matches the key-numbers snaps
 
 exports[`preset cessna172_chamfer_deck > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 870,
-  "cgPctMac": 29.3,
+  "auwG": 873,
+  "cgPctMac": 28.7,
   "cutList": [
     "2x649 Leading Edge",
     "2x275 Flap Hinge Spar (Sub-TE)",
@@ -283,7 +283,7 @@ exports[`preset cessna172_chamfer_deck > style builtup > matches the key-numbers
     "2x379 Wing Strut",
     "2x381 Wing Strut",
     "2x105 Pin Anti-putar Sayap",
-    "2x194 Stringer Turtle Deck",
+    "2x216 Stringer Turtle Deck",
     "1x153 Kawat U Joiner Elevator (lurus 126 mm, kaki 14 mm)",
     "1x36 Pushrod Steering Roda Hidung (incl. Z-bend)",
     "2x686 Main Spar (per belahan, ujung masuk spar box)",
@@ -306,8 +306,8 @@ exports[`preset cessna172_chamfer_deck > style builtup > matches the key-numbers
     "wing_tip": 8,
   },
   "sheet": [
-    992,
-    2199,
+    1020,
+    2206,
   ],
   "sticks": [
     "le_stock:648/648",
@@ -317,7 +317,7 @@ exports[`preset cessna172_chamfer_deck > style builtup > matches the key-numbers
     "aileron_stock:368/368",
     "wing_strut:378/381/378/381",
     "wing_pin:105/105",
-    "deck_stringer:193/193",
+    "deck_stringer:215/215",
     "elev_joiner:153",
     "steer_pushrod:36",
   ],
@@ -326,8 +326,8 @@ exports[`preset cessna172_chamfer_deck > style builtup > matches the key-numbers
 
 exports[`preset cessna172_chamfer_deck > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 880,
-  "cgPctMac": 23.9,
+  "auwG": 883,
+  "cgPctMac": 23.2,
   "cutList": [
     "2x648 Leading Edge",
     "2x273 Flap Hinge Spar (Sub-TE)",
@@ -337,7 +337,7 @@ exports[`preset cessna172_chamfer_deck > style hybrid > matches the key-numbers 
     "2x379 Wing Strut",
     "2x381 Wing Strut",
     "2x109 Pin Anti-putar Sayap",
-    "2x194 Stringer Turtle Deck",
+    "2x216 Stringer Turtle Deck",
     "1x155 Kawat U Joiner Elevator (lurus 128 mm, kaki 14 mm)",
     "1x36 Pushrod Steering Roda Hidung (incl. Z-bend)",
     "2x686 Main Spar (per belahan, ujung masuk spar box)",
@@ -360,8 +360,8 @@ exports[`preset cessna172_chamfer_deck > style hybrid > matches the key-numbers 
     "wing_tip": 8,
   },
   "sheet": [
-    992,
-    2186,
+    1020,
+    2192,
   ],
   "sticks": [
     "le_stock:647/647",
@@ -371,7 +371,7 @@ exports[`preset cessna172_chamfer_deck > style hybrid > matches the key-numbers 
     "aileron_stock:365/365",
     "wing_strut:378/381/378/381",
     "wing_pin:109/109",
-    "deck_stringer:193/193",
+    "deck_stringer:215/215",
     "elev_joiner:155",
     "steer_pushrod:36",
   ],
@@ -380,8 +380,8 @@ exports[`preset cessna172_chamfer_deck > style hybrid > matches the key-numbers 
 
 exports[`preset cessna172_foam > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 967,
-  "cgPctMac": 39.8,
+  "auwG": 980,
+  "cgPctMac": 39.4,
   "cutList": [
     "2x706 Leading Edge",
     "2x174 Flap Hinge Spar (Sub-TE)",
@@ -413,8 +413,8 @@ exports[`preset cessna172_foam > style builtup > matches the key-numbers snapsho
     "wing_tip": 8,
   },
   "sheet": [
-    1025,
-    2571,
+    1106,
+    2590,
   ],
   "sticks": [
     "le_stock:705/705",
@@ -432,8 +432,8 @@ exports[`preset cessna172_foam > style builtup > matches the key-numbers snapsho
 
 exports[`preset cessna172_foam > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 851,
-  "cgPctMac": 30.7,
+  "auwG": 864,
+  "cgPctMac": 29.8,
   "cutList": [
     "2x409 Wing Strut",
     "2x411 Wing Strut",
@@ -462,7 +462,7 @@ exports[`preset cessna172_foam > style hybrid > matches the key-numbers snapshot
   },
   "sheet": [
     1447,
-    2426,
+    2444,
   ],
   "sticks": [
     "wing_strut:409/411/409/411",
@@ -475,8 +475,8 @@ exports[`preset cessna172_foam > style hybrid > matches the key-numbers snapshot
 
 exports[`preset cessna172_v2 > style builtup > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 870,
-  "cgPctMac": 29.2,
+  "auwG": 872,
+  "cgPctMac": 28.5,
   "cutList": [
     "2x649 Leading Edge",
     "2x275 Flap Hinge Spar (Sub-TE)",
@@ -508,8 +508,8 @@ exports[`preset cessna172_v2 > style builtup > matches the key-numbers snapshot 
     "wing_tip": 8,
   },
   "sheet": [
-    992,
-    2194,
+    1020,
+    2200,
   ],
   "sticks": [
     "le_stock:648/648",
@@ -527,8 +527,8 @@ exports[`preset cessna172_v2 > style builtup > matches the key-numbers snapshot 
 
 exports[`preset cessna172_v2 > style hybrid > matches the key-numbers snapshot 1`] = `
 {
-  "auwG": 706,
-  "cgPctMac": 22.7,
+  "auwG": 708,
+  "cgPctMac": 21.9,
   "cutList": [
     "2x376 Wing Strut",
     "2x379 Wing Strut",

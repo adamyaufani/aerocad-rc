@@ -731,6 +731,18 @@ const BASE_PRESETS: Record<
 };
 
 /**
+ * Cessna 172 copies: the fuselage at its full-size proportion to the span. The 172 is 27 ft 2 in long
+ * (spinner to rudder) for a 36 ft 1 in span = 75.3 %; the body here starts behind the spinner (~3 % of the
+ * span), so 72 %. Nose and wing station stretch with it, so the cabin and the wing keep their place along
+ * the body. The retired original keeps its own length.
+ */
+export const CESSNA_SCALE_LENGTH_PCT = 72;
+function cessnaScaleLength<T extends Pick<PlaneConfig, 'wingspan' | 'fuseLength' | 'noseLength' | 'wingOffsetX'>>(c: T): T {
+  const k = (c.wingspan * CESSNA_SCALE_LENGTH_PCT) / 100 / c.fuseLength;
+  return { ...c, fuseLength: Math.round(c.fuseLength * k), noseLength: Math.round(c.noseLength * k), wingOffsetX: Math.round(c.wingOffsetX * k) };
+}
+
+/**
  * Cessna 172 v2: a copy of the Cessna 172 preset. Airframe experiments are switched on for this
  * copy only (by its planeType), so the original Cessna kit stays as it is.
  */
@@ -738,7 +750,7 @@ const CESSNA_V2: PresetMeta = {
   type: 'cessna172_v2',
   title: 'Cessna 172 (Balsa)',
   subtitle: 'High-wing skala balsa: kabin berjendela, strut & tricycle gear, rangka truss ringan',
-  config: { ...structuredClone(BASE_PRESETS.cessna172.config), planeType: 'cessna172_v2', name: 'Skyhawk 172 (1400)' },
+  config: cessnaScaleLength({ ...structuredClone(BASE_PRESETS.cessna172.config), planeType: 'cessna172_v2', name: 'Skyhawk 172 (1400)' }),
 };
 
 /**
@@ -749,7 +761,7 @@ const CESSNA_FOAM: PresetMeta = {
   type: 'cessna172_foam',
   title: 'Cessna 172 (Foam)',
   subtitle: 'High-wing skala polyfoam 5mm: sidewall rapat berjendela, top/bottom wall, ekor solid',
-  config: {
+  config: cessnaScaleLength({
     ...structuredClone(BASE_PRESETS.cessna172.config),
     planeType: 'cessna172_foam',
     name: 'Skyhawk 172 Foam (1520)',
@@ -769,7 +781,7 @@ const CESSNA_FOAM: PresetMeta = {
       propDiaMm: 229,
     },
     materials: { ...DEFAULT_MATERIALS, wingSkin: 'polyfoam_3mm' },
-  },
+  }),
 };
 
 /**
@@ -779,14 +791,14 @@ const CESSNA_CHAMFER_DECK: PresetMeta = {
   type: 'cessna172_chamfer_deck',
   title: 'Cessna 172 (Turtle Deck)',
   subtitle: 'Balsa box kabin berjendela + punggung ekor chamfered (stringer turtle deck)',
-  config: {
+  config: cessnaScaleLength({
     ...structuredClone(BASE_PRESETS.cessna172.config),
     planeType: 'cessna172_chamfer_deck',
     name: 'Skyhawk 172 Turtle Deck (1400)',
     buildStyle: 'builtup',
     fuseShape: 'box',
     turtleDeck: { enabled: true, heightMm: 16, topWidthPct: 68, stringerMm: 5 },
-  },
+  }),
 };
 
 /**
@@ -796,7 +808,7 @@ const CESSNA_CHAMFER: PresetMeta = {
   type: 'cessna172_chamfer',
   title: 'Cessna 172 (Chamfered)',
   subtitle: 'Kabin box wall penuh + pintu; ekor rangka: former membulat, wall pita tengah, stringer balsa',
-  config: {
+  config: cessnaScaleLength({
     ...structuredClone(BASE_PRESETS.cessna172.config),
     planeType: 'cessna172_chamfer',
     name: 'Skyhawk 172 Chamfered (1506)',
@@ -806,7 +818,7 @@ const CESSNA_CHAMFER: PresetMeta = {
     wingspan: 1506,
     rootChord: 210,
     fuseLength: 995,
-  },
+  }),
 };
 
 /**

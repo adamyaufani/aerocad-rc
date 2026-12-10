@@ -607,7 +607,7 @@ describe('frame fuselage (chamfered Cessna tail)', () => {
     }
   });
 
-  it('builds the tail from F8 as a 3 mm ply box: own walls dovetailed on F8, plates, stab through the walls', () => {
+  it('builds the tail as a 3 mm ply box: own walls dovetailed on its front former, plates, stab through the walls', () => {
     const box = getFrameTailBox(cfg)!;
     expect(box).toBeTruthy();
     for (const id of ['fuse_side_tailbox', 'fuse_side_r_tailbox', 'tail_box_top', 'tail_box_bot']) {
@@ -625,11 +625,12 @@ describe('frame fuselage (chamfered Cessna tail)', () => {
     expect(boxWall.holes.some((h) => h.layer === 'STAB_SLOT')).toBe(true);
     const tm = getTailMountPlan(cfg)!;
     expect(parts.find((p) => p.id === 'tail_box_top')!.holes.filter((h) => h.layer === 'FIN_TAB_SLOT').length).toBe(tm.finTabs.length);
-    // Stringers end on F8; formers behind it are plain boxes; box walls stand under the plates
+    // Stringers end on the box front; formers behind it are plain boxes; box walls stand under the plates
     const str = sticks.find((s) => s.id === 'frame_stringer')!;
     for (const pc of str.pieces) expect(Math.max(...pc.flat().map((v) => v.x))).toBeLessThan(box.x0 + 3);
-    const d = getFuseDimsAtX(cfg, 900);
-    expect(getSideWallTopY(cfg, 900)).toBeCloseTo(d.zc + d.h / 2 - box.t, 1);
+    const xIn = box.x0 + 30;
+    const d = getFuseDimsAtX(cfg, xIn);
+    expect(getSideWallTopY(cfg, xIn)).toBeCloseTo(d.zc + d.h / 2 - box.t, 1);
     expect(computeModel({ ...cfg, fuseFrame: { ...f, tailBox: false } }).parts.some((p) => p.id.startsWith('tail_box'))).toBe(false);
   });
 
