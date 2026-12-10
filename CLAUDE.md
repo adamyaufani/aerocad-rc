@@ -75,7 +75,9 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             sampai ekor (former kabin: applyFrameCaps, side wall berhenti di atasnya = getSideWallBotY; battery shelf naik
                             agar slotnya tetap di wall, gear plate jadi doubler di bawah shelf, fitting strut di tepi bawah wall); sudut atas
                             mulai 0 di F4 (getFrameTopStartX = cabinEnd, TE sayap) dan penuh di F6 (frameRampAt/frameAtX, hasFrameTop), jadi F6
-                            sudah penampang rangka penuh dan ekor menyambung mulus; keel & longeron ekor tidak dipakai; former diringankan rim 6 mm + bar di tepi pita + tiang
+                            sudah penampang rangka penuh dan ekor menyambung mulus; penutup ply 1,5 mm ekor (tailCover, default on;
+                            getFrameTailCover / buildFrameTailCovers): ditekuk via warp di atas & bawah sudut dari F8 ke ujung, slot stab di sisi
+                            penutup atas + slot tab sirip, wall turun di bawah stab (frameCoverWallTopCap), sirip duduk di atas penutup (getTailSheetTopY); keel & longeron ekor tidak dipakai; former diringankan rim 6 mm + bar di tepi pita + tiang
                             tengah + silang X di pita; opsi Pecah Dinding (puzzle) juga tampil di badan rangka; kulit 3D = frameSection (titik tetap 4×7; kabin = sudut kotak)
   fuseDeck.ts               turtle deck Built-up box (cfg.turtleDeck, mis. Trainer v2): former di bawah deck membawa
                             puncak trapesium (deckFormerCap, takikan stringer di pojok) + stringer kiri/kanan (cut list)

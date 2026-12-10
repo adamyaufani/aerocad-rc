@@ -16,7 +16,8 @@ import { clipU, getWingStock, notchedBoxOutline } from '../parts/builtupStock';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { balanceBattery } from '../balance';
-import { getFormerStationsX, getFuseDimsAtX } from '../geometry/fuselageShape';
+import { getFormerStationsX, getFuseDimsAtX, getSideWallTopY } from '../geometry/fuselageShape';
+import { getTailMountPlan } from '../parts/tail';
 import { frameAtX, frameBandAt, frameRampAt, frameStringers, getFrameTopStartX, getFuseFrame, getFuseFrameStartX, isFrameStation } from '../geometry/fuseFrame';
 import { holeInside, pointInside } from '../parts/polygon';
 import { getControlSurfaceSpanU, getWingRibU } from '../geometry/stations';
@@ -561,6 +562,24 @@ describe('frame fuselage (chamfered Cessna tail)', () => {
         expect(p.y).toBeLessThanOrEqual(d.zc + d.h / 2 + 0.01);
       }
     }
+  });
+
+  it('covers the tail from F8 with bent ply: stab slots in the top cover at the stab, wall below the stab', () => {
+    const top = parts.find((p) => p.id === 'frame_cover_top')!;
+    const bot = parts.find((p) => p.id === 'frame_cover_bot')!;
+    expect(top && bot).toBeTruthy();
+    expect(top.material).toBe('plywood_1_5mm');
+    const tm = getTailMountPlan(cfg)!;
+    const slots = top.holes.filter((h) => h.layer === 'STAB_SLOT');
+    expect(slots.length).toBe(2);
+    for (const h of slots) {
+      const ys = h.points!.map(([u, v]) => top.warp!(new Vector3(u, v, 0), 0).y);
+      expect(Math.min(...ys)).toBeGreaterThan(tm.stab.y - tm.stab.half - 0.5);
+      expect(Math.max(...ys)).toBeLessThan(tm.stab.y + tm.stab.half + 0.5);
+    }
+    expect(top.holes.filter((h) => h.layer === 'FIN_TAB_SLOT').length).toBe(tm.finTabs.length);
+    for (const x of [tm.stab.x0 + 5, tm.stab.x1 - 5]) expect(getSideWallTopY(cfg, x)).toBeLessThan(tm.stab.y - tm.stab.half - 2);
+    expect(computeModel({ ...cfg, fuseFrame: { ...f, tailCover: false } }).parts.some((p) => p.id.startsWith('frame_cover'))).toBe(false);
   });
 
   it.each(['2piece', '3piece'] as const)('splits the band wall into puzzle pieces (%s)', (mode) => {

@@ -1,6 +1,9 @@
 import type { FrameCornerStyle, FuseFrameConfig, PlaneConfig } from '../types';
 import { getBuildStyle } from '../buildStyle';
-import { getCessnaStations, getFuseDimsAtX } from './fuselageShape';
+import { getCessnaStations, getFormerStationsX, getFuseDimsAtX, getFuselagePodLength } from './fuselageShape';
+import { getTailFrame } from './tailPlanform';
+import { getMaterial } from '../materials/materials';
+import { SLOT_CLEARANCE_MM } from '../parts/types';
 
 /**
  * Built-up frame fuselage (box + chamfer combined). Each former carries the full cross-section: a
@@ -19,6 +22,7 @@ export const DEFAULT_FUSE_FRAME: FuseFrameConfig = {
   botSize: 0.5,
   stringerW: 5,
   stringerT: 3,
+  tailCover: true,
 };
 
 /** Points per corner of the section (fixed, so skin stations loft point to point). */
@@ -158,4 +162,43 @@ export function frameStringers(w: number, h: number, f: FuseFrameConfig): FrameS
     for (const sx of [-1, 1]) out.push({ u: sx * (hw + a), v: sy * (hh + b), nu: sx * r, nv: sy * r });
   }
   return out;
+}
+
+/** Ply of the tail covers. */
+export const FRAME_COVER_MATERIAL = 'plywood_1_5mm' as const;
+
+/**
+ * Tail covers of the frame body: ply sheets bent over the top and bottom caps (from the side walls' top /
+ * bottom edge round the corners) from the second frame former behind the cabin (F8) to the tail post, for
+ * a stiff tail where the stab and fin bear. Null when off or without such a former.
+ */
+export function getFrameTailCover(cfg: PlaneConfig): { x0: number; x1: number; t: number } | null {
+  const f = getFuseFrame(cfg);
+  if (!f || f.tailCover === false) return null;
+  const behind = getFormerStationsX(cfg).filter((s) => s > getFuseFrameStartX(cfg) + 1);
+  const x0 = behind[1];
+  const x1 = getFuselagePodLength(cfg);
+  if (x0 == null || x1 - x0 < 30) return null;
+  return { x0, x1, t: getMaterial(FRAME_COVER_MATERIAL).thicknessMm };
+}
+
+/**
+ * Under the tail cover the side walls stop just below the stab (it passes through the cover, not the
+ * walls): the walls' top edge dips from 20 mm ahead of the stab's leading edge. Returns the cap (world Y)
+ * for the wall top at x, or Infinity.
+ */
+export function frameCoverWallTopCap(cfg: PlaneConfig, x: number): number {
+  const cov = getFrameTailCover(cfg);
+  const tf = getTailFrame(cfg);
+  if (!cov || !tf.hasStab) return Infinity;
+  const half = (getMaterial(cfg.materials.tail).thicknessMm + SLOT_CLEARANCE_MM) / 2;
+  const yCap = tf.hY - half - 3;
+  const xa = Math.max(cov.x0 + 5, tf.hX - 20);
+  const xb = Math.max(xa + 1, tf.hX - 5);
+  if (x <= xa) return Infinity;
+  if (x >= xb) return yCap;
+  // Blend down from the band's top edge (which is above yCap) over xa…xb
+  const top = frameBandAt(cfg, xa, getFuseFrame(cfg)!).top;
+  const s = (x - xa) / (xb - xa);
+  return Math.max(yCap, top + (yCap - top) * s);
 }
