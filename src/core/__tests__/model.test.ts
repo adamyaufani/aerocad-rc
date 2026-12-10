@@ -16,7 +16,8 @@ import { clipU, getWingStock, notchedBoxOutline } from '../parts/builtupStock';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { balanceBattery } from '../balance';
-import { getFormerStationsX, getFuseDimsAtX, getSideWallTopY } from '../geometry/fuselageShape';
+import { getFormerStationsX, getFuseDimsAtX, getSideWallBotY, getSideWallTopY } from '../geometry/fuselageShape';
+import { getBatteryShelfPlan, getCabinFloorPlan, getGearFormerPlan } from '../parts/batteryHatch';
 import { getTailMountPlan } from '../parts/tail';
 import { frameAtX, frameBandAt, frameCornerSizes, frameRampAt, frameStringers, getFrameTailBox, getFrameTopStartX, getFuseFrame, getTailModuleStations, getFuseFrameStartX, isFrameStation } from '../geometry/fuseFrame';
 import { holeInside, pointInside } from '../parts/polygon';
@@ -561,6 +562,54 @@ describe('frame fuselage (chamfered Cessna tail)', () => {
         expect(Math.abs(p.z)).toBeLessThanOrEqual(d.w / 2 + 0.01);
         expect(p.y).toBeLessThanOrEqual(d.zc + d.h / 2 + 0.01);
       }
+    }
+  });
+
+  it('lays a wall-to-wall cabin floor F2 → F4 at the walls\' bottom edge, seated in F2 and F4', () => {
+    const fl = getCabinFloorPlan(cfg)!;
+    expect(fl).not.toBeNull();
+    const sh = getBatteryShelfPlan(cfg)!;
+    expect(sh.floor).not.toBeNull();
+    expect(sh.x0).toBeCloseTo(fl.xF2 + fl.tF / 2, 3);
+    expect(sh.x1).toBeCloseTo(fl.xF4 - fl.tF / 2, 3);
+    // Underside level with the walls' bottom edge (its highest point in the span)
+    expect(sh.yTop - sh.t).toBeCloseTo(fl.seatY, 3);
+    expect(Math.abs(fl.seatY - getSideWallBotY(cfg, fl.xF4))).toBeLessThan(3);
+    const floor = parts.find((p) => p.id === 'battery_tray')!;
+    const vs = floor.outline.map((q) => Math.abs(q[1]));
+    // Wall to wall
+    expect(Math.max(...vs) * 2).toBeCloseTo(getFuseInnerWidth(cfg, (sh.x0 + sh.x1) / 2) - 0.6, 0);
+    // End tabs reach into F2 and F4; the openings there stop at the floor's underside
+    const us = floor.outline.map((q) => q[0]);
+    expect(Math.min(...us)).toBeLessThan(-fl.tF + 0.5);
+    expect(Math.max(...us)).toBeGreaterThan(sh.L + fl.tF - 0.5);
+    for (const x of [fl.xF2, fl.xF4]) {
+      const fp = parts.find((p) => /^former_\d+$/.test(p.id) && Math.abs(p.instances[0].elements[12] - x) < 2)!;
+      const zc = fp.instances[0].elements[13];
+      const sv = fl.seatY - zc;
+      // Openings either lie above the seat or wholly below it (none crosses it)
+      for (const h of fp.holes.filter((q) => q.layer === 'LIGHTENING_HOLES')) {
+        const vs = h.points ? h.points.map((q) => q[1]) : [h.cy - h.h / 2, h.cy + h.h / 2];
+        expect(Math.min(...vs) >= sv - 0.01 || Math.max(...vs) <= sv + 0.01).toBe(true);
+      }
+      expect(fp.holes.some((h) => h.points && Math.abs(Math.min(...h.points.map((q) => q[1])) - sv) < 0.05)).toBe(true);
+    }
+    // Formers between stand in edge notches
+    expect(fl.mids.length).toBeGreaterThanOrEqual(1);
+    for (const xm of fl.mids) expect(pointInside([xm - sh.x0, sh.W / 2 - 3], floor.outline)).toBe(false);
+    // Main-gear former: a 3-ply tripler under the floor, its tabs in the floor's slots; no gear plate
+    const gear = getGearFormerPlan(cfg)!;
+    expect(gear).not.toBeNull();
+    const gp = parts.find((p) => p.id === 'gear_former')!;
+    expect(gp.instances.length).toBe(3);
+    expect(parts.some((p) => p.id === 'hp_gear_plate')).toBe(false);
+    const zc = gp.instances[0].elements[13];
+    expect(Math.max(...gp.outline.map((q) => q[1])) + zc).toBeCloseTo(sh.yTop, 3);
+    const slots = floor.holes.filter((h) => h.layer === 'GEAR_SLOT');
+    expect(slots.length).toBe(2);
+    for (const h of slots) {
+      expect(h.cx).toBeCloseTo(gear.x - sh.x0, 3);
+      expect(h.w).toBeGreaterThan(gear.t);
     }
   });
 

@@ -96,6 +96,10 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             battery shelf slide-in (tab ke side wall, lewat lubang F2/F3 ke posisi CG); getBatteryCentreY;
                             getBatteryDoorSpanX (v2: pintu kanan di bay kabin, shelf diperpanjang ke bukaan pintu); v2: shelf rendah ~10 mm
                             di atas lantai (≥ tebal ESC + 2 bila ESC di bawahnya), mulai di belakang servo steering;
+                            badan rangka (Chamfer): shelf diganti lantai kabin F2→F4 (getCabinFloorPlan) selebar antar dinding,
+                            muka bawah setinggi tepi bawah side wall, tab ujung duduk di tatakan F2/F4 (bukaan former berhenti
+                            di bawah lantai, getCabinFloorSeatY), F3 lewat takikan tepi; former landing gear ply 3 mm × 3
+                            (getGearFormerPlan, id gear_former) di bawah lantai, tab ke slot GEAR_SLOT lantai, ganti gear plate;
                             buildDashCrown (v2: rib crown dashboard rendah 20 mm di depan F3, setinggi dek cowl);
                             buildCrownSkins (v2: kulit balsa 1 mm ditekuk di atas crown tutup hatch = BSKIN, di atas ruang motor nose ring →
                             firewall = NSKIN (penampang mengecil → STEP pakai irisan pelat); dek F2→DASH→F3 tanpa kulit)

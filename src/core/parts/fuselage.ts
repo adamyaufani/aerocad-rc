@@ -21,7 +21,7 @@ import { getTailMountPlan } from './tail';
 import { buildTailSheets, getTurtleDeckPlan } from './fuseSheets';
 import { deckFormerCap } from './fuseDeck';
 import { buildJoinTubeBox, buildSparBox, sparBoxSlots } from './sparJoin';
-import { batteryShelfSlots, buildBatteryHatch, buildBatteryShelf, buildCrownSkins, buildDashCrown, getBatteryCentreY, getBatteryShelfPlan } from './batteryHatch';
+import { batteryShelfSlots, buildBatteryHatch, buildBatteryShelf, buildCrownSkins, buildDashCrown, getBatteryCentreY, getBatteryShelfPlan, getCabinFloorSeatY, getGearFormerPlan } from './batteryHatch';
 import { getTailFrame, stabStation } from '../geometry/tailPlanform';
 import { cleanLoop, clipV, holeInside, pointInside, polyAreaCentroid, polyHole, vAt } from './polygon';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
@@ -498,6 +498,31 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
         }
       }
     }
+    // Cabin floor seats (frame body): F2 and F4 carry the floor's ends, their openings stop at its underside
+    const seatY = isFirewall ? null : getCabinFloorSeatY(cfg, xRaw);
+    if (seatY !== null) {
+      const sv = seatY - dims.zc;
+      for (const pc of pieces)
+        pc.holes = pc.holes.flatMap((h): PartHole[] => {
+          const vs = h.points ? h.points.map((q) => q[1]) : [h.cy - h.h / 2, h.cy + h.h / 2];
+          if (h.layer !== 'LIGHTENING_HOLES' || Math.max(...vs) <= sv || Math.min(...vs) >= sv) return [h];
+          if (h.shape === 'round') return [];
+          const loop: Vec2[] =
+            h.shape === 'poly' && h.points
+              ? h.points
+              : [
+                  [h.cx - h.w / 2, h.cy - h.h / 2],
+                  [h.cx + h.w / 2, h.cy - h.h / 2],
+                  [h.cx + h.w / 2, h.cy + h.h / 2],
+                  [h.cx - h.w / 2, h.cy + h.h / 2],
+                ];
+          const above = cleanLoop(clipV(loop, sv, Infinity));
+          if (above.length < 3) return [];
+          const r = roundCorners(above, 3);
+          const out = r.length >= 3 ? r : above;
+          return polyAreaCentroid(out).area > 100 ? [polyHole(out, 'LIGHTENING_HOLES')] : [];
+        });
+    }
     for (const pc of pieces) {
       const finalHoles = cessnaKit
         ? pc.holes.filter((h) => {
@@ -603,6 +628,46 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
       // u = +X (aft), v = −Z, w = +Y (up); plate top face touches the battery bottom.
       instances: [frame(X, NEG(Z), Y, new THREE.Vector3(x0, yTop - t / 2, 0))],
     });
+  }
+  // Frame body: the main-gear former (ply tripler) under the cabin floor
+  const gear = fuseFrame ? getGearFormerPlan(cfg) : null;
+  if (gear && fuseFrame) {
+    const d = getFuseDimsAtX(cfg, gear.x);
+    const fwG = getFuseInnerWidth(cfg, gear.x);
+    const box = getFormerPoly2D(fwG, d.h, 0, 'box').map(([pz, py]) => [pz, py] as Vec2);
+    let outline = applyFrameCaps(box, d.w, d.h, frameAtX(cfg, gear.x, fuseFrame), false).outline;
+    const sv = gear.seatY - d.zc;
+    outline = cleanLoop(clipV(outline, -Infinity, sv));
+    if (outline.length >= 3) {
+      outline = unionPolygons(
+        outline,
+        gear.tabV.map((v): Vec2[] => [
+          [v - gear.tabW / 2, sv - 0.05],
+          [v + gear.tabW / 2, sv - 0.05],
+          [v + gear.tabW / 2, sv + gear.floorT],
+          [v - gear.tabW / 2, sv + gear.floorT],
+        ])
+      );
+      // Two nylon straps hold the wire to the aft face: a screw either side of the wire under each
+      const vs = outline.map((q) => q[1]);
+      const vw = (Math.min(...vs) + 8 + sv) / 2;
+      const holes: PartHole[] = [];
+      for (const u of [-fwG * 0.3, fwG * 0.3])
+        for (const dv of [-(gear.wireDia / 2 + 4), gear.wireDia / 2 + 4]) {
+          const h: PartHole = { shape: 'round', cx: u, cy: vw + dv, w: 2, h: 2, layer: 'SCREW_PILOT' };
+          if (holeInside(h, outline)) holes.push(h);
+        }
+      parts.push({
+        id: 'gear_former',
+        label: `Former Landing Gear @ X=${Math.round(gear.x)} (ply ${gear.layers} lapis, dilaminasi)`,
+        kind: 'former',
+        material: gear.material,
+        thicknessMm: gear.tPly,
+        outline,
+        holes,
+        instances: Array.from({ length: gear.layers }, (_, k) => stationFrame(gear.x - gear.t / 2 + gear.tPly * (k + 0.5), d.zc)),
+      });
+    }
   }
 
   return parts;

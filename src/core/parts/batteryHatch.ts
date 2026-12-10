@@ -1,17 +1,17 @@
 import * as THREE from 'three';
-import type { PlaneConfig } from '../types';
+import type { MaterialId, PlaneConfig } from '../types';
 import { computeBatteryMetrics } from '../aero/battery';
 import { getCessnaDeckY, getCessnaStations, getCessnaV2WindowXs, getFormerStationsX, getFirewallLayers, getFirewallX, getFuseDimsAtX, getFuselageStartX, getMotorBayLen, getSideWallBotY, getSideWallTopY, isCessnaKit } from '../geometry/fuselageShape';
 import { getFuseFrame } from '../geometry/fuseFrame';
 import { getMaterial } from '../materials/materials';
 import { getEscSize } from '../hardware/componentSizes';
 import { getFuseInnerWidth, getFuseSideThickness, type FormerSlot } from './fuseSides';
-import { getSteeringServoPlan } from './hardpoints';
-import { offsetPolygonRobust, roundCorners, unionPolygons } from './clipper';
+import { getLandingGear, getSteeringServoPlan } from './hardpoints';
+import { offsetPolygonRobust, roundCorners, subtractPolygon, unionPolygons } from './clipper';
 import { polyHole } from './polygon';
 import { resolvePartSpec } from './overrides';
 import { NEG, X, Y, Z, frame } from './frames';
-import { type PartHole, type StructuralPart, type Vec2 } from './types';
+import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
 /**
  * Battery hatch of the Cessna kit: the cowl deck between the firewall (F1) and the windshield former
@@ -100,11 +100,53 @@ export function getBatteryDoorSpanX(cfg: PlaneConfig): { x0: number; x1: number 
  * above the steering servo (the ESC lies under it on the floor, beside the servo), passing through the frame
  * holes of the formers it crosses and keyed into both side walls with tabs in every bay.
  */
+/** Former rim the cabin floor passes beside (frame formers keep a 6 mm rim round their opening). */
+const FLOOR_RIM_NOTCH_MM = 7;
+
+/**
+ * Cabin floor of the frame body (Cessna Chamfer): one ply plate from F2 to F4 (the former at the end of
+ * the cabin), wall to wall, its underside level with the side walls' bottom edge (flat, at the highest
+ * point of that edge in the span, so the walls cover its edges all along). It is the battery tray too.
+ * Its end tabs rest on seats in F2 and F4: those formers' openings stop at the floor's underside, so
+ * the floor drops in from above and lies on them. Formers in between (F3) stand in notches in its edges,
+ * the floor passing through their opening.
+ */
+export function getCabinFloorPlan(cfg: PlaneConfig) {
+  if (!getFuseFrame(cfg)) return null;
+  const hp = getBatteryHatchPlan(cfg);
+  if (!hp) return null;
+  const fx = getFormerStationsX(cfg);
+  const { cabinEnd } = getCessnaStations(cfg);
+  const xF2 = hp.xF2;
+  const xF4 = fx.reduce((b, x) => (Math.abs(x - cabinEnd) < Math.abs(b - cabinEnd) ? x : b), Infinity);
+  if (!(xF4 > xF2 + 60)) return null;
+  const tF = getMaterial(cfg.materials.fuselage).thicknessMm;
+  let seatY = -Infinity;
+  for (let x = xF2; x <= xF4 + 0.1; x += 5) seatY = Math.max(seatY, getSideWallBotY(cfg, Math.min(x, xF4)));
+  return { xF2, xF4, tF, seatY, mids: fx.filter((x) => x > xF2 + 1 && x < xF4 - 1) };
+}
+
+/** World Y of the cabin floor's underside when former station x is one it rests on (F2, F4), else null. */
+export function getCabinFloorSeatY(cfg: PlaneConfig, x: number): number | null {
+  const fl = getCabinFloorPlan(cfg);
+  return fl && (Math.abs(x - fl.xF2) < 0.01 || Math.abs(x - fl.xF4) < 0.01) ? fl.seatY : null;
+}
+
 export function getBatteryShelfPlan(cfg: PlaneConfig) {
   const hp = getBatteryHatchPlan(cfg);
   if (!hp) return null;
   const bat = computeBatteryMetrics(cfg.battery);
   const { thicknessMm: t, material } = resolvePartSpec(cfg, 'battery_tray', cfg.materials.batteryTray, getMaterial(cfg.materials.batteryTray).thicknessMm);
+  const fl = getCabinFloorPlan(cfg);
+  if (fl) {
+    const x0 = fl.xF2 + fl.tF / 2;
+    const x1 = fl.xF4 - fl.tF / 2;
+    let W = Infinity;
+    for (let x = x0; x <= x1 + 0.1; x += 5) W = Math.min(W, getFuseInnerWidth(cfg, Math.min(x, x1)) - 2 * 0.3);
+    const yTop = fl.seatY + t;
+    const floor = { xF2: fl.xF2, xF4: fl.xF4, tF: fl.tF, mids: fl.mids };
+    return { x0, x1, L: x1 - x0, yTop, yMid: yTop - t / 2, t, material, W, tabLen: 0, tabX: [] as number[], ts: hp.ts, floor };
+  }
   // From the middle of the hatch opening (the pack goes in tail first) to behind its CG position
   let x0 = Math.max(hp.xa + 6, hp.xb - bat.lengthMm * 0.6);
   let x1 = Math.max(cfg.battery.posX + bat.lengthMm / 2 + 8, hp.xb + 20);
@@ -159,7 +201,7 @@ export function getBatteryShelfPlan(cfg: PlaneConfig) {
     if (b - a > 70) tabX.push(a + (b - a) * 0.2, a + (b - a) * 0.8);
     else tabX.push((a + b) / 2);
   }
-  return { x0, x1, L: x1 - x0, yTop, yMid: yTop - t / 2, t, material, W, tabLen, tabX, ts: hp.ts };
+  return { x0, x1, L: x1 - x0, yTop, yMid: yTop - t / 2, t, material, W, tabLen, tabX, ts: hp.ts, floor: null };
 }
 
 /** Battery pack centre height (world Y): on the shelf in the Cessna kit, else from posZ. */
@@ -175,9 +217,134 @@ export function batteryShelfSlots(cfg: PlaneConfig): FormerSlot[] {
   return sh.tabX.map((x) => ({ x, t: sh.tabLen, yc: sh.yMid, h: sh.t, layer: 'TRAY_SLOT' }));
 }
 
+/** Plies of the main-gear former (3 mm ply laminated face to face) */
+export const GEAR_FORMER_LAYERS = 3;
+const GEAR_FORMER_MATERIAL: MaterialId = 'plywood_3mm';
+const GEAR_TAB_W_MM = 16;
+
+/**
+ * Main landing-gear former of the frame body: under the cabin floor at the main legs' station, a
+ * tripler of 3 mm ply from the belly up to the floor's underside, two tabs up through slots in the
+ * floor. The wire gear is strapped to its aft face (nylon straps, screws into the 9 mm edge-grain ply).
+ * Replaces the gear plate there. Null without the cabin floor, without gear, or when the station is
+ * not clear of the floor's ends and the formers it passes.
+ */
+export function getGearFormerPlan(cfg: PlaneConfig) {
+  const sh = getBatteryShelfPlan(cfg);
+  if (!sh?.floor) return null;
+  const lg = getLandingGear(cfg);
+  if (!lg) return null;
+  const tPly = getMaterial(GEAR_FORMER_MATERIAL).thicknessMm;
+  const t = tPly * GEAR_FORMER_LAYERS;
+  const x = lg.x;
+  const clear = t / 2 + sh.floor.tF / 2 + 8;
+  if (x - t / 2 < sh.x0 + 12 || x + t / 2 > sh.x1 - 12 || sh.floor.mids.some((xm) => Math.abs(x - xm) < clear)) return null;
+  const W = getFuseInnerWidth(cfg, x);
+  return {
+    x,
+    t,
+    tPly,
+    layers: GEAR_FORMER_LAYERS,
+    material: GEAR_FORMER_MATERIAL,
+    tabW: GEAR_TAB_W_MM,
+    tabV: [-W / 4, W / 4],
+    seatY: sh.yTop - sh.t,
+    floorT: sh.t,
+    wireDia: lg.wireDia,
+  };
+}
+
+/** The frame body's cabin floor (also the battery tray), see getCabinFloorPlan. */
+function buildCabinFloor(cfg: PlaneConfig, sh: NonNullable<ReturnType<typeof getBatteryShelfPlan>>): StructuralPart {
+  const fl = sh.floor!;
+  const bat = computeBatteryMetrics(cfg.battery);
+  const { L, t } = sh;
+  // Plan view follows the walls' inner faces
+  const n = Math.max(8, Math.ceil(L / 10));
+  const us = Array.from({ length: n + 1 }, (_, i) => (L * i) / n);
+  const half = us.map((u) => getFuseInnerWidth(cfg, sh.x0 + u) / 2 - 0.3);
+  let outline: Vec2[] = [...us.map((u, i): Vec2 => [u, -half[i]]), ...us.map((u, i): Vec2 => [u, half[i]]).reverse()];
+  // End tabs lie on the seats in F2 / F4, through the former's thickness
+  const tabW = Math.min(20, sh.W / 4);
+  const tabs = [-sh.W / 4, sh.W / 4].flatMap((v) => [rect(-fl.tF + 0.3, 0.05, v - tabW / 2, v + tabW / 2), rect(L - 0.05, L + fl.tF - 0.3, v - tabW / 2, v + tabW / 2)]);
+  outline = unionPolygons(outline, tabs);
+  // Formers in between stand in edge notches (the floor passes through their opening)
+  for (const xm of fl.mids) {
+    const u = xm - sh.x0;
+    const hw = (fl.tF + SLOT_CLEARANCE_MM) / 2;
+    for (const s of [-1, 1]) {
+      const edge = getFuseInnerWidth(cfg, xm) / 2;
+      const notch = rect(u - hw, u + hw, s > 0 ? edge - FLOOR_RIM_NOTCH_MM : -edge - 5, s > 0 ? edge + 5 : -edge + FLOOR_RIM_NOTCH_MM);
+      const res = subtractPolygon(outline, notch);
+      if (res.outline.length >= 3) outline = res.outline;
+    }
+  }
+  const holes: PartHole[] = [];
+  // Slots for the main-gear former's tabs
+  const gear = getGearFormerPlan(cfg);
+  if (gear)
+    for (const v of gear.tabV)
+      holes.push({ shape: 'square', cx: gear.x - sh.x0, cy: v, w: gear.t + SLOT_CLEARANCE_MM, h: gear.tabW + SLOT_CLEARANCE_MM, layer: 'GEAR_SLOT' });
+  // Battery straps either end of the pack, just beside it
+  const slotV = Math.min(bat.widthMm / 2 + 4, sh.W / 2 - 8);
+  const solid: [number, number][] = [
+    [0, 8],
+    [L - 8, L],
+    ...fl.mids.map((xm): [number, number] => [xm - sh.x0 - fl.tF / 2 - 6, xm - sh.x0 + fl.tF / 2 + 6]),
+    ...(gear ? [[gear.x - sh.x0 - gear.t / 2 - 6, gear.x - sh.x0 + gear.t / 2 + 6] as [number, number]] : []),
+  ];
+  for (const dx of [-bat.lengthMm * 0.3, bat.lengthMm * 0.3]) {
+    let u = cfg.battery.posX + dx - sh.x0;
+    // Clear of the formers the floor passes (moved toward the pack's middle)
+    for (const xm of [...fl.mids, ...(gear ? [gear.x] : [])]) {
+      const um = xm - sh.x0;
+      const clear = (gear && xm === gear.x ? gear.t : fl.tF) / 2 + 14;
+      if (Math.abs(u - um) < clear) u = um + Math.sign(-dx) * clear;
+    }
+    if (u > 14 && u < L - 14) {
+      for (const cy of [-slotV, slotV]) holes.push({ shape: 'square', cx: u, cy, w: 18, h: 3.5, layer: 'STRAP_SLOTS' });
+      solid.push([u - 12, u + 12]);
+    }
+  }
+  // Lightening: the pack rests on two rails along its edges; a row of openings under its middle and one
+  // either side of it out to the walls, cross bars at the ends, the formers and the strap slots
+  const rail = 8;
+  const rows: [number, number][] = [];
+  const mid = bat.widthMm / 2 - rail;
+  if (mid > 5) rows.push([-mid, mid]);
+  const sideIn = bat.widthMm / 2 + 6;
+  const sideOut = sh.W / 2 - 8;
+  if (sideOut - sideIn > 8) rows.push([sideIn, sideOut], [-sideOut, -sideIn]);
+  solid.sort((p, q) => p[0] - q[0]);
+  for (let i = 0; i + 1 < solid.length; i++) {
+    const a = solid[i][1];
+    const span = solid[i + 1][0] - a;
+    if (span < 16) continue;
+    const k = Math.ceil(span / 60);
+    const step = (span + 6) / k;
+    for (let j = 0; j < k; j++)
+      for (const [v0, v1] of rows) {
+        const h = roundCorners(rect(a + j * step, a + (j + 1) * step - 6, v0, v1), 4);
+        if (h.length >= 3) holes.push(polyHole(h, 'LIGHTENING_HOLES'));
+      }
+  }
+  return {
+    id: 'battery_tray',
+    label: 'Lantai Kabin / Battery Tray (F2–F4)',
+    kind: 'battery_tray',
+    material: sh.material,
+    thicknessMm: t,
+    outline,
+    holes,
+    // u = +X (aft), v = −Z, w = +Y (up)
+    instances: [frame(X, NEG(Z), Y, new THREE.Vector3(sh.x0, sh.yMid, 0))],
+  };
+}
+
 export function buildBatteryShelf(cfg: PlaneConfig): StructuralPart | null {
   const sh = getBatteryShelfPlan(cfg);
   if (!sh) return null;
+  if (sh.floor) return buildCabinFloor(cfg, sh);
   const bat = computeBatteryMetrics(cfg.battery);
   const { L, W, t } = sh;
   let outline = rect(0, L, -W / 2, W / 2);
