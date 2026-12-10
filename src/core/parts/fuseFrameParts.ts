@@ -156,7 +156,13 @@ export function buildFrameStringers(cfg: PlaneConfig): StickPart | null {
       const d = getFuseDimsAtX(cfg, x);
       const m = stationFrame(x, d.zc);
       const st = frameStringers(d.w, d.h, frameAtX(cfg, x, f));
-      for (const k of ks) pieces[k].push(stringerRect(st[k], W / 2, -T, 0).map(([u, v]) => new THREE.Vector3(u, v, 0).applyMatrix4(m)));
+      // Where the caps are still small (the top corners at the wing's trailing edge) the strip's edges would
+      // stand proud of the square box corner: its end is sanded flush with the box sides and top
+      const hw = d.w / 2;
+      const hh = d.h / 2;
+      const flush = ([u, v]: Vec2): Vec2 => [Math.max(-hw, Math.min(hw, u)), Math.max(-hh, Math.min(hh, v))];
+      for (const k of ks)
+        pieces[k].push(stringerRect(st[k], W / 2, -T, 0).map((p) => flush(p)).map(([u, v]) => new THREE.Vector3(u, v, 0).applyMatrix4(m)));
     }
   }
   return {

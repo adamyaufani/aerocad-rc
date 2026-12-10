@@ -552,6 +552,15 @@ describe('frame fuselage (chamfered Cessna tail)', () => {
     expect(startX(3)).toBeLessThan(x0 - 200);
     expect(startX(0)).toBeGreaterThan(getFrameTopStartX(cfg) - 10);
     expect(startX(0)).toBeLessThan(x0 - 20);
+    // At the trailing-edge former the top corner strips are sanded flush with the square box corner
+    for (const k of [1, 2]) {
+      const end = str.pieces[k][0];
+      const d = getFuseDimsAtX(cfg, end[0].x);
+      for (const p of end) {
+        expect(Math.abs(p.z)).toBeLessThanOrEqual(d.w / 2 + 0.01);
+        expect(p.y).toBeLessThanOrEqual(d.zc + d.h / 2 + 0.01);
+      }
+    }
   });
 
   it.each(['2piece', '3piece'] as const)('splits the band wall into puzzle pieces (%s)', (mode) => {
