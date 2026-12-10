@@ -97,7 +97,7 @@ export function buildFrameStringers(cfg: PlaneConfig): StickPart | null {
   // Top stringers from the wing's trailing-edge former, bottom ones from the firewall
   const all = getFormerStationsX(cfg).map((x) => Math.min(Math.max(x, 0.5), podLen - 0.5));
   const xFw = getFirewallX(cfg);
-  // With a tail box they end on its front former (F8)
+  // With a tail box they end on its front former
   const xEnd = getFrameTailBox(cfg)?.x0 ?? Infinity;
   const xsTop = all.filter((x) => x >= x0 - 1 && x <= xEnd + 1);
   const xsBot = all.filter((x) => x >= xFw - 1 && x <= xEnd + 1);
@@ -150,10 +150,10 @@ export function buildTailBoxFormer(h: number, innerW: number, t: number): { outl
 }
 
 /**
- * Top and bottom plates of the ply tail box (getFrameTailBox), F8 to the tail post: full body width, resting
+ * Top and bottom plates of the ply tail box (getFrameTailBox), its front former to the tail post: full body width, resting
  * on the box's side walls (outer face flush with the body's top / bottom line), corners sanded round with the
  * walls. The top one carries slots for the fin's tabs. Each bay between formers gets a rounded lightening
- * opening (not under the fin). Developed outline: u along the top / bottom line from F8, v across.
+ * opening (not under the fin). Developed outline: u along the top / bottom line from the box front, v across.
  */
 export function buildTailBoxPlates(cfg: PlaneConfig, fin: { tabs: number[]; tabLen: number; finT: number }): StructuralPart[] {
   const box = getFrameTailBox(cfg);

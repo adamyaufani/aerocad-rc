@@ -530,8 +530,8 @@ export function buildFuseSides(
     if (tailStation !== null) splitStations.push(tailStation);
     splitStations.sort((a, b) => a.u - b.u);
   }
-  // Frame body with a ply tail box: the main wall ends on F8 and the box's own ply wall carries on to the
-  // tail post, joined by a dovetail seam centred on F8 (both pieces bite F8's tab)
+  // Frame body with a ply tail box: the main wall ends on the box front former and the box's own ply wall carries on to the
+  // tail post, joined by a dovetail seam centred on that former (both pieces bite its tab)
   const tailBox = getFrameTailBox(cfg);
   const tailBoxU = tailBox ? dev.uAt(tailBox.x0) : null;
   if (tailBoxU !== null && splitStations.every((st) => Math.abs(st.u - tailBoxU) > 30)) {
@@ -992,7 +992,7 @@ export function buildFuseSides(
       ];
     }
     const allSegs = splitOutlineWithPuzzleJoints(wallOutline, wallHoles, splitStations);
-    // The ply tail box's wall: the piece behind F8
+    // The ply tail box's wall: the piece behind the box front
     const boxSeg = tailBoxU !== null && allSegs.length >= 2 ? allSegs[allSegs.length - 1] : null;
     const segs = boxSeg ? allSegs.slice(0, -1) : allSegs;
     // Lighten the box wall: one rounded opening per bay between its formers, except the last bay (stab, fin,
@@ -1000,7 +1000,7 @@ export function buildFuseSides(
     if (boxSeg && tailBox) {
       const xs = [tailBox.x0, ...stations.map((st) => st.x).filter((x) => x > tailBox.x0 + 1 && x < tailBox.x1 - 1)];
       for (let b = 0; b + 1 < xs.length; b++) {
-        // (clear of the dovetail teeth on F8)
+        // (clear of the dovetail teeth on the box front)
         const ua = dev.uAt(xs[b]) + (b === 0 ? PUZZLE_KEEP_HALF_MM + 2 : ts / 2 + 8);
         const ub = dev.uAt(xs[b + 1]) - ts / 2 - 8;
         if (ub - ua < 20) continue;
@@ -1025,7 +1025,7 @@ export function buildFuseSides(
       ? [
           {
             id: `${id}_tailbox`,
-            label: `${label} (Ekor Box ply, F8 → ujung)`,
+            label: `${label} (Ekor Box ply)`,
             kind: 'fuse_side',
             ...resolvePartSpec(cfg, `${id}_tailbox`, FRAME_TAIL_BOX_MATERIAL, getMaterial(FRAME_TAIL_BOX_MATERIAL).thicknessMm),
             outline: boxSeg.outline,

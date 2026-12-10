@@ -566,8 +566,10 @@ describe('frame fuselage (chamfered Cessna tail)', () => {
 
   it('keeps the tail module (formers, box walls, plates) independent of the former count', () => {
     const mod = getTailModuleStations(cfg)!;
-    expect(mod.length).toBe(3);
-    expect(mod[1]).toBeLessThan(getTailMountPlan(cfg)!.stab.x0); // middle former ahead of the stab
+    expect(mod.length).toBe(2);
+    const stab = getTailMountPlan(cfg)!.stab;
+    expect(mod[0]).toBeLessThan(stab.x0); // the whole stab sits in the box
+    expect(mod[0]).toBeGreaterThan(stab.x0 - 40);
     const sig = (c: PlaneConfig) => {
       const ps = computeModel(c).parts;
       const formers = ps.filter((p) => /^former_\d+$/.test(p.id)).sort((a, b) => +a.id.slice(7) - +b.id.slice(7));

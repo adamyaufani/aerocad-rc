@@ -77,7 +77,7 @@ export function frameRampAt(cfg: PlaneConfig, x: number): number {
 
 /**
  * The frame config at station x: top caps scaled by the ramp behind the cabin, bottom caps full size; with
- * a tail box both shrink from F7 to the box's sanded corner radius (the ply thickness) at F8 and stay so.
+ * a tail box both shrink over a fixed run ahead of the box to its sanded corner radius (the ply thickness) and stay so.
  */
 export function frameAtX(cfg: PlaneConfig, x: number, f: FuseFrameConfig): FuseFrameConfig {
   const k = frameRampAt(cfg, x);
@@ -180,10 +180,10 @@ export const FRAME_TAIL_BOX_MATERIAL = 'plywood_3mm' as const;
 const tailBoxCache = new WeakMap<PlaneConfig, { x0: number; xPrev: number; x1: number; t: number } | null>();
 
 /**
- * Tail box of the frame body: from the second frame former behind the cabin (F8) to the tail post the
- * tail is a ply box (own side walls joined to the main walls with a dovetail seam on F8, top and bottom
+ * Tail box of the frame body: from its front former (just ahead of the stab, getTailModuleStations) to the tail post the
+ * tail is a ply box (own side walls joined to the main walls with a dovetail seam on the box front, top and bottom
  * plates); its corners are sanded round. The frame caps shrink from full size at F7 to the sanding radius
- * (the ply thickness) at F8 so the stringers run out onto the box corners. Null when off.
+ * (the ply thickness) at the box front so the stringers run out onto the box corners. Null when off.
  */
 export function getFrameTailBox(cfg: PlaneConfig): { x0: number; xPrev: number; x1: number; t: number } | null {
   if (tailBoxCache.has(cfg)) return tailBoxCache.get(cfg)!;
@@ -193,34 +193,34 @@ export function getFrameTailBox(cfg: PlaneConfig): { x0: number; xPrev: number; 
     const x0 = mod[0];
     // The caps shrink over a fixed run ahead of the box (one module bay), not up to the previous former, so
     // the box front and the seam on it stay the same whatever the former count
-    const bay = mod.length > 2 ? mod[1] - x0 : 100;
-    const xPrev = Math.max(getFuseFrameStartX(cfg), x0 - bay);
+    const xPrev = Math.max(getFuseFrameStartX(cfg), x0 - TAIL_BOX_CAP_RUN_MM);
     res = { x0, xPrev, x1: getFuselagePodLength(cfg), t: getMaterial(FRAME_TAIL_BOX_MATERIAL).thicknessMm };
   }
   tailBoxCache.set(cfg, res);
   return res;
 }
 
-/** Gap between the tail box's middle former and the stab's leading edge at the wall (mm). */
-const TAIL_MID_AHEAD_OF_STAB_MM = 22;
+/** Gap between the tail box's front former and the stab's leading edge at the wall (mm). */
+const TAIL_BOX_AHEAD_OF_STAB_MM = 22;
+/** Run ahead of the tail box over which the frame's corner caps shrink to the box's sanding radius (mm). */
+const TAIL_BOX_CAP_RUN_MM = 100;
 
 /**
- * Former stations of the tail module (frame body with a ply tail box): [box front, middle, tail post],
- * set by the tail alone so the former count never moves them. The middle former stands just ahead of the
- * stab (never under it), the box front as far ahead of it as the tail post is behind it. The former
- * count only spreads the formers ahead of the box. Null when there is no tail box.
+ * Former stations of the tail module (frame body with a ply tail box): [box front, tail post], set by the
+ * tail alone so the former count never moves them. The box front stands just ahead of the stab (the whole
+ * stab sits in the box); ahead of it the frame (formers + stringers) runs on and the fin's long root
+ * fillet rests on the top centre stringer. The former count only spreads the formers ahead of the box.
+ * Null when there is no tail box.
  */
 export function getTailModuleStations(cfg: PlaneConfig): number[] | null {
   const f = getFuseFrame(cfg);
   if (!f || f.tailBox === false || cfg.fuseProfile !== 'cessna_cabin' || !cfg.hasTail) return null;
   const post = getFuselagePodLength(cfg);
-  const xMid = getTailFrame(cfg).hX - TAIL_MID_AHEAD_OF_STAB_MM;
-  const x0 = Math.max(getCessnaStations(cfg).rearStepEnd + 60, xMid - (post - xMid));
-  if (post - x0 < 30) return null;
-  return xMid - x0 >= 30 && post - xMid >= 30 ? [x0, xMid, post] : [x0, post];
+  const x0 = Math.max(getCessnaStations(cfg).rearStepEnd + 60, getTailFrame(cfg).hX - TAIL_BOX_AHEAD_OF_STAB_MM);
+  return post - x0 >= 30 ? [x0, post] : null;
 }
 
-/** True when station x is inside the tail box (behind its front former F8). */
+/** True when station x is inside the tail box (behind its front former). */
 export function isTailBoxStation(cfg: PlaneConfig, x: number): boolean {
   const b = getFrameTailBox(cfg);
   return !!b && x > b.x0 + 1;
