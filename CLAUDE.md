@@ -79,7 +79,8 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             buildDashCrown (v2: rib crown dashboard rendah 20 mm di depan F3, setinggi dek cowl);
                             buildCrownSkins (v2: kulit balsa 1 mm ditekuk di atas crown tutup hatch = BSKIN, di atas ruang motor nose ring →
                             firewall = NSKIN (penampang mengecil → STEP pakai irisan pelat); dek F2→DASH→F3 tanpa kulit)
-  hardpoints.ts             servo tray (tab ke slot side wall; getServoTrayPlan; getTailServoX menggeser servo ekor agar bebas former), servo steering roda hidung tricycle
+  hardpoints.ts             control horn ply 3 mm berprofil swept 2-tab (1 per bidang kemudi aktif), masuk HORN_SLOT di aileron/flap/
+                            elevator/rudder; servo tray (tab ke slot side wall; getServoTrayPlan; getTailServoX menggeser servo ekor agar bebas former), servo steering roda hidung tricycle
                             (getSteeringServoPlan: tray + pushrod), landing gear plate (getLandingGear: x kaki utama, noseX, wheelDia = 0,55 × tinggi badan 40–76 mm, noseWheelDia = 0,78×; ditampilkan di tab Body)
   wingServo.ts              bay servo sayap (aileron + flap: getWingServoBays; part flap ber-prefix flap_): snap ke tengah bay rib, geser chord agar bebas spar, bearer hatch
                             (takikan bawah rib setinggi tutup + bearer dari kulit bawah), tutup hatch ply 1,5 mm L/R ditekuk mengikuti airfoil bawah
@@ -87,7 +88,8 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             hatch digeser chordwise agar bebas spar (termasuk cap bawah), blok dudukan,
                             lubang kabel rib root→bay; getWingServoBay()/getWingServoCentres() dipakai 3D & W&B
   fuseKeels.ts              keel atas/bawah (chamfered/oval) + slot half-lap pasangannya di former (getKeelSpec)
-  tail.ts                   ekor rangka built-up (stab/elevator, fin/rudder); Hybrid Cessna v2 (hasFoamTail): outline sama tapi
+  tail.ts                   ekor rangka built-up (stab/elevator, fin/rudder); cfg.tailType 'conventional' | 't_tail' | 'v_tail'
+                            (getTailType, vTailAngleDeg; tailPlanform.ts); rudder dengan pembulatan atas/bawah terpisah; Hybrid Cessna v2 (hasFoamTail): outline sama tapi
                             pelat polyfoam 5 mm utuh (tanpa rib/airfoil/lubang), elevator 2 belahan tanpa kawat U; getTailMountPlan: stab tembus slot
                             side wall (TE dipotong mundur dari former ekor), fin duduk di atas body + tab ke stab,
                             elevator 2 belahan + kawat U (music wire, cut list); body berakhir di tail post (getTailPostX); Cessna v2: fin + rudder
@@ -100,18 +102,28 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             TE lurus segaris TE/aileron sayap, bukaan peringan) + 3–4 rib ujung kecil sejajar spar di atasnya,
                             setinggi kulit (tipSkinY: kulit 3D menutup ke pelat, bawah rata ke pelat); kind 'wing_tip',
                             kode TIP / TIP n. Rib sayap tidak berubah antara ujung rounded/square
-  nacelle.ts                twin motor di sayap (propulsion.mode 'twin_wing', Built-up): pod LEPAS per sisi = 2 plat samping ply
-                            berbentuk C yang menjepit hidung sayap (penampang sayap + 0,4 mm dipotong dari plat; tidak menembus rib/spar,
-                            tanpa lubang LE), tepi level dari firewall lalu kurva Hermite menyatu ke kulit di belakang main spar; lengan
-                            berhenti saat < 3 mm + firewall ply bertab (motorMountHoles) + tutup atas/bawah balsa 2 mm (NAC-T/NAC-B,
-                            warp ikut tepi plat lalu menempel kulit sampai plat dudukan; jendela ESC di antara firewall & LE). Tutup
-                            disekrup (M2,5, 2–4 per tutup, digeser menjauhi rib) ke plat dudukan ply 1,5 mm (getNacelleWingMount,
-                            NAC-MT/NAC-MB, part kiri/kanan terpisah) yang ditanam rata di atas & bawah rib antara main spar dan spar
-                            belakang; rib di bawahnya dicoak (wing.ts). Lebar plat = nacelle + 6 mm bila ada rib di bawahnya, selain itu
-                            rib ke rib. Lebar/tinggi box dari kelas motor (getMotorSize). getTwinNacelle: tengah = twinBodyGapMm dari
-                            sisi badan (default dari twinSpanRatio, min = radius prop + 12), firewall twinLeadMm di depan LE; box
-                            didefinisikan di koordinat dunia lalu dipetakan ke frame rib tiap plat (tetap sejajar meski sweep/taper/
-                            dihedral/washout). getTwinMotorMount dipakai 3D & W&B (kind 'hardpoint', kode NAC-I/NAC-O/NFW)
+  nacelle.ts                twin motor di sayap (propulsion.mode 'twin_wing', Built-up, nacelleStyle 'laser' = default): per sisi
+                            2 plat "crutch" ply 3 mm (NAC-I/NAC-O) yang menembus LE stock dan mengunci ke main spar + firewall ply
+                            bertab (NFW, motorMountHoles); di depan LE: ruang ESC (getTwinEscBay) dengan tutup atas lepas (nacelle_top,
+                            magnet Ø6 ke keeper ply nacelle_hatch_keeper, slot pendingin) + lantai ESC tetap (nacelle_bot, slot udara &
+                            velcro). Lebar box dari pola baut motor / diameter motor / tinggi ESC (getMotorSize + motorPreset, getEscSize).
+                            getTwinNacelle: tengah = twinBodyGapMm dari sisi badan (default dari twinSpanRatio, min = radius prop + 12),
+                            plat digeser agar bebas rib; firewall twinLeadMm di depan LE. getTwinMotorMount dipakai 3D & W&B
+  nacelle3d.ts              nacelleStyle 'print3d': nacelle cetak 3D PLA/PETG kedap (membungkus LE dengan saddle airfoil, kunci sayap,
+                            dudukan motor lepas bertab + sekrup radial, slot/pola baut universal resolveNacelleMount, alur kabel);
+                            config propulsion.nacelle3d (DEFAULT_NACELLE_3D); berat dari volume mesh × densitas filamen; ekspor STL
+                            (generateNacelle3DSTL / Firewall / Plate)
+  cowl3d.ts                 cowl / nose cone cetak 3D kedap mengikuti kontur hidung (propulsion.cowl3d, DEFAULT_COWL_3D; ventilasi pipi
+                            opsional, previewExploded di 3D); STL dengan Z = 0 di dasar (generateCowl3DSTL)
+  wingDbox.ts               D-box Built-up (cfg.wingDbox, DEFAULT_WING_DBOX): sheeting balsa tipis di LE sampai chordPct, rib diturunkan
+                            setebal sheet (stepDownRibForDbox), former LE ply 3×5 mm bertakik (notchRibForPlyLeFormer), opsi sheeting penuh
+                            bay R0–R1 (rootSheeting, getRootSheetEndFx)
+  vaMotif.ts                motif lubang peringan "VA" (Vani Aero; cfg.lighteningMotif 'va'): 4 segi empat diagonal → web truss Warren,
+                            diulang VA / VAVA / VAVAVA sesuai lebar bay (buildVaHolesInBay / Banner); dipakai di rib (kecuali R2 & bay servo
+                            yang perlu jalur kabel/hatch), side wall ekor (bay tengah), dan bay ke-2 stab/fin
+  puzzleSplit.ts            side wall box dipotong 2 bagian (depan+kabin | ekor) atau 3 bagian (hidung | kabin | ekor) dengan gigi
+                            dovetail (cfg.fuseSideSplit; frontMaterial opsional mis. ply 3 mm); seam tepat di former (F3/F6) agar kedua
+                            potongan menggigit tab former; zona solid ±12 mm di sekitar seam, celah 0,3 mm
   sticks.ts                 strip yang dibeli jadi: LE/TE stock (TE berhenti di rib batas aileron/flap), hinge spar
                             & stock baji aileron/flap (Built-up), longeron, wing strut V (cut list, bukan laser)
   builtupStock.ts           ukuran strip & posisi longeron; clipU
@@ -119,6 +131,7 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
   frames.ts                 matriks penempatan lokal→dunia
   measure.ts, partGeometry  luas/massa part; extrude part → BufferGeometry (cache LRU per bentuk part: extrude +
                             irisan tekuk dipakai ulang, matriks/warp diterapkan ulang tiap build)
+core/airfoil/naca.ts        airfoil (cfg.airfoilThicknessPct: tebal % chord atau mm akar, dipakai geometri, part, fisika, UI)
 core/geometry/              bentuk luar: fuselageShape, stations (stasiun sayap; getWingSurfaceZones = aileron + flap, rib ke rib), tailPlanform,
                             aircraftGeometry (mesh 3D: kulit + skeleton dari parts)
 core/aero/                  weightAndBalance (pakai computeModel), aerodynamics, battery
@@ -128,6 +141,13 @@ core/exporters/             layout2d (tata letak template, kerf, label grafir, c
                             1 komponen + instance per salinan; part ditekuk = permukaan halus (ekstrusi spline sepanjang
                             v, bila warp berbentuk C(u)+v·V+w·N(u)), selain itu irisan pelat ~10 mm (sliceRegion);
                             strip = 1 face per sisi penampang (ruled, kubik sepanjang strip; linear hanya di tekukan tajam). Test orientasi face: __tests__/stepOrient.ts
+                            buildManualPdfExporter: Buku Panduan Rakit PDF A4 landscape (cover + skeleton isometrik, BOM per bahan
+                            + cut list, tahap rakit badan / sayap / ekor dengan diagram 3D langkah 1a..3b); pdfTiledExporter: bin-pack
+                            A4 per bahan (besar dulu, kecil di sela), rotasi 0/90°, bleed 5 mm + target sudut
+core/studio/                Studio Mode (tombol "Studio" di toolbar App → tab Studio): taxonomy.ts = inventaris komponen ber-ID stabil
+                            (mis. fuse.windshield_apillar, wing.servo_bay, prop.twin_nacelle) → part ID + parameter config; dokumen
+                            docs/component-taxonomy.md (pakai ID ini saat prompting/sketsa); StudioTab = pohon komponen (pilih/sembunyikan
+                            di 3D) + slider mikro-geometri; releaseExport.ts = snippet PresetMeta TS (desain → base model) + spec sheet
 core/sketch.ts              sketsa gambar tangan: lembar = tampilan ortho (2 sumbu dunia) + region; item 'cutout' dipetakan
                             balik ke outline datar part target (Newton, juga part ber-warp) lalu dikurangkan di akhir
                             buildStructuralParts; item 'note' hanya spek (export SVG/JSON). config.sketches
@@ -136,7 +156,8 @@ core/hardware/              kelas ukuran motor/servo/ESC/VTX dari berat (+ pola 
 components/                 StartScreen ("Mulai Desain": base model → bahan → nama, desain langsung disimpan; daftar
                             desain tersimpan; muncul di kunjungan pertama & tombol "Desain" toolbar), inspector/tabs/* (satu file per tab;
                             tab Plane = panel "Desain Ini": base, bahan terkunci, Duplikat sebagai bahan lain, Kembalikan ke base), viewport3d/* (scene, kamera, part 3D; SketchPicker = seret
-                            kotak "✏️ GAMBAR"), sketch/SketchEditor (editor 2D: part + kode grafir/nama, alat gambar, export)
+                            kotak "✏️ GAMBAR"; PartVisibilityMenu = tampil/sembunyi part 3D; klik part → ukuran potong P×L), sketch/SketchEditor (editor 2D: part + kode grafir/nama, alat gambar, export),
+                            template2d/Template2DView (editor lembar 2D interaktif: geser, putar 90/15°, sembunyikan, A4 Pack WYSIWYG)
 ```
 
 ## Konvensi penting
@@ -163,12 +184,11 @@ components/                 StartScreen ("Mulai Desain": base model → bahan �
   bukaan truss rounded, lattice fin ber-bingkai rata, spar box lurus. Detail kabin/profil Cessna tetap khusus Cessna. Chamfer Built-up dibuat sebagai
   elemen tersendiri (deck former + stringer di atas box), bukan former segi delapan; Trainer asli tetap box polos.
   Trainer v2 tanpa canopy (Canopy3D disembunyikan) dan side wall kabin (LE−40 … TE sayap) full box: tanpa bukaan truss.
-- Status rilis per model: MODEL_STATUS (presets.ts) 'ready' | 'soon' | 'hidden'. Ready = bisa dipilih (sekarang Cessna 172 v2
-  + Flying Wing); soon = tampil abu-abu berlabel "Segera" di StartScreen, tidak bisa dipilih; hidden = pensiun (trainer, cessna172,
+- Status rilis per model: MODEL_STATUS (presets.ts) 'ready' | 'soon' | 'hidden'. Ready = bisa dipilih (sekarang Cessna 172 v2,
+  Cessna 172 Chamfer, Chamfer + Turtle Deck, Cessna 172 Foam, Piper J-3 Cub, Flying Wing); soon = tampil abu-abu berlabel "Segera" di StartScreen, tidak bisa dipilih; hidden = pensiun (trainer, cessna172,
   plank, delta — plank/delta = flying wing dengan setelan sayap lain). PRESET_LIST = ready dulu lalu soon; kunjungan pertama membuka
   DEFAULT_PRESET_TYPE (model ready pertama). Config semua model tetap di PLANE_PRESETS (desain tersimpan tetap terbuka, tetap dites).
-  Bahan juga: STYLE_STATUS (store/release.ts) — builtup 'ready', hybrid 'soon' (pilihan bahan di StartScreen abu-abu, tombol
-  "Duplikat sebagai" disembunyikan). Mode preview pemilik: buka dengan ?preview=1 (disimpan di localStorage, matikan ?preview=0)
+  Bahan juga: STYLE_STATUS (store/release.ts) — builtup dan hybrid keduanya 'ready'. Mode preview pemilik: buka dengan ?preview=1 (disimpan di localStorage, matikan ?preview=0)
   → model & bahan 'soon' bisa dipilih (label "Segera" tetap tampil, judul StartScreen berlabel MODE PREVIEW). Posisi sayap per model: getWingMountOptions (presets.ts);
   pilihan "Mount Sayap" hanya tampil bila model punya >1 posisi.
 - Flying wing (isTaillessWing; preset default body box): tab Wing punya tombol variasi WING_VARIANTS (Plank / Swept / Delta / Slope Wing = swept forward, sayap lebih mundur di pod; mengganti sayap,
