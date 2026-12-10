@@ -5,7 +5,7 @@ import { getMaterial } from '../materials/materials';
 import { computeBatteryMetrics } from '../aero/battery';
 import { cessnaV2PostCentreX, isV2BoxKit, getCessnaStations, getFormerStationsX, getFuseDimsAtX, getCessnaDeckY, getFuselagePodLength, getFuselageStartX, getFirewallLayers, getFirewallX, getMotorBayLen, getMotorBoxLen, getThrustLineY, getSideWallTopY, isCessnaKit } from '../geometry/fuselageShape';
 import { getFormerPoly2D, getWingStation3D } from '../geometry/stations';
-import { frameAtX, getFrameTailBox, getFuseFrame, hasFrameTop, isFrameStation, isTailBoxStation } from '../geometry/fuseFrame';
+import { frameAtX, frameBandAt, getFrameTailBox, getFuseFrame, hasFrameTop, isFrameStation, isTailBoxStation } from '../geometry/fuseFrame';
 import { applyFrameCaps, buildFrameFormer, buildTailBoxFormer, buildTailBoxPlates } from './fuseFrameParts';
 import { getTubeLock, getWingJoinTube } from '../geometry/joinTube';
 import { getMotorSize } from '../hardware/componentSizes';
@@ -110,14 +110,19 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     let outline = getFormerPoly2D(fw, dims.h, 0, formerShape).map(([pz, py]) => [pz, py] as Vec2);
     // Frame fuselage (box + chamfer combined): the former carries the whole section, stringer notches
     // round its caps, the side walls cover its middle band
-    // Inside the ply tail box (behind F8) a plain box former between its walls and plates
+    // In the ply tail box (its front former included) a plain box former between its walls and plates
     const tailBox = getFrameTailBox(cfg);
-    const frameSt =
+    let frameSt =
       fuseFrame && !isFirewall && isFrameStation(cfg, x)
         ? tailBox && isTailBoxStation(cfg, x)
           ? buildTailBoxFormer(dims.h, fw, tailBox.t)
           : buildFrameFormer(dims.w, dims.h, fw, frameAtX(cfg, x, fuseFrame))
         : null;
+    // The box front former: its tabs only in the side wall band ahead of it (both wall pieces bite them)
+    if (frameSt && fuseFrame && tailBox && Math.abs(x - tailBox.x0) < 1) {
+      const band = frameBandAt(cfg, x, fuseFrame);
+      frameSt = { ...frameSt, bandTop: band.top - dims.zc, bandBot: band.bot - dims.zc };
+    }
     if (frameSt) outline = frameSt.outline;
     // Ahead of the frame tail the box former gets the rounded bottom cap (from the firewall) and, behind the
     // wing (F4 to F6), the top caps growing to full size
@@ -442,7 +447,8 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
         }
       }
       // Tabs only where the side wall is (it may stop low, below the deck line)
-      const edge = Math.min(dims.h / 2, wallTopV) - (longeron ?? 0) - 2;
+      // (a frame body has no longerons: its band limits the tabs below)
+      const edge = frameSt || capBand ? dims.h / 2 : Math.min(dims.h / 2, wallTopV) - (longeron ?? 0) - 2;
       for (const pc of pieces) {
         const ys = pc.outline.map((p) => p[1]);
         let lo = Math.max(-edge, Math.min(...ys) + 1);

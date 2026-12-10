@@ -80,8 +80,9 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             jumlah former hanya membagi bagian di depan box, bay di depan box ≤ 150 mm; kaki depan sirip menumpang stringer
                             tengah atas) depan box → ujung = wall ekor sendiri (fuse_side(_r)_tailbox, potongan wall di belakang seam dovetail
                             di depan box, bukaan peringan per bay kecuali bay belakang) + plat atas/bawah (buildTailBoxPlates, slot tab sirip), former
-                            box polos (buildTailBoxFormer), stab lewat slot wall ekor; sudut rangka mengecil ke radius amplas (= tebal
-                            ply) sepanjang 100 mm sampai depan box (frameAtX), stringer berhenti di depan box; keel & longeron ekor tidak dipakai; former diringankan rim 6 mm + bar di tepi pita + tiang
+                            box polos (buildTailBoxFormer), stab lewat slot wall ekor; pita side wall lurus sampai former depan box (former kotak, sudut rangka penuh sampai
+                            situ; di dalam box radius amplas = tebal ply, frameAtX), stringer berhenti di muka former itu; pita side wall
+                            rangka diringankan silang X per bay, bay tengah motif VA bila dipilih; keel & longeron ekor tidak dipakai; former diringankan rim 6 mm + bar di tepi pita + tiang
                             tengah + silang X di pita; opsi Pecah Dinding (puzzle) juga tampil di badan rangka; kulit 3D = frameSection (titik tetap 4×7; kabin = sudut kotak)
   fuseDeck.ts               turtle deck Built-up box (cfg.turtleDeck, mis. Trainer v2): former di bawah deck membawa
                             puncak trapesium (deckFormerCap, takikan stringer di pojok) + stringer kiri/kanan (cut list)

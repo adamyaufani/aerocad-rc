@@ -76,18 +76,18 @@ export function frameRampAt(cfg: PlaneConfig, x: number): number {
 }
 
 /**
- * The frame config at station x: top caps scaled by the ramp behind the cabin, bottom caps full size; with
- * a tail box both shrink over a fixed run ahead of the box to its sanded corner radius (the ply thickness) and stay so.
+ * The frame config at station x: top caps scaled by the ramp behind the cabin, bottom caps full size, so
+ * the side wall band runs straight up to the tail box; inside the box (behind its front former) both are
+ * the box's sanded corner radius (the ply thickness).
  */
 export function frameAtX(cfg: PlaneConfig, x: number, f: FuseFrameConfig): FuseFrameConfig {
   const k = frameRampAt(cfg, x);
   let out = k >= 1 ? f : { ...f, topSize: f.topSize * k };
   const box = getFrameTailBox(cfg);
-  if (box && x > box.xPrev) {
+  if (box && x > box.x0 + 1e-3) {
     const d = getFuseDimsAtX(cfg, x);
     const small = Math.min(1, box.t / Math.max(Math.min(d.w, d.h) / 2, 1));
-    const s = Math.min(1, (x - box.xPrev) / Math.max(box.x0 - box.xPrev, 1));
-    out = { ...out, topSize: out.topSize + (small - out.topSize) * s, botSize: out.botSize + (small - out.botSize) * s };
+    out = { ...out, topSize: small, botSize: small };
   }
   return out;
 }
@@ -177,24 +177,21 @@ export function frameStringers(w: number, h: number, f: FuseFrameConfig): FrameS
 /** Ply of the tail box. */
 export const FRAME_TAIL_BOX_MATERIAL = 'plywood_3mm' as const;
 
-const tailBoxCache = new WeakMap<PlaneConfig, { x0: number; xPrev: number; x1: number; t: number } | null>();
+const tailBoxCache = new WeakMap<PlaneConfig, { x0: number; x1: number; t: number } | null>();
 
 /**
  * Tail box of the frame body: from its front former (just ahead of the stab, getTailModuleStations) to the tail post the
  * tail is a ply box (own side walls joined to the main walls with a dovetail seam on the box front, top and bottom
- * plates); its corners are sanded round. The frame caps shrink from full size at F7 to the sanding radius
- * (the ply thickness) at the box front so the stringers run out onto the box corners. Null when off.
+ * plates); its corners are sanded round. Its front former is a plain box: the stringers and the side wall
+ * band end square on it. Null when off.
  */
-export function getFrameTailBox(cfg: PlaneConfig): { x0: number; xPrev: number; x1: number; t: number } | null {
+export function getFrameTailBox(cfg: PlaneConfig): { x0: number; x1: number; t: number } | null {
   if (tailBoxCache.has(cfg)) return tailBoxCache.get(cfg)!;
-  let res: { x0: number; xPrev: number; x1: number; t: number } | null = null;
+  let res: { x0: number; x1: number; t: number } | null = null;
   const mod = getTailModuleStations(cfg);
   if (mod) {
     const x0 = mod[0];
-    // The caps shrink over a fixed run ahead of the box (one module bay), not up to the previous former, so
-    // the box front and the seam on it stay the same whatever the former count
-    const xPrev = Math.max(getFuseFrameStartX(cfg), x0 - TAIL_BOX_CAP_RUN_MM);
-    res = { x0, xPrev, x1: getFuselagePodLength(cfg), t: getMaterial(FRAME_TAIL_BOX_MATERIAL).thicknessMm };
+    res = { x0, x1: getFuselagePodLength(cfg), t: getMaterial(FRAME_TAIL_BOX_MATERIAL).thicknessMm };
   }
   tailBoxCache.set(cfg, res);
   return res;
@@ -202,8 +199,6 @@ export function getFrameTailBox(cfg: PlaneConfig): { x0: number; xPrev: number; 
 
 /** Gap between the tail box's front former and the stab's leading edge at the wall (mm). */
 const TAIL_BOX_AHEAD_OF_STAB_MM = 22;
-/** Run ahead of the tail box over which the frame's corner caps shrink to the box's sanding radius (mm). */
-const TAIL_BOX_CAP_RUN_MM = 100;
 
 /**
  * Former stations of the tail module (frame body with a ply tail box): [box front, tail post], set by the
@@ -220,8 +215,8 @@ export function getTailModuleStations(cfg: PlaneConfig): number[] | null {
   return post - x0 >= 30 ? [x0, post] : null;
 }
 
-/** True when station x is inside the tail box (behind its front former). */
+/** True when station x is a tail box former (its front former included). */
 export function isTailBoxStation(cfg: PlaneConfig, x: number): boolean {
   const b = getFrameTailBox(cfg);
-  return !!b && x > b.x0 + 1;
+  return !!b && x > b.x0 - 1;
 }

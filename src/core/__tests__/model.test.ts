@@ -18,7 +18,7 @@ import { getMaterial } from '../materials/materials';
 import { balanceBattery } from '../balance';
 import { getFormerStationsX, getFuseDimsAtX, getSideWallTopY } from '../geometry/fuselageShape';
 import { getTailMountPlan } from '../parts/tail';
-import { frameAtX, frameBandAt, frameRampAt, frameStringers, getFrameTailBox, getFrameTopStartX, getFuseFrame, getTailModuleStations, getFuseFrameStartX, isFrameStation } from '../geometry/fuseFrame';
+import { frameAtX, frameBandAt, frameCornerSizes, frameRampAt, frameStringers, getFrameTailBox, getFrameTopStartX, getFuseFrame, getTailModuleStations, getFuseFrameStartX, isFrameStation } from '../geometry/fuseFrame';
 import { holeInside, pointInside } from '../parts/polygon';
 import { getControlSurfaceSpanU, getWingRibU } from '../geometry/stations';
 import { getTubeLock, getWingJoinTube } from '../geometry/joinTube';
@@ -562,6 +562,24 @@ describe('frame fuselage (chamfered Cessna tail)', () => {
         expect(p.y).toBeLessThanOrEqual(d.zc + d.h / 2 + 0.01);
       }
     }
+  });
+
+  it('runs the band wall straight to the tail box, X-braced, the middle bay VA when chosen', () => {
+    const box = getFrameTailBox(cfg)!;
+    // No flare ahead of the box: the band keeps the full corner caps up to the box front
+    const d = getFuseDimsAtX(cfg, box.x0 - 0.01);
+    const full = frameCornerSizes(d.w, d.h, f);
+    expect(getSideWallTopY(cfg, box.x0 - 0.01)).toBeCloseTo(d.zc + d.h / 2 - full.cT, 3);
+    // The box front former is a plain box keyed into the band
+    const fwd = parts.find((p) => p.label.endsWith(`@ X=${Math.round(box.x0)}`))!;
+    expect(fwd.outline.length).toBeGreaterThan(4); // with side tabs
+    const wallSlots = (ps: typeof parts) => ps.find((p) => p.id === 'fuse_side')!.holes;
+    const lighten = wallSlots(parts).filter((h) => h.layer === 'LIGHTENING_HOLES' && h.cx > getFuseFrameStartX(cfg));
+    expect(lighten.length).toBeGreaterThanOrEqual(8); // X braces
+    const va = computeModel({ ...cfg, lighteningMotif: 'va' }).parts;
+    const vaHoles = wallSlots(va).filter((h) => h.layer === 'LIGHTENING_HOLES' && h.cx > getFuseFrameStartX(cfg));
+    expect(vaHoles.length).not.toBe(lighten.length);
+    for (const p of va.filter((q) => q.kind === 'fuse_side')) for (const h of p.holes) expect(holeInside(h, p.outline), `${p.id} ${h.layer}`).toBe(true);
   });
 
   it('keeps the tail module (formers, box walls, plates) independent of the former count', () => {

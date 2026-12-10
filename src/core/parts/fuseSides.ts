@@ -28,7 +28,7 @@ import { cleanLoop, holeInside, pointInside, polyAreaCentroid, polyHole, vAt } f
 import { buildVaBannerInBay, buildVaHolesInBay } from './vaMotif';
 import { PUZZLE_KEEP_HALF_MM, splitOutlineWithPuzzleJoints, type PuzzleSplitStation } from './puzzleSplit';
 import { resolvePartSpec } from './overrides';
-import { FRAME_TAIL_BOX_MATERIAL, getFrameTailBox, getFuseFrame } from '../geometry/fuseFrame';
+import { FRAME_TAIL_BOX_MATERIAL, getFrameTailBox, getFuseFrame, getFuseFrameStartX } from '../geometry/fuseFrame';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
 /**
@@ -270,6 +270,12 @@ export function buildFuseSides(
   const sideEndX = cfg.planeType === 'cessna172_chamfer' && !getFuseFrame(cfg) ? getCessnaStations(cfg).rearStepEnd + 3 : Infinity;
   const sideXs = dev.xs.filter((x) => x <= sideEndX);
   if (Number.isFinite(sideEndX) && (sideXs.length === 0 || sideXs[sideXs.length - 1] < sideEndX - 0.1)) sideXs.push(sideEndX);
+  // Frame tail box: the band wall ends square on the box front, where the box's full-height wall starts
+  const boxX0 = getFrameTailBox(cfg)?.x0;
+  if (boxX0 != null) {
+    const i = sideXs.findIndex((x) => x > boxX0 - 0.05);
+    if (i > 0) sideXs.splice(i, sideXs.slice(i).filter((x) => x < boxX0 + 0.05).length, boxX0, boxX0 + 0.002);
+  }
   sideXs.forEach((x) => {
     top.push([dev.uAt(x), getSideWallTopY(cfg, x)]);
     bot.push([dev.uAt(x), getSideWallBotY(cfg, x)]);
@@ -620,7 +626,10 @@ export function buildFuseSides(
       cfg.planeType === 'piper_j3' ||
       isFoamBox;
     const panelRegions: [number, number, number, number][] = [];
+    const frameCfg = getFuseFrame(cfg);
     const sorted = [...stations].sort((a, b) => a.x - b.x);
+    // Frame band bays behind the cabin (the last bay, at the tail post / in the tail box, stays solid)
+    const frameBayIdx = frameCfg ? sorted.map((_, i) => i).filter((i) => i + 2 < sorted.length && sorted[i].x >= getFuseFrameStartX(cfg) - 1) : [];
     if (v2 && !isFoamBox && cs && sorted.length > 2) {
       // Nose bay: keep a 25 mm solid band behind the firewall (motor and nose-gear loads), holes behind it
       const [fw, f1] = sorted;
@@ -703,6 +712,63 @@ export function buildFuseSides(
       const x0 = dev.xAt(dev.uAt(a.x) + a.t / 2 + frontMargin);
       const x1 = dev.xAt(dev.uAt(b.x) - b.t / 2 - 7);
       if (x1 - x0 < 15) continue;
+      // Frame body behind the cabin: the wall is only the narrow band between the corner caps (no longerons).
+      // Each bay gets an X brace (four triangular openings), the middle one the VA motif instead when chosen
+      // (VA / VAVA / VAVAVA by bay length); 4 mm of sheet along the edges
+      if (frameCfg && a.x >= getFuseFrameStartX(cfg) - 1) {
+        const m = 4;
+        const fx = Array.from({ length: 5 }, (_, j) => x0 + ((x1 - x0) * j) / 4);
+        const bay: Vec2[] = [
+          ...fx.map((x): Vec2 => [dev.uAt(x), getSideWallBotY(cfg, x) + m]),
+          ...fx.map((x): Vec2 => [dev.uAt(x), getSideWallTopY(cfg, x) - m]).reverse(),
+        ];
+        let free: Vec2[][] = [bay];
+        // (the 4 mm edge margin replaces the longeron frame line)
+        for (const kz of keep) if (kz !== topKeep) free = free.flatMap((pc) => (pc.length >= 3 ? subtractPolygonAll(pc, kz) : []));
+        const largest = free.sort((p, q) => polyAreaCentroid(q).area - polyAreaCentroid(p).area)[0];
+        if (!largest || largest.length < 3) continue;
+        const clear = (h: PartHole) =>
+          holes.every((o) => o.layer === 'LIGHTENING_HOLES' || h.cx + h.w / 2 + 3 < o.cx - o.w / 2 || h.cx - h.w / 2 - 3 > o.cx + o.w / 2 || h.cy + h.h / 2 + 3 < o.cy - o.h / 2 || h.cy - h.h / 2 - 3 > o.cy + o.h / 2);
+        const isMid = frameBayIdx.length > 0 && i === frameBayIdx[Math.floor((frameBayIdx.length - 1) / 2)];
+        if (isMid && cfg.lighteningMotif === 'va' && cfg.hasTail !== false) {
+          const va = buildVaHolesInBay(polyHole(largest, 'LIGHTENING_HOLES'), { flipX: flipVaX });
+          if (va && va.every((vh) => holeInside(vh, outline) && clear(vh))) {
+            holes.push(...va);
+            continue;
+          }
+        }
+        // X brace: 4 mm diagonals corner to corner across the free bay
+        const us = largest.map(([u]) => u);
+        const vs = largest.map(([, v]) => v);
+        const [ua, ub, va0, vb] = [Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)];
+        const bar = (p: Vec2, q: Vec2): Vec2[] => {
+          const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+          const [nx, ny] = [(-(q[1] - p[1]) / len) * 2, ((q[0] - p[0]) / len) * 2];
+          const [dx, dy] = [((q[0] - p[0]) / len) * 10, ((q[1] - p[1]) / len) * 10];
+          return [
+            [p[0] - dx + nx, p[1] - dy + ny],
+            [q[0] + dx + nx, q[1] + dy + ny],
+            [q[0] + dx - nx, q[1] + dy - ny],
+            [p[0] - dx - nx, p[1] - dy - ny],
+          ];
+        };
+        // (a long bay gets a row of X cells, each about twice as long as it is high)
+        const cells = Math.max(1, Math.round((ub - ua) / (2 * (vb - va0))));
+        const bars: Vec2[][] = [];
+        for (let c = 0; c < cells; c++) {
+          const [c0, c1] = [ua + ((ub - ua) * c) / cells, ua + ((ub - ua) * (c + 1)) / cells];
+          bars.push(bar([c0, va0], [c1, vb]), bar([c0, vb], [c1, va0]));
+        }
+        let tri: Vec2[][] = [largest];
+        for (const br of bars) tri = tri.flatMap((pc) => (pc.length >= 3 ? subtractPolygonAll(pc, br) : []));
+        for (const pc of tri) {
+          const r = roundCorners(pc, 1.5);
+          if (r.length < 3 || polyAreaCentroid(r).area < 25) continue;
+          const h = polyHole(r, 'LIGHTENING_HOLES');
+          if (holeInside(h, outline) && clear(h)) holes.push(h);
+        }
+        continue;
+      }
       // Follow the (tapering) top and bottom edges with a few intermediate points
       const k = 4;
       const xs = Array.from({ length: k + 1 }, (_, j) => x0 + ((x1 - x0) * j) / k);

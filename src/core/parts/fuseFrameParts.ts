@@ -98,9 +98,11 @@ export function buildFrameStringers(cfg: PlaneConfig): StickPart | null {
   const all = getFormerStationsX(cfg).map((x) => Math.min(Math.max(x, 0.5), podLen - 0.5));
   const xFw = getFirewallX(cfg);
   // With a tail box they end on its front former
+  // (square on its front face)
   const xEnd = getFrameTailBox(cfg)?.x0 ?? Infinity;
-  const xsTop = all.filter((x) => x >= x0 - 1 && x <= xEnd + 1);
-  const xsBot = all.filter((x) => x >= xFw - 1 && x <= xEnd + 1);
+  const endFace = (xs: number[]) => xs.map((x) => (Math.abs(x - xEnd) < 1 ? xEnd - getMaterial(cfg.materials.fuselage).thicknessMm / 2 : x));
+  const xsTop = endFace(all.filter((x) => x >= x0 - 1 && x <= xEnd + 1));
+  const xsBot = endFace(all.filter((x) => x >= xFw - 1 && x <= xEnd + 1));
   if (xsTop.length < 2 || xsBot.length < 2) return null;
   const W = f.stringerW;
   const T = f.stringerT;
