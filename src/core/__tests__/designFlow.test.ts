@@ -338,7 +338,7 @@ describe('designer studio mode & component taxonomy', () => {
     expect(String.fromCharCode(...manualBytes.slice(0, 5))).toBe('%PDF-');
   });
 
-  it('builds both Cessna 172 chamfer variants (turtle deck & full octagonal chamfered)', () => {
+  it('builds both Cessna 172 chamfer variants (turtle deck & frame tail)', () => {
     const deckCfg = PLANE_PRESETS.cessna172_chamfer_deck.config;
     const deckModel = computeModel(deckCfg);
     expect(deckModel.parts.some((p) => p.id === 'fuse_side')).toBe(true);
@@ -349,10 +349,12 @@ describe('designer studio mode & component taxonomy', () => {
     const chamferModel = computeModel(chamferCfg);
     expect(chamferModel.parts.some((p) => p.id === 'fuse_side')).toBe(true);
     expect(chamferModel.parts.some((p) => p.id === 'battery_door')).toBe(true);
-    expect(chamferModel.parts.some((p) => p.id === 'fuse_keel_bot')).toBe(true);
-    const longeron = chamferModel.sticks.find((s) => s.kind === 'longeron')!;
-    expect(longeron).toBeDefined();
-    expect(longeron.pieces.length).toBeGreaterThanOrEqual(4);
+    // Frame tail: six ply stringers in the formers' notches replace the keels and longerons
+    expect(chamferModel.parts.some((p) => p.id.startsWith('fuse_keel'))).toBe(false);
+    expect(chamferModel.sticks.some((s) => s.kind === 'longeron')).toBe(false);
+    const stringers = chamferModel.sticks.find((s) => s.id === 'frame_stringer')!;
+    expect(stringers).toBeDefined();
+    expect(stringers.pieces.length).toBe(6);
   });
 
   it('builds Piper J-3 Cub base preset with straight spine, slim body, taildragger 3-wheel gear, and oval control surfaces', () => {

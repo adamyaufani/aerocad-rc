@@ -12,6 +12,7 @@ import {
   getFuselagePodLength,
   getFuselageStartX,
   getSideWallTopY,
+  getSideWallBotY,
   isCessnaKit,
   isV2BoxKit,
 } from '../geometry/fuselageShape';
@@ -27,6 +28,7 @@ import { cleanLoop, holeInside, pointInside, polyAreaCentroid, polyHole, vAt } f
 import { buildVaBannerInBay, buildVaHolesInBay } from './vaMotif';
 import { PUZZLE_KEEP_HALF_MM, splitOutlineWithPuzzleJoints, type PuzzleSplitStation } from './puzzleSplit';
 import { resolvePartSpec } from './overrides';
+import { getFuseFrame } from '../geometry/fuseFrame';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
 /**
@@ -52,7 +54,7 @@ function fuseSideSpec(cfg: PlaneConfig) {
 
 /** Width between the side walls at station x (the full outer width when there are none). */
 export function getFuseInnerWidth(cfg: PlaneConfig, x: number): number {
-  if (cfg.planeType === 'cessna172_chamfer' && x > getCessnaStations(cfg).rearStepEnd + 1) {
+  if (cfg.planeType === 'cessna172_chamfer' && x > getCessnaStations(cfg).rearStepEnd + 1 && !getFuseFrame(cfg)) {
     return getFuseDimsAtX(cfg, x).w;
   }
   return getFuseDimsAtX(cfg, x).w - 2 * (getFuseSideThickness(cfg) ?? 0);
@@ -264,13 +266,13 @@ export function buildFuseSides(
   // Developed outline: top edge nose → tail, bottom edge tail → nose (v = world Y)
   const top: Vec2[] = [];
   const bot: Vec2[] = [];
-  const sideEndX = cfg.planeType === 'cessna172_chamfer' ? getCessnaStations(cfg).rearStepEnd + 3 : Infinity;
+  // Chamfered Cessna: the wall stops behind the cabin, unless the tail is a frame (the wall runs on as its band)
+  const sideEndX = cfg.planeType === 'cessna172_chamfer' && !getFuseFrame(cfg) ? getCessnaStations(cfg).rearStepEnd + 3 : Infinity;
   const sideXs = dev.xs.filter((x) => x <= sideEndX);
   if (Number.isFinite(sideEndX) && (sideXs.length === 0 || sideXs[sideXs.length - 1] < sideEndX - 0.1)) sideXs.push(sideEndX);
   sideXs.forEach((x) => {
-    const d = getFuseDimsAtX(cfg, x);
     top.push([dev.uAt(x), getSideWallTopY(cfg, x)]);
-    bot.push([dev.uAt(x), d.zc - d.h / 2]);
+    bot.push([dev.uAt(x), getSideWallBotY(cfg, x)]);
   });
   let outline = cleanLoop([...top, ...bot.reverse()]);
   const holes: PartHole[] = [];
@@ -580,10 +582,7 @@ export function buildFuseSides(
       [dev.us[0], 1e4],
     ];
     keep.push(topKeep);
-    const edgeAt = (x: number) => {
-      const d = getFuseDimsAtX(cfg, x);
-      return { top: getSideWallTopY(cfg, x) - frameV, bot: d.zc - d.h / 2 + frameV };
-    };
+    const edgeAt = (x: number) => ({ top: getSideWallTopY(cfg, x) - frameV, bot: getSideWallBotY(cfg, x) + frameV });
     const diagW = Math.max(5, longeronMm + 2);
     // Cessna kit: scale door and rear windows under the wing instead of a truss, framed by solid sheet;
     // the bays under the windshield and under the roofline drop behind the cabin stay solid.
@@ -690,7 +689,7 @@ export function buildFuseSides(
       if (isFoamBox) continue;
       const a = sorted[i];
       const b = sorted[i + 1];
-      if (isChamferCessna && cs && b.x > cs.rearStepEnd + 1) continue;
+      if (isChamferCessna && cs && b.x > cs.rearStepEnd + 1 && !getFuseFrame(cfg)) continue;
       const frontMargin = i === 0 && cfg.propulsion.mode === 'single_tractor' ? 20 : 7;
       const x0 = dev.xAt(dev.uAt(a.x) + a.t / 2 + frontMargin);
       const x1 = dev.xAt(dev.uAt(b.x) - b.t / 2 - 7);

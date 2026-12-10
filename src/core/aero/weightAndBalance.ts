@@ -118,7 +118,8 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
   const wingPins = sticksMass(sticks.filter((s) => s.kind === 'pin'));
   const elevJoiner = sticksMass(sticks.filter((s) => s.kind === 'elev_joiner' || s.kind === 'steer_pushrod'));
   const longerons = sticksMass(sticks.filter((s) => s.kind === 'longeron'));
-  const stringers = sticksMass(sticks.filter((s) => s.kind === 'stringer'));
+  const stringers = sticksMass(sticks.filter((s) => s.kind === 'stringer' && s.id !== 'frame_stringer'));
+  const frameStringers = sticksMass(sticks.filter((s) => s.id === 'frame_stringer'));
   const hardpoints = partsMass(ofKind('hardpoint'));
   // Control surfaces: tapered aileron stock (built-up) or the flat sheet panel (other styles)
   const ailStock = sticksMass(sticks.filter((s) => s.kind === 'aileron'));
@@ -194,6 +195,9 @@ export function computeWeightAndBalance(cfg: PlaneConfig): WeightBalanceResult {
       : []),
     ...(stringers.massG > 0
       ? [{ id: 'deck_stringers', name: 'Stringer Turtle Deck ×2 (Balsa Strip)', massG: stringers.massG, xMm: stringers.xMm, category: 'structure' as const }]
+      : []),
+    ...(frameStringers.massG > 0
+      ? [{ id: 'frame_stringers', name: 'Stringer Rangka Badan ×6 (Ply Strip)', massG: frameStringers.massG, xMm: frameStringers.xMm, category: 'structure' as const }]
       : []),
   ];
   const ribCopies = ofKind('wing_rib').reduce((n, p) => n + p.instances.length, 0);

@@ -5,6 +5,7 @@ import { getMotorSize } from '../hardware/componentSizes';
 import { getFinRootLeX } from './tailPlanform';
 import { getMaterial } from '../materials/materials';
 import { getWingJoinTube } from './joinTube';
+import { frameBandAt, getFuseFrame, isFrameStation } from './fuseFrame';
 
 function smoothstep(t: number): number {
   const c = Math.max(0, Math.min(1, t));
@@ -587,10 +588,21 @@ export function getMotorMountX(cfg: PlaneConfig): number {
 export function getSideWallTopY(cfg: PlaneConfig, x: number): number {
   const d = getFuseDimsAtX(cfg, x);
   const top = d.zc + d.h / 2;
+  // Frame fuselage: the side wall covers only the middle band
+  const frame = getFuseFrame(cfg);
+  if (frame && isFrameStation(cfg, x)) return frameBandAt(cfg, x, frame).top;
   if (!isCessnaKit(cfg)) return top;
   // Full height from just ahead of the wing root (R0 bears on the wall), low deck line ahead of it
   const xWing = (wingRootEnvelope(cfg)?.x0 ?? cfg.wingOffsetX) - 6;
   return x >= xWing ? top : Math.min(top, getCessnaDeckY(cfg));
+}
+
+/** World Y of the side wall's bottom edge at station x (the body bottom, or the frame band's bottom). */
+export function getSideWallBotY(cfg: PlaneConfig, x: number): number {
+  const frame = getFuseFrame(cfg);
+  if (frame && isFrameStation(cfg, x)) return frameBandAt(cfg, x, frame).bot;
+  const d = getFuseDimsAtX(cfg, x);
+  return d.zc - d.h / 2;
 }
 
 /** Top of the Cessna kit's low side wall ahead of the wing (world Y). */

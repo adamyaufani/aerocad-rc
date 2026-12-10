@@ -1,3 +1,4 @@
+import { getFuseFrame } from '../geometry/fuseFrame';
 import * as THREE from 'three';
 import type { PlaneConfig } from '../types';
 import { getBuildStyle } from '../buildStyle';
@@ -26,6 +27,8 @@ export interface KeelSpec {
 
 export function getKeelSpec(cfg: PlaneConfig, stations: { x: number }[]): KeelSpec | null {
   if (getBuildStyle(cfg) !== 'builtup' || cfg.fuseShape === 'box' || stations.length < 3) return null;
+  // Frame fuselage: stringers in the formers' notches take the keels' place
+  if (getFuseFrame(cfg)) return null;
   const t = getMaterial(cfg.materials.fuselage).thicknessMm;
   const depth = Math.max(8, Math.min(13, Math.round(cfg.fuseHeight * 0.1)));
   const xStart = stations[0].x;

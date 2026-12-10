@@ -1,3 +1,4 @@
+import { frameSection, getFuseFrame, isFrameStation } from './fuseFrame';
 import * as THREE from 'three';
 import { getMaterial } from '../materials/materials';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -315,10 +316,14 @@ export function buildAircraftMeshes(
     getBuildStyle(cfg) === 'builtup'
       ? [...new Set([...getFormerStationsX(cfg), ...getWingFairingXs(cfg), ...(deck ? [deck.x0 - 0.01, deck.x0, deck.x1] : [])])].sort((a, b) => a - b)
       : Array.from({ length: SMOOTH_SKIN_STATIONS + 1 }, (_, i) => (i / SMOOTH_SKIN_STATIONS) * podLen);
+  const fuseFrame = getFuseFrame(cfg);
   const skinStations: { x: number; zc: number; poly3: [number, number, number][] }[] = [];
   for (const x of skinXs) {
     const dims = getFuseDimsAtX(cfg, x);
-    let poly2 = getFormerPoly2D(dims.w, dims.h, dims.zc, cfg.fuseShape);
+    // Frame fuselage: the frame section behind the cabin, a box (same point count) ahead of it
+    let poly2 = fuseFrame
+      ? frameSection(dims.w, dims.h, dims.zc, isFrameStation(cfg, x) ? fuseFrame : { ...fuseFrame, topStyle: 'square', botStyle: 'square' })
+      : getFormerPoly2D(dims.w, dims.h, dims.zc, cfg.fuseShape);
     if (deck) {
       // Box corners: [-hw, top], [hw, top], [hw, bot], [-hw, bot] → the deck goes between the top two
       const on = x >= deck.x0 && x <= deck.x1;

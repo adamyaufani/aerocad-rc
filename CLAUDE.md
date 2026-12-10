@@ -66,6 +66,13 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             sambungan di former dekat TE); ditekuk via `warp`,
                             slot tab fin di sheet atas; getTailSheetTopY dipakai topAt fin); Cessna: slope jendela belakang = hatch
                             (frame ply 1,5 mm untuk mika + 4 magnet di blok sudut), akses servo ekor
+  fuseFrameParts.ts         badan rangka (box + chamfer digabung; cfg.fuseFrame, geometri di geometry/fuseFrame.ts; model pertama: Cessna
+                            172 Chamfer, di belakang kabin = getFuseFrameStartX): former = penampang penuh (sudut atas & bawah terpisah:
+                            kotak / serong / bulat, ukuran = fraksi setengah dimensi terkecil), di pita tengah menyempit setebal side wall
+                            (tab hanya di pita); side wall = pita tengah saja (getSideWallTopY/BotY → frameBandAt), memanjang sampai ekor;
+                            6 stringer ply 3×5 (tengah + 2 sudut, atas & bawah) di takikan terbuka former (frameStringers, cut list
+                            frame_stringer); keel & longeron ekor tidak dipakai; former diringankan rim 6 mm + bar di tepi pita + tiang
+                            tengah + silang X di pita; kulit 3D = frameSection (titik tetap 4×7; kabin = sudut kotak)
   fuseDeck.ts               turtle deck Built-up box (cfg.turtleDeck, mis. Trainer v2): former di bawah deck membawa
                             puncak trapesium (deckFormerCap, takikan stringer di pojok) + stringer kiri/kanan (cut list)
                             = chamfer pojok atas, atas terbuka (tanpa sheet atas, ditutup film); sheet atas baru mulai di

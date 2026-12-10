@@ -1,3 +1,4 @@
+import { DEFAULT_FUSE_FRAME } from '../core/geometry/fuseFrame';
 import type { ElectronicsConfig, PlaneConfig, PlaneType, WingMount } from '../core/types';
 
 export interface PresetMeta {
@@ -789,18 +790,19 @@ const CESSNA_CHAMFER_DECK: PresetMeta = {
 };
 
 /**
- * Option B: Cessna 172 full octagonal chamfered balsa fuselage (top/bottom keels + 8 corner stringers).
+ * Option B: Cessna 172 with a box cabin and a frame tail cone (shaped formers, side-wall band, ply stringers).
  */
 const CESSNA_CHAMFER: PresetMeta = {
   type: 'cessna172_chamfer',
   title: 'Cessna 172 (Chamfered)',
-  subtitle: 'Balsa chamfered oktagonal: wall kabin full + pintu, ekor full rangka keel & longeron',
+  subtitle: 'Kabin box wall penuh + pintu; ekor rangka: former membulat, wall ply pita tengah, stringer ply',
   config: {
     ...structuredClone(BASE_PRESETS.cessna172.config),
     planeType: 'cessna172_chamfer',
     name: 'Skyhawk 172 Chamfered (1506)',
     buildStyle: 'builtup',
     fuseShape: 'chamfered',
+    fuseFrame: { ...DEFAULT_FUSE_FRAME },
     wingspan: 1506,
     rootChord: 210,
     fuseLength: 995,

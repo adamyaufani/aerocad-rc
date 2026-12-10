@@ -16,7 +16,9 @@ import { clipU, getWingStock, notchedBoxOutline } from '../parts/builtupStock';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { balanceBattery } from '../balance';
-import { getFuseDimsAtX } from '../geometry/fuselageShape';
+import { getFormerStationsX, getFuseDimsAtX } from '../geometry/fuselageShape';
+import { frameBandAt, frameStringers, getFuseFrame, getFuseFrameStartX, isFrameStation } from '../geometry/fuseFrame';
+import { pointInside } from '../parts/polygon';
 import { getControlSurfaceSpanU, getWingRibU } from '../geometry/stations';
 import { getTubeLock, getWingJoinTube } from '../geometry/joinTube';
 
@@ -472,5 +474,54 @@ describe('part mesh cache', () => {
       const noseHoles = side.holes.filter((h) => h.layer === 'LIGHTENING_HOLES' && h.cx < cfg.noseLength + 25);
       expect(noseHoles.length, cfg.planeType).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('frame fuselage (chamfered Cessna tail)', () => {
+  const cfg = PLANE_PRESETS.cessna172_chamfer.config;
+  const f = getFuseFrame(cfg)!;
+  const { parts, sticks } = computeModel(cfg);
+
+  it('is active on the preset and drops the keels and tail longerons', () => {
+    expect(f).not.toBeNull();
+    expect(parts.some((p) => p.kind === 'fuse_keel' || p.id.startsWith('fuse_keel'))).toBe(false);
+    expect(sticks.some((s) => s.kind === 'longeron')).toBe(false);
+    expect(sticks.find((s) => s.id === 'frame_stringer')?.pieces.length).toBe(6);
+  });
+
+  it('notches every frame former for its six stringers, tabs only in the side-wall band', () => {
+    const frameFormers = parts.filter((p) => /^former_\d+$/.test(p.id) && isFrameStation(cfg, p.instances[0].elements[12]));
+    expect(frameFormers.length).toBeGreaterThanOrEqual(3);
+    for (const p of frameFormers) {
+      const x = p.instances[0].elements[12];
+      const d = getFuseDimsAtX(cfg, x);
+      const band = frameBandAt(cfg, x, f);
+      // Each stringer's seat (just inside the skin line) is cut away
+      for (const s of frameStringers(d.w, d.h, f)) {
+        const seat: [number, number] = [s.u - s.nu * (f.stringerT / 2), s.v - s.nv * (f.stringerT / 2)];
+        expect(pointInside(seat, p.outline)).toBe(false);
+      }
+      // Wider than the inner width (tabs into the walls) only inside the band
+      const inner = getFuseInnerWidth(cfg, x) / 2 + 0.5;
+      for (const [u, v] of p.outline) if (Math.abs(u) > inner && Math.abs(u) < d.w / 2 - 0.5) {
+        const inCap = v > band.top - d.zc - 0.5 || v < band.bot - d.zc + 0.5;
+        expect(inCap || (v > band.bot - d.zc && v < band.top - d.zc)).toBe(true);
+      }
+    }
+  });
+
+  it('runs the side wall on to the tail as the band only', () => {
+    const side = parts.find((p) => p.id === 'fuse_side')!;
+    const vs = side.outline.map(([, v]) => v);
+    const us = side.outline.map(([u]) => u);
+    const tailU = Math.max(...us);
+    const xTail = getFormerStationsX(cfg).at(-1)!;
+    expect(tailU).toBeGreaterThan(getSideWallU(cfg, getFuseFrameStartX(cfg) + 50)!);
+    // At the tail end the wall is no taller than the band
+    const atTail = side.outline.filter(([u]) => u > tailU - 1).map(([, v]) => v);
+    const band = frameBandAt(cfg, xTail, f);
+    expect(Math.max(...atTail)).toBeLessThanOrEqual(band.top + 1);
+    expect(Math.min(...atTail)).toBeGreaterThanOrEqual(band.bot - 1);
+    expect(Math.max(...vs) - Math.min(...vs)).toBeGreaterThan(0);
   });
 });

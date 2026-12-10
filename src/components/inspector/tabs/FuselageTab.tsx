@@ -5,6 +5,7 @@ import { getAutoMotorBoxMm, getCessnaStations, getTailTaperSide, isCessnaKit, se
 import { isTaillessWing } from '../../../store/presets';
 import type {
   Cowl3DConfig,
+  FuseFrameConfig,
   MotorPresetId,
   Nacelle3DConfig,
   NacelleFirewallStyle,
@@ -15,6 +16,7 @@ import type {
   PropulsionMode,
 } from '../../../core/types';
 import { SliderControl } from '../controls';
+import { DEFAULT_FUSE_FRAME } from '../../../core/geometry/fuseFrame';
 import { getBuildStyle } from '../../../core/buildStyle';
 import { getLandingGear } from '../../../core/parts/structuralParts';
 import { getTwinNacelle } from '../../../core/parts/nacelle';
@@ -125,6 +127,67 @@ export const FuselageTab: React.FC = () => {
             <SliderControl label="Stringer" value={deck.stringerMm} min={3} max={8} step={1} unit=" mm" onChange={(v) => updateConfig({ turtleDeck: { ...deck, stringerMm: v } })} />
           </>
         )}
+        {getBuildStyle(cfg) === 'builtup' && cfg.planeType === 'cessna172_chamfer' && (() => {
+          const fr = cfg.fuseFrame ?? { ...DEFAULT_FUSE_FRAME, enabled: false };
+          const patchFrame = (patch: Partial<FuseFrameConfig>) => updateConfig({ fuseFrame: { ...fr, ...patch } });
+          const corner = (which: 'top' | 'bot', label: string) => {
+            const style = which === 'top' ? fr.topStyle : fr.botStyle;
+            const size = which === 'top' ? fr.topSize : fr.botSize;
+            return (
+              <>
+                <div className="select-row">
+                  <label>Sudut {label}</label>
+                  <div className="pill-group" style={{ width: 190 }}>
+                    {(
+                      [
+                        ['square', 'Kotak'],
+                        ['chamfer', 'Serong'],
+                        ['round', 'Bulat'],
+                      ] as const
+                    ).map(([val, lbl]) => (
+                      <button
+                        key={val}
+                        className={`pill-btn ${style === val ? 'active' : ''}`}
+                        onClick={() => patchFrame(which === 'top' ? { topStyle: val } : { botStyle: val })}
+                      >
+                        {lbl}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <SliderControl
+                  label={`Ukuran Sudut ${label}`}
+                  value={Math.round(size * 100)}
+                  min={15}
+                  max={90}
+                  step={5}
+                  unit=" %"
+                  onChange={(v) => patchFrame(which === 'top' ? { topSize: v / 100 } : { botSize: v / 100 })}
+                />
+              </>
+            );
+          };
+          return (
+            <div style={{ marginTop: 6 }}>
+              <label
+                style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, cursor: 'pointer' }}
+                title="Ekor dibangun dari former berbentuk penampang penuh, dinding ply hanya di pita tengah, stringer ply di takikan atas & bawah"
+              >
+                <input type="checkbox" checked={fr.enabled} onChange={(e) => patchFrame({ enabled: e.target.checked })} style={{ accentColor: '#e47e25' }} />
+                Ekor Rangka (former + stringer)
+              </label>
+              {fr.enabled && (
+                <div style={{ borderLeft: '2px solid var(--accent)', paddingLeft: 8, margin: '6px 0 8px 4px' }}>
+                  <div style={{ fontSize: 10.5, color: 'var(--text-muted)', margin: '2px 0 6px' }}>
+                    Dinding hanya di pita tengah; atas & bawah dibentuk former + 6 stringer ply {fr.stringerT}×{fr.stringerW} mm. Ukuran sudut = % dari setengah tinggi/lebar badan.
+                  </div>
+                  {corner('top', 'Atas')}
+                  {corner('bot', 'Bawah')}
+                </div>
+              )}
+            </div>
+          );
+        })()}
         {getBuildStyle(cfg) === 'builtup' && cfg.fuseShape === 'box' && cfg.hasTail && (() => {
           const sp = cfg.fuseSideSplit;
           const patchSplit = (patch: Partial<NonNullable<typeof cfg.fuseSideSplit>>) =>

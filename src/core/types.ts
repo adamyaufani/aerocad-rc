@@ -158,6 +158,25 @@ export interface TurtleDeckConfig {
   stringerMm: number;
 }
 
+/** Corner shape of a frame-fuselage former above / below the side-wall band. */
+export type FrameCornerStyle = 'square' | 'chamfer' | 'round';
+
+/**
+ * Built-up frame fuselage (box + chamfer combined): formers carry the cross-section, a ply side wall
+ * covers only the middle band of each side, and ply stringers in open notches shape the top and bottom.
+ */
+export interface FuseFrameConfig {
+  enabled: boolean;
+  topStyle: FrameCornerStyle;
+  /** Top corner size as a fraction of the smaller half-dimension of the section (0.15–0.9). */
+  topSize: number;
+  botStyle: FrameCornerStyle;
+  botSize: number;
+  /** Stringer width along the surface × thickness into the former (mm). */
+  stringerW: number;
+  stringerT: number;
+}
+
 export interface ElectronicsConfig {
   aileronServos: {
     enabled: boolean;
@@ -454,6 +473,8 @@ export interface PlaneConfig {
    * Absent = none.
    */
   turtleDeck?: TurtleDeckConfig;
+  /** Built-up frame fuselage: shaped formers + side-wall band + stringers (see FuseFrameConfig). */
+  fuseFrame?: FuseFrameConfig;
   /** Tricycle landing gear (nose wheel + swept main gear) instead of taildragger. */
   tricycleGear?: boolean;
 

@@ -11,6 +11,8 @@ import { getWingPin } from './wing';
 import { getTailMountPlan } from './tail';
 import { getSteeringServoPlan } from './hardpoints';
 import { buildTurtleDeckStringers } from './fuseDeck';
+import { buildFrameStringers } from './fuseFrameParts';
+import { getFuseFrame } from '../geometry/fuseFrame';
 import { getTailFrame } from '../geometry/tailPlanform';
 import { ribMatrix, stationFrame } from './frames';
 import { vAt } from './polygon';
@@ -231,7 +233,8 @@ export function buildStickParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): 
     }
   }
 
-  const s = getLongeronSize(cfg);
+  // Frame fuselage: stringers replace the tail longerons
+  const s = getFuseFrame(cfg) ? null : getLongeronSize(cfg);
   if (s) {
     const podLen = getFuselagePodLength(cfg);
     const allStations = getFormerStationsX(cfg).map((x) => Math.min(Math.max(x, 0.5), podLen - 0.5));
@@ -267,6 +270,8 @@ export function buildStickParts(cfg: PlaneConfig, opts: PartBuildOptions = {}): 
   if (strut) sticks.push(strut);
   const pin = wingPinStick(cfg);
   if (pin) sticks.push(pin);
+  const frameStringers = buildFrameStringers(cfg);
+  if (frameStringers) sticks.push(frameStringers);
   const deck = buildTurtleDeckStringers(cfg);
   if (deck) sticks.push(deck);
   const joiner = elevatorJoinerStick(cfg);

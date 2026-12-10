@@ -1,0 +1,126 @@
+import type { FrameCornerStyle, FuseFrameConfig, PlaneConfig } from '../types';
+import { getBuildStyle } from '../buildStyle';
+import { getCessnaStations, getFuseDimsAtX } from './fuselageShape';
+
+/**
+ * Built-up frame fuselage (box + chamfer combined). Each former carries the full cross-section: a
+ * middle band with straight sides, covered outside by a ply side-wall strip (the band only, not the
+ * full body height), and top / bottom caps whose corners are square, chamfered or rounded. Ply stringers
+ * sit in open notches round the caps (centre line + one per corner) and shape the covering there.
+ *
+ * Section frame: u = across (+u = +Z), v = up, centred on the body centre line (zc).
+ */
+
+export const DEFAULT_FUSE_FRAME: FuseFrameConfig = {
+  enabled: true,
+  topStyle: 'round',
+  topSize: 0.5,
+  botStyle: 'round',
+  botSize: 0.5,
+  stringerW: 5,
+  stringerT: 3,
+};
+
+/** Points per corner of the section (fixed, so skin stations loft point to point). */
+const CORNER_PTS = 7;
+
+/** Active frame-fuselage config, or null. First model: the chamfered Cessna 172 (its tail cone). */
+export function getFuseFrame(cfg: PlaneConfig): FuseFrameConfig | null {
+  const f = cfg.fuseFrame;
+  if (!f?.enabled || getBuildStyle(cfg) !== 'builtup' || cfg.planeType !== 'cessna172_chamfer') return null;
+  const clampSize = (s: number) => Math.min(0.9, Math.max(0.15, s));
+  return {
+    ...DEFAULT_FUSE_FRAME,
+    ...f,
+    topSize: clampSize(f.topSize ?? DEFAULT_FUSE_FRAME.topSize),
+    botSize: clampSize(f.botSize ?? DEFAULT_FUSE_FRAME.botSize),
+  };
+}
+
+/** World X where the frame construction starts (behind the Cessna cabin); stations past it use it. */
+export function getFuseFrameStartX(cfg: PlaneConfig): number {
+  return cfg.fuseProfile === 'cessna_cabin' ? getCessnaStations(cfg).rearStepEnd : -Infinity;
+}
+
+/** True when station x is built as a frame section. */
+export function isFrameStation(cfg: PlaneConfig, x: number): boolean {
+  return !!getFuseFrame(cfg) && x > getFuseFrameStartX(cfg) + 1;
+}
+
+/** Corner sizes (mm) of the top and bottom caps for a w × h section. */
+export function frameCornerSizes(w: number, h: number, f: FuseFrameConfig): { cT: number; cB: number } {
+  const m = Math.min(w, h) / 2;
+  let cT = f.topSize * m;
+  let cB = f.botSize * m;
+  // Leave at least a little straight band between the caps
+  const over = cT + cB - (h - 4);
+  if (over > 0) {
+    cT -= over / 2;
+    cB -= over / 2;
+  }
+  return { cT: Math.max(0.5, cT), cB: Math.max(0.5, cB) };
+}
+
+/** Top-right corner from the top edge (t = 0) to the side (t = 1), corner at the origin of (hw, hh). */
+function cornerPoint(style: FrameCornerStyle, c: number, t: number): [number, number] {
+  if (style === 'round') {
+    const a = (Math.PI / 2) * (1 - t);
+    return [-c + c * Math.cos(a), -c + c * Math.sin(a)];
+  }
+  if (style === 'chamfer') return [-c + c * t, -c * t];
+  return t < 0.5 ? [-c + 2 * c * t, 0] : [0, -c * (2 * t - 1)];
+}
+
+/**
+ * Frame cross-section (outer skin line), clockwise in (u, v) from the top-left corner's end on the top
+ * edge, always 4 × CORNER_PTS points.
+ */
+export function frameSection(w: number, h: number, vc: number, f: FuseFrameConfig): [number, number][] {
+  const hw = w / 2;
+  const hh = h / 2;
+  const { cT, cB } = frameCornerSizes(w, h, f);
+  const corner = (sx: number, sy: number): [number, number][] => {
+    const top = sy > 0;
+    const style = top ? f.topStyle : f.botStyle;
+    const c = Math.min(top ? cT : cB, hw - 0.5);
+    const pts = Array.from({ length: CORNER_PTS }, (_, k): [number, number] => {
+      const [a, b] = cornerPoint(style, c, k / (CORNER_PTS - 1));
+      return [sx * (hw + a), vc + sy * (hh + b)];
+    });
+    return sx * sy < 0 ? pts.reverse() : pts;
+  };
+  const tl = corner(-1, 1);
+  return [tl[tl.length - 1], ...corner(1, 1), ...corner(1, -1), ...corner(-1, -1), ...tl.slice(0, -1)];
+}
+
+/** The side-wall band at station x (world Y of its top and bottom edge). */
+export function frameBandAt(cfg: PlaneConfig, x: number, f: FuseFrameConfig): { top: number; bot: number } {
+  const d = getFuseDimsAtX(cfg, x);
+  const { cT, cB } = frameCornerSizes(d.w, d.h, f);
+  return { top: d.zc + d.h / 2 - cT, bot: d.zc - d.h / 2 + cB };
+}
+
+/** Stringer stations on a w × h section: point on the skin line and its outward unit normal. */
+export interface FrameStringer {
+  u: number;
+  v: number;
+  nu: number;
+  nv: number;
+}
+
+/** Six stringers: top centre, the two top corners, bottom centre and the two bottom corners. */
+export function frameStringers(w: number, h: number, f: FuseFrameConfig): FrameStringer[] {
+  const hw = w / 2;
+  const hh = h / 2;
+  const { cT, cB } = frameCornerSizes(w, h, f);
+  const out: FrameStringer[] = [];
+  for (const sy of [1, -1]) {
+    const style = sy > 0 ? f.topStyle : f.botStyle;
+    const c = Math.min(sy > 0 ? cT : cB, hw - 0.5);
+    const [a, b] = cornerPoint(style, c, 0.5);
+    const r = Math.SQRT1_2;
+    out.push({ u: 0, v: sy * hh, nu: 0, nv: sy });
+    for (const sx of [-1, 1]) out.push({ u: sx * (hw + a), v: sy * (hh + b), nu: sx * r, nv: sy * r });
+  }
+  return out;
+}

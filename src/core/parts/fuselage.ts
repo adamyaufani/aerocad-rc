@@ -5,6 +5,8 @@ import { getMaterial } from '../materials/materials';
 import { computeBatteryMetrics } from '../aero/battery';
 import { cessnaV2PostCentreX, isV2BoxKit, getCessnaStations, getFormerStationsX, getFuseDimsAtX, getCessnaDeckY, getFuselagePodLength, getFuselageStartX, getFirewallLayers, getFirewallX, getMotorBayLen, getMotorBoxLen, getThrustLineY, getSideWallTopY, isCessnaKit } from '../geometry/fuselageShape';
 import { getFormerPoly2D, getWingStation3D } from '../geometry/stations';
+import { getFuseFrame, isFrameStation } from '../geometry/fuseFrame';
+import { buildFrameFormer } from './fuseFrameParts';
 import { getTubeLock, getWingJoinTube } from '../geometry/joinTube';
 import { getMotorSize } from '../hardware/componentSizes';
 import { getLongeronCentres, getLongeronSize, notchedBoxOutline } from './builtupStock';
@@ -76,6 +78,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   const cessnaKit = isCessnaKit(cfg);
   const cessna = cfg.fuseProfile === 'cessna_cabin' ? getCessnaStations(cfg) : null;
   const deck = getTurtleDeckPlan(cfg);
+  const fuseFrame = getFuseFrame(cfg);
   const tailClearance = getTailHornClearance(cfg, longeron ?? 0);
   for (let i = 0; i < n; i++) {
     const isFirewall = i === fwIdx;
@@ -105,11 +108,15 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     const formerShape =
       cfg.planeType === 'cessna172_chamfer' && x <= (cessna?.rearStepEnd ?? Infinity) + 1 ? 'box' : cfg.fuseShape;
     let outline = getFormerPoly2D(fw, dims.h, 0, formerShape).map(([pz, py]) => [pz, py] as Vec2);
+    // Frame fuselage (box + chamfer combined): the former carries the whole section, stringer notches
+    // round its caps, the side walls cover its middle band
+    const frameSt = fuseFrame && !isFirewall && isFrameStation(cfg, x) ? buildFrameFormer(dims.w, dims.h, fw, fuseFrame, i === n - 1) : null;
+    if (frameSt) outline = frameSt.outline;
     if (lowTop !== null) outline = cleanLoop(clipV(outline, -Infinity, lowTop - dims.zc));
     // Cessna kit: the low side wall stops below the deck line; above it the former widens to the full
     // body width (balsa sheeting lands on it), so it stands at the real nose / cabin height
     const wallTopV = getSideWallTopY(cfg, x) - dims.zc;
-    if (cessnaKit && sideT && wallTopV < dims.h / 2 - 2) {
+    if (cessnaKit && sideT && !frameSt && wallTopV < dims.h / 2 - 2) {
       outline = unionPolygons(outline, [
         [
           [-dims.w / 2, wallTopV],
@@ -125,7 +132,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     }
     const holes: PartHole[] = [];
     const hasLongeron =
-      longeron && (cfg.planeType !== 'cessna172_chamfer' || x > (cessna?.rearStepEnd ?? -Infinity) + 1);
+      !frameSt && longeron && (cfg.planeType !== 'cessna172_chamfer' || x > (cessna?.rearStepEnd ?? -Infinity) + 1);
     if (hasLongeron) {
       if (formerShape === 'box') outline = notchedBoxOutline(fw, dims.h, longeron);
       else
@@ -199,7 +206,9 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
         .filter((pc2) => pc2.length >= 3 && polyAreaCentroid(pc2).area > 60)
         .map((pc2) => polyHole(pc2, 'LIGHTENING_HOLES'));
     };
-    if (isFirewall && box) {
+    if (frameSt) {
+      holes.push(...frameSt.holes);
+    } else if (isFirewall && box) {
       // Motor box keys into the firewall: four tab slots, and inside the box a big opening for the motor
       // leads that is also the cooling-air inlet to the ESC (air enters the box through its side vents)
       const dy = box.yc - dims.zc;
@@ -399,7 +408,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     // of the wing (checked across the former's thickness). End formers sit flush with the sheet ends;
     // a motor-box firewall still keys in, its tabs sitting in open notches at the walls' front edge (the v2
     // laminated firewall stands inside the walls, which run on round the motor).
-    const hasSideAtX = sideT && (cfg.planeType !== 'cessna172_chamfer' || x <= (cessna?.rearStepEnd ?? Infinity) + 1);
+    const hasSideAtX = sideT && (cfg.planeType !== 'cessna172_chamfer' || !!fuseFrame || x <= (cessna?.rearStepEnd ?? Infinity) + 1);
     if (hasSideAtX && (i > 0 || (isFirewall && (box || layers > 1))) && i < n - 1) {
       let wLow = Infinity;
       let wHigh = -Infinity;
@@ -416,6 +425,11 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
         const ys = pc.outline.map((p) => p[1]);
         let lo = Math.max(-edge, Math.min(...ys) + 1);
         let hi = Math.min(edge, Math.max(...ys) - 1);
+        // Frame former: tabs only in the band, where the side wall is
+        if (frameSt) {
+          lo = Math.max(lo, frameSt.bandBot + 2);
+          hi = Math.min(hi, frameSt.bandTop - 2);
+        }
         if (wLow < wHigh) {
           if (pc.top) lo = Math.max(lo, wHigh + 1.5);
           else hi = Math.min(hi, wLow - 1.5);
