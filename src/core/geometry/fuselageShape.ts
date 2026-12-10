@@ -200,7 +200,9 @@ function baseFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; z
     const { wingStart, cowlEnd, cabinEnd, rearStepEnd, cowlTop } = getCessnaStations(cfg);
     const cabinTop = H * 0.50;
     const spineTop = H * 0.16;     // dorsal spine behind the rear-window drop
-    const tailTop = H * 0.10;
+    // Cessna copies: the tail cone tapers to a point lower down, as on the full size (the level line above it
+    // is the dorsal fin, not the body)
+    const tailTop = getV2RearGlassKnee(cfg) ? H * V2_SPINE_TAIL_FRAC : H * 0.10;
     const tailMinH = H * Math.max(tTaper * 0.95, 0.22);
     const tailBot = tailTop - tailMinH;
 
@@ -275,10 +277,6 @@ function baseFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; z
         // Straight drop from the back of the cabin roof to the spine (simple to cut and sheet)
         const t = Math.min(1, Math.max(0, (x - cabinEnd) / Math.max(rearStepEnd - cabinEnd, 1)));
         yTop = cabinTop + (spineTop - cabinTop) * t;
-      } else if (rearGlass) {
-        // Cessna copies, after the full size: the dorsal line behind the rear glass runs nearly level, rising
-        // a little toward the fin (the bottom still sweeps up, so the tail cone stays deep)
-        yTop = spineTopUsed + (H * V2_SPINE_TAIL_FRAC - spineTopUsed) * ((x - rearStepEnd) / Math.max(xEnd - rearStepEnd, 1));
       } else {
         yTop = spineTopUsed + tailSlope * (x - rearStepEnd);
       }
@@ -496,8 +494,8 @@ export const V2_B_POST_MM = 15;
 /** Cessna copies: spine height behind the rear glass (at F5), fraction of the body height (was 0.16). */
 const V2_SPINE_TOP_FRAC = 0.24;
 /** Cessna copies: the rear glass's knee, root-chord fraction behind the cabin end, and its rise over the spine. */
-/** Cessna copies: body top at the tail post (fraction of the body height), the spine rising gently to it. */
-const V2_SPINE_TAIL_FRAC = 0.28;
+/** Cessna copies: body top at the tail post (fraction of the body height); the spine tapers down to it. */
+const V2_SPINE_TAIL_FRAC = 0.02;
 const V2_GLASS_KNEE_FRAC = 0.27;
 const V2_GLASS_KNEE_RISE_FRAC = 0.05;
 
