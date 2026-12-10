@@ -390,7 +390,12 @@ export function getFormerStationsX(cfg: PlaneConfig): number[] {
   const x0 = getFirewallX(cfg);
   // v2: the cabin-front former stands in the front window post (the windshield's rear edge), not at the LE
   const xCabinFront = cabinBack !== null ? cessnaV2PostCentreX(cfg) : wingStart;
-  const anchors = [x0, ...(cowlEnd > x0 + 20 ? [cowlEnd] : []), xCabinFront, cabinEnd, ...(cabinBack !== null ? [cabinBack] : []), rearStepEnd, podLen]
+  // Frame body with a tail box (chamfered Cessna): no low former at cabinBack (the tail servo tray keys into
+  // the walls on its own), and the cabin keeps its formers so the battery door bay stays whole: the budget
+  // only fills the frame between the cabin and the tail box
+  const tailMod = getTailModuleStations(cfg);
+  const lowFormer = cabinBack !== null && !tailMod;
+  const anchors = [x0, ...(cowlEnd > x0 + 20 ? [cowlEnd] : []), xCabinFront, cabinEnd, ...(lowFormer ? [cabinBack!] : []), rearStepEnd, podLen]
     .filter((x) => x >= 0 && x <= podLen)
     .sort((a, b) => a - b);
 
@@ -398,15 +403,16 @@ export function getFormerStationsX(cfg: PlaneConfig): number[] {
   // behind the rear window comes on top of the budget, so the tail keeps its formers (truss posts).
   // Frame body with a tail box: the tail module's formers are set by the tail, the budget only fills
   // the gaps ahead of the box
-  const tailMod = getTailModuleStations(cfg);
   const pts = tailMod ? [...anchors.filter((x) => x < tailMod[0] - 30), ...tailMod] : [...anchors];
   const fillEnd = tailMod ? tailMod[0] + 1 : Infinity;
-  const budget = n + (cabinBack !== null ? 1 : 0);
+  const fillStart = tailMod ? rearStepEnd - 1 : -Infinity;
+  const budget = n + (lowFormer ? 1 : 0);
   while (pts.length < budget) {
     let bestIdx = 0;
     let bestGap = -1;
     for (let i = 0; i < pts.length - 1; i++) {
       if (pts[i + 1] > fillEnd) break;
+      if (pts[i] < fillStart) continue;
       const gap = pts[i + 1] - pts[i];
       if (gap > bestGap) {
         bestGap = gap;

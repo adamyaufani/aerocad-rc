@@ -78,7 +78,8 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             mulai 0 di F4 (getFrameTopStartX = cabinEnd, TE sayap) dan penuh di F6 (frameRampAt/frameAtX, hasFrameTop), jadi F6
                             sudah penampang rangka penuh dan ekor menyambung mulus; ekor box ply 3 mm (tailBox, default on;
                             getFrameTailBox): modul ekor dengan stasiun sendiri (getTailModuleStations: depan box 22 mm di depan LE stab, tail post;
-                            jumlah former hanya membagi bagian di depan box, bay di depan box ≤ 150 mm; kaki depan sirip menumpang stringer
+                            jumlah former hanya membagi rangka F(rearStepEnd) → depan box, kabin tetap (pintu baterai utuh), tanpa former rendah
+                            di cabinBack, bay di depan box ≤ 150 mm; kaki depan sirip menumpang stringer
                             tengah atas) depan box → ujung = wall ekor sendiri (fuse_side(_r)_tailbox, potongan wall di belakang seam dovetail
                             di depan box, bukaan peringan per bay kecuali bay belakang) + plat atas/bawah (buildTailBoxPlates, slot tab sirip), former
                             box polos (buildTailBoxFormer), stab lewat slot wall ekor; pita side wall lurus sampai former depan box (former kotak, sudut rangka penuh sampai
