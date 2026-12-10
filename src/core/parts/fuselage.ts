@@ -5,8 +5,8 @@ import { getMaterial } from '../materials/materials';
 import { computeBatteryMetrics } from '../aero/battery';
 import { cessnaV2PostCentreX, isV2BoxKit, getCessnaStations, getFormerStationsX, getFuseDimsAtX, getCessnaDeckY, getFuselagePodLength, getFuselageStartX, getFirewallLayers, getFirewallX, getMotorBayLen, getMotorBoxLen, getThrustLineY, getSideWallTopY, isCessnaKit } from '../geometry/fuselageShape';
 import { getFormerPoly2D, getWingStation3D } from '../geometry/stations';
-import { frameAtX, getFuseFrame, hasFrameTop, isFrameStation } from '../geometry/fuseFrame';
-import { applyFrameCaps, buildFrameFormer, buildFrameTailCovers } from './fuseFrameParts';
+import { frameAtX, getFrameTailBox, getFuseFrame, hasFrameTop, isFrameStation, isTailBoxStation } from '../geometry/fuseFrame';
+import { applyFrameCaps, buildFrameFormer, buildTailBoxFormer, buildTailBoxPlates } from './fuseFrameParts';
 import { getTubeLock, getWingJoinTube } from '../geometry/joinTube';
 import { getMotorSize } from '../hardware/componentSizes';
 import { getLongeronCentres, getLongeronSize, notchedBoxOutline } from './builtupStock';
@@ -110,7 +110,14 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
     let outline = getFormerPoly2D(fw, dims.h, 0, formerShape).map(([pz, py]) => [pz, py] as Vec2);
     // Frame fuselage (box + chamfer combined): the former carries the whole section, stringer notches
     // round its caps, the side walls cover its middle band
-    const frameSt = fuseFrame && !isFirewall && isFrameStation(cfg, x) ? buildFrameFormer(dims.w, dims.h, fw, frameAtX(cfg, x, fuseFrame)) : null;
+    // Inside the ply tail box (behind F8) a plain box former between its walls and plates
+    const tailBox = getFrameTailBox(cfg);
+    const frameSt =
+      fuseFrame && !isFirewall && isFrameStation(cfg, x)
+        ? tailBox && isTailBoxStation(cfg, x)
+          ? buildTailBoxFormer(dims.h, fw, tailBox.t)
+          : buildFrameFormer(dims.w, dims.h, fw, frameAtX(cfg, x, fuseFrame))
+        : null;
     if (frameSt) outline = frameSt.outline;
     // Ahead of the frame tail the box former gets the rounded bottom cap (from the firewall) and, behind the
     // wing (F4 to F6), the top caps growing to full size
@@ -521,7 +528,7 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
       for (const u of tray.tabU) sideSlots.push({ x: tray.x0 + u, t: tray.tabLen, yc: tray.yMid, h: tray.t });
   }
   // The stab slides through a slot in each side wall (from its leading edge at the wall to the cut-back)
-  if (tailMount && sideT && cfg.planeType !== 'cessna172_chamfer') {
+  if (tailMount && sideT && (cfg.planeType !== 'cessna172_chamfer' || getFrameTailBox(cfg))) {
     const sb = tailMount.stab;
     const zw = getFuseDimsAtX(cfg, sb.x0).w / 2;
     const st = stabStation(getTailFrame(cfg), Math.min(1, zw / Math.max(cfg.hStabSpan / 2, 1)));
@@ -546,17 +553,9 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   const sides = buildFuseSides(cfg, foil, sideSlots, [...stations, ...lowStations], longeron ?? 0, bands);
   parts.push(...sides);
   if (sides.length) parts.push(...buildTailSheets(cfg, tailMount?.finTabs ?? [], tailMount?.tabLen ?? 0, tailMount?.tS ?? 0));
-  // Frame body: ply covers over the tail's top and bottom caps; the stab passes through the top one's sides
-  if (sides.length && fuseFrame) {
-    let stab: { y: number; half: number; xa: number; xb: number } | null = null;
-    if (tailMount) {
-      const sb = tailMount.stab;
-      const zw = getFuseDimsAtX(cfg, sb.x0).w / 2;
-      const st = stabStation(getTailFrame(cfg), Math.min(1, zw / Math.max(cfg.hStabSpan / 2, 1)));
-      stab = { y: sb.y, half: sb.half, xa: st.xLE - 1, xb: sb.x1 + 1 };
-    }
-    parts.push(...buildFrameTailCovers(cfg, { finTabs: tailMount?.finTabs ?? [], tabLen: tailMount?.tabLen ?? 0, finT: tailMount?.tS ?? 0, stab }));
-  }
+  // Frame body: top and bottom plates of the ply tail box (its side walls come out of the wall split on F8)
+  if (sides.length && fuseFrame) parts.push(...buildTailBoxPlates(cfg, { tabs: tailMount?.finTabs ?? [], tabLen: tailMount?.tabLen ?? 0, finT: tailMount?.tS ?? 0 }));
+
   if (box) parts.push(...buildMotorBox(cfg, box));
   parts.push(...buildSparBox(cfg), ...buildJoinTubeBox(cfg));
   parts.push(...buildFuseKeels(cfg, stations), ...buildPodSheets(cfg));

@@ -1,9 +1,7 @@
 import type { FrameCornerStyle, FuseFrameConfig, PlaneConfig } from '../types';
 import { getBuildStyle } from '../buildStyle';
 import { getCessnaStations, getFormerStationsX, getFuseDimsAtX, getFuselagePodLength } from './fuselageShape';
-import { getTailFrame } from './tailPlanform';
 import { getMaterial } from '../materials/materials';
-import { SLOT_CLEARANCE_MM } from '../parts/types';
 
 /**
  * Built-up frame fuselage (box + chamfer combined). Each former carries the full cross-section: a
@@ -22,7 +20,7 @@ export const DEFAULT_FUSE_FRAME: FuseFrameConfig = {
   botSize: 0.5,
   stringerW: 5,
   stringerT: 3,
-  tailCover: true,
+  tailBox: true,
 };
 
 /** Points per corner of the section (fixed, so skin stations loft point to point). */
@@ -76,10 +74,21 @@ export function frameRampAt(cfg: PlaneConfig, x: number): number {
   return Math.min(1, Math.max(0, (x - x0) / Math.max(x1 - x0, 1)));
 }
 
-/** The frame config at station x: top caps scaled by the ramp behind the cabin, bottom caps full size. */
+/**
+ * The frame config at station x: top caps scaled by the ramp behind the cabin, bottom caps full size; with
+ * a tail box both shrink from F7 to the box's sanded corner radius (the ply thickness) at F8 and stay so.
+ */
 export function frameAtX(cfg: PlaneConfig, x: number, f: FuseFrameConfig): FuseFrameConfig {
   const k = frameRampAt(cfg, x);
-  return k >= 1 ? f : { ...f, topSize: f.topSize * k };
+  let out = k >= 1 ? f : { ...f, topSize: f.topSize * k };
+  const box = getFrameTailBox(cfg);
+  if (box && x > box.xPrev) {
+    const d = getFuseDimsAtX(cfg, x);
+    const small = Math.min(1, box.t / Math.max(Math.min(d.w, d.h) / 2, 1));
+    const s = Math.min(1, (x - box.xPrev) / Math.max(box.x0 - box.xPrev, 1));
+    out = { ...out, topSize: out.topSize + (small - out.topSize) * s, botSize: out.botSize + (small - out.botSize) * s };
+  }
+  return out;
 }
 
 /** Stringer indices in frameStringers order: top centre + top corners, bottom centre + bottom corners. */
@@ -164,41 +173,33 @@ export function frameStringers(w: number, h: number, f: FuseFrameConfig): FrameS
   return out;
 }
 
-/** Ply of the tail covers. */
-export const FRAME_COVER_MATERIAL = 'plywood_1_5mm' as const;
+/** Ply of the tail box. */
+export const FRAME_TAIL_BOX_MATERIAL = 'plywood_3mm' as const;
+
+const tailBoxCache = new WeakMap<PlaneConfig, { x0: number; xPrev: number; x1: number; t: number } | null>();
 
 /**
- * Tail covers of the frame body: ply sheets bent over the top and bottom caps (from the side walls' top /
- * bottom edge round the corners) from the second frame former behind the cabin (F8) to the tail post, for
- * a stiff tail where the stab and fin bear. Null when off or without such a former.
+ * Tail box of the frame body: from the second frame former behind the cabin (F8) to the tail post the
+ * tail is a ply box (own side walls joined to the main walls with a dovetail seam on F8, top and bottom
+ * plates); its corners are sanded round. The frame caps shrink from full size at F7 to the sanding radius
+ * (the ply thickness) at F8 so the stringers run out onto the box corners. Null when off.
  */
-export function getFrameTailCover(cfg: PlaneConfig): { x0: number; x1: number; t: number } | null {
+export function getFrameTailBox(cfg: PlaneConfig): { x0: number; xPrev: number; x1: number; t: number } | null {
+  if (tailBoxCache.has(cfg)) return tailBoxCache.get(cfg)!;
+  let res: { x0: number; xPrev: number; x1: number; t: number } | null = null;
   const f = getFuseFrame(cfg);
-  if (!f || f.tailCover === false) return null;
-  const behind = getFormerStationsX(cfg).filter((s) => s > getFuseFrameStartX(cfg) + 1);
-  const x0 = behind[1];
-  const x1 = getFuselagePodLength(cfg);
-  if (x0 == null || x1 - x0 < 30) return null;
-  return { x0, x1, t: getMaterial(FRAME_COVER_MATERIAL).thicknessMm };
+  if (f && f.tailBox !== false) {
+    const behind = getFormerStationsX(cfg).filter((s) => s > getFuseFrameStartX(cfg) + 1);
+    const [xPrev, x0] = [behind[0], behind[1]];
+    const x1 = getFuselagePodLength(cfg);
+    if (xPrev != null && x0 != null && x1 - x0 >= 30) res = { x0, xPrev, x1, t: getMaterial(FRAME_TAIL_BOX_MATERIAL).thicknessMm };
+  }
+  tailBoxCache.set(cfg, res);
+  return res;
 }
 
-/**
- * Under the tail cover the side walls stop just below the stab (it passes through the cover, not the
- * walls): the walls' top edge dips from 20 mm ahead of the stab's leading edge. Returns the cap (world Y)
- * for the wall top at x, or Infinity.
- */
-export function frameCoverWallTopCap(cfg: PlaneConfig, x: number): number {
-  const cov = getFrameTailCover(cfg);
-  const tf = getTailFrame(cfg);
-  if (!cov || !tf.hasStab) return Infinity;
-  const half = (getMaterial(cfg.materials.tail).thicknessMm + SLOT_CLEARANCE_MM) / 2;
-  const yCap = tf.hY - half - 3;
-  const xa = Math.max(cov.x0 + 5, tf.hX - 20);
-  const xb = Math.max(xa + 1, tf.hX - 5);
-  if (x <= xa) return Infinity;
-  if (x >= xb) return yCap;
-  // Blend down from the band's top edge (which is above yCap) over xa…xb
-  const top = frameBandAt(cfg, xa, getFuseFrame(cfg)!).top;
-  const s = (x - xa) / (xb - xa);
-  return Math.max(yCap, top + (yCap - top) * s);
+/** True when station x is inside the tail box (behind its front former F8). */
+export function isTailBoxStation(cfg: PlaneConfig, x: number): boolean {
+  const b = getFrameTailBox(cfg);
+  return !!b && x > b.x0 + 1;
 }

@@ -28,7 +28,7 @@ import { cleanLoop, holeInside, pointInside, polyAreaCentroid, polyHole, vAt } f
 import { buildVaBannerInBay, buildVaHolesInBay } from './vaMotif';
 import { PUZZLE_KEEP_HALF_MM, splitOutlineWithPuzzleJoints, type PuzzleSplitStation } from './puzzleSplit';
 import { resolvePartSpec } from './overrides';
-import { getFuseFrame } from '../geometry/fuseFrame';
+import { FRAME_TAIL_BOX_MATERIAL, getFrameTailBox, getFuseFrame } from '../geometry/fuseFrame';
 import { SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
 /**
@@ -530,6 +530,15 @@ export function buildFuseSides(
     if (tailStation !== null) splitStations.push(tailStation);
     splitStations.sort((a, b) => a.u - b.u);
   }
+  // Frame body with a ply tail box: the main wall ends on F8 and the box's own ply wall carries on to the
+  // tail post, joined by a dovetail seam centred on F8 (both pieces bite F8's tab)
+  const tailBox = getFrameTailBox(cfg);
+  const tailBoxU = tailBox ? dev.uAt(tailBox.x0) : null;
+  if (tailBoxU !== null && splitStations.every((st) => Math.abs(st.u - tailBoxU) > 30)) {
+    const fSlot = holes.find((h) => h.layer === 'FORMER_SLOT' && Math.abs(h.cx - tailBoxU) < 2);
+    splitStations.push({ u: tailBoxU, formerSlot: fSlot ? { vBot: fSlot.cy - fSlot.h / 2, vTop: fSlot.cy + fSlot.h / 2, w: fSlot.w } : undefined });
+    splitStations.sort((a, b) => a.u - b.u);
+  }
 
   // The openings differ per side only where the v2 battery door replaces the right cabin windows, so
   // they are cut by one function run per wall.
@@ -982,7 +991,55 @@ export function buildFuseSides(
         },
       ];
     }
-    const segs = splitOutlineWithPuzzleJoints(wallOutline, wallHoles, splitStations);
+    const allSegs = splitOutlineWithPuzzleJoints(wallOutline, wallHoles, splitStations);
+    // The ply tail box's wall: the piece behind F8
+    const boxSeg = tailBoxU !== null && allSegs.length >= 2 ? allSegs[allSegs.length - 1] : null;
+    const segs = boxSeg ? allSegs.slice(0, -1) : allSegs;
+    // Lighten the box wall: one rounded opening per bay between its formers, except the last bay (stab, fin,
+    // horn and the tail-surface hinges bear there), 8 mm of ply round it and clear of every slot
+    if (boxSeg && tailBox) {
+      const xs = [tailBox.x0, ...stations.map((st) => st.x).filter((x) => x > tailBox.x0 + 1 && x < tailBox.x1 - 1)];
+      for (let b = 0; b + 1 < xs.length; b++) {
+        // (clear of the dovetail teeth on F8)
+        const ua = dev.uAt(xs[b]) + (b === 0 ? PUZZLE_KEEP_HALF_MM + 2 : ts / 2 + 8);
+        const ub = dev.uAt(xs[b + 1]) - ts / 2 - 8;
+        if (ub - ua < 20) continue;
+        const [xa, xb] = [dev.xAt(ua), dev.xAt(ub)];
+        const loop: Vec2[] = [
+          [ua, getSideWallBotY(cfg, xa) + 8],
+          [ub, getSideWallBotY(cfg, xb) + 8],
+          [ub, getSideWallTopY(cfg, xb) - 8],
+          [ua, getSideWallTopY(cfg, xa) - 8],
+        ];
+        if (Math.min(loop[3][1] - loop[0][1], loop[2][1] - loop[1][1]) < 10) continue;
+        const r = roundCorners(loop, 5);
+        if (r.length < 3) continue;
+        const hole = polyHole(r, 'LIGHTENING_HOLES');
+        const clash = boxSeg.holes.some(
+          (h) => h.cx + h.w / 2 + 4 > hole.cx - hole.w / 2 && h.cx - h.w / 2 - 4 < hole.cx + hole.w / 2 && h.cy + h.h / 2 + 4 > hole.cy - hole.h / 2 && h.cy - h.h / 2 - 4 < hole.cy + hole.h / 2
+        );
+        if (!clash) boxSeg.holes.push(hole);
+      }
+    }
+    const boxWall: StructuralPart[] = boxSeg
+      ? [
+          {
+            id: `${id}_tailbox`,
+            label: `${label} (Ekor Box ply, F8 → ujung)`,
+            kind: 'fuse_side',
+            ...resolvePartSpec(cfg, `${id}_tailbox`, FRAME_TAIL_BOX_MATERIAL, getMaterial(FRAME_TAIL_BOX_MATERIAL).thicknessMm),
+            outline: boxSeg.outline,
+            holes: boxSeg.holes,
+            instances,
+            warp: (p, k) => wallWarp(p, sides[k]),
+          },
+        ]
+      : [];
+    if (segs.length === 1)
+      return [
+        { id, label, kind: 'fuse_side', material, thicknessMm: ts, outline: segs[0].outline, holes: segs[0].holes, instances, warp: (p, k) => wallWarp(p, sides[k]) },
+        ...boxWall,
+      ];
     const meta =
       segs.length >= 3
         ? [
@@ -994,7 +1051,8 @@ export function buildFuseSides(
             { suf: '_fwd', name: 'Depan & Kabin', isFront: true },
             { suf: '_aft', name: 'Ekor', isFront: false },
           ];
-    return segs.map((seg, idx) => {
+    return [
+      ...segs.map((seg, idx): StructuralPart => {
       const m = meta[Math.min(idx, meta.length - 1)];
       const segMat = m.isFront && splitCfg?.frontMaterial ? splitCfg.frontMaterial : material;
       const segSpec = resolvePartSpec(cfg, `${id}${m.suf}`, segMat, getMaterial(segMat).thicknessMm);
@@ -1008,7 +1066,9 @@ export function buildFuseSides(
         instances,
         warp: (p, k) => wallWarp(p, sides[k]),
       };
-    });
+      }),
+      ...boxWall,
+    ];
   };
 
   const splitForVa = cfg.lighteningMotif === 'va' && cfg.hasTail !== false;

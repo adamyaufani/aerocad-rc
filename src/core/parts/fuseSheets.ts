@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { getFrameTailCover } from '../geometry/fuseFrame';
 import type { PlaneConfig } from '../types';
 import { getCessnaStations, getFormerStationsX, getFuseDimsAtX, getFuselagePodLength, getFirewallX, getTurtleDeckSpan, isCessnaKit } from '../geometry/fuselageShape';
 import { getLandingGear } from './hardpoints';
@@ -52,14 +51,7 @@ export function getTailSheetPlan(cfg: PlaneConfig): { x0: number; x0Top: number;
 /** Outer surface of the tail sheet at x (world Y), or null outside it. */
 export function getTailSheetTopY(cfg: PlaneConfig, x: number): number | null {
   const sp = getTailSheetPlan(cfg);
-  if (!sp) {
-    // Frame body: the fin stands on the ply tail cover
-    const cov = getFrameTailCover(cfg);
-    if (!cov || x < cov.x0 || x > cov.x1) return null;
-    const d = getFuseDimsAtX(cfg, x);
-    return d.zc + d.h / 2 + cov.t;
-  }
-  if (x < sp.x0Top || x > sp.x1) return null;
+  if (!sp || x < sp.x0Top || x > sp.x1) return null;
   const d = getFuseDimsAtX(cfg, x);
   return d.zc + d.h / 2 + sheetSpec(cfg, 'fuse_top').thicknessMm;
 }

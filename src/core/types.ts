@@ -175,8 +175,8 @@ export interface FuseFrameConfig {
   /** Stringer width along the surface × thickness into the former (mm). */
   stringerW: number;
   stringerT: number;
-  /** Ply covers over the top and bottom caps from the second frame former behind the cabin (F8) to the tail post (default on). */
-  tailCover?: boolean;
+  /** Tail from the second frame former behind the cabin (F8) to the tail post built as a 3 mm ply box, corners sanded round (default on). */
+  tailBox?: boolean;
 }
 
 export interface ElectronicsConfig {

@@ -5,7 +5,7 @@ import { getMotorSize } from '../hardware/componentSizes';
 import { getFinRootLeX } from './tailPlanform';
 import { getMaterial } from '../materials/materials';
 import { getWingJoinTube } from './joinTube';
-import { frameBandAt, frameCoverWallTopCap, getFuseFrame, hasFrameTop } from './fuseFrame';
+import { frameBandAt, getFuseFrame, hasFrameTop } from './fuseFrame';
 
 function smoothstep(t: number): number {
   const c = Math.max(0, Math.min(1, t));
@@ -590,7 +590,7 @@ export function getSideWallTopY(cfg: PlaneConfig, x: number): number {
   const top = d.zc + d.h / 2;
   // Frame fuselage: the side wall covers only the middle band
   const frame = getFuseFrame(cfg);
-  if (frame && hasFrameTop(cfg, x)) return Math.min(frameBandAt(cfg, x, frame).top, frameCoverWallTopCap(cfg, x));
+  if (frame && hasFrameTop(cfg, x)) return frameBandAt(cfg, x, frame).top;
   if (!isCessnaKit(cfg)) return top;
   // Full height from just ahead of the wing root (R0 bears on the wall), low deck line ahead of it
   const xWing = (wingRootEnvelope(cfg)?.x0 ?? cfg.wingOffsetX) - 6;

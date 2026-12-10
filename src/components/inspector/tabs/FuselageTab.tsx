@@ -185,10 +185,10 @@ export const FuselageTab: React.FC = () => {
                   {corner('bot', 'Bawah')}
                   <label
                     style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, cursor: 'pointer', marginTop: 6 }}
-                    title="Ply 1,5 mm ditekuk menutup sudut atas & bawah dari F8 sampai ujung ekor (lebih kaku); stab lewat slot di sisi penutup atas, tab sirip lewat slot di tengahnya"
+                    title="Dari F8 sampai ujung ekor: box ply 3 mm (wall ekor sendiri, disambung dovetail di F8, plat atas & bawah), sudutnya diamplas membulat; stab lewat slot di wall ekor"
                   >
-                    <input type="checkbox" checked={fr.tailCover !== false} onChange={(e) => patchFrame({ tailCover: e.target.checked })} style={{ accentColor: '#e47e25' }} />
-                    Penutup ply ekor (F8 → ujung, slot stab)
+                    <input type="checkbox" checked={fr.tailBox !== false} onChange={(e) => patchFrame({ tailBox: e.target.checked })} style={{ accentColor: '#e47e25' }} />
+                    Ekor box ply 3 mm (F8 → ujung)
                   </label>
                 </div>
               )}
