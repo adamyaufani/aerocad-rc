@@ -9,7 +9,6 @@ import {
   getCessnaStations,
   getCessnaV2WindowXs,
   V2_B_POST_MM,
-  V2_C_PILLAR_MM,
   getFuseDimsAtX,
   getFuselagePodLength,
   getFuselageStartX,
@@ -147,8 +146,8 @@ function getV2CabinPlan(cfg: PlaneConfig, dev: ReturnType<typeof developSide>, r
   const uf1 = dev.uAt(wx.front1);
   const ur0 = uf1 + V2_B_POST_MM;
   const ur1 = dev.uAt(cs.cabinBack) - tF / 2 - 7;
-  const uC = wx.cPillar !== null && dev.uAt(wx.cPillar) > ur0 + 30 && dev.uAt(wx.cPillar) + V2_C_PILLAR_MM < ur1 - 20 ? dev.uAt(wx.cPillar) : null;
-  const sill = cfg.fuseHeight * 0.08;
+  // Cessna copies: the sill a little higher, as on the full size (Piper keeps its own)
+  const sill = cfg.fuseHeight * (cfg.planeType === 'piper_j3' ? 0.08 : 0.13);
   // Head: 4 mm under the root rib's lowest point over the windows (R0 glues to the wall above)
   const uTE = Math.max(...rootLoop.map(([u]) => u));
   const under = rootLoop.filter(([u]) => u >= uf0 && u <= Math.min(ur1, uTE)).map(([, v]) => v);
@@ -162,7 +161,6 @@ function getV2CabinPlan(cfg: PlaneConfig, dev: ReturnType<typeof developSide>, r
     uf1,
     ur0,
     ur1,
-    uC,
     sill,
     head,
     rootKeep: lipLoop(rootLoop, 4),
@@ -687,10 +685,7 @@ export function buildFuseSides(
           return [ur0 + (ur1 - ur0) * t, t <= 0.45 ? head : head - (head - tipV) * ((t - 0.45) / 0.55) ** 2];
         }),
       ];
-      // Cessna: an upright C pillar splits the teardrop into the rear side window and the rear glass that
-      // wraps round to it (as on the full size)
-      const rearPanes = v2Cabin.uC !== null ? subtractPolygonAll(tear, rectUV(v2Cabin.uC, v2Cabin.uC + V2_C_PILLAR_MM, -1e3, 1e3)) : [tear];
-      for (const w of clearOf([fitRect(uf0, uf1, sill, head), ...rearPanes], doorZone)) addWindow(w);
+      for (const w of clearOf([fitRect(uf0, uf1, sill, head), tear], doorZone)) addWindow(w);
       // Openings under the windows, split at any former they cross
       const lowTop = sill - V2_SILL_WEB_MM;
       const lowBot = -cfg.fuseHeight * 0.288;

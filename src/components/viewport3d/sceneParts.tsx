@@ -4,7 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import { Environment, Lightformer } from '@react-three/drei';
 import { usePlaneStore } from '../../store/usePlaneStore';
 import { getFuseDimsAtX } from '../../core/aero/weightAndBalance';
-import { V2_B_POST_MM, V2_C_PILLAR_MM, getCessnaStations, getCessnaV2WindowXs, getFuselagePodLength } from '../../core/geometry/fuselageShape';
+import { V2_B_POST_MM, getCessnaStations, getCessnaV2WindowXs, getFuselagePodLength } from '../../core/geometry/fuselageShape';
 import { getLandingGear } from '../../core/parts/structuralParts';
 import type { MotorSize } from '../../core/hardware/componentSizes';
 import { buildCanopyGeometry, buildPropellerGeometry, buildSpinnerGeometry } from './partsGeometry';
@@ -275,15 +275,13 @@ export const Canopy3D: React.FC<{ ghost: boolean }> = ({ ghost }) => {
   const sideWinH = cfg.fuseHeight * (v2Win ? 0.3 : 0.34);
   const sideWinY = cfg.fuseHeight * (v2Win ? 0.23 : 0.22);
   const sideWinZ = cfg.fuseWidth / 2 + 0.8;
-  // Cessna copies: door window, B post, rear side window, upright C pillar, then the wrapped rear glass
-  // (shallower, under the wing TE), as the side walls cut them
+  // Cessna copies: door window, B post, then the rear side window, as the side walls cut them
   const wx = getCessnaV2WindowXs(cfg);
   const sidePanes: { x0: number; x1: number; k: number }[] =
-    v2Win && wx.cPillar !== null
+    v2Win && cfg.planeType !== 'piper_j3'
       ? [
           { x0: wx.front0, x1: wx.front1, k: 1 },
-          { x0: wx.front1 + V2_B_POST_MM, x1: wx.cPillar, k: 1 },
-          { x0: wx.cPillar + V2_C_PILLAR_MM, x1: v2Win[1], k: 0.7 },
+          { x0: wx.front1 + V2_B_POST_MM, x1: v2Win[1], k: 1 },
         ]
       : [{ x0: sideWinX - sideWinLen / 2, x1: sideWinX + sideWinLen / 2, k: 1 }];
 

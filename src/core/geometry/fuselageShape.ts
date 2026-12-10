@@ -258,16 +258,31 @@ function baseFuseDimsAtX(cfg: PlaneConfig, x: number): { w: number; h: number; z
       // to the tail post; the drop is a straight line too (crisp corners, like the full-size rear window frame).
       // Bottom and plan-view sides are straight from the cabin to the tail post.
       const s = Math.min(1, Math.max(0, (x - cabinEnd) / Math.max(xEnd - cabinEnd, 1)));
-      const tailSlope = (tailTop - spineTop) / Math.max(xEnd - rearStepEnd, 1);
+      // Cessna copies: a higher spine behind the rear glass (taller F5) and the knee the glass drops to
+      const rearGlass =
+        isCessnaV2(cfg) && cfg.planeType !== 'piper_j3'
+          ? (() => {
+              const xK = Math.min(cabinEnd + cfg.rootChord * V2_GLASS_KNEE_FRAC, rearStepEnd - 15);
+              return xK > cabinEnd + 15 ? { xK, yK: H * (V2_SPINE_TOP_FRAC + V2_GLASS_KNEE_RISE_FRAC) } : null;
+            })()
+          : null;
+      const spineTopUsed = rearGlass ? H * V2_SPINE_TOP_FRAC : spineTop;
+      const tailSlope = (tailTop - spineTopUsed) / Math.max(xEnd - rearStepEnd, 1);
       if (cfg.planeType === 'piper_j3') {
         // Piper J-3 Cub: straight continuous dorsal spine from cabin roof / wing TE straight to tail post
         yTop = cabinTop + (tailTop - cabinTop) * s;
+      } else if (rearGlass && x <= rearStepEnd) {
+        // Cessna copies, after the full size: the rear glass drops steeply behind the roof to a knee,
+        // then runs gently on to the higher spine at F5 (the C pillar stands upright)
+        const { xK, yK } = rearGlass;
+        if (x <= xK) yTop = cabinTop + (yK - cabinTop) * ((x - cabinEnd) / Math.max(xK - cabinEnd, 1));
+        else yTop = yK + (spineTopUsed - yK) * ((x - xK) / Math.max(rearStepEnd - xK, 1));
       } else if (x <= rearStepEnd) {
         // Straight drop from the back of the cabin roof to the spine (simple to cut and sheet)
         const t = Math.min(1, Math.max(0, (x - cabinEnd) / Math.max(rearStepEnd - cabinEnd, 1)));
         yTop = cabinTop + (spineTop - cabinTop) * t;
       } else {
-        yTop = spineTop + tailSlope * (x - rearStepEnd);
+        yTop = spineTopUsed + tailSlope * (x - rearStepEnd);
       }
       yBot = -H * 0.5 + (tailBot + H * 0.5) * s;
       wScale = 1 + (tTaper - 1) * s;
@@ -462,21 +477,24 @@ export function getCessnaStations(cfg: PlaneConfig) {
 export function getCessnaV2WindowXs(cfg: PlaneConfig) {
   const { wingStart } = getCessnaStations(cfg);
   const c = cfg.rootChord;
-  // Cessna copies: one big door window to the B post, then the rear window ends at an upright C pillar;
-  // behind it the convex rear glass wraps round to the pillar (cPillar = the pillar's front edge)
+  // Cessna copies: one big door window back to the B post, then the rear window with its rounded tail
+  // under the rear glass
   const cessna = cfg.planeType !== 'piper_j3';
   return {
     post: wingStart + 0.053 * c,
     front0: wingStart + 0.12 * c,
-    front1: wingStart + (cessna ? 0.46 : 0.537) * c,
-    cPillar: cessna ? wingStart + 0.8 * c : null,
+    front1: wingStart + (cessna ? 0.63 : 0.537) * c,
   };
 }
 
-/** Width (mm) of the upright C pillar between the rear side window and the wrapped rear glass. */
-export const V2_C_PILLAR_MM = 12;
 /** Width (mm) of the B post between the door window and the rear side window. */
 export const V2_B_POST_MM = 15;
+
+/** Cessna copies: spine height behind the rear glass (at F5), fraction of the body height (was 0.16). */
+const V2_SPINE_TOP_FRAC = 0.24;
+/** Cessna copies: the rear glass's knee, root-chord fraction behind the cabin end, and its rise over the spine. */
+const V2_GLASS_KNEE_FRAC = 0.27;
+const V2_GLASS_KNEE_RISE_FRAC = 0.05;
 
 /** Cessna 172 v2: plan width at the nose (fraction of the body width) where the walls end round the motor. */
 const V2_NOSE_W = 0.8;
