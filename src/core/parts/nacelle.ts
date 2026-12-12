@@ -13,6 +13,12 @@ import { resolvePartSpec } from './overrides';
 import { cleanLoop, polyHole, splitAtLE, vAt } from './polygon';
 import { RIB_FOIL_POINTS, SLOT_CLEARANCE_MM, type PartHole, type StructuralPart, type Vec2 } from './types';
 
+/**
+ * 3D-printed nacelle: its wing bolts run through a ply web box between two ribs, so the nacelle
+ * centre keeps at least this distance from every rib.
+ */
+export const NACELLE_BOLT_RIB_CLEAR_MM = 9;
+
 /** Prop tip clearance from the body side (mm). */
 const PROP_BODY_CLEAR_MM = 12;
 
@@ -48,7 +54,10 @@ export function getTwinNacelle(cfg: PlaneConfig) {
   // Nudge spanwise so neither plate lands on a rib
   const ribZs = wingRibUs(cfg).map((u) => u * halfSpan);
   const half = gap / 2 + tS / 2;
-  const clearOf = (c: number) => [c - half, c + half].every((zp) => ribZs.every((zr) => Math.abs(zp - zr) >= tRib / 2 + tS / 2 + 1.5));
+  const clearOf = (c: number) =>
+    cfg.propulsion.nacelleStyle === 'print3d'
+      ? ribZs.every((zr) => Math.abs(c - zr) >= NACELLE_BOLT_RIB_CLEAR_MM)
+      : [c - half, c + half].every((zp) => ribZs.every((zr) => Math.abs(zp - zr) >= tRib / 2 + tS / 2 + 1.5));
   for (let d = 0; d <= 80; d++) {
     const c = [zc + d, zc - d].find((q) => q - zRoot >= minGapBody && clearOf(q));
     if (c !== undefined) {

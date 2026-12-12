@@ -14,6 +14,7 @@ import { getFuseInnerWidth, getFuseSideThickness } from './fuseSides';
 import { getSparJoin } from './sparJoin';
 import { getTwinNacelle } from './nacelle';
 import { roundCorners, unionPolygons } from './clipper';
+import { getNacelleBoltNotches } from './nacelleBolts';
 import { HATCH_BEARER_W, buildWingServoParts, getHatchNotches, getServoLeadHole, getWingServoBays } from './wingServo';
 import { buildWingDboxParts, getRootSheetEndFx, getWingDbox, notchRibForPlyLeFormer, stepDownRibForDbox } from './wingDbox';
 import { buildVaHolesInBox } from './vaMotif';
@@ -333,6 +334,13 @@ export function buildWingParts(
       const depth = Math.max(0.5, n.vCeil - vAt(lower, (a + b) / 2));
       outline = notchSurface(outline, a, b, depth, 'lower');
       lowerNotches.push([a, b]);
+    }
+
+    // 3D-printed nacelle wing bolts: their ply pads sit flush in notches in the top and bottom of the bay ribs
+    for (const n of getNacelleBoltNotches(cfg, i, st0.xLE)) {
+      outline = notchSurface(outline, n.a, n.b, n.depth, 'upper');
+      outline = notchSurface(outline, n.a, n.b, n.depth, 'lower');
+      lowerNotches.push([n.a, n.b]);
     }
 
     // Plug-in wing: the anti-rotation pin is glued through R0 and R1

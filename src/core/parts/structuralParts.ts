@@ -5,6 +5,7 @@ import type { PlaneConfig } from '../types';
 import { buildFuselageParts } from './fuselage';
 import { buildHardpoints } from './hardpoints';
 import { buildNacelleParts } from './nacelle';
+import { buildNacelleBoltParts } from './nacelleBolts';
 import { buildTailParts } from './tail';
 import { buildWinglets } from './winglet';
 import { buildWingTipParts } from './wingTip';
@@ -27,6 +28,7 @@ export function buildStructuralParts(cfg: PlaneConfig, opts: PartBuildOptions = 
     ...buildFuselageParts(cfg, foil),
     ...buildHardpoints(cfg),
     ...buildNacelleParts(cfg, foil),
+    ...buildNacelleBoltParts(cfg),
     ...(wing.joiner ? [wing.joiner] : []),
     ...(wing.lockTab ? [wing.lockTab] : []),
     ...(wing.dihedralGauge ? [wing.dihedralGauge] : []),

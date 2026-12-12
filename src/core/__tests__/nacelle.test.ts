@@ -234,6 +234,30 @@ describe('3D-print ready twin nacelle (PLA/PETG, LE-wrapping)', () => {
     });
   }
 
+  it('adds ply bolt pads + webs in the wing bay under each 3D nacelle wing bolt, notched into the bay ribs', () => {
+    const model = computeModel(baseTwin);
+    const built = buildNacelle3D(baseTwin, 1)!;
+    expect(built.wingBoltDxMm.length).toBe(2);
+    for (let n = 1; n <= built.wingBoltDxMm.length; n++) {
+      const xb = built.spec.xFw + built.spec.leadMm + built.wingBoltDxMm[n - 1];
+      for (const id of [`nac_bolt_pad_top_${n}`, `nac_bolt_pad_bot_${n}`]) {
+        const pad = model.parts.find((p) => p.id === id)!;
+        expect(pad).toBeDefined();
+        expect(pad.instances.length).toBe(2);
+        const hole = pad.holes.find((h) => h.layer === 'BOLT')!;
+        // Bolt hole lines up with the nacelle bolt on both wings
+        for (const [k, side] of [[0, 1], [1, -1]] as const) {
+          const w = new THREE.Vector3(hole.cx, hole.cy, 0).applyMatrix4(pad.instances[k]);
+          expect(Math.abs(w.x - xb)).toBeLessThan(0.5);
+          expect(Math.abs(w.z - side * built.spec.zc)).toBeLessThan(0.5);
+        }
+      }
+      const web = model.parts.find((p) => p.id === `nac_bolt_web_${n}`)!;
+      expect(web.instances.length).toBe(4);
+    }
+    expect(computeWeightAndBalance(baseTwin).items.find((it) => it.id === 'hardpoints')!.massG).toBeGreaterThan(0);
+  });
+
   it('bypasses plywood nacelle sheets, adds PLA/PETG mass to W&B, and emits upright Z=0 Binary STL', () => {
     const model = computeModel(baseTwin);
     expect(model.parts.some((p) => p.id.startsWith('nacelle_'))).toBe(false);
