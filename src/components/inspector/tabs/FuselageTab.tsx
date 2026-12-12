@@ -516,6 +516,14 @@ export const FuselageTab: React.FC = () => {
                         <br />
                         Sekrup cadangan Ø2 mm kiri/kanan/atas di pangkal lidah (bila kait patah)
                         <br />
+                        Ke sayap: {built3d.wingBoltDxMm.length > 0 ? (
+                          <>
+                            <strong>{built3d.wingBoltDxMm.length}× baut M3 tembus</strong> ({built3d.wingBoltDxMm.map((d) => d.toFixed(0)).join(' & ')} mm di belakang LE), kolbang kepala di atas + kantong mur hex di bawah
+                          </>
+                        ) : (
+                          <>dilem (nacelle terlalu ramping untuk boss baut)</>
+                        )}
+                        <br />
                         Shell: bawah <strong>slot terbuka 10×20 mm sampai bibir depan</strong> · down/out-thrust pakai ring di baut motor
                         <br />
                         Berat: Shell {(built3d.massG - built3d.firewallMount.massG).toFixed(1)} g + Mount{' '}

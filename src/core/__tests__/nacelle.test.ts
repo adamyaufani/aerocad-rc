@@ -150,6 +150,22 @@ describe('3D-print ready twin nacelle (PLA/PETG, LE-wrapping)', () => {
     return hits;
   }
 
+  /** Number of triangles crossed by the vertical line through (x, ·, z). */
+  function countYHits(tris: Float32Array, x: number, z: number): number {
+    let hits = 0;
+    for (let i = 0; i + 8 < tris.length; i += 9) {
+      const ax = tris[i], az = tris[i + 2];
+      const bx = tris[i + 3], bz = tris[i + 5];
+      const cx = tris[i + 6], cz = tris[i + 8];
+      const det = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+      if (Math.abs(det) < 1e-9) continue;
+      const l1 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / det;
+      const l2 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / det;
+      if (l1 >= 0 && l2 >= 0 && 1 - l1 - l2 >= 0) hits++;
+    }
+    return hits;
+  }
+
   const baseTwin: PlaneConfig = applyBuildStyle(
     {
       ...PLANE_PRESETS.twin_motor.config,
@@ -194,6 +210,15 @@ describe('3D-print ready twin nacelle (PLA/PETG, LE-wrapping)', () => {
       }
       expect(barbZ).toBeLessThan(zOuter);
       expect(barbZ).toBeGreaterThan(zOuter - 0.6);
+
+      // Two M3 wing bolts (front + rear of the main spar): a vertical ray down the bolt axis passes
+      // through hood and belly without touching the shell, a ray beside it hits the skins.
+      expect(built.wingBoltDxMm.length).toBe(2);
+      for (const bdx of built.wingBoltDxMm) {
+        const xb = spec.leadMm + bdx;
+        expect(countYHits(built.localTriangles, xb, 0.37)).toBe(0);
+        expect(countYHits(built.localTriangles, xb + 3.0, 0.37)).toBeGreaterThan(0);
+      }
 
       // Backup side (+Z) retaining screw hole near the tongue root keeps an exact ~Ø2.0 mm on every profile
       const holeYs: number[] = [];

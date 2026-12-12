@@ -10,6 +10,7 @@ import type {
 import { generateWingAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getEscSize, getMotorSize } from '../hardware/componentSizes';
 import { getWingRootU, getWingStation3D } from '../geometry/stations';
+import { getWingStock } from './builtupStock';
 import { ribMatrix } from './frames';
 import { getTwinNacelle } from './nacelle';
 
@@ -346,6 +347,8 @@ export interface Nacelle3DMeshResult {
   volumeMm3: number;
   /** Estimated total printed mass per nacelle assembly (shell + separate firewall mount, grams). */
   massG: number;
+  /** Wing attachment M3 through-bolts: distance of each bolt axis behind the wing LE (mm). */
+  wingBoltDxMm: number[];
   /** Separate removable motor mount plug when firewallStyle === 'detachable'; null when integrated. */
   firewallMount: {
     localTriangles: Float32Array;
@@ -1080,103 +1083,207 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
   const baseHalfW = (t: number) => Math.max(wallMm + 2.2, rBody * (1 - 0.48 * smoothstep(t)));
   const tipRoundLen = Math.min(aftFairingMm * 0.45, baseHalfW(1));
   const tipHalfW = wallMm + 0.8;
-  const aftSamples: { t: number; dx: number; halfW: number }[] = [];
   const roundStart = aftFairingMm - tipRoundLen;
-  for (let s = 1; s <= M_AFT; s++) {
-    const t = 1 - Math.cos((s / M_AFT) * Math.PI * 0.5);
-    const dx = aftFairingMm * t;
-    if (dx >= roundStart) break;
-    aftSamples.push({ t, dx, halfW: baseHalfW(t) });
+  const halfWAt = (dx: number) => {
+    const base = baseHalfW(dx / aftFairingMm);
+    if (dx <= roundStart) return base;
+    const u = Math.min(1, (dx - roundStart) / Math.max(1e-6, tipRoundLen));
+    return Math.max(tipHalfW, base * Math.sqrt(Math.max(0, 1 - u * u)));
+  };
+
+  /** Hood (sign +1) or belly (sign −1) cross-section at `dx` behind the LE. */
+  const fairingSection = (dx: number, sign: 1 | -1) => {
+    const t = Math.min(1, dx / aftFairingMm);
+    const yBase = sign > 0 ? foilUpperY(dx) : foilLowerY(dx);
+    const rxO = halfWAt(dx);
+    const rxI = Math.max(0.6, rxO - wallMm);
+    // Tapers smoothly from full body radius down to a sleek teardrop crest hugging the wing
+    const maxStart = Math.max(wallMm + 2.2, rBody * (profile === 'oval' ? 1.12 : 1) - sign * yBase);
+    const endH = wallMm + 1.4;
+    const hO = Math.max(endH, maxStart * (1 - smoothstep(t)) + endH * smoothstep(t));
+    const hI = Math.max(0.8, hO - wallMm);
+    return { yBase, rxO, rxI, hO, hI };
+  };
+
+  /** Height of the arch above its base at spanwise offset z (inverse of profileZY on the crest side). */
+  const archHeight = (z: number, rx: number, h: number): number => {
+    if (profile === 'oval') {
+      const c = Math.min(1, Math.abs(z) / Math.max(1e-6, rx * 0.88));
+      return h * 1.12 * Math.sqrt(1 - c * c);
+    }
+    if (profile === 'squircle') {
+      const c = Math.min(1, Math.abs(z / Math.max(1e-6, rx)) ** 1.8);
+      return h * Math.sqrt(1 - c * c) ** (2 / 3.6);
+    }
+    const c = Math.min(1, Math.abs(z) / Math.max(1e-6, rx));
+    return h * Math.sqrt(1 - c * c);
+  };
+
+  // --- Wing attachment: 2 M3 through-bolts on the nacelle centreline (front: LE stock → main spar,
+  // rear: behind the main spar, ahead of the rounded tail). Each bolt sits in a solid boss that
+  // bears on the wing skin; the hood carries a round counterbore for the cap head, the belly a hex
+  // pocket for the nut, both flush with the skin.
+  const BOLT_HALF = 5.5; // half axial length of the boss patch (mm)
+  const BOLT_NC = 5; // arch columns each side of the crest replaced by the boss patch
+  const rBoltHole = 1.7; // Ø3.4 M3 clearance
+  const rBoss = 4.4;
+  const rHead = 3.0; // Ø6.0 counterbore for an M3 cap / pan head
+  const headDepth = 3.2;
+  const nutApothem = 2.95; // 5.9 mm across flats, M3 hex nut (5.5 mm) + clearance
+  const nutDepth = 2.6;
+  const RECESS_FLOOR = 1.2; // minimum boss material left under the head/nut recess
+  const boltSpars = cfg.spars.filter((s) => s.enabled).sort((a, b) => a.posPercent - b.posPercent);
+  const stock = getWingStock(cfg);
+  const sparAft = (i: number) => (boltSpars[i] ? (boltSpars[i].posPercent / 100) * chord + boltSpars[i].sizeMm / 2 : null);
+  const sparFwd = (i: number) => (boltSpars[i] ? (boltSpars[i].posPercent / 100) * chord - boltSpars[i].sizeMm / 2 : null);
+  const boltFits = (dx: number) => {
+    // The crest columns of both arches must clear the boss on the inner skin
+    const colZ = Math.cos(Math.PI / 2 - (BOLT_NC * Math.PI) / HALF);
+    return [1, -1].every((sg) => {
+      const sec = fairingSection(dx, sg as 1 | -1);
+      const zEdge = (profile === 'oval' ? 0.88 : 1) * sec.rxI * (profile === 'squircle' ? colZ ** (2 / 3.6) : colZ);
+      return zEdge > rBoss + 0.6 && sec.hO > RECESS_FLOOR + 1.2;
+    });
+  };
+  const wingBoltDx: number[] = [];
+  {
+    const frontLo = (stock ? stock.leMm : 3) + BOLT_HALF + 2;
+    const frontHi = (sparFwd(0) ?? chord * 0.25) - BOLT_HALF - 1;
+    if (frontHi >= frontLo) {
+      const dx = (frontLo + frontHi) / 2;
+      if (boltFits(dx)) wingBoltDx.push(dx);
+    }
+    const rearLo = (sparAft(0) ?? chord * 0.25) + BOLT_HALF + 1;
+    let rearHi = roundStart - BOLT_HALF - 2;
+    const next = sparFwd(1);
+    if (next !== null && next - BOLT_HALF - 1 > rearLo) rearHi = Math.min(rearHi, next - BOLT_HALF - 1);
+    if (rearHi >= rearLo) {
+      const dx = (rearLo + rearHi) / 2;
+      if (boltFits(dx)) wingBoltDx.push(dx);
+    }
   }
+
+  const aftDx: number[] = [];
+  for (let s = 1; s <= M_AFT; s++) {
+    const dx = aftFairingMm * (1 - Math.cos((s / M_AFT) * Math.PI * 0.5));
+    if (dx >= roundStart) break;
+    if (wingBoltDx.some((b) => Math.abs(dx - b) < BOLT_HALF + 1)) continue;
+    aftDx.push(dx);
+  }
+  for (const b of wingBoltDx) aftDx.push(b - BOLT_HALF, b, b + BOLT_HALF);
   const M_TIP = 10;
   for (let j = 0; j <= M_TIP; j++) {
-    const u = Math.sin(((j / M_TIP) * Math.PI) / 2);
-    const dx = roundStart + tipRoundLen * u;
-    const t = dx / aftFairingMm;
-    const halfW = Math.max(tipHalfW, baseHalfW(t) * Math.sqrt(Math.max(0, 1 - u * u)));
-    aftSamples.push({ t, dx, halfW });
+    aftDx.push(roundStart + tipRoundLen * Math.sin(((j / M_TIP) * Math.PI) / 2));
   }
+  aftDx.sort((a, b) => a - b);
+  const boltRows = wingBoltDx.map((b) => aftDx.findIndex((dx) => Math.abs(dx - b) < 1e-9));
 
-  // Build Upper Hood (arch indices 0..HALF, i.e. 25 vertices along top half)
-  let prevUpO: P3[] = leO.slice(0, HALF + 1);
-  let prevUpI: P3[] = leI.slice(0, HALF + 1);
-
-  for (const { t, dx, halfW } of aftSamples) {
-    const x = lead + dx;
-    const yBase = foilUpperY(dx);
-    // Outer hood tapers smoothly from full body radius down to a sleek teardrop crest hugging the wing
-    const rxO = halfW;
-    const rxI = Math.max(0.6, rxO - wallMm);
-    const maxRiseStart = Math.max(wallMm + 2.2, rBody * (profile === 'oval' ? 1.12 : 1) - yBase);
-    const endRise = wallMm + 1.4;
-    const riseO = Math.max(endRise, maxRiseStart * (1 - smoothstep(t)) + endRise * smoothstep(t));
-    const riseI = Math.max(0.8, riseO - wallMm);
-
-    const curO: P3[] = [];
-    const curI: P3[] = [];
-    for (let k = 0; k <= HALF; k++) {
-      const th = (k / HALF) * Math.PI; // 0 (+Z) -> π/2 (+Y) -> π (-Z)
-      const [zO, yO] = profileZY(th, rxO, riseO, profile);
-      const [zI, yI] = profileZY(th, rxI, riseI, profile);
-      curO.push([x, yBase + Math.max(0, yO), zO]);
-      curI.push([x, yBase + Math.max(0, yI), zI]);
+  const buildArch = (sign: 1 | -1, leO2: P3[], leI2: P3[]) => {
+    const kc = HALF / 2; // crest column (+Y on the hood, −Y on the belly)
+    const k0 = kc - BOLT_NC;
+    const k1 = kc + BOLT_NC;
+    const rowsO: P3[][] = [];
+    const rowsI: P3[][] = [];
+    let prevO = leO2;
+    let prevI = leI2;
+    for (let s = 0; s < aftDx.length; s++) {
+      const dx = aftDx[s];
+      const x = lead + dx;
+      const sec = fairingSection(dx, sign);
+      const curO: P3[] = [];
+      const curI: P3[] = [];
+      for (let k = 0; k <= HALF; k++) {
+        // Hood: 0 (+Z) -> π/2 (+Y) -> π (−Z). Belly: π (−Z) -> 3π/2 (−Y) -> 2π (+Z)
+        const th = (sign > 0 ? 0 : Math.PI) + (k / HALF) * Math.PI;
+        const [zO, yO] = profileZY(th, sec.rxO, sec.hO, profile);
+        const [zI, yI] = profileZY(th, sec.rxI, sec.hI, profile);
+        const clampY = (y: number) => (sign > 0 ? Math.max(0, y) : Math.min(0, y));
+        curO.push([x, sec.yBase + clampY(yO), zO]);
+        curI.push([x, sec.yBase + clampY(yI), zI]);
+      }
+      const inPatch = boltRows.some((r) => s === r || s === r + 1);
+      for (let k = 0; k < HALF; k++) {
+        if (inPatch && k >= k0 && k < k1) continue;
+        pushQuad(tris, prevO[k], curO[k], curO[k + 1], prevO[k + 1]);
+        pushQuad(tris, prevI[k], prevI[k + 1], curI[k + 1], curI[k]);
+      }
+      // Bottom flange lips (faces resting on the wing skin)
+      pushQuad(tris, prevO[0], prevI[0], curI[0], curO[0]);
+      pushQuad(tris, prevO[HALF], curO[HALF], curI[HALF], prevI[HALF]);
+      rowsO.push(curO);
+      rowsI.push(curI);
+      prevO = curO;
+      prevI = curI;
     }
-
-    // Outer & inner arch strips
+    // Rear end-cap (x = xEnd, normal = +X)
     for (let k = 0; k < HALF; k++) {
-      pushQuad(tris, prevUpO[k], curO[k], curO[k + 1], prevUpO[k + 1]);
-      pushQuad(tris, prevUpI[k], prevUpI[k + 1], curI[k + 1], curI[k]);
-    }
-    // Bottom flange lips (gluing face onto upper wing surface, normal = -Y)
-    pushQuad(tris, prevUpO[0], prevUpI[0], curI[0], curO[0]);
-    pushQuad(tris, prevUpO[HALF], curO[HALF], curI[HALF], prevUpI[HALF]);
-
-    prevUpO = curO;
-    prevUpI = curI;
-  }
-  // Rear end-cap of Upper Hood (x = xEnd, normal = +X)
-  for (let k = 0; k < HALF; k++) {
-    pushQuad(tris, prevUpO[k], prevUpI[k], prevUpI[k + 1], prevUpO[k + 1]);
-  }
-
-  // Build Lower Belly (arch indices HALF..N-1, 0 -> 25 vertices along bottom half)
-  let prevLoO: P3[] = [...leO.slice(HALF, N), leO[0]];
-  let prevLoI: P3[] = [...leI.slice(HALF, N), leI[0]];
-
-  for (const { t, dx, halfW } of aftSamples) {
-    const x = lead + dx;
-    const yBase = foilLowerY(dx);
-    const rxO = halfW;
-    const rxI = Math.max(0.6, rxO - wallMm);
-    const maxDropStart = Math.max(wallMm + 2.2, rBody * (profile === 'oval' ? 1.12 : 1) + yBase);
-    const endDrop = wallMm + 1.4;
-    const dropO = Math.max(endDrop, maxDropStart * (1 - smoothstep(t)) + endDrop * smoothstep(t));
-    const dropI = Math.max(0.8, dropO - wallMm);
-
-    const curO: P3[] = [];
-    const curI: P3[] = [];
-    for (let k = 0; k <= HALF; k++) {
-      const th = Math.PI + (k / HALF) * Math.PI; // π (-Z) -> 3π/2 (-Y) -> 2π (+Z)
-      const [zO, yO] = profileZY(th, rxO, dropO, profile);
-      const [zI, yI] = profileZY(th, rxI, dropI, profile);
-      curO.push([x, yBase + Math.min(0, yO), zO]);
-      curI.push([x, yBase + Math.min(0, yI), zI]);
+      pushQuad(tris, prevO[k], prevI[k], prevI[k + 1], prevO[k + 1]);
     }
 
-    for (let k = 0; k < HALF; k++) {
-      pushQuad(tris, prevLoO[k], curO[k], curO[k + 1], prevLoO[k + 1]);
-      pushQuad(tris, prevLoI[k], prevLoI[k + 1], curI[k + 1], curI[k]);
-    }
-    pushQuad(tris, prevLoO[0], prevLoI[0], curI[0], curO[0]);
-    pushQuad(tris, prevLoO[HALF], curO[HALF], curI[HALF], prevLoI[HALF]);
+    // Bolt bosses: outer-skin recess → floor → bolt hole → wing skin → boss wall → inner skin
+    wingBoltDx.forEach((bdx, bi) => {
+      const iM = boltRows[bi];
+      const [aO, mO, bO] = [rowsO[iM - 1], rowsO[iM], rowsO[iM + 1]];
+      const [aI, mI, bI] = [rowsI[iM - 1], rowsI[iM], rowsI[iM + 1]];
+      const perim = (A: P3[], M: P3[], B: P3[]): P3[] => {
+        const out: P3[] = [A[k0], M[k0], B[k0]];
+        for (let k = k0 + 1; k <= k1; k++) out.push(B[k]);
+        out.push(M[k1], A[k1]);
+        for (let k = k1 - 1; k > k0; k--) out.push(A[k]);
+        return out;
+      };
+      const PO = perim(aO, mO, bO);
+      const PI = perim(aI, mI, bI);
+      const xb = lead + bdx;
+      const phis = PO.map((p) => Math.atan2(p[2], p[0] - xb));
+      const secM = fairingSection(bdx, sign);
+      const yCrest = secM.yBase + sign * archHeight(0, secM.rxO, secM.hO);
+      const recessDepth = sign > 0 ? headDepth : nutDepth;
+      // Thin hoods (thick wing in a slim nacelle) get a shallower recess, keeping RECESS_FLOOR under it
+      const yFloor = yCrest - sign * Math.max(0.6, Math.min(recessDepth, Math.abs(yCrest - secM.yBase) - RECESS_FLOOR));
+      const hexR = (phi: number) => {
+        const seg = Math.PI / 3;
+        const a = ((phi % seg) + seg) % seg - seg / 2;
+        return nutApothem / Math.cos(a);
+      };
+      const recessR = (phi: number) => (sign > 0 ? rHead : hexR(phi));
+      const ring = (rOf: (phi: number) => number, yOf: (x: number, z: number) => number): P3[] =>
+        phis.map((phi) => {
+          const r = rOf(phi);
+          const x = xb + r * Math.cos(phi);
+          const z = r * Math.sin(phi);
+          return [x, yOf(x, z), z];
+        });
+      const skinY = (outer: boolean) => (x: number, z: number) => {
+        const sec = fairingSection(x - lead, sign);
+        return sec.yBase + sign * (outer ? archHeight(z, sec.rxO, sec.hO) : archHeight(z, sec.rxI, sec.hI));
+      };
+      const wingY = (x: number) => fairingSection(x - lead, sign).yBase;
+      const rings: P3[][] = [
+        ring(recessR, skinY(true)),
+        ring(recessR, () => yFloor),
+        ring(() => rBoltHole, () => yFloor),
+        ring(() => rBoltHole, (x) => wingY(x)),
+        ring(() => rBoss, (x) => wingY(x)),
+        ring(() => rBoss, skinY(false)),
+      ];
+      const n = PO.length;
+      const HO = rings[0];
+      const HI = rings[rings.length - 1];
+      for (let m = 0; m < n; m++) {
+        const mn = (m + 1) % n;
+        pushQuad(tris, PO[m], PO[mn], HO[mn], HO[m]); // outer skin around the recess
+        pushQuad(tris, PI[m], HI[m], HI[mn], PI[mn]); // inner skin around the boss
+        for (let r = 0; r + 1 < rings.length; r++) {
+          pushQuad(tris, rings[r][m], rings[r][mn], rings[r + 1][mn], rings[r + 1][m]);
+        }
+      }
+    });
+  };
 
-    prevLoO = curO;
-    prevLoI = curI;
-  }
-  // Rear end-cap of Lower Belly (x = xEnd, normal = +X)
-  for (let k = 0; k < HALF; k++) {
-    pushQuad(tris, prevLoO[k], prevLoI[k], prevLoI[k + 1], prevLoO[k + 1]);
-  }
+  // Upper hood (arch indices 0..HALF) and lower belly (HALF..N−1, 0)
+  buildArch(1, leO.slice(0, HALF + 1), leI.slice(0, HALF + 1));
+  buildArch(-1, [...leO.slice(HALF, N), leO[0]], [...leI.slice(HALF, N), leI[0]]);
 
   const localTriangles = new Float32Array(tris);
   const volumeMm3 = computeTrianglesVolumeMm3(localTriangles);
@@ -1218,7 +1325,10 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
   }
 
   const massG = shellMassG + (firewallMount ? firewallMount.massG : 0);
-  return { side, spec, localTriangles, worldGeometry, mountTransform, volumeMm3, massG, firewallMount };
+  return {
+    side, spec, localTriangles, worldGeometry, mountTransform, volumeMm3, massG, firewallMount,
+    wingBoltDxMm: wingBoltDx,
+  };
 }
 
 interface StlPlateItem {
