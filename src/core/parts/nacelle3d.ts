@@ -448,7 +448,7 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
    * Exact surface point (z, y) on `profile` at cardinal axis `k` (0=+Z, N/4=+Y, N/2=-Z, 3N/4=-Y)
    * displaced by exact physical tangential distance `ht` (mm, positive along +theta).
    * Eliminates superellipse angular stretching on `squircle` (and ellipse scaling on `oval`)
-   * so the 10×20 mm bottom slot has exact real-mm dimensions!
+   * so Ø2 mm screw holes and the 10×20 mm bottom slot have exact real-mm dimensions!
    */
   const profileAtCardinalOffset = (k: number, ht: number, r: number): [number, number] => {
     const rx = profile === 'oval' ? r * 0.88 : r;
@@ -470,14 +470,79 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
   };
 
   /**
-   * Emit a watertight 17-vertex OPEN-FRONT U-slot (10.0 mm wide × up to 20.0 mm long) on
+   * Emit a single 12-vertex radial hole patch (4 cols [k-2..k+2] × 2 rows [xA..xM..xB]).
+   * Used for the backup Ø2 mm retaining screw holes (shell + tongues), in case a snap barb breaks.
+   * When `ovalExtraHalfX > 0`, elongates the hole axially along X into a stadium/oval slot.
+   */
+  const emitHolePatch = (
+    buf: number[],
+    rAO: P3[], rMO: P3[], rBO: P3[],
+    rAI: P3[], rMI: P3[], rBI: P3[],
+    rO: number, rI: number,
+    k: number, xM: number, patchHalfX: number,
+    holeRad: number, ovalExtraHalfX: number,
+  ) => {
+    const km2 = idx(k - 2), km1 = idx(k - 1), kp1 = idx(k + 1), kp2 = idx(k + 2);
+    const PO: P3[] = [
+      rAO[km2], rMO[km2], rBO[km2],
+      rBO[km1], rBO[k], rBO[kp1], rBO[kp2],
+      rMO[kp2], rAO[kp2],
+      rAO[kp1], rAO[k], rAO[km1],
+    ];
+    const PI: P3[] = [
+      rAI[km2], rMI[km2], rBI[km2],
+      rBI[km1], rBI[k], rBI[kp1], rBI[kp2],
+      rMI[kp2], rAI[kp2],
+      rAI[kp1], rAI[k], rAI[km1],
+    ];
+    const halfArcI = 0.5 * Math.hypot(rMI[kp2][1] - rMI[km2][1], rMI[kp2][2] - rMI[km2][2]);
+    const safeR = Math.min(holeRad, halfArcI * 0.72, patchHalfX * 0.78);
+    const safeExtraX = Math.max(0, Math.min(ovalExtraHalfX, patchHalfX - safeR - 0.35));
+    const refCoords: [number, number][] = [
+      [-patchHalfX, -halfArcI],
+      [0, -halfArcI],
+      [patchHalfX, -halfArcI],
+      [patchHalfX, -halfArcI * 0.5],
+      [patchHalfX, 0],
+      [patchHalfX, halfArcI * 0.5],
+      [patchHalfX, halfArcI],
+      [0, halfArcI],
+      [-patchHalfX, halfArcI],
+      [-patchHalfX, halfArcI * 0.5],
+      [-patchHalfX, 0],
+      [-patchHalfX, -halfArcI * 0.5],
+    ];
+    const HO: P3[] = [];
+    const HI: P3[] = [];
+    for (let m = 0; m < 12; m++) {
+      const phi = Math.atan2(refCoords[m][1], refCoords[m][0]);
+      const cPhi = Math.cos(phi);
+      const shiftX = Math.abs(cPhi) < 1e-6 ? 0 : Math.sign(cPhi) * safeExtraX;
+      const hx = xM + shiftX + safeR * cPhi;
+      const ht = safeR * Math.sin(phi);
+      const [zO, yO] = profileAtCardinalOffset(k, ht, rO);
+      const [zI, yI] = profileAtCardinalOffset(k, ht, rI);
+      HO.push([hx, yO, zO]);
+      HI.push([hx, yI, zI]);
+    }
+    for (let m = 0; m < 12; m++) {
+      const mn = (m + 1) % 12;
+      pushQuad(buf, PO[m], PO[mn], HO[mn], HO[m]); // Outer wall (outward)
+      pushQuad(buf, PI[m], HI[m], HI[mn], PI[mn]); // Inner wall (inward)
+      pushQuad(buf, HO[m], HO[mn], HI[mn], HI[m]); // Radial screw/cable hole barrel
+    }
+  };
+
+
+  /**
+   * Emit a watertight (2R+7)-vertex OPEN-FRONT U-slot (10.0 mm wide × up to 20.0 mm long) on
    * the bottom wall (270° / -Y, 8 columns [32..40]), extending all the way to the front rim
    * `x0` and ending in a smooth rounded semicircular arch at `xEnd`.
    * Matches neighboring tube & front-rim edges 1-to-1 (zero T-junctions, 100% closed 2-manifold).
    */
   const emitOpenFrontBottomSlot = (
     buf: number[],
-    ringsO: P3[][], // [r0, r1, r2, r3, r4] (5 rings from front rim x0 to xEnd)
+    ringsO: P3[][], // every shell ring from the front rim x0 to xEnd (must match the shell's x breaks)
     ringsI: P3[][],
     x0: number, xEnd: number,
     r0OVal: number, rEndOVal: number,
@@ -486,44 +551,31 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
   ) => {
     const k = (3 * N) / 4; // 36 (-Y)
     const c = (d: number) => idx(k + d);
-    const [r0O, r1O, r2O, r3O, r4O] = ringsO;
-    const [r0I, r1I, r2I, r3I, r4I] = ringsI;
+    const R = ringsO.length;
+    const last = R - 1;
 
-    // 17 open-U perimeter vertices from front-left (r0[32]) around rear (r4[32..40]) to front-right (r0[40])
-    const PO: P3[] = [
-      r0O[c(-4)], r1O[c(-4)], r2O[c(-4)], r3O[c(-4)], r4O[c(-4)],
-      r4O[c(-3)], r4O[c(-2)], r4O[c(-1)], r4O[c(0)], r4O[c(1)], r4O[c(2)], r4O[c(3)], r4O[c(4)],
-      r3O[c(4)], r2O[c(4)], r1O[c(4)], r0O[c(4)],
+    // 2R+7 open-U perimeter vertices from front-left (r0[32]) around rear (rLast[32..40]) to front-right (r0[40])
+    const perimeter = (rings: P3[][]): P3[] => [
+      ...rings.map((ring) => ring[c(-4)]),
+      ...[-3, -2, -1, 0, 1, 2, 3, 4].map((d) => rings[last][c(d)]),
+      ...rings.slice(0, last).reverse().map((ring) => ring[c(4)]),
     ];
-    const PI: P3[] = [
-      r0I[c(-4)], r1I[c(-4)], r2I[c(-4)], r3I[c(-4)], r4I[c(-4)],
-      r4I[c(-3)], r4I[c(-2)], r4I[c(-1)], r4I[c(0)], r4I[c(1)], r4I[c(2)], r4I[c(3)], r4I[c(4)],
-      r3I[c(4)], r2I[c(4)], r1I[c(4)], r0I[c(4)],
-    ];
+    const PO = perimeter(ringsO);
+    const PI = perimeter(ringsI);
 
-    const halfArcI = 0.5 * Math.hypot(r1I[c(4)][1] - r1I[c(-4)][1], r1I[c(4)][2] - r1I[c(-4)][2]);
+    const halfArcI = 0.5 * Math.hypot(ringsI[1][c(4)][1] - ringsI[1][c(-4)][1], ringsI[1][c(4)][2] - ringsI[1][c(-4)][2]);
     const rearPad = 0.6;
     const spanX = Math.max(2.0, xEnd - x0 - rearPad);
     const r = Math.min(slotHalfW, halfArcI * 0.8, spanX * 0.45);
     const xRearC = Math.max(x0 + 0.5, xEnd - rearPad - r);
-    const xRail1 = x0 + (xRearC - x0) * 0.25;
-    const xRail2 = x0 + (xRearC - x0) * 0.5;
-    const xRail3 = x0 + (xRearC - x0) * 0.75;
+    const rails = Array.from({ length: R }, (_, i) => x0 + ((xRearC - x0) * i) / last);
 
     const coords: [number, number][] = [
-      [x0, -r],
-      [xRail1, -r],
-      [xRail2, -r],
-      [xRail3, -r],
-      [xRearC, -r],
+      ...rails.map((x): [number, number] => [x, -r]),
       ...[-67.5, -45, -22.5, 0, 22.5, 45, 67.5].map(
         (deg): [number, number] => [xRearC + r * Math.cos((deg * Math.PI) / 180), r * Math.sin((deg * Math.PI) / 180)],
       ),
-      [xRearC, r],
-      [xRail3, r],
-      [xRail2, r],
-      [xRail1, r],
-      [x0, r],
+      ...[...rails].reverse().map((x): [number, number] => [x, r]),
     ];
 
     const HO: P3[] = [];
@@ -538,14 +590,15 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
       HI.push([hx, yI, zI]);
     }
 
-    for (let m = 0; m < 16; m++) {
+    const M = PO.length - 1;
+    for (let m = 0; m < M; m++) {
       pushQuad(buf, PO[m], PO[m + 1], HO[m + 1], HO[m]); // Outer wall (outward)
       pushQuad(buf, PI[m], HI[m], HI[m + 1], PI[m + 1]); // Inner wall (inward)
       pushQuad(buf, HO[m], HO[m + 1], HI[m + 1], HI[m]); // Open-U slot barrel
     }
     // Close the 2 front-rim ears at x = x0 (normal = -X) matching adjacent front rim quads
     pushQuad(buf, PO[0], HO[0], HI[0], PI[0]);
-    pushQuad(buf, HO[16], PO[16], PI[16], HI[16]);
+    pushQuad(buf, HO[M], PO[M], PI[M], HI[M]);
   };
 
   const emitFirewallPlate = (
@@ -727,6 +780,14 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
       rNose, collarWall, slotClear, fwT, socketDepth,
     );
 
+    // Backup Ø2 mm retaining screws (Right, Top, Left) near the root of the tongues, ahead of the
+    // snap windows: only needed if a barb breaks.
+    const rScrew = 1.0;
+    const patchHalfX = 2.4;
+    const xScrew = xLip + patchHalfX + 1.5;
+    const xA = xScrew - patchHalfX;
+    const xB = xScrew + patchHalfX;
+
     // Window front edge = barb catch face (0.05 mm play so the barb can drop in and pull the
     // flange tight against the shell rim); window runs 0.6 mm past the tongue tips.
     const xW0 = xCatch - 0.05;
@@ -737,6 +798,12 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     // --- PART A: Nacelle Shell (starts at x = fwT, open-front 10×20 mm bottom cable slot) ---
     const ringO0 = makeRing(fwT, rNose);
     const ringI0 = makeRing(fwT, rShellIn);
+    const ringOA = makeRing(xA, rNose);
+    const ringIA = makeRing(xA, rShellIn);
+    const ringOM = makeRing(xScrew, rNose);
+    const ringIM = makeRing(xScrew, rShellIn);
+    const ringOB = makeRing(xB, rNose);
+    const ringIB = makeRing(xB, rShellIn);
     const ringOW0 = makeRing(xW0, rNose);
     const ringIW0 = makeRing(xW0, rShellIn);
     const ringOW1 = makeRing(xW1, rNose);
@@ -774,7 +841,22 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
       const j = (i + 1) % N;
       pushQuad(tris, ringO0[i], ringO0[j], ringI0[j], ringI0[i]);
     }
-    shellSpan(ringO0, ringOW0, ringI0, ringIW0, none);
+    // Screw hole columns at Right (0), Top (N/4), Left (N/2) in band xA..xB
+    const screwCenters = [0, N / 4, N / 2];
+    const screwCols = new Set<number>();
+    for (const k of screwCenters) {
+      for (let d = -2; d <= 1; d++) screwCols.add(idx(k + d));
+    }
+    shellSpan(ringO0, ringOA, ringI0, ringIA, none);
+    shellSpan(ringOA, ringOM, ringIA, ringIM, screwCols);
+    shellSpan(ringOM, ringOB, ringIM, ringIB, screwCols);
+    for (const k of screwCenters) {
+      emitHolePatch(
+        tris, ringOA, ringOM, ringOB, ringIA, ringIM, ringIB,
+        rNose, rShellIn, k, xScrew, patchHalfX, rScrew, 0,
+      );
+    }
+    shellSpan(ringOB, ringOW0, ringIB, ringIW0, none);
     shellSpan(ringOW0, ringOW1, ringIW0, ringIW1, winCols);
     for (const k of snapCenters) {
       for (let d = -3; d <= 2; d++) {
@@ -796,8 +878,8 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     // OPEN-FRONT 10 × 20 mm bottom cable slot from x = fwT all the way to xSlotEnd!
     emitOpenFrontBottomSlot(
       tris,
-      [ringO0, ringOW0, ringOW1, ringOC, ringOSlotEnd],
-      [ringI0, ringIW0, ringIW1, ringIC, ringISlotEnd],
+      [ringO0, ringOA, ringOM, ringOB, ringOW0, ringOW1, ringOC, ringOSlotEnd],
+      [ringI0, ringIA, ringIM, ringIB, ringIW0, ringIW1, ringIC, ringISlotEnd],
       fwT, xSlotEnd, rNose, rOSlotEnd, rShellIn, rISlotEnd, botSlotHalfW,
     );
 
@@ -856,10 +938,17 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     const tEndO = makeRing(socketDepth, rTongueO), tEndI = makeRing(socketDepth, rTongueI);
     const barbO = makeRing(xCatch, rBarb);
 
-    const emitTongueSpan = (pO: P3[], cO: P3[], pI: P3[], cI: P3[], k: number, outer: boolean) => {
+    const tAO = makeRing(xA, rTongueO), tAI = makeRing(xA, rTongueI);
+    const tMO = makeRing(xScrew, rTongueO), tMI = makeRing(xScrew, rTongueI);
+    const tBO = makeRing(xB, rTongueO), tBI = makeRing(xB, rTongueI);
+
+    const emitTongueSpan = (
+      pO: P3[], cO: P3[], pI: P3[], cI: P3[], k: number, outer: boolean, skipHole = false,
+    ) => {
       const vL = idx(k - 3);
       const vR = idx(k + 3);
       for (let d = -3; d <= 2; d++) {
+        if (skipHole && d >= -2 && d <= 1) continue;
         const ci = idx(k + d);
         const cj = (ci + 1) % N;
         if (outer) pushQuad(fwBuf, pO[ci], cO[ci], cO[cj], pO[cj]);
@@ -871,11 +960,19 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
 
     for (const k of tongueCenters) {
       const isSnap = k !== N / 4;
+      // Root of every tongue: backup Ø2 mm screw hole matching the shell hole
+      emitTongueSpan(lipO, tAO, lipI, tAI, k, true);
+      emitTongueSpan(tAO, tMO, tAI, tMI, k, true, true);
+      emitTongueSpan(tMO, tBO, tMI, tBI, k, true, true);
+      emitHolePatch(
+        fwBuf, tAO, tMO, tBO, tAI, tMI, tBI,
+        rTongueO, rTongueI, k, xScrew, patchHalfX, rScrew, 0,
+      );
       if (!isSnap) {
-        emitTongueSpan(lipO, tEndO, lipI, tEndI, k, true);
+        emitTongueSpan(tBO, tEndO, tBI, tEndI, k, true);
       } else {
-        // Flexing arm: lip -> catch face
-        emitTongueSpan(lipO, tCO, lipI, tCI, k, true);
+        // Flexing arm: screw band -> catch face
+        emitTongueSpan(tBO, tCO, tBI, tCI, k, true);
         // Barb section: catch face -> tip. Outer faces of the 2 edge columns stay plain;
         // the middle 4 columns carry the barb (flat catch face + ramp down to the tip).
         emitTongueSpan(tCO, tEndO, tCI, tEndI, k, false);

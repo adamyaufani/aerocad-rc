@@ -514,6 +514,8 @@ export const FuselageTab: React.FC = () => {
                         <br />
                         Kunci klik tanpa sekrup: lidah kiri/kanan lentur {built3d.spec.snapArmMm.toFixed(0)} mm berkait {built3d.spec.snapBarbMm.toFixed(1)} mm masuk <strong>lubang kotak</strong> shell (lepas: tekan kedua kait), lidah atas pemandu
                         <br />
+                        Sekrup cadangan Ø2 mm kiri/kanan/atas di pangkal lidah (bila kait patah)
+                        <br />
                         Shell: bawah <strong>slot terbuka 10×20 mm sampai bibir depan</strong> · down/out-thrust pakai ring di baut motor
                         <br />
                         Berat: Shell {(built3d.massG - built3d.firewallMount.massG).toFixed(1)} g + Mount{' '}

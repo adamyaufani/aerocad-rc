@@ -194,6 +194,18 @@ describe('3D-print ready twin nacelle (PLA/PETG, LE-wrapping)', () => {
       }
       expect(barbZ).toBeLessThan(zOuter);
       expect(barbZ).toBeGreaterThan(zOuter - 0.6);
+
+      // Backup side (+Z) retaining screw hole near the tongue root keeps an exact ~Ø2.0 mm on every profile
+      const holeYs: number[] = [];
+      const tris = built.localTriangles;
+      for (let i = 0; i + 2 < tris.length; i += 3) {
+        const x = tris[i], y = tris[i + 1], z = tris[i + 2];
+        if (z > zOuter - 0.6 && x > spec.fwThickMm + 1.0 && x < spec.fwThickMm + 12 && Math.abs(y) > 0.1 && Math.abs(y) < 1.3) {
+          holeYs.push(y);
+        }
+      }
+      expect(holeYs.length).toBeGreaterThan(4);
+      expect(Math.max(...holeYs) - Math.min(...holeYs)).toBeCloseTo(2.0, 1);
     });
   }
 
