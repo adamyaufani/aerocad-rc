@@ -132,6 +132,24 @@ describe('3D-print ready twin nacelle (PLA/PETG, LE-wrapping)', () => {
     return bad;
   }
 
+  /** Number of triangles crossed by the ray from (x, y, 0) towards +Z. */
+  function countPlusZHits(tris: Float32Array, x: number, y: number): number {
+    let hits = 0;
+    for (let i = 0; i + 8 < tris.length; i += 9) {
+      const ax = tris[i], ay = tris[i + 1], az = tris[i + 2];
+      const bx = tris[i + 3], by = tris[i + 4], bz = tris[i + 5];
+      const cx = tris[i + 6], cy = tris[i + 7], cz = tris[i + 8];
+      const det = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+      if (Math.abs(det) < 1e-9) continue;
+      const l1 = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / det;
+      const l2 = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / det;
+      const l3 = 1 - l1 - l2;
+      if (l1 < 0 || l2 < 0 || l3 < 0) continue;
+      if (l1 * az + l2 * bz + l3 * cz > 0) hits++;
+    }
+    return hits;
+  }
+
   const baseTwin: PlaneConfig = applyBuildStyle(
     {
       ...PLANE_PRESETS.twin_motor.config,
@@ -160,22 +178,22 @@ describe('3D-print ready twin nacelle (PLA/PETG, LE-wrapping)', () => {
       expect(built.volumeMm3).toBeGreaterThan(5000);
       expect(built.massG).toBeGreaterThan(6);
       expect(built.massG).toBeLessThan(120);
-      // Verify side (+Z) retaining screw hole has exact ~Ø2.0 mm physical height on round, oval, AND squircle!
-      const tris = built.localTriangles;
-      const rNose = built.spec.noseDiaMm / 2;
-      const zMin = rNose * (profile === 'oval' ? 0.88 : 1) - 0.6;
-      const xMin = built.spec.fwThickMm + 1.5;
-      const xMax = built.spec.socketDepthMm - 1.0;
-      const holeYs: number[] = [];
-      for (let i = 0; i + 2 < tris.length; i += 3) {
-        const x = tris[i], y = tris[i + 1], z = tris[i + 2];
-        if (z > zMin && x > xMin && x < xMax && Math.abs(y) > 0.1 && Math.abs(y) < 1.3) {
-          holeYs.push(y);
-        }
+      // Snap fit: the +Z ray through the middle of the barb crosses no shell wall (square window),
+      // while just behind the rim it crosses outer + inner skin; the barb reaches nearly to the skin.
+      const spec = built.spec;
+      expect(spec.snapBarbMm).toBeGreaterThan(1.0);
+      expect(spec.snapArmMm).toBeGreaterThan(12);
+      const xBarb = spec.socketDepthMm - 1.0;
+      expect(countPlusZHits(built.localTriangles, xBarb, 0.37)).toBe(0);
+      expect(countPlusZHits(built.localTriangles, spec.fwThickMm + 1.0, 0.37)).toBe(2);
+      const zOuter = (spec.noseDiaMm / 2) * (profile === 'oval' ? 0.88 : 1);
+      const fw = built.firewallMount!.localTriangles;
+      let barbZ = 0;
+      for (let i = 0; i + 2 < fw.length; i += 3) {
+        if (fw[i] > spec.fwThickMm + 0.5 && Math.abs(fw[i + 1]) < 1.0) barbZ = Math.max(barbZ, fw[i + 2]);
       }
-      expect(holeYs.length).toBeGreaterThan(4);
-      const measuredDia = Math.max(...holeYs) - Math.min(...holeYs);
-      expect(measuredDia).toBeCloseTo(2.0, 1);
+      expect(barbZ).toBeLessThan(zOuter);
+      expect(barbZ).toBeGreaterThan(zOuter - 0.6);
     });
   }
 
@@ -290,7 +308,6 @@ describe('3D-print ready twin nacelle (PLA/PETG, LE-wrapping)', () => {
     const fwOuterR = maxRadialAtX(builtDet.firewallMount!.localTriangles, 0);
     const shellOuterR = maxRadialAtX(builtDet.localTriangles, builtDet.spec.fwThickMm);
     expect(fwOuterR).toBeCloseTo(shellOuterR, 2);
-    expect(builtDet.spec.pitchSlotExtraMm).toBeGreaterThan(0.6);
 
     // Integrated 1-piece mode has firewallMount === null and still builds watertight mesh
     const intCfg: PlaneConfig = {

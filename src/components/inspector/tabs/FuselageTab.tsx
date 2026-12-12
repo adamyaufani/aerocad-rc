@@ -449,7 +449,7 @@ export const FuselageTab: React.FC = () => {
                     <div className="pill-group" style={{ width: 195 }}>
                       {(
                         [
-                          ['detachable', 'Terpisah (Slot+Sekrup)'],
+                          ['detachable', 'Terpisah (Kunci Klik)'],
                           ['integrated', 'Menyatu (1 Pc)'],
                         ] as [NacelleFirewallStyle, string][]
                       ).map(([st, lbl]) => (
@@ -510,9 +510,11 @@ export const FuselageTab: React.FC = () => {
                     <br />
                     {built3d.firewallMount ? (
                       <>
-                        Flange rata Ø{Number(built3d.spec.noseDiaMm.toFixed(1))} mm (coakan bawah kotak rounded 10×4 mm) + 3 lidah masuk {built3d.spec.tongueLenMm.toFixed(1)} mm (Ø2 mm)
+                        Flange rata Ø{Number(built3d.spec.noseDiaMm.toFixed(1))} mm (coakan bawah kotak rounded 10×4 mm) + 3 lidah masuk {built3d.spec.tongueLenMm.toFixed(1)} mm
                         <br />
-                        Shell: kiri/kanan <strong>Ø2 mm</strong>, atas oval <strong>3×6 mm</strong> (angle up/down), bawah <strong>slot terbuka 10×20 mm sampai bibir depan</strong>
+                        Kunci klik tanpa sekrup: lidah kiri/kanan lentur {built3d.spec.snapArmMm.toFixed(0)} mm berkait {built3d.spec.snapBarbMm.toFixed(1)} mm masuk <strong>lubang kotak</strong> shell (lepas: tekan kedua kait), lidah atas pemandu
+                        <br />
+                        Shell: bawah <strong>slot terbuka 10×20 mm sampai bibir depan</strong> · down/out-thrust pakai ring di baut motor
                         <br />
                         Berat: Shell {(built3d.massG - built3d.firewallMount.massG).toFixed(1)} g + Mount{' '}
                         {built3d.firewallMount.massG.toFixed(1)} g = <strong>~{built3d.massG.toFixed(1)} g</strong> / sisi ({(built3d.massG * 2).toFixed(1)} g ×2 {built3d.spec.cfg.filament.toUpperCase()})
