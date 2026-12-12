@@ -1074,19 +1074,39 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
     return tmpVec.y - leWorldY - fitClearanceMm * ramp;
   };
 
+  // Axial samples of the aft fairing: cosine-clustered up to the start of the rounded tail, then
+  // a plan-view semicircle (half-width ∝ √(1−u²), samples packed towards the tip) so the hood and
+  // belly end in a round nose instead of a square-cut end with sharp corners.
+  const baseHalfW = (t: number) => Math.max(wallMm + 2.2, rBody * (1 - 0.48 * smoothstep(t)));
+  const tipRoundLen = Math.min(aftFairingMm * 0.45, baseHalfW(1));
+  const tipHalfW = wallMm + 0.8;
+  const aftSamples: { t: number; dx: number; halfW: number }[] = [];
+  const roundStart = aftFairingMm - tipRoundLen;
+  for (let s = 1; s <= M_AFT; s++) {
+    const t = 1 - Math.cos((s / M_AFT) * Math.PI * 0.5);
+    const dx = aftFairingMm * t;
+    if (dx >= roundStart) break;
+    aftSamples.push({ t, dx, halfW: baseHalfW(t) });
+  }
+  const M_TIP = 10;
+  for (let j = 0; j <= M_TIP; j++) {
+    const u = Math.sin(((j / M_TIP) * Math.PI) / 2);
+    const dx = roundStart + tipRoundLen * u;
+    const t = dx / aftFairingMm;
+    const halfW = Math.max(tipHalfW, baseHalfW(t) * Math.sqrt(Math.max(0, 1 - u * u)));
+    aftSamples.push({ t, dx, halfW });
+  }
+
   // Build Upper Hood (arch indices 0..HALF, i.e. 25 vertices along top half)
   let prevUpO: P3[] = leO.slice(0, HALF + 1);
   let prevUpI: P3[] = leI.slice(0, HALF + 1);
 
-  for (let s = 1; s <= M_AFT; s++) {
-    // Cosine clustering packs fine curved segments right around the rounded airfoil LE!
-    const t = 1 - Math.cos((s / M_AFT) * Math.PI * 0.5);
-    const dx = aftFairingMm * t;
+  for (const { t, dx, halfW } of aftSamples) {
     const x = lead + dx;
     const yBase = foilUpperY(dx);
     // Outer hood tapers smoothly from full body radius down to a sleek teardrop crest hugging the wing
-    const rxO = Math.max(wallMm + 2.2, rBody * (1 - 0.48 * smoothstep(t)));
-    const rxI = Math.max(2.0, rxO - wallMm);
+    const rxO = halfW;
+    const rxI = Math.max(0.6, rxO - wallMm);
     const maxRiseStart = Math.max(wallMm + 2.2, rBody * (profile === 'oval' ? 1.12 : 1) - yBase);
     const endRise = wallMm + 1.4;
     const riseO = Math.max(endRise, maxRiseStart * (1 - smoothstep(t)) + endRise * smoothstep(t));
@@ -1123,13 +1143,11 @@ export function buildNacelle3D(cfg: PlaneConfig, side: 1 | -1): Nacelle3DMeshRes
   let prevLoO: P3[] = [...leO.slice(HALF, N), leO[0]];
   let prevLoI: P3[] = [...leI.slice(HALF, N), leI[0]];
 
-  for (let s = 1; s <= M_AFT; s++) {
-    const t = 1 - Math.cos((s / M_AFT) * Math.PI * 0.5);
-    const dx = aftFairingMm * t;
+  for (const { t, dx, halfW } of aftSamples) {
     const x = lead + dx;
     const yBase = foilLowerY(dx);
-    const rxO = Math.max(wallMm + 2.2, rBody * (1 - 0.48 * smoothstep(t)));
-    const rxI = Math.max(2.0, rxO - wallMm);
+    const rxO = halfW;
+    const rxI = Math.max(0.6, rxO - wallMm);
     const maxDropStart = Math.max(wallMm + 2.2, rBody * (profile === 'oval' ? 1.12 : 1) + yBase);
     const endDrop = wallMm + 1.4;
     const dropO = Math.max(endDrop, maxDropStart * (1 - smoothstep(t)) + endDrop * smoothstep(t));
