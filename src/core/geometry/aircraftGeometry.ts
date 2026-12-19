@@ -1,5 +1,6 @@
 import { frameAtX, frameSection, getFuseFrame } from './fuseFrame';
 import * as THREE from 'three';
+import { getWindshieldShape, windshieldSkinCapY } from './windshield';
 import { getMaterial } from '../materials/materials';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PlaneConfig } from '../types';
@@ -312,10 +313,24 @@ export function buildAircraftMeshes(
   // Turtle deck: the film runs from the box's top edges over the stringers and flat across the top. Its
   // front is a step (stations just ahead of and at its start); it runs out at the fin.
   const deck = getBuildStyle(cfg) === 'builtup' ? getTurtleDeckPlan(cfg) : null;
-  const skinXs =
-    getBuildStyle(cfg) === 'builtup'
-      ? [...new Set([...getFormerStationsX(cfg), ...getWingFairingXs(cfg), ...(deck ? [deck.x0 - 0.01, deck.x0, deck.x1] : [])])].sort((a, b) => a - b)
-      : Array.from({ length: SMOOTH_SKIN_STATIONS + 1 }, (_, i) => (i / SMOOTH_SKIN_STATIONS) * podLen);
+  // Cessna copies: the skin sinks under the clear windshield (and follows the cowl crown ahead of it),
+  // sampled densely across the windshield bay so the glass always shows
+  const windshield = getWindshieldShape(cfg);
+  const wsXs: number[] = [];
+  if (windshield) {
+    const x1 = Math.max(...windshield.top.map((p) => p.x));
+    wsXs.push(windshield.xCrown0, windshield.x0 - 0.01);
+    for (let x = windshield.x0; x < x1; x += 4) wsXs.push(x);
+    wsXs.push(x1);
+  }
+  const skinXs = [
+    ...new Set([
+      ...(getBuildStyle(cfg) === 'builtup'
+        ? [...getFormerStationsX(cfg), ...getWingFairingXs(cfg), ...(deck ? [deck.x0 - 0.01, deck.x0, deck.x1] : [])]
+        : Array.from({ length: SMOOTH_SKIN_STATIONS + 1 }, (_, i) => (i / SMOOTH_SKIN_STATIONS) * podLen)),
+      ...wsXs,
+    ]),
+  ].sort((a, b) => a - b);
   const fuseFrame = getFuseFrame(cfg);
   const skinStations: { x: number; zc: number; poly3: [number, number, number][] }[] = [];
   for (const x of skinXs) {
@@ -332,9 +347,19 @@ export function buildAircraftMeshes(
       const th = deck.topHalfAt(x);
       poly2 = [poly2[0], [-th, y], [th, y], ...poly2.slice(1)];
     }
-    const poly3 = poly2.map(
-      ([pz, py]) => [x, py, pz] as [number, number, number]
-    );
+    // Windshield: every edge split the same way at every station (rings keep one point count), so the
+    // skin can bend under the glass and over the crown
+    if (windshield) {
+      const K = 8;
+      poly2 = poly2.flatMap((p, i) => {
+        const q = poly2[(i + 1) % poly2.length];
+        return Array.from({ length: K }, (_, k): [number, number] => [p[0] + ((q[0] - p[0]) * k) / K, p[1] + ((q[1] - p[1]) * k) / K]);
+      });
+    }
+    const poly3 = poly2.map(([pz, py]) => {
+      const cap = windshield ? windshieldSkinCapY(windshield, x, pz) : null;
+      return [x, cap === null ? py : Math.min(py, cap), pz] as [number, number, number];
+    });
     skinStations.push({ x, zc: dims.zc, poly3 });
   }
   for (let i = 0; i < skinStations.length - 1; i++) {

@@ -156,6 +156,21 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
     kerfMm: 0,
     category: 'covering',
   },
+  pet_0_5mm: {
+    id: 'pet_0_5mm',
+    name: 'Mika PET / PETG 0.5mm (kaca kabin)',
+    shortName: 'Mika PET 0.5mm',
+    densityKgM3: 1380,
+    thicknessMm: 0.5,
+    youngsModulusGPa: 2.8,
+    yieldStrengthMPa: 55,
+    colorHex: '#cfe8f5',
+    dxfLayer: 'MIKA_PET_0_5MM_CUT',
+    // Cut with a knife or scissors on the printed 1:1 template (no kerf)
+    process: 'knife',
+    kerfMm: 0,
+    category: 'sheet',
+  },
   pine_strip: {
     id: 'pine_strip',
     name: 'Pine / Spruce Strip',
@@ -172,13 +187,16 @@ export const MATERIALS: Record<MaterialId, MaterialSpec> = {
   },
 };
 
+/** Clear glazing is fixed to the windshield, not offered for structure or skin. */
+const GLAZING: MaterialId[] = ['pet_0_5mm'];
+
 export const SHEET_MATERIALS: MaterialSpec[] = Object.values(MATERIALS).filter(
-  (m) => m.category === 'sheet'
+  (m) => m.category === 'sheet' && !GLAZING.includes(m.id)
 );
 
 /** Materials valid for an outer skin: sheets plus coverings. */
 export const SKIN_MATERIALS: MaterialSpec[] = Object.values(MATERIALS).filter(
-  (m) => m.category === 'sheet' || m.category === 'covering'
+  (m) => (m.category === 'sheet' || m.category === 'covering') && !GLAZING.includes(m.id)
 );
 
 export const SPAR_MATERIALS: MaterialSpec[] = [

@@ -35,6 +35,7 @@ import {
   getVtxSize,
 } from '../../core/hardware/componentSizes';
 import { CameraRig } from './CameraRig';
+import { getWindshieldShape } from '../../core/geometry/windshield';
 import { Canopy3D, LandingGear3D, Propeller3D, SkinMaterial, StudioEnvironment } from './sceneParts';
 import { SelectableParts, SelectableSticks } from './SelectableParts';
 import { ControlSurfaces3D } from './ControlSurfaces3D';
@@ -463,7 +464,7 @@ export const AircraftScene: React.FC<Viewport3DProps> = ({ meshes, wb, stress, a
 
       {/* === CANOPY === (hidden on the Cessna cabin profile until its glazing is redesigned to fit, and on
           Trainer v2, whose cabin is a closed box) */}
-      {showSkin && !hiddenSet.has('skin:fuse') && cfg.fuseProfile !== 'cessna_cabin' && cfg.planeType !== 'trainer_v2' && <Canopy3D ghost={isXray || isStress} />}
+      {showSkin && !hiddenSet.has('skin:fuse') && (cfg.fuseProfile !== 'cessna_cabin' || !!getWindshieldShape(cfg)) && cfg.planeType !== 'trainer_v2' && <Canopy3D ghost={isXray || isStress} />}
 
       {/* === TAIL (EMPENNAGE) === */}
       {meshes.tailSkin && showSkin && !hiddenSet.has('skin:tail') && (

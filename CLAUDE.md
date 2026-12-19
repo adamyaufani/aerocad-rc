@@ -103,6 +103,11 @@ core/parts/                 MODEL PART (sumber tunggal untuk 3D, template, W&B)
                             buildDashCrown (v2: rib crown dashboard rendah 20 mm di depan F3, setinggi dek cowl);
                             buildCrownSkins (v2: kulit balsa 1 mm ditekuk di atas crown tutup hatch = BSKIN, di atas ruang motor nose ring →
                             firewall = NSKIN (penampang mengecil → STEP pakai irisan pelat); dek F2→DASH→F3 tanpa kulit)
+  windshield.ts             kaca depan mika PET 0,5 mm salinan Cessna (bentuk di geometry/windshield.ts, getWindshieldShape): permukaan
+                            ruled antara kaki (crown dek cowl di F2 → dinding di DASH → dek sampai tiang) dan kepala (muka depan F3 di
+                            tengah, bawah sayap → LE R0 di dinding → tiang), sapuan denah kaki dari GLB C172; dibentang eksak segitiga
+                            per segitiga (developWindshield) = pola datar + flens lem 3 mm, warp barisentrik; kulit 3D dipangkas ke
+                            kaca (windshieldSkinCapY), Canopy3D menampilkan kaca ini; bahan pet_0_5mm (process knife, bukan lembar kulit), kode WSHLD
   hardpoints.ts             control horn ply 3 mm berprofil swept 2-tab (1 per bidang kemudi aktif), masuk HORN_SLOT di aileron/flap/
                             elevator/rudder; servo tray (tab ke slot side wall; getServoTrayPlan; getTailServoX menggeser servo ekor agar bebas former), servo steering roda hidung tricycle
                             (getSteeringServoPlan: tray + pushrod), landing gear plate (getLandingGear: x kaki utama, noseX, wheelDia = 0,55 × tinggi badan 40–76 mm, noseWheelDia = 0,78×; ditampilkan di tab Body)

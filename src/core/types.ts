@@ -34,7 +34,8 @@ export type MaterialId =
   | 'lw_pla'
   | 'plywood_1_5mm'
   | 'balsa_strip'
-  | 'film_covering';
+  | 'film_covering'
+  | 'pet_0_5mm';
 
 /**
  * Construction style. Drives which parts are generated and the default materials.

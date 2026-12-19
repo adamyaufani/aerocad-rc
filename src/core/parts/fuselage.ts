@@ -21,6 +21,7 @@ import { getTailMountPlan } from './tail';
 import { buildTailSheets, getTurtleDeckPlan } from './fuseSheets';
 import { deckFormerCap } from './fuseDeck';
 import { buildJoinTubeBox, buildSparBox, sparBoxSlots } from './sparJoin';
+import { buildWindshield } from './windshield';
 import { batteryShelfSlots, buildBatteryHatch, buildBatteryShelf, buildCrownSkins, buildDashCrown, getBatteryCentreY, getBatteryShelfPlan, getCabinFloorSeatY, getGearFormerPlan } from './batteryHatch';
 import { getTailFrame, stabStation } from '../geometry/tailPlanform';
 import { cleanLoop, clipV, holeInside, pointInside, polyAreaCentroid, polyHole, vAt } from './polygon';
@@ -605,6 +606,9 @@ export function buildFuselageParts(cfg: PlaneConfig, foil: ReturnType<typeof gen
   const dash = buildDashCrown(cfg);
   if (dash) parts.push(dash);
   parts.push(...buildCrownSkins(cfg));
+  // Cessna copies: the clear windshield (mika), developed from the bent sheet
+  const windshield = buildWindshield(cfg);
+  if (windshield) parts.push(windshield);
 
   // ---- BATTERY TRAY (horizontal plate directly under the pack) ----
   // Cessna kit: a slide-in shelf under the cowl-deck battery hatch instead

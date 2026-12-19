@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef } from 'react';
+import { WINDSHIELD_T_MM, getWindshieldShape, windshieldGlassGeometry } from '../../core/geometry/windshield';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Environment, Lightformer } from '@react-three/drei';
@@ -205,6 +206,9 @@ export const Canopy3D: React.FC<{ ghost: boolean }> = ({ ghost }) => {
     };
 
     if (isCessna) {
+      // Cessna kit copies: the developed mika sheet itself (same geometry as its cut pattern)
+      const ws = getWindshieldShape(cfg);
+      if (ws) return windshieldGlassGeometry(cfg, ws, WINDSHIELD_T_MM / 2 + 0.4);
       // Flush wrap-around Cessna 172 front windshield sitting on the stepped cowl-to-roof ramp
       const { wingStart, cowlEnd, cabinBack } = getCessnaStations(cfg);
       const xStart = cowlEnd - 4;
@@ -248,8 +252,9 @@ export const Canopy3D: React.FC<{ ghost: boolean }> = ({ ghost }) => {
   }, [cfg, isCessna]);
 
   // Rear Omni-Vision window for Cessna 172 cabin profile
+  const kitGlass = isCessna && !!getWindshieldShape(cfg);
   const rearWinGeo = useMemo(() => {
-    if (!isCessna || cfg.hasTwinBoom) return null;
+    if (!isCessna || cfg.hasTwinBoom || kitGlass) return null;
     const { cabinEnd, rearStepEnd } = getCessnaStations(cfg);
     const xStart = cabinEnd - 6;
     const len = Math.max(24, rearStepEnd - xStart - 4);
@@ -260,7 +265,7 @@ export const Canopy3D: React.FC<{ ghost: boolean }> = ({ ghost }) => {
       const bulge = Math.sin(Math.PI * t) * 3.2 + 1.4;
       return { x, yBase: yTop - f.h * 0.2, halfW: f.w * 0.43, h: f.h * 0.2 + bulge };
     });
-  }, [cfg, isCessna]);
+  }, [cfg, isCessna, kitGlass]);
 
   useEffect(() => () => geo?.dispose(), [geo]);
   useEffect(() => () => rearWinGeo?.dispose(), [rearWinGeo]);
@@ -303,7 +308,7 @@ export const Canopy3D: React.FC<{ ghost: boolean }> = ({ ghost }) => {
     <group>
       <mesh geometry={geo}>{glassMat}</mesh>
       {rearWinGeo && <mesh geometry={rearWinGeo}>{glassMat}</mesh>}
-      {isCessna && !cfg.hasTwinBoom && ([-1, 1] as const).flatMap((s) =>
+      {isCessna && !cfg.hasTwinBoom && !kitGlass && ([-1, 1] as const).flatMap((s) =>
         sidePanes
           .filter((p) => p.x1 - p.x0 > 5)
           .map((p, i) => (

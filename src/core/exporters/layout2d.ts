@@ -115,6 +115,7 @@ export function partCode(part: StructuralPart): string {
       if (part.id === 'crown_skin_nose') return 'NSKIN';
       if (part.id === 'battery_hatch') return 'BHATCH';
       if (part.id === 'rear_window_hatch') return 'RWIN';
+      if (part.id === 'windshield') return 'WSHLD';
       if (part.id.startsWith('pod_')) return part.id === 'pod_hatch' ? 'PHATCH' : part.id === 'pod_top' ? 'PTOP' : 'PBOT';
       return part.id === 'fuse_top' ? 'TOP' : part.id === 'fuse_bottom_cabin' ? 'BOTC' : part.id === 'fuse_bottom_nose' ? 'BOTN' : 'BOT';
     case 'battery_tray':

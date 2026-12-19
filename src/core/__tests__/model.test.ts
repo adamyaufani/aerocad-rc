@@ -17,7 +17,8 @@ import { clipU, getWingStock, notchedBoxOutline } from '../parts/builtupStock';
 import { generateAirfoil, getAirfoilMidAndHeightAt } from '../airfoil/naca';
 import { getMaterial } from '../materials/materials';
 import { balanceBattery } from '../balance';
-import { getFormerStationsX, getFuseDimsAtX, getSideWallBotY, getSideWallTopY } from '../geometry/fuselageShape';
+import { getCessnaStations, getCessnaV2WindowXs, getFormerStationsX, getFuseDimsAtX, getSideWallBotY, getSideWallTopY } from '../geometry/fuselageShape';
+import { developWindshield, getWindshieldShape } from '../geometry/windshield';
 import { getBatteryShelfPlan, getCabinFloorPlan, getGearFormerPlan } from '../parts/batteryHatch';
 import { getTailMountPlan } from '../parts/tail';
 import { frameAtX, frameBandAt, frameCornerSizes, frameRampAt, frameStringers, getFrameTailBox, getFrameTopStartX, getFuseFrame, getTailModuleStations, getFuseFrameStartX, isFrameStation } from '../geometry/fuseFrame';
@@ -726,4 +727,41 @@ describe('frame fuselage (chamfered Cessna tail)', () => {
   });
 
 
+});
+
+describe('Cessna windshield (mika)', () => {
+  it.each(['cessna172_v2', 'cessna172_chamfer', 'cessna172_chamfer_deck'] as const)('%s: an exact developed pattern bent onto the cabin', (type) => {
+    const cfg = applyBuildStyle(structuredClone(PLANE_PRESETS[type].config), 'builtup');
+    const shape = getWindshieldShape(cfg)!;
+    expect(shape).not.toBeNull();
+    const dev = developWindshield(shape);
+    // Unfolding keeps every edge length (the flat pattern is the sheet itself)
+    for (const [a, b, c] of dev.tris)
+      for (const [p, q] of [[a, b], [b, c], [c, a]]) {
+        const d2 = Math.hypot(dev.flat[p][0] - dev.flat[q][0], dev.flat[p][1] - dev.flat[q][1]);
+        expect(Math.abs(d2 - dev.pts[p].distanceTo(dev.pts[q]))).toBeLessThan(1e-6);
+      }
+    // Base on the crown at F2, top under the wing at F3, side edge at the window post
+    const st = getCessnaStations(cfg);
+    expect(shape.base[0].y).toBeCloseTo(st.cowlTop, 3);
+    expect(shape.base[0].x).toBeGreaterThan(st.cowlEnd);
+    expect(shape.top[0].x).toBeGreaterThan(st.wingStart);
+    expect(shape.top[shape.top.length - 1].x).toBeCloseTo(getCessnaV2WindowXs(cfg).post, 3);
+    const part = computeModel(cfg).parts.find((p) => p.id === 'windshield')!;
+    expect(part.material).toBe('pet_0_5mm');
+    // The warp puts the developed points back on the sheet (both halves)
+    for (const k of [0, shape.nFront - 1, dev.flat.length - 1]) {
+      const [u, v] = dev.flat[k];
+      expect(part.warp!(new Vector3(u, v, 0), 0).distanceTo(dev.pts[k])).toBeLessThan(1e-6);
+      const m = part.warp!(new Vector3(-u, v, 0), 0);
+      expect(m.distanceTo(dev.pts[k].clone().setZ(-dev.pts[k].z))).toBeLessThan(1e-6);
+    }
+  });
+
+  it('only on the Cessna kit copies', () => {
+    for (const type of ['piper_j3', 'trainer_v2'] as const) {
+      const cfg = applyBuildStyle(structuredClone(PLANE_PRESETS[type].config), 'builtup');
+      expect(getWindshieldShape(cfg)).toBeNull();
+    }
+  });
 });

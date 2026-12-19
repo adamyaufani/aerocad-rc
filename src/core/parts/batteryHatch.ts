@@ -494,6 +494,12 @@ const DASH_AHEAD_OF_POST_MM = 20;
 const DASH_BAND_MM = 10;
 const DASH_WEB_MM = 6;
 
+/** World X of the dashboard crown rib (it carries the cowl crown, and the windshield's base, into the cabin). */
+export function getDashCrownX(cfg: PlaneConfig): number {
+  const st = getCessnaStations(cfg);
+  return Math.max(st.cowlEnd + 12, st.wingStart - DASH_AHEAD_OF_POST_MM);
+}
+
 /**
  * Cessna 172 v2: a low crown rib under the windshield, just ahead of the cabin-front former (the post),
  * like the full-size glare shield. Its band sits between the low side walls and stiffens them across
@@ -512,7 +518,7 @@ export function buildDashCrown(cfg: PlaneConfig): StructuralPart | null {
   )
     return null;
   const st = getCessnaStations(cfg);
-  const x = Math.max(st.cowlEnd + 12, st.wingStart - DASH_AHEAD_OF_POST_MM);
+  const x = getDashCrownX(cfg);
   if (x > st.wingStart - 6) return null;
   const base = getSideWallTopY(cfg, x);
   const rise = st.cowlTop - base;

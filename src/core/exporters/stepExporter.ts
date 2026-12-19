@@ -720,12 +720,14 @@ function bentSolid(w: Writer, part: StructuralPart, k: number, name: string) {
   const us = [outer, ...holes].flat().map((p) => p[0]);
   const uMin = Math.min(...us);
   const uMax = Math.max(...us);
-  // Cut lines strictly inside, kept off every vertex, so an edge on a cut line is always an inner seam
+  // Cut lines strictly inside, kept off every vertex (further than the loops' vertex merge, which would
+  // otherwise pull a seam's end onto a nearby vertex on one side only), so an edge on a cut line is always
+  // an inner seam
   const cuts = [uMin];
   const nSlab = Math.max(1, Math.round((uMax - uMin) / BEND_SLAB_MM));
   for (let i = 1; i < nSlab; i++) {
     let c = uMin + ((uMax - uMin) * i) / nSlab;
-    while (us.some((u) => Math.abs(u - c) < 0.01)) c += 0.0137;
+    while (us.some((u) => Math.abs(u - c) < 2 * MERGE_MM)) c += 0.0137;
     cuts.push(Math.round(c * 1000) / 1000);
   }
   cuts.push(uMax);
