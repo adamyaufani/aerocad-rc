@@ -232,7 +232,7 @@ components/                 StartScreen ("Mulai Desain": base model → bahan �
   Opsi cfg.wingletRemovable: pin dilem di rib saja + sepasang magnet Ø6 (layer MAGNET, winglet + rib) → winglet lepas pasang.
   cfg.wingletSweepDeg: sweep back tambahan tepi atas winglet (slider "Sweep Winglet"); radius TE atas ~5% tinggi. Winglet bahan laser (balsa) punya lubang peringan di atas permukaan sayap
   (bingkai 6 mm + batang miring mengikuti LE/TE; winglet dekat body + 1 penguat horizontal).
-- Download plan (SVG, PDF A4, Plan PDF, Panduan PDF, DXF, STEP, STL di App.tsx) dikunci sandi sederhana (components/PlanLock.tsx, usePlanLock().guard): cek SHA-256 di browser, bukan proteksi sungguhan; ganti sandi lewat env VITE_PLAN_PASSWORD_SHA256 (hash hex), terbuka sekali per sesi tab.
+- Download plan (SVG, PDF A4, Plan PDF, Panduan PDF, DXF, STEP, STL di App.tsx) dikunci (components/PlanLock.tsx, usePlanLock().guard): sandi pemilik (cek SHA-256 di browser, env VITE_PLAN_PASSWORD_SHA256, tak terbatas per sesi tab) atau kode teman ber-kuota (tiap download memotong 1 di server: api/plan-codes.ts = fungsi Vercel, Upstash Redis via REST, env KV_REST_API_URL/TOKEN atau UPSTASH_REDIS_REST_URL/TOKEN + PLAN_ADMIN_SECRET untuk aksi admin create/list/topup/delete). Panel admin "Kode Download Teman" di tab Studio (PlanCodesPanel). Dev lokal: plugin vite.config.ts melayani /api/plan-codes dari memori, sandi admin "dev". Test: tests/planCodes.test.ts. File tetap dibuat di browser → bukan proteksi sungguhan.
 - Default CG preset harus SAFE: `balanceBattery()` dijalankan saat load preset / ganti gaya.
 
 ## Test

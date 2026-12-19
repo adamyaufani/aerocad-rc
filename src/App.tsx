@@ -58,14 +58,14 @@ export default function App() {
   } = usePlaneStore();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  // Plan downloads ask for a simple password once per session
-  const planLock = usePlanLock();
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const notify = (msg: string) => {
     setToastMsg(msg);
   };
+  // Plan downloads ask for a friend's download code (counted by the server) or the owner's password
+  const planLock = usePlanLock(notify);
 
   useEffect(() => {
     if (!toastMsg) return;

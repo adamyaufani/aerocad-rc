@@ -21,6 +21,7 @@ import { formatPresetTsSnippet, formatSpecSheetMarkdown } from '../../../core/st
 import { isTaillessWing } from '../../../store/presets';
 import { usePlaneStore } from '../../../store/usePlaneStore';
 import { SliderControl } from '../controls';
+import { PlanCodesPanel } from '../PlanCodesPanel';
 
 const CATEGORIES: ComponentCategory[] = ['fuselage', 'wing', 'empennage', 'propulsion', 'gear', 'linkage', 'avionics'];
 
@@ -477,6 +478,8 @@ export const StudioTab: React.FC<{
           </button>
         </div>
       </div>
+
+      <PlanCodesPanel onNotify={onNotify} />
     </>
   );
 };
