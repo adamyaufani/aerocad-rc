@@ -232,6 +232,7 @@ components/                 StartScreen ("Mulai Desain": base model → bahan �
   Opsi cfg.wingletRemovable: pin dilem di rib saja + sepasang magnet Ø6 (layer MAGNET, winglet + rib) → winglet lepas pasang.
   cfg.wingletSweepDeg: sweep back tambahan tepi atas winglet (slider "Sweep Winglet"); radius TE atas ~5% tinggi. Winglet bahan laser (balsa) punya lubang peringan di atas permukaan sayap
   (bingkai 6 mm + batang miring mengikuti LE/TE; winglet dekat body + 1 penguat horizontal).
+- Download plan (SVG, PDF A4, Plan PDF, Panduan PDF, DXF, STEP, STL di App.tsx) dikunci sandi sederhana (components/PlanLock.tsx, usePlanLock().guard): cek SHA-256 di browser, bukan proteksi sungguhan; ganti sandi lewat env VITE_PLAN_PASSWORD_SHA256 (hash hex), terbuka sekali per sesi tab.
 - Default CG preset harus SAFE: `balanceBattery()` dijalankan saat load preset / ganti gaya.
 
 ## Test

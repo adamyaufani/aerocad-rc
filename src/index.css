@@ -1799,3 +1799,59 @@ input[type='range']::-webkit-slider-thumb:hover {
   margin-bottom: 6px;
   border: 1px solid var(--border-subtle);
 }
+
+/* Plan download password gate */
+.plan-lock-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.5);
+}
+.plan-lock-panel {
+  width: min(340px, calc(100vw - 32px));
+  padding: 18px;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+}
+.plan-lock-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.plan-lock-text {
+  margin: 8px 0 12px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.plan-lock-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font-size: 13px;
+}
+.plan-lock-input.error {
+  border-color: #e05252;
+}
+.plan-lock-error {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #e05252;
+}
+.plan-lock-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}

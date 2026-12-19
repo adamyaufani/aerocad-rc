@@ -23,6 +23,7 @@ import { buildAircraftMeshes } from './core/geometry/aircraftGeometry';
 import { Viewport3D } from './components/viewport3d/Viewport3D';
 import { InspectorPanel } from './components/inspector/InspectorPanel';
 import { StartScreen } from './components/StartScreen';
+import { usePlanLock } from './components/PlanLock';
 // Template view + exporters are loaded on first use, keeping the initial bundle lean
 const Template2DView = lazy(() =>
   import('./components/template2d/Template2DView').then((m) => ({ default: m.Template2DView }))
@@ -57,6 +58,8 @@ export default function App() {
   } = usePlaneStore();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // Plan downloads ask for a simple password once per session
+  const planLock = usePlanLock();
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -287,16 +290,16 @@ export default function App() {
           >
             <FolderOpen size={14} />
           </button>
-          <button className="btn" onClick={handleExportPDF} title="Download Multi-Page A4 1:1 Tiled PDF">
+          <button className="btn" onClick={planLock.guard(handleExportPDF)} title="Download Multi-Page A4 1:1 Tiled PDF">
             <FileText size={13} /> <span className="btn-label">PDF A4</span>
           </button>
-          <button className="btn" onClick={handleExportDXF} title="Export DXF Sketch (Insert DXF di Fusion 360)">
+          <button className="btn" onClick={planLock.guard(handleExportDXF)} title="Export DXF Sketch (Insert DXF di Fusion 360)">
             <FileCode2 size={13} /> <span className="btn-label">DXF Fusion</span>
           </button>
-          <button className="btn" onClick={handleExportSTEP} title="Export STEP assembly (solid B-rep per part, bisa diedit di Fusion 360)">
+          <button className="btn" onClick={planLock.guard(handleExportSTEP)} title="Export STEP assembly (solid B-rep per part, bisa diedit di Fusion 360)">
             <Boxes size={13} /> <span className="btn-label">STEP</span>
           </button>
-          <button className="btn btn-primary" onClick={handleExportSTL} title="Export 3D Binary STL">
+          <button className="btn btn-primary" onClick={planLock.guard(handleExportSTL)} title="Export 3D Binary STL">
             <Download size={13} /> STL
           </button>
         </div>
@@ -320,11 +323,11 @@ export default function App() {
             <Suspense fallback={<div className="template-loading">Memuat template…</div>}>
               <Template2DView
                 wb={wb}
-                onExportSVG={handleExportSVG}
-                onExportPDF={handleExportPDF}
-                onExportPlanPDF={handleExportPlanPDF}
-                onExportManualPDF={handleExportManualPDF}
-                onExportDXF={handleExportDXF}
+                onExportSVG={planLock.guard(handleExportSVG)}
+                onExportPDF={planLock.guard(handleExportPDF)}
+                onExportPlanPDF={planLock.guard(handleExportPlanPDF)}
+                onExportManualPDF={planLock.guard(handleExportManualPDF)}
+                onExportDXF={planLock.guard(handleExportDXF)}
               />
             </Suspense>
           )}
@@ -367,6 +370,7 @@ export default function App() {
 
       {startOpen && <StartScreen />}
       {toastMsg && <div className="toast">{toastMsg}</div>}
+      {planLock.dialog}
     </div>
   );
 }
