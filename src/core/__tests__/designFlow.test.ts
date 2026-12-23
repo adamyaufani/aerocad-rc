@@ -152,7 +152,7 @@ describe('designer studio mode & component taxonomy', () => {
     const aero = solveAerodynamics(cfg, wb);
 
     const ts = formatPresetTsSnippet(cfg);
-    expect(ts).toContain("type: 'cessna172_v2'");
+    expect(ts).toContain('type: "cessna172_v2"');
     expect(ts).toContain(cfg.name);
 
     const spec = formatSpecSheetMarkdown(cfg, wb, aero);

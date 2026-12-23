@@ -25,7 +25,8 @@ export function formatPresetTsSnippet(cfg: PlaneConfig, subtitle = 'Desain produ
   return [
     `// Paste into BASE_PRESETS in src/store/presets.ts (and set MODEL_STATUS.${slug} = 'ready')`,
     `${slug}: {`,
-    `  type: '${cfg.planeType}',`,
+    // Quoted like the other strings: planeType may come from an imported design file
+    `  type: ${JSON.stringify(cfg.planeType)},`,
     `  title: ${JSON.stringify(cfg.name)},`,
     `  subtitle: ${JSON.stringify(subtitle)},`,
     `  config:`,

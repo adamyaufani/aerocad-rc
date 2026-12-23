@@ -59,6 +59,7 @@ export const Template2DView: React.FC<Template2DViewProps> = ({
   }, [cfg, packMode]);
 
   const planSheet = useMemo(() => generateTopViewPlanSVG(cfg, wb), [cfg, wb]);
+  const planSrc = useMemo(() => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(planSheet.svg)}`, [planSheet.svg]);
 
   const a4Cols = Math.max(1, Math.ceil(activeLayout.sheetW / TILE_W));
   const a4Rows = Math.max(1, Math.ceil(activeLayout.sheetH / TILE_H));
@@ -409,13 +410,10 @@ export const Template2DView: React.FC<Template2DViewProps> = ({
             </svg>
           </div>
         ) : (
-          <div
-            className="svg-sheet-card"
-            style={{ width: displayW, height: displayH }}
-            dangerouslySetInnerHTML={{
-              __html: planSheet.svg.replace('<svg ', '<svg style="width:100%;height:100%;display:block;" '),
-            }}
-          />
+          <div className="svg-sheet-card" style={{ width: displayW, height: displayH }}>
+            {/* An <img> never runs script inside the SVG, whatever text the design carries */}
+            <img src={planSrc} alt="Top-View Plan" draggable={false} style={{ width: '100%', height: '100%', display: 'block' }} />
+          </div>
         )}
       </div>
     </div>

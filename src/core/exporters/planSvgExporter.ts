@@ -2,6 +2,7 @@ import type { PlaneConfig } from '../types';
 import { getEffectiveAirfoilMeta } from '../airfoil/naca';
 import { getFuseDimsAtX, type WeightBalanceResult } from '../aero/weightAndBalance';
 import { getWingSurfaceZones } from '../geometry/stations';
+import { escapeXml } from './escapeXml';
 
 /**
  * Generates a crisp Top-View Engineering Blueprint Plan SVG (WingForge PLAN-style)
@@ -36,10 +37,10 @@ export function generateTopViewPlanSVG(
 
   // Title
   out.push(
-    `<text x="${cx}" y="34" text-anchor="middle" font-family="monospace" font-size="18" font-weight="bold" fill="#0f172a">AEROCAD — ${cfg.name.toUpperCase()} PLAN (TOP VIEW)</text>`
+    `<text x="${cx}" y="34" text-anchor="middle" font-family="monospace" font-size="18" font-weight="bold" fill="#0f172a">AEROCAD — ${escapeXml(cfg.name.toUpperCase())} PLAN (TOP VIEW)</text>`
   );
   out.push(
-    `<text x="${cx}" y="54" text-anchor="middle" font-family="monospace" font-size="11" fill="#475569">WS ${cfg.wingspan}mm | Root ${cfg.rootChord}mm / Tip ${cfg.tipChord}mm | ${foil.name} | AUW ${Math.round(wb.totalMassG)}g | CG ${wb.actualCgPercentMac.toFixed(1)}% MAC (${Math.round(wb.actualCgX)}mm from Nose)</text>`
+    `<text x="${cx}" y="54" text-anchor="middle" font-family="monospace" font-size="11" fill="#475569">WS ${cfg.wingspan}mm | Root ${cfg.rootChord}mm / Tip ${cfg.tipChord}mm | ${escapeXml(foil.name)} | AUW ${Math.round(wb.totalMassG)}g | CG ${wb.actualCgPercentMac.toFixed(1)}% MAC (${Math.round(wb.actualCgX)}mm from Nose)</text>`
   );
 
   // Centerline

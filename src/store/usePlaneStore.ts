@@ -20,6 +20,7 @@ import { applyBuildStyle, getBuildStyle } from '../core/buildStyle';
 import { overrideKey } from '../core/parts/structuralParts';
 import { balanceBattery } from '../core/balance';
 import { keepWingPanels } from '../core/geometry/panelLock';
+import { hasOwn, isPlainObject, sanitizeConfig } from './sanitizeConfig';
 
 export type CameraView = 'iso' | 'top' | 'front' | 'right' | 'rear';
 export type WorkspaceTab = '3d' | 'template';
@@ -135,7 +136,7 @@ export interface SavedDesign {
 }
 
 const DESIGNS_KEY = 'aerocad.savedDesigns.v1';
-const SESSION_KEY = 'aerocad.session.v1';
+export const SESSION_KEY = 'aerocad.session.v1';
 
 function readJSON<T>(key: string): T | null {
   try {
@@ -154,39 +155,25 @@ function writeJSON(key: string, value: unknown) {
   }
 }
 
-/** Fill any fields missing from an older/foreign config with the matching factory preset's values. */
-export function normalizeConfig(parsed: Partial<PlaneConfig>): PlaneConfig | null {
-  if (!parsed || typeof parsed !== 'object' || !parsed.wingspan || !parsed.planeType) return null;
-  const base = cloneConfig(PLANE_PRESETS[parsed.planeType]?.config ?? PLANE_PRESETS[DEFAULT_PRESET_TYPE].config);
-  const pe = (parsed.electronics ?? {}) as Partial<ElectronicsConfig>;
-  return {
-    ...base,
-    ...parsed,
-    controlSurface: { ...base.controlSurface, ...(parsed.controlSurface ?? {}) },
-    // Designs saved before flaps existed have none (don't inherit the preset's)
-    flaps: parsed.flaps,
-    materials: { ...base.materials, ...(parsed.materials ?? {}) },
-    battery: { ...base.battery, ...(parsed.battery ?? {}) },
-    propulsion: { ...base.propulsion, ...(parsed.propulsion ?? {}) },
-    sim: { ...base.sim, ...(parsed.sim ?? {}) },
-    electronics: {
-      aileronServos: { ...base.electronics.aileronServos, ...(pe.aileronServos ?? {}) },
-      tailServos: { ...base.electronics.tailServos, ...(pe.tailServos ?? {}) },
-      esc: { ...base.electronics.esc, ...(pe.esc ?? {}) },
-      vtx: { ...base.electronics.vtx, ...(pe.vtx ?? {}) },
-      fpvCam: { ...base.electronics.fpvCam, ...(pe.fpvCam ?? {}) },
-    },
-    spars: Array.isArray(parsed.spars) ? parsed.spars : base.spars,
-  };
+/**
+ * Check a design read from a file or localStorage (untrusted) and fill any fields missing from an
+ * older/foreign config with the matching factory preset's values. Null when it is not a known design.
+ */
+export function normalizeConfig(parsed: unknown): PlaneConfig | null {
+  if (!isPlainObject(parsed) || typeof parsed.planeType !== 'string' || !hasOwn(PLANE_PRESETS, parsed.planeType)) return null;
+  return sanitizeConfig(parsed, cloneConfig(PLANE_PRESETS[parsed.planeType as PlaneType].config));
 }
 
 function loadSavedDesigns(): SavedDesign[] {
-  const list = readJSON<SavedDesign[]>(DESIGNS_KEY);
+  const list = readJSON<unknown[]>(DESIGNS_KEY);
   if (!Array.isArray(list)) return [];
   return list
-    .map((d) => {
-      const config = normalizeConfig(d?.config);
-      return config && d.id && d.name ? { ...d, config, planeType: config.planeType } : null;
+    .map((d): SavedDesign | null => {
+      if (!isPlainObject(d) || typeof d.id !== 'string' || !d.id || typeof d.name !== 'string' || !d.name.trim()) return null;
+      const config = normalizeConfig(d.config);
+      if (!config) return null;
+      const time = (t: unknown) => (typeof t === 'number' && Number.isFinite(t) ? t : 0);
+      return { id: d.id, name: d.name.trim().slice(0, 80), planeType: config.planeType, config, createdAt: time(d.createdAt), updatedAt: time(d.updatedAt) };
     })
     .filter((d): d is SavedDesign => d !== null);
 }
@@ -210,8 +197,9 @@ function loadSession(designs: SavedDesign[]): SessionState {
       activeDesignId: null,
       savedSnapshot: null,
     };
-  const active = raw?.activeDesignId && designs.some((d) => d.id === raw.activeDesignId) ? raw.activeDesignId : null;
-  return { config, activeDesignId: active, savedSnapshot: active ? (raw?.savedSnapshot ?? null) : null };
+  const active = typeof raw?.activeDesignId === 'string' && designs.some((d) => d.id === raw.activeDesignId) ? raw.activeDesignId : null;
+  const snapshot = typeof raw?.savedSnapshot === 'string' ? raw.savedSnapshot : null;
+  return { config, activeDesignId: active, savedSnapshot: active ? snapshot : null };
 }
 
 const newId = () => `d_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
@@ -511,7 +499,7 @@ export const usePlaneStore = create<PlaneStore>((set, get) => ({
 
   importJSON: (jsonStr) => {
     try {
-      const config = normalizeConfig(JSON.parse(jsonStr) as Partial<PlaneConfig>);
+      const config = normalizeConfig(JSON.parse(jsonStr));
       if (!config) return false;
       set({ config, activeDesignId: null, savedSnapshot: null, hiddenPartIds: [] });
       return true;

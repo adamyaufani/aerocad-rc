@@ -1,5 +1,6 @@
 import type { PlaneConfig } from '../types';
 import { applyLayout2DOverrides, build2DCuttingLayout, type Layout2DSheet } from './layout2d';
+import { escapeXml } from './escapeXml';
 
 const MAT_FILL: Record<string, string> = {
   polyfoam_5mm: '#f1f5f9',
@@ -59,10 +60,10 @@ export function generateTemplateSVG(
 
   // Header
   out.push(
-    `<text x="${margin}" y="16" font-family="monospace" font-size="5.6" font-weight="bold" fill="#0f172a">${title}</text>`
+    `<text x="${margin}" y="16" font-family="monospace" font-size="5.6" font-weight="bold" fill="#0f172a">${escapeXml(title)}</text>`
   );
   out.push(
-    `<text x="${margin}" y="22.5" font-family="monospace" font-size="3.9" fill="#475569">${subtitle}</text>`
+    `<text x="${margin}" y="22.5" font-family="monospace" font-size="3.9" fill="#475569">${escapeXml(subtitle)}</text>`
   );
 
   // Parts
@@ -111,10 +112,10 @@ export function generateTemplateSVG(
     const lblX = p.x;
     const halo = 'stroke="#ffffff" stroke-width="1.2" stroke-linejoin="round" paint-order="stroke"';
     out.push(
-      `<text x="${lblX.toFixed(2)}" y="${lblY.toFixed(2)}" font-family="monospace" font-size="3.8" font-weight="bold" fill="#0f172a" ${halo}>${p.label}</text>`
+      `<text x="${lblX.toFixed(2)}" y="${lblY.toFixed(2)}" font-family="monospace" font-size="3.8" font-weight="bold" fill="#0f172a" ${halo}>${escapeXml(p.label)}</text>`
     );
     out.push(
-      `<text x="${lblX.toFixed(2)}" y="${(lblY + 4.2).toFixed(2)}" font-family="monospace" font-size="3.1" fill="#475569" ${halo}>${p.sublabel}</text>`
+      `<text x="${lblX.toFixed(2)}" y="${(lblY + 4.2).toFixed(2)}" font-family="monospace" font-size="3.1" fill="#475569" ${halo}>${escapeXml(p.sublabel)}</text>`
     );
   }
 
@@ -127,7 +128,7 @@ export function generateTemplateSVG(
     for (const c of layout.cutList) {
       y += 5.5;
       out.push(
-        `<text x="${margin}" y="${y}" font-family="monospace" font-size="3.8" fill="#334155">${c.qty}× ${c.lengthMm} mm — ${c.label} — ${c.material} ${c.section}</text>`
+        `<text x="${margin}" y="${y}" font-family="monospace" font-size="3.8" fill="#334155">${c.qty}× ${c.lengthMm} mm — ${escapeXml(c.label)} — ${escapeXml(c.material)} ${escapeXml(c.section)}</text>`
       );
     }
   }
