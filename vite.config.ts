@@ -1,5 +1,18 @@
+import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
+
+/**
+ * The security headers Vercel sends (vercel.json), applied to `vite preview` too, so the production CSP
+ * can be tried locally on a build. The dev server stays without them (its HMR runtime is inline script).
+ */
+function vercelHeaders(): Record<string, string> {
+  const cfg = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8')) as {
+    headers?: { source: string; headers: { key: string; value: string }[] }[]
+  }
+  const all = cfg.headers?.find((h) => h.source === '/(.*)')?.headers ?? []
+  return Object.fromEntries(all.map((h) => [h.key, h.value]))
+}
 
 /**
  * Dev only: serves /api/plan-codes from an in-memory store (Vite doesn't run Vercel functions), admin
@@ -37,4 +50,5 @@ function planCodesDev(): Plugin {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), planCodesDev()],
+  preview: { headers: vercelHeaders() },
 })
